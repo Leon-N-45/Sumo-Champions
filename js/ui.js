@@ -661,6 +661,9 @@ class UIManager {
             if (hVal === 5) headTop = -75;  // 先ほど良い感じだった高身長の位置
 
             h.style.top = `${headTop}px`;
+            // 遠隔：頭の上の部屋名
+            const plate = p.el.querySelector('.net-plate');
+            if (plate) plate.style.top = `${headTop - 32}px`;
         }
 
         let classStr = 'rikishi';
@@ -1354,7 +1357,7 @@ class UIManager {
         let switchHtml = `
             <div class="cpu-switch-container ${playerId}-switch">
                 <div class="switch-wrapper">
-                    <span class="player-label-text">Player</span>
+                    <span class="player-label-text">${(typeof Online !== 'undefined' && Online.active && Online.connected && Online.mode === 'friend') ? (playerId === Online.side ? 'Player' : 'Friend') : 'Player'}</span>
                     <label class="switch">
                         <input type="checkbox" id="cpu-toggle-${playerId}" onchange="game.toggleCPU('${playerId}', this.checked)" ${checked}>
                         <span class="slider round"></span>
@@ -1799,11 +1802,14 @@ class UIManager {
         if (tracks.length === 0) {
             trackList.innerHTML = '<li class="track-item">曲がありません</li>';
         } else {
+            // 音楽プレイヤー：いま流れている曲の行の右端に「再生中」
+            const nowPlaying = (this.playerMode && this.previewAudio && !this.playerPaused) ? this.playingFile : null;
             trackList.innerHTML = tracks.map(bgm => {
                     const isSelected = (this.tempSelectedFile === bgm.file);
+                    const playing = nowPlaying === bgm.file;
                     return `
-                <li class="track-item ${isSelected ? 'selected' : ''}" onclick="game.ui.selectTempTrack('${bgm.file}', '${bgm.name}')">
-                    <span class="track-name">${bgm.name}</span>
+                <li class="track-item ${isSelected ? 'selected' : ''} ${playing ? 'is-now' : ''}" onclick="game.ui.selectTempTrack('${bgm.file}', '${bgm.name}')">
+                    <span class="track-name">${bgm.name}</span>${playing ? '<span class="track-now">再生中</span>' : ''}
                 </li>
                 `;
                 }).join('');
@@ -1913,7 +1919,8 @@ class UIManager {
         if (!a) return;
         if (a.paused) { a.play().catch(() => {}); this.playerPaused = false; }
         else { a.pause(); this.playerPaused = true; }
-        this.updateFixedControls();
+        if (document.getElementById('track-view')?.style.display === 'block') this.renderTracks(this.currentAlbumId);
+        else this.updateFixedControls();
     }
 
     selectTempTrack(file, name) {
@@ -1948,7 +1955,9 @@ class UIManager {
         if (this.playerMode) {
             // 選んでいる曲が流れている時だけ「止める」の印。別の曲を選んだら ▶ でその曲に替わる
             const playing = this.previewAudio && !this.playerPaused && this.tempSelectedFile === this.playingFile;
-            const now = this.tempSelectedName ? `♪ ${this.tempSelectedName}` : '';
+            const all = (typeof BGM_DATA !== 'undefined') ? BGM_DATA : [];
+            const playingTrack = this.previewAudio ? all.find(b => b.file === this.playingFile) : null;
+            const now = playingTrack ? `♪ ${playingTrack.name}` : '';
             const dis = this.tempSelectedFile ? '' : 'disabled';
             footer.innerHTML = `
                 <div id="bgm-status-text" class="player-title"><span class="player-title-inner">${now}</span></div>
@@ -1976,8 +1985,12 @@ class UIManager {
                 if (!box || !inner) return;
                 const over = inner.scrollWidth - box.clientWidth;
                 if (over > 2) {
-                    inner.style.setProperty('--shift', `-${over + 8}px`);
-                    inner.style.setProperty('--dur', `${Math.max(4, (over + 8) / 30 + 3)}s`);
+                    // 同じ曲名を2つ並べて左へ流し続ける（1つ分進んだら最初に戻るので、つなぎ目が見えない）
+                    const text = inner.textContent;
+                    inner.innerHTML = `<span class="mq-text">${text}</span><span class="mq-text">${text}</span>`;
+                    const one = inner.querySelector('.mq-text').offsetWidth;
+                    inner.style.setProperty('--shift', `-${one}px`);
+                    inner.style.setProperty('--dur', `${Math.max(5, one / 40)}s`);
                     inner.classList.add('marquee');
                 }
             });

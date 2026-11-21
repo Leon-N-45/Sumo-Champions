@@ -3,6 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <title>スモチャン -Sumo Champions- Ver.20.0.0</title>
+  <script>
+    // 遠隔から読み込み直した時は、幕を閉じたまま始める（読み込み中のタイトル画面を見せない）
+    try { if (sessionStorage.getItem('sumocham-open') === 'expedition') document.documentElement.classList.add('net-resume'); } catch (e) {}
+  </script>
   <!-- Webフォントはローカル同梱（オフラインでも本来の書体で表示される）
        更新する場合: node tools/build_fonts.js -->
   <link rel="stylesheet" href="css/webfonts.css">
@@ -26,7 +30,7 @@
                     <div id="team-select-instruction-text" class="char-select-desc">コスト合計が<span style="color:#745399; -webkit-text-stroke:2px #000; font-size:1.6em; font-family:'tamanegi', sans-serif; font-weight:900; padding:0 4px; vertical-align:baseline;">8</span>以下になるように3人組を編成しろ！</div>
                 </div>
 
-                <button class="back-to-top-btn" onclick="location.reload()">戻る</button>
+                <button class="back-to-top-btn" onclick="Online.backFromSelect()">戻る</button>
 
                 <div id="sumo-format-container">
                     <button class="back-to-top-btn format-btn" onclick="game.ui.openBgmModal()">選曲</button>
@@ -64,6 +68,10 @@
                                 <option value="off" selected>なし</option>
                                 <option value="on">あり</option>
                             </select>
+                        </div>
+                        <div class="popover-row">
+                            <label>パワーバランス調整</label>
+                            <input type="checkbox" id="team-adjust-check" onchange="window.teamGame && window.teamGame.ui.onAdjustChanged()">
                         </div>
                     </div>
                     <style>#team-format-popover.active { display: flex !important; }</style>
@@ -139,6 +147,8 @@
   <div id="start-screen" class="screen active">
     <div id="start-content-wrapper" style="width: 1260px; height: 900px; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); transform-origin: center center; display: flex; flex-direction: column; align-items: center; justify-content: center;">
         <button class="back-to-top-btn quit-btn" onclick="quitGame()">ゲーム終了</button>
+        <button class="back-to-top-btn format-btn title-settings-btn" onclick="settings.openMenu()">設定</button>
+        <div id="title-pop" class="title-pop"></div>
         <img src="assets/img/title.png" alt="スモチャン" class="title-logo">
         
         <div style="margin-top: 40px; height: 260px; display: flex; flex-direction: column; align-items: center; justify-content: center;">
@@ -147,52 +157,46 @@
            <div id="start-btn-group" style="display: none; flex-direction: column; align-items: center; gap: 30px;">
                 
                 <div style="display: flex; gap: 30px;">
-      <button class="btn main-start-btn" onclick="game.goToCharSelect('2P')">個人戦</button>
-<button class="btn main-start-btn" onclick="startTeamMode()">団体戦</button>
-<button class="btn main-start-btn" onclick="Online.openExpedition()">遠征</button>
+      <button class="btn main-start-btn" onclick="TitleMenu.toggle('taimen', this)">対面</button>
+<button class="btn main-start-btn" onclick="Online.openExpedition()">遠隔</button>
+<button class="btn main-start-btn" onclick="TitleMenu.toggle('heya', this)">部屋</button>
   </div>
-                <div style="display: flex; gap: 40px;">
-                    <div class="sub-btn-container"><button class="btn sub-btn" onclick="settings.openMenu()">設定</button></div>
-                    <div class="sub-btn-container"><button class="btn sub-btn" onclick="CreateScreen.open()">入門</button><div class="sub-caption">自分の力士を作ろう</div></div>
-                    <div class="sub-btn-container"><button class="btn sub-btn" onclick="window.open('manual.html', '_blank')">座学</button><div class="sub-caption">ゲーム説明はこちら</div></div>
-                    <div class="sub-btn-container"><button class="btn sub-btn" onclick="game.ui.openMusicPlayer()">音楽</button><div class="sub-caption">曲を聴く</div></div>
-                </div>
             </div>
         </div>
     </div>
     <div class="version-info">© 2026 Okami-chan All Rights Reserved. Ver.20.0.0</div>
   </div>
 
-  <!-- 遠征（オンライン対戦）の入口。中身の動きは js/online.js -->
+  <!-- 遠隔（オンライン対戦）の入口。中身の動きは js/online.js -->
   <div id="expedition-screen" class="screen">
     <div class="net-scaling-wrapper">
       <button class="back-to-top-btn net-back" onclick="Online.backToTitle()">戻る</button>
-      <div class="net-title">遠征</div>
+      <div class="net-title">遠隔</div>
       <!-- 自分の部屋名（登録した後は「編集」で変えられる） -->
       <div class="net-profile">
-        <label class="net-profile-name">部屋名
-          <input id="net-player-name" type="text" maxlength="10" autocomplete="off" readonly
-                 onkeydown="if (event.key === 'Enter') Online.toggleNameEdit()">
+        <label class="net-profile-name">
+          <input id="net-player-name" type="text" maxlength="8" autocomplete="off" readonly
+                 onkeydown="if (event.key === 'Enter') Online.toggleNameEdit()"><span class="net-heya">部屋</span>
         </label>
-        <button id="net-name-edit" class="net-name-edit" title="部屋名を変える" aria-label="部屋名を変える" onclick="Online.toggleNameEdit()"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zm17.71-10.21a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" fill="currentColor"/></svg></button>
+        <button id="net-name-edit" class="net-name-edit" aria-label="部屋名を変える" onclick="Online.toggleNameEdit()"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zm17.71-10.21a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" fill="currentColor"/></svg></button>
       </div>
       <div class="net-menu net-menu-groups">
         <div class="net-group">
           <div class="net-group-title">非公式戦</div>
           <div class="net-group-btns">
-            <button class="btn main-start-btn" onclick="Online.openFriendMatch()">友人戦</button>
-            <button class="btn main-start-btn" onclick="Online.startRandom('free')">誰でも戦</button>
+            <button class="btn main-start-btn" onclick="Online.openFriendMatch()">友人と</button>
+            <button class="btn main-start-btn" onclick="Online.startRandom('free')">誰かと</button>
           </div>
         </div>
         <div class="net-group">
-          <div class="net-group-title">公式戦</div>
+          <div class="net-group-title">公式戦<span id="net-season" class="net-season"></span></div>
           <div class="net-group-btns">
             <div class="net-btn-col">
-              <button class="btn main-start-btn" onclick="Online.startRandom('official')">個人戦</button>
+              <button class="btn main-start-btn" onclick="Online.startRandom('official')">個人</button>
               <div id="net-rate-single" class="net-rate-under">レート：－<br>番付：－</div>
             </div>
             <div class="net-btn-col">
-              <button class="btn main-start-btn" onclick="Online.startRandom('official-team')">団体戦</button>
+              <button class="btn main-start-btn" onclick="Online.startRandom('official-team')">団体</button>
               <div id="net-rate-team" class="net-rate-under">レート：－<br>番付：－</div>
             </div>
           </div>
@@ -212,7 +216,7 @@
                 <li>強さ50以下の力士で戦う</li>
                 <li>入門で作った新弟子・ランダムも使える</li>
                 <li>三番勝負（先に二勝した方の勝ち）</li>
-                <li>能力調整はなし</li>
+                <li>パワーバランス調整はなし</li>
                 <li>相手の力士は取組が始まるまで分からない</li>
               </ul>
             </div>
@@ -242,10 +246,11 @@
       <!-- 初めての時：部屋名を登録してもらう -->
       <div id="net-register" class="net-register-overlay">
         <div class="net-register-box">
-          <div class="net-register-title">部屋名を登録しよう</div>
-          <div class="net-register-desc">遠征で相手に見える名前です（10文字まで）<br>ほかの人と同じ名前は登録できません</div>
-          <input id="net-register-name" type="text" maxlength="10" autocomplete="off" placeholder="〇〇部屋"
-                 onkeydown="if (event.key === 'Enter') Online.registerName()">
+          <div class="net-register-title">部屋名を登録しろ！</div>
+          <div class="net-register-field">
+            <input id="net-register-name" type="text" maxlength="8" autocomplete="off" placeholder="例：野口"
+                   onkeydown="if (event.key === 'Enter') Online.registerName()"><span class="net-heya">部屋</span>
+          </div>
           <div id="net-register-error" class="net-register-error"></div>
           <button class="btn main-start-btn" onclick="Online.registerName()">登録</button>
         </div>
@@ -256,14 +261,14 @@
   <!-- 友人戦：合流したら個人戦・団体戦を選ぶ -->
   <div id="friendmode-screen" class="screen">
     <div class="net-scaling-wrapper">
-      <button class="back-to-top-btn net-back" onclick="Online.backToTitle()">戻る</button>
+      <button class="back-to-top-btn net-back" onclick="Online.backFromFriendMode()">戻る</button>
       <div class="net-title">友人戦</div>
       <div id="friendmode-status" class="net-random-rule"></div>
       <div class="net-menu">
         <button class="btn main-start-btn" onclick="Online.chooseFriendMode('single')">個人戦</button>
         <button class="btn main-start-btn" onclick="Online.chooseFriendMode('team')">団体戦</button>
       </div>
-      <div class="net-note">どちらかが選ぶと、2人とも同じ形式に進みます</div>
+      <div id="friendmode-note" class="net-note"></div>
     </div>
   </div>
 
@@ -275,6 +280,44 @@
       <div class="net-searching"><span></span><span></span><span></span></div>
       <div id="random-status" class="net-random-status"></div>
       <div class="net-random-cancel"><button class="btn net-btn" onclick="Online.cancelRandom()">探すのをやめる</button></div>
+    </div>
+  </div>
+
+    <!-- 部屋を作る・入る：押した後はポップアップ -->
+    <div id="friend-pop" class="net-search-pop friend-pop">
+      <div class="net-search-box">
+        <div id="net-create-box" class="friend-pop-create">
+          <div class="friend-pop-title">部屋番号</div>
+          <div id="net-room-code" class="net-room-code">----</div>
+          <div class="friend-pop-desc">この番号を相手に伝えてください</div>
+        </div>
+        <div class="friend-pop-join">
+          <div class="friend-pop-title">部屋番号を入れてください</div>
+            <input id="net-join-code" class="net-code-input" type="text" inputmode="numeric" maxlength="4" placeholder="0000" autocomplete="off"
+                   oninput="Online.onJoinCodeInput(this)">
+        </div>
+        <div id="net-status" class="net-status friend-pop-status"></div>
+        <button class="btn net-btn" onclick="Online.closeFriendPop()">中断</button>
+      </div>
+    </div>
+
+  <!-- はい／いいえを聞くポップアップ -->
+  <div id="net-ask-pop" class="net-search-pop net-ask-pop">
+    <div class="net-search-box">
+      <div class="net-ask-text"></div>
+      <div class="net-ask-btns">
+        <button class="btn net-btn net-ask-yes">はい</button>
+        <button class="btn net-btn net-ask-no">いいえ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 誰でも戦・公式戦：相手を探している間（選ぶ画面の上に出す） -->
+  <div id="net-search-pop" class="net-search-pop">
+    <div class="net-search-box">
+      <div class="net-searching-dots"><span></span><span></span><span></span></div>
+      <div id="net-search-status" class="net-search-status"></div>
+      <button class="btn net-btn net-search-cancel" onclick="Online.cancelRandom()">中断</button>
     </div>
   </div>
 
@@ -291,21 +334,10 @@
     <div class="net-scaling-wrapper">
       <button class="back-to-top-btn net-back" onclick="Online.backToTitle()">戻る</button>
       <div class="net-title">友人戦</div>
-      <div class="net-boxes">
-        <div id="net-create-box" class="net-box">
-          <div class="net-box-title">部屋を作る</div>
-          <div class="net-box-desc">部屋番号を相手に伝えてください</div>
-          <div id="net-room-code" class="net-room-code">----</div>
-          <button class="btn net-btn" onclick="Online.createRoom()">部屋を作る</button>
-        </div>
-        <div class="net-box">
-          <div class="net-box-title">部屋に入る</div>
-          <div class="net-box-desc">相手から聞いた4けたの番号</div>
-          <input id="net-join-code" class="net-code-input" type="text" inputmode="numeric" maxlength="4" placeholder="0000" autocomplete="off">
-          <button class="btn net-btn" onclick="Online.joinRoom()">部屋に入る</button>
-        </div>
+      <div class="net-menu">
+        <button class="btn main-start-btn" onclick="Online.openFriendPop('create')">部屋を作る</button>
+        <button class="btn main-start-btn" onclick="Online.openFriendPop('join')">部屋に入る</button>
       </div>
-      <div id="net-status" class="net-status"></div>
       <div class="net-test">
         <label>つなぎ方
           <select id="net-mode" class="custom-select" onchange="['net-delay-row','net-loss-row'].forEach(id => document.getElementById(id).style.display = this.value === 'local' ? '' : 'none')">
@@ -426,7 +458,13 @@
         <div class="create-panel create-right">
           <div class="create-field">
             <label class="create-label" for="create-name">四股名</label>
-            <input id="create-name" class="create-name" type="text" maxlength="8" placeholder="8文字まで" autocomplete="off">
+            <input id="create-name" class="create-name" type="text" maxlength="8" placeholder="※8文字以内" autocomplete="off">
+          </div>
+          <!-- よみがな（呼び上げの声で読む）。▶で聞ける。アクセントは別の画面で決める -->
+          <div class="create-field create-yomi-field">
+            <label class="create-label" for="create-yomi">読み</label>
+            <input id="create-yomi" class="create-name create-yomi" type="text" maxlength="12" placeholder="※ひらがなで入力" autocomplete="off">
+            <button id="create-yomi-accent" class="create-tool-btn create-yomi-btn">抑揚</button>
           </div>
 
           <div class="create-strength" id="create-strength">
@@ -466,6 +504,18 @@
     </div>
 
     <!-- はい／いいえの確認（CreateScreen.ask） -->
+    <!-- アクセント：1音ずつの高さをグラフで決める -->
+    <div id="create-accent" class="create-confirm">
+      <div class="create-confirm-box create-accent-box">
+        <div class="create-accent-title">抑揚</div>
+        <svg id="create-accent-graph" class="create-accent-graph"></svg>
+        <div class="create-confirm-btns">
+          <button id="create-accent-play" class="btn">試す</button>
+          <button id="create-accent-close" class="btn">決定</button>
+        </div>
+      </div>
+    </div>
+
     <div id="create-confirm" class="create-confirm">
       <div class="create-confirm-box">
         <div id="create-confirm-msg" class="create-confirm-msg"></div>
@@ -644,12 +694,11 @@
                         <label>優勝決定戦モード</label>
                         <input type="checkbox" id="deuce-check" checked>
                     </div>
-                    <!-- 能力調整（試験中）：全員の強さを50・コスト2にそろえる。力士の得意・不得意は残す -->
+                    <!-- パワーバランス調整：全員の強さを50・コスト2にそろえる。力士の得意・不得意は残す -->
                     <div class="popover-row">
-                        <label>能力調整 <span style="font-size:0.75em; color:#b45309;">試験中</span></label>
+                        <label>パワーバランス調整</label>
                         <input type="checkbox" id="adjust-check" onchange="game.onAdjustChanged()">
                     </div>
-                    <div class="popover-note" style="font-size:0.85rem; color:#555; margin-top:-6px;">全員の強さを50（コスト2）にそろえます。強い力士は弱く、弱い力士は強くなり、得意な能力はそのまま残ります</div>
                     <div class="popover-row" style="display:none;">
                         <label>BGM</label>
                         <select id="bgm-select" class="custom-select" style="max-width: 160px;">
@@ -659,7 +708,7 @@
                 </div>
             </div>
 
-            <button class="back-to-top-btn" onclick="location.reload()">戻る</button>
+            <button class="back-to-top-btn" onclick="Online.backFromSelect()">戻る</button>
             
             <div id="icon-grid"></div>
             
@@ -808,6 +857,7 @@
   <script src="js/navigation.js"></script>
   <script src="js/gamepad.js"></script>
   <script src="js/audio.js"></script>
+  <script src="js/yomi_voice.js"></script>
   <script src="js/player.js"></script>
   <script src="js/ai.js"></script>
   <script src="js/netplay.js"></script>
@@ -826,6 +876,87 @@
     }
 
     // タイトル画面の「団体戦」ボタンから呼ばれる入口
+    // ---------------------------------------------------------------
+    // タイトルの入口：対面（個人戦・団体戦）・遠隔（オンライン）・部屋（入門・座学・音楽）
+    //   対面・部屋を押すと背景が暗くなり、押したボタンから選択肢が弧を描いて飛び出す。
+    //   暗いところ・同じボタン・Esc（コントローラの取消）で閉じる
+    // ---------------------------------------------------------------
+    const TitleMenu = {
+        MENUS: {
+            taimen: [
+                { label: '個人戦', run: () => game.goToCharSelect('2P') },
+                { label: '団体戦', run: () => startTeamMode() }
+            ],
+            heya: [
+                { label: '入門', cap: 'オリジナル力士をクリエイト', run: () => CreateScreen.open() },
+                { label: '座学', cap: '遊び方', run: () => window.open('manual.html', '_blank') },
+                { label: '音楽', cap: '曲を聴く', run: () => game.ui.openMusicPlayer() }
+            ]
+        },
+        kind: null,
+
+        isOpen() { return !!this.kind; },
+
+        toggle(kind, originBtn) {
+            if (this.kind === kind) { this.close(); return; }
+            this.open(kind, originBtn);
+        },
+
+        open(kind, originBtn) {
+            const wrap = document.getElementById('start-content-wrapper');
+            const pop = document.getElementById('title-pop');
+            if (!wrap || !pop || !originBtn) return;
+            this.close(true);
+            // 押したボタンの中心（拡大縮小前の 1260×900 の座標）
+            const wr = wrap.getBoundingClientRect();
+            const scale = wr.width / 1260 || 1;
+            const br = originBtn.getBoundingClientRect();
+            const cx = (br.left + br.width / 2 - wr.left) / scale;
+            const cy = (br.top + br.height / 2 - wr.top) / scale;
+            const items = this.MENUS[kind];
+            // 押したボタンの上に、弧の形で並べる（2つなら左上・右上、3つなら左・上・右）
+            const angles = items.length === 2 ? [-145, -35] : [-150, -90, -30];
+            const R = items.length === 2 ? 200 : 240;
+            let html = '<div class="title-pop-dim"></div>';
+            html += `<div class="pop-item-wrap pop-origin-wrap" style="left:${cx}px; top:${cy}px;">`
+                + `<button class="btn main-start-btn pop-origin" style="width:${br.width / scale}px; height:${br.height / scale}px;">${originBtn.textContent}</button></div>`;
+            items.forEach((it, i) => {
+                const rad = angles[i] * Math.PI / 180;
+                html += `<div class="pop-item-wrap pop-item-fly" style="left:${cx}px; top:${cy}px; --dx:${Math.cos(rad) * R}px; --dy:${Math.sin(rad) * R}px; transition-delay:${i * 55}ms;">`
+                    + `<button class="btn main-start-btn pop-item" data-i="${i}">${it.label}</button>`
+                    + (it.cap ? `<div class="pop-cap">${it.cap}</div>` : '') + '</div>';
+            });
+            pop.innerHTML = html;
+            pop.querySelector('.title-pop-dim').onclick = () => this.close();
+            pop.querySelector('.pop-origin').onclick = () => this.close();
+            pop.querySelectorAll('.pop-item').forEach(b => {
+                b.onclick = () => { const it = items[+b.dataset.i]; this.close(true); it.run(); };
+            });
+            this.kind = kind;
+            pop.classList.add('active');
+            void pop.offsetWidth;   // 飛び出す前の位置を一度描いてから動かす
+            pop.classList.add('open');
+            // キー・コントローラは、飛び出した1つ目から選ぶ
+            if (typeof MenuNav !== 'undefined') {
+                MenuNav.focus = 0;
+                if (MenuNav.buttonsOf) MenuNav.paintButtons(MenuNav.buttonsOf('titlePop'));
+            }
+        },
+
+        close(instant = false) {
+            const pop = document.getElementById('title-pop');
+            if (!pop || !this.kind) return;
+            this.kind = null;
+            pop.classList.remove('open');
+            const done = () => { if (!this.kind) { pop.classList.remove('active'); pop.innerHTML = ''; } };
+            if (instant) done(); else setTimeout(done, 260);
+        }
+    };
+    document.addEventListener('keydown', (e) => {
+        if (e.code === 'Escape' && TitleMenu.isOpen()) { e.preventDefault(); TitleMenu.close(); }
+    });
+    window.TitleMenu = TitleMenu;
+
     function startTeamMode() {
         // window.teamGame に統一してガードを入れる
         if (!window.teamGame) {
@@ -834,7 +965,7 @@
 
         // BGMのアンロックと停止処理
         if (typeof SoundFX !== 'undefined') {
-            if(SoundFX.bgmAudio) SoundFX.bgmAudio.pause();
+            if(SoundFX.bgmAudio && !SoundFX.holdBgm) SoundFX.bgmAudio.pause();
             SoundFX.currentRandomBgm = null;
             if(typeof SoundFX.preloadSelectBGMs === 'function') SoundFX.preloadSelectBGMs();
             
@@ -888,6 +1019,7 @@
 
         // 編成画面用BGMを確実に鳴らす内部関数
         function playTeamSelectBGM() {
+            if (typeof SoundFX !== 'undefined' && SoundFX.holdBgm) return;   // 遠征の中は遠征の曲のまま
             if (typeof SoundFX !== 'undefined' && SoundFX.charSelectAudio) {
                 SoundFX.bgmAudio = SoundFX.charSelectAudio;
                 SoundFX.bgmAudio.currentTime = 0;

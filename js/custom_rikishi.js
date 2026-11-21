@@ -47,6 +47,8 @@ const CustomRikishi = {
 
     /** 保存データ1件を、ゲームで使う力士データ（RIKISHI_DATA の1件と同じ形）にする */
     toCharData(r) {
+        // 呼び上げの声に使う音を、先に読み込んでほどいておく（選んだ時にすぐ声が出るように）
+        if (r && r.yomi && typeof YomiVoice !== 'undefined') YomiVoice.load().then(() => YomiVoice.warm(r.yomi)).catch(() => {});
         const stats = {};
         STAT_KEYS.forEach(k => { stats[k] = clampInt(r[k], 1, 10, 3); });
         const type = calcPlayType(stats);
@@ -62,7 +64,7 @@ const CustomRikishi = {
             playType: type,
             aiType: this.AI_TYPES.includes(r.aiType) ? r.aiType : '素直',
             ...stats,
-            voice: '',
+            voice: (r.yomi && typeof YomiVoice !== 'undefined') ? YomiVoice.encode(r.yomi, r.accent) : '',
             slot: NaN,
             total,
             height: clampInt(r.height, 1, 5, 3),
@@ -122,6 +124,7 @@ const CreateScreen = {
     // ---------------------------------------------------------------
     open() {
         if (!this._built) this.build();
+        if (typeof YomiVoice !== 'undefined') YomiVoice.load().catch(() => {});   // 呼び上げの声を先に読んでおく
         // 空きがあれば新しく作るところから、5人いっぱいなら1人目を直すところから始める
         const list = CustomRikishi.load();
         if (list.length >= CustomRikishi.MAX_COUNT) this.edit(list[0].id);
@@ -141,7 +144,7 @@ const CreateScreen = {
     },
 
     async close() {
-        if (!await this.confirmDiscard()) return;
+        if (this.dirty && !await this.ask('編集内容を破棄してタイトルに戻ります。\nよろしいですか？', 'はい', { cancelLabel: 'いいえ' })) return;
         // 他の画面と同じく、読み込み直してタイトルへ戻る（作った力士も選択画面に反映される）
         location.reload();
     },
@@ -195,6 +198,7 @@ const CreateScreen = {
             if (!await this.ask('顔を全部消しますか？', '全部消す')) return;
             this.pushHistory();
             this.ctx.clearRect(0, 0, this.CANVAS_W, this.CANVAS_H);
+            this.resetWorld();
             if (this.tool === 'zoom') this.setTool('zoom');   // 消した絵をズームの基準にし直す
             this.updatePreview();
         };
@@ -233,6 +237,20 @@ const CreateScreen = {
             this.markDirty();
             this.refresh();
         });
+        // よみがな：入れるたびに、アクセントの数を音の数に合わせる（前に決めた分は残す）
+        document.getElementById('create-yomi').addEventListener('input', (e) => {
+            this.form.yomi = e.target.value;
+            this.fitAccent();
+            this.markDirty();
+        });
+        // 左のカードを押すと、よみがなを読み上げる
+        const card = document.getElementById('preview-create');
+        if (card) { card.style.cursor = 'pointer'; card.addEventListener('click', () => this.playYomi()); }
+        document.getElementById('create-yomi-accent').onclick = () => this.openAccent();
+        document.getElementById('create-accent-play').onclick = () => this.playYomi();
+        document.getElementById('create-accent-close').onclick = () => document.getElementById('create-accent').classList.remove('active');
+        document.getElementById('create-accent').onclick = (e) => { if (e.target.id === 'create-accent') e.target.classList.remove('active'); };
+        this.setupAccentGraph();
         document.getElementById('create-save').onclick = () => this.save();
         document.getElementById('create-delete').onclick = () => this.remove();
         document.getElementById('create-back').onclick = () => this.close();
@@ -262,6 +280,7 @@ const CreateScreen = {
         document.getElementById('parts-random').onclick = () => {
             this.parts = FaceParts.randomRecipe();
             this.partsChanged();
+            this.partsAuto = true;
         };
         document.getElementById('parts-reset').onclick = () => {
             this.parts = FaceParts.defaultRecipe();
@@ -291,6 +310,7 @@ const CreateScreen = {
     parts: null,            // パーツのレシピ（FaceParts）
     partsCat: 'face',       // いま選んでいるパーツの分類
     drawnOver: false,       // パーツの顔に、自分で描き足したか
+    partsAuto: false,       // 今のパーツが「おまかせ」のままか（自分でパーツを選んでいないか）
 
     /** 顔の作り方を切り替える */
     async setFaceMode(mode) {
@@ -298,9 +318,10 @@ const CreateScreen = {
         if (mode === 'parts') {
             // 描いた絵はパーツでは表せないので、パーツに戻すと消える
             const hasDrawing = this.drawnOver || (!this.parts && !this.isCanvasEmpty());
-            if (hasDrawing && !await this.ask('描いた分は消えて、パーツで作った顔に戻ります。\nよろしいですか？', 'パーツに戻る')) return;
+            if (hasDrawing && !await this.ask('パーツ編集に移行します。\n描いた内容を破棄してよろしいですか？', 'はい', { cancelLabel: 'いいえ' })) return;
             if (this.tool === 'zoom') this.setTool('pen');
-            if (!this.parts) this.parts = FaceParts.randomRecipe();   // 初めてパーツにした時は、おまかせのパーツで始める
+            // 初めてパーツにした時だけ、おまかせのパーツで始める（描く→パーツと戻った時は、前と同じ顔）
+            if (!this.parts) this.parts = FaceParts.randomRecipe();
             this.drawnOver = false;
             this.faceMode = 'parts';
             this.markDirty();
@@ -323,11 +344,13 @@ const CreateScreen = {
 
     /** パーツを変えた時：顔を描き直し、選択の表示も更新する */
     partsChanged({ ui = true } = {}) {
+        this.partsAuto = false;   // 自分でパーツを選んだ
         this.markDirty();
         this.renderParts({ ui });
     },
 
     renderParts({ ui = true } = {}) {
+        this.resetWorld();
         FaceParts.render(this.ctx, this.parts, this.CANVAS_W);
         this.applyMask();
         this.updatePreview();
@@ -423,30 +446,91 @@ const CreateScreen = {
     /** スライダーの値(-50〜50)を倍率にする：0で等倍、右端で2倍、左端で半分 */
     zoomScale(v) { return Math.pow(2, v / 50); },
 
-    /** ズームを始める時の絵を覚えておき、いつもこの絵から拡大・縮小する（何度動かしても絵が荒れないように） */
+    // ---------------------------------------------------------------
+    // 見切れた部分も残す仕組み
+    //   キャンバスの3倍の広さの絵（world）に、ズーム・移動で外へ出た部分も取っておく。
+    //   ズーム・移動は world から描き直すので、外へ出した部分を戻すと元どおり見える。
+    //   描く道具はキャンバスに直接描き、次にズーム・移動する時に world へ書き写す。
+    //   保存されるのは、キャンバスに見えている部分（これまでどおり）
+    // ---------------------------------------------------------------
+    WORLD_K: 1.5,                     // world の細かさ（キャンバスの1点を何点で持つか）
+    world: null,
+    view: { s: 1, x: 0, y: 0 },       // world をキャンバスへ出す時の倍率とずらし
+
+    resetWorld() {
+        this.world = null;
+        this.view = { s: 1, x: 0, y: 0 };
+    },
+
+    /** 今のキャンバス（楕円の中）を world に書き写す。world は毎回新しく作る（元に戻すで前のものを使えるように） */
+    bakeWorld() {
+        const W = this.CANVAS_W, H = this.CANVAS_H, k = this.WORLD_K;
+        const nw = document.createElement('canvas');
+        nw.width = Math.round(3 * W * k); nw.height = Math.round(3 * H * k);
+        const c = nw.getContext('2d');
+        const had = !!this.world;
+        if (had) c.drawImage(this.world, 0, 0);
+        else this.view = { s: 1, x: 0, y: 0 };
+        // キャンバスの楕円のふちは、切り抜きでぼかしてあり半透明。そこまで書き写すと、
+        // 前の絵が薄く抜けて白い輪が残るので、ふちの少し内側までだけ書き写す（最初の1回は全部）
+        const inset = had ? 2.5 : 0;
+        const { s, x, y } = this.view, cx = W / 2, cy = H / 2;
+        const toWorld = (g) => g.setTransform(k / s, 0, 0, k / s, k * (-(cx + x) / s + cx + W), k * (-(cy + y) / s + cy + H));
+        const ellipse = (g) => { g.beginPath(); g.ellipse(cx, cy, W / 2 - inset, H / 2 - inset, 0, 0, Math.PI * 2); g.fill(); };
+        // 楕円の内側は今のキャンバス、外側は前の絵。ふちのぼかしで二重に薄くならないよう、
+        //   前の絵 ×（1 − 楕円）＋ キャンバス × 楕円 を足し合わせて作る
+        c.save(); toWorld(c); c.globalCompositeOperation = 'destination-out'; ellipse(c); c.restore();
+        const lay = document.createElement('canvas');
+        lay.width = nw.width; lay.height = nw.height;
+        const l = lay.getContext('2d');
+        l.imageSmoothingQuality = 'high';
+        toWorld(l);
+        l.drawImage(this.canvas, 0, 0);
+        l.globalCompositeOperation = 'destination-in';
+        ellipse(l);
+        c.globalCompositeOperation = 'lighter';
+        c.drawImage(lay, 0, 0);
+        c.globalCompositeOperation = 'source-over';
+        this.world = nw;
+    },
+
+    /** world を今の倍率・ずらしでキャンバスに描き直す */
+    renderWorld() {
+        if (!this.world) return;
+        const W = this.CANVAS_W, H = this.CANVAS_H, k = this.WORLD_K;
+        const { s, x, y } = this.view, cx = W / 2, cy = H / 2;
+        const ctx = this.ctx;
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, W, H);
+        ctx.imageSmoothingQuality = 'high';
+        ctx.setTransform(s / k, 0, 0, s / k, cx + x - (cx + W) * s, cy + y - (cy + H) * s);
+        ctx.drawImage(this.world, 0, 0);
+        ctx.restore();
+        this.applyMask();
+    },
+
+    /** ズームを始める：今の絵を world に書き写し、ここを真ん中（スライダー0）にする */
     startZoom() {
-        const base = document.createElement('canvas');
-        base.width = this.CANVAS_W; base.height = this.CANVAS_H;
-        base.getContext('2d').drawImage(this.canvas, 0, 0);
-        this.zoomBase = base;
+        this.bakeWorld();
+        this.zoomStart = { ...this.view };
         this.zoomPushed = false;
     },
 
     applyZoom(v) {
-        if (!this.zoomBase) this.startZoom();
+        if (!this.zoomStart) this.startZoom();
         if (!this.zoomPushed) { this.pushHistory(); this.zoomPushed = true; }
-        const s = this.zoomScale(v);
-        const W = this.CANVAS_W, H = this.CANVAS_H;
-        const ctx = this.ctx;
-        ctx.clearRect(0, 0, W, H);
-        ctx.drawImage(this.zoomBase, W / 2 - W * s / 2, H / 2 - H * s / 2, W * s, H * s);
-        this.applyMask();
+        // キャンバスの真ん中を中心に拡大・縮小する（ずらした分も同じ割合で伸び縮みさせる）
+        const r = this.zoomScale(v);
+        const z = this.zoomStart;
+        this.view = { s: z.s * r, x: z.x * r, y: z.y * r };
+        this.renderWorld();
         this.paintTools();
         this.updatePreview();
     },
 
     endZoom() {
-        this.zoomBase = null;
+        this.zoomStart = null;
         this.zoomPushed = false;
     },
 
@@ -471,11 +555,9 @@ const CreateScreen = {
             if (this.tool === 'zoom') return;   // ズームは下のスライダーで行う
             this.pushHistory();
             if (this.tool === 'move') {
-                // 押した時の絵を覚えておき、ドラッグした分だけずらして描き直す
-                const snap = document.createElement('canvas');
-                snap.width = this.CANVAS_W; snap.height = this.CANVAS_H;
-                snap.getContext('2d').drawImage(cv, 0, 0);
-                this.moveSnap = snap;
+                // 今の絵を world に書き写し、ドラッグした分だけ world をずらして描き直す（外へ出た部分も残る）
+                this.bakeWorld();
+                this.moveView = { ...this.view };
                 this.moveStart = p;
                 this.drawing = true;
                 cv.setPointerCapture(e.pointerId);
@@ -496,8 +578,9 @@ const CreateScreen = {
             if (!this.drawing) return;
             const p = pos(e);
             if (this.tool === 'move') {
-                this.ctx.clearRect(0, 0, this.CANVAS_W, this.CANVAS_H);
-                this.ctx.drawImage(this.moveSnap, p.x - this.moveStart.x, p.y - this.moveStart.y);
+                const v = this.moveView;
+                this.view = { s: v.s, x: v.x + p.x - this.moveStart.x, y: v.y + p.y - this.moveStart.y };
+                this.renderWorld();
                 return;
             }
             this.stroke(this.last, p);
@@ -506,7 +589,7 @@ const CreateScreen = {
         const end = () => {
             if (!this.drawing) return;
             this.drawing = false;
-            this.moveSnap = null;
+            this.moveView = null;
             this.applyMask();
             this.updatePreview();
         };
@@ -580,14 +663,18 @@ const CreateScreen = {
         this.markDirty();   // 絵を変える操作の直前に必ず呼ばれる
         // パーツで作った顔に描き足した印（パーツに戻る時は、描き足した分が消えると知らせる）
         if (this.faceMode === 'draw') this.drawnOver = true;
-        this.history.push(this.ctx.getImageData(0, 0, this.CANVAS_W, this.CANVAS_H));
+        this.history.push({ img: this.ctx.getImageData(0, 0, this.CANVAS_W, this.CANVAS_H), world: this.world, view: { ...this.view } });
         if (this.history.length > 30) this.history.shift();
+        // 大きな絵をたくさん持ちすぎないよう、古い分は見切れ分の記録を手放す（その分まで戻すと見切れ分は消える）
+        for (let i = 0; i < this.history.length - 12; i++) this.history[i].world = undefined;
     },
 
     undo() {
         const prev = this.history.pop();
         if (!prev) return;
-        this.ctx.putImageData(prev, 0, 0);
+        this.ctx.putImageData(prev.img, 0, 0);
+        if (prev.world === undefined) this.resetWorld();
+        else { this.world = prev.world; this.view = { ...prev.view }; }
         this.markDirty();
         // ズーム中に戻したら、戻した絵を新しい基準にしてスライダーを真ん中へ
         if (this.tool === 'zoom') this.setTool('zoom');
@@ -625,6 +712,7 @@ const CreateScreen = {
         if (this.tool === 'zoom') this.setTool('pen');
         this.ctx.clearRect(0, 0, this.CANVAS_W, this.CANVAS_H);
         this.history = [];
+        this.resetWorld();
         if (!dataUrl) { this.updatePreview(); return; }
         const img = new Image();
         img.onload = () => {
@@ -638,13 +726,88 @@ const CreateScreen = {
     // ---------------------------------------------------------------
     // 能力・入力
     // ---------------------------------------------------------------
+    // ---------------------------------------------------------------
+    // よみがな・アクセント
+    // ---------------------------------------------------------------
+    /** アクセントの数を、よみがなの音の数に合わせる（足りない分は「1音目は低く、あとは高く」） */
+    fitAccent() {
+        if (typeof YomiVoice === 'undefined') return;
+        const n = YomiVoice.morae(this.form.yomi || '').length;
+        const a = (this.form.accent || []).slice(0, n);
+        for (let i = a.length; i < n; i++) a.push(i === 0 ? 0 : 1);
+        this.form.accent = a;
+        if (document.getElementById('create-accent').classList.contains('active')) this.drawAccent();
+    },
+
+    playYomi() {
+        if (typeof YomiVoice === 'undefined' || !this.form.yomi) return;
+        const vol = (typeof SoundFX !== 'undefined' && SoundFX.voiceVolume !== undefined) ? SoundFX.voiceVolume : 1;
+        YomiVoice.speak(this.form.yomi, vol, this.form.accent);
+    },
+
+    openAccent() {
+        if (!YomiVoice.morae(this.form.yomi || '').length) { this.notice('先によみがなを入れてください'); return; }
+        this.fitAccent();
+        document.getElementById('create-accent').classList.add('active');
+        this.drawAccent();
+    },
+
+    ACC_COL: 64, ACC_ROW: 34, ACC_TOP: 16, ACC_BOTTOM: 40,
+
+    /** グラフを描く：横が音（よみがな）、縦が高さ（5段）。点を上下にドラッグして決める */
+    drawAccent() {
+        const svg = document.getElementById('create-accent-graph');
+        const morae = YomiVoice.morae(this.form.yomi || '');
+        const C = this.ACC_COL, R = this.ACC_ROW, T = this.ACC_TOP;
+        const W = Math.max(1, morae.length) * C, H = T + R * 4 + this.ACC_BOTTOM;
+        svg.setAttribute('width', W); svg.setAttribute('height', H);
+        svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+        const y = (lvl) => T + (2 - lvl) * R;
+        let html = '';
+        for (let l = -2; l <= 2; l++) html += `<line class="acc-grid${l === 0 ? ' mid' : ''}" x1="0" x2="${W}" y1="${y(l)}" y2="${y(l)}"/>`;
+        const pts = morae.map((m, i) => `${i * C + C / 2},${y(this.form.accent[i] ?? 0)}`).join(' ');
+        html += `<polyline class="acc-line" points="${pts}"/>`;
+        morae.forEach((m, i) => {
+            const cx = i * C + C / 2, cy = y(this.form.accent[i] ?? 0);
+            const rest = m.kana === 'っ';
+            html += `<circle class="acc-dot${rest ? ' rest' : ''}" cx="${cx}" cy="${cy}" r="10"/>`;
+            html += `<text class="acc-kana" x="${cx}" y="${H - 12}">${m.kana}</text>`;
+        });
+        svg.innerHTML = html;
+    },
+
+    setupAccentGraph() {
+        const svg = document.getElementById('create-accent-graph');
+        let dragging = false;
+        const setAt = (e) => {
+            const r = svg.getBoundingClientRect();
+            const scale = r.width / (parseFloat(svg.getAttribute('width')) || r.width);
+            const x = (e.clientX - r.left) / scale, yy = (e.clientY - r.top) / scale;
+            const n = this.form.accent.length;
+            const col = Math.max(0, Math.min(n - 1, Math.floor(x / this.ACC_COL)));
+            const lvl = Math.max(-2, Math.min(2, Math.round(2 - (yy - this.ACC_TOP) / this.ACC_ROW)));
+            if (this.form.accent[col] !== lvl) {
+                this.form.accent[col] = lvl;
+                this.markDirty();
+                this.drawAccent();
+            }
+        };
+        svg.addEventListener('pointerdown', (e) => { if (!this.form.accent.length) return; dragging = true; try { svg.setPointerCapture(e.pointerId); } catch (err) {} setAt(e); });
+        svg.addEventListener('pointermove', (e) => { if (dragging) setAt(e); });
+        const stop = () => { dragging = false; };
+        svg.addEventListener('pointerup', stop);
+        svg.addEventListener('pointercancel', stop);
+    },
+
     newRikishi() {
         this.editingId = null;
-        this.form = { name: '', power: 3, tech: 3, speed: 3, stamina: 3, spirit: 3, reversal: 3, height: 3, weight: 3, aiType: '素直', bgColor: '' };
+        this.form = { name: '', yomi: '', accent: [], power: 3, tech: 3, speed: 3, stamina: 3, spirit: 3, reversal: 3, height: 3, weight: 3, aiType: '素直', bgColor: '' };
         document.getElementById('create-name').value = '';
+        document.getElementById('create-yomi').value = '';
         this.loadFace(null);
         // 新しく作る時は、まず「自分で描く」から。パーツのタブを押すと、おまかせのパーツで始まる
         this.parts = null;
+        this.partsAuto = false;
         this.partsCat = 'face';
         this.faceMode = 'draw';
         this.drawnOver = false;
@@ -660,14 +823,19 @@ const CreateScreen = {
         this.editingId = id;
         this.form = {
             name: r.name || '',
+            yomi: r.yomi || '',
+            accent: Array.isArray(r.accent) ? r.accent.slice() : [],
             height: clampInt(r.height, 1, 5, 3), weight: clampInt(r.weight, 1, 5, 3),
             aiType: CustomRikishi.AI_TYPES.includes(r.aiType) ? r.aiType : '素直',
             bgColor: CustomRikishi.BG_COLORS.includes(r.bgColor) ? r.bgColor : ''
         };
         STAT_KEYS.forEach(k => { this.form[k] = clampInt(r[k], 1, 10, 3); });
         document.getElementById('create-name').value = this.form.name;
+        document.getElementById('create-yomi').value = this.form.yomi;
+        this.fitAccent();
         // パーツで作って描き足していない顔は、パーツのまま直せるように開く。それ以外は絵として開く
         this.parts = r.parts ? FaceParts.normalize(r.parts) : null;
+        this.partsAuto = false;
         this.partsCat = 'face';
         this.drawnOver = !!r.drawnOver;
         if (this.parts && !r.drawnOver) {
@@ -854,13 +1022,16 @@ const CreateScreen = {
     },
 
     /** はい／いいえを選ぶ小さな画面を出す。はいなら true（single なら「OK」だけ） */
-    ask(message, okLabel = 'はい', { single = false } = {}) {
+    ask(message, okLabel = 'はい', { single = false, cancelLabel = 'やめる' } = {}) {
         return new Promise(resolve => {
             const wrap = document.getElementById('create-confirm');
             document.getElementById('create-confirm-msg').textContent = message;
             const ok = document.getElementById('create-confirm-ok');
             const cancel = document.getElementById('create-confirm-cancel');
             ok.textContent = okLabel;
+            cancel.textContent = cancelLabel;
+            // 「はい／いいえ」の時は、はい を左に
+            wrap.classList.toggle('yes-first', cancelLabel === 'いいえ');
             cancel.style.display = single ? 'none' : '';
             const done = (v) => { wrap.classList.remove('active'); ok.onclick = cancel.onclick = null; resolve(v); };
             ok.onclick = () => done(true);
@@ -902,6 +1073,9 @@ const CreateScreen = {
             v: CustomRikishi.VERSION,
             id: this.editingId || CustomRikishi.nextId(list),
             name,
+            // よみがなとアクセント（呼び上げの声で読む）
+            yomi: (typeof YomiVoice !== 'undefined') ? YomiVoice.normalize(this.form.yomi) : '',
+            accent: (this.form.accent || []).slice(),
             face: this.exportFace(),
             height: this.form.height, weight: this.form.weight,
             aiType: this.form.aiType,

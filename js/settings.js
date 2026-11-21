@@ -5,7 +5,8 @@
 class SettingsManager {
     constructor() {
         this.defaultSettings = {
-            volume: { bgm: 100, se: 100, voice: 100 },
+            volume: { bgm: 80, se: 100, voice: 100 },
+            bgmDefault80: true,   // 曲の音量のはじめの値を 80 にした印（前に保存した人も一度だけ 80 にそろえる）
             display: { screenSize: 'responsive' },
             // 操作方法。'kbmouse'=キーボードとマウス / 'keyboard'=キーボードのみ / 'gamepad'=コントローラ
             inputMode: { p1: 'kbmouse', p2: 'kbmouse' },
@@ -37,6 +38,12 @@ class SettingsManager {
                         p2: { ...this.defaultSettings.controls.p2, ...parsed.controls?.p2 }
                     }
                 };
+                // 曲がうるさいとの声を受けて、はじめの値を 100 → 80 に。前の値のままの人も一度だけ 80 にする
+                if (!parsed.bgmDefault80) {
+                    if (this.current.volume.bgm === 100) this.current.volume.bgm = 80;
+                    this.current.bgmDefault80 = true;
+                    try { localStorage.setItem(this.saveKey, JSON.stringify(this.current)); } catch (e) {}
+                }
             } catch(e) { console.error(e); }
         }
 

@@ -603,3 +603,6 @@ function isCustomRowIndex(i) {
 }
 
 if (typeof module !== 'undefined') module.exports = CONFIG;
+// 公式戦（レート戦）の場所。遠隔の画面の「公式戦」の右に出す
+//   name: 場所の番号 / basho: 何月場所 / start・end: 期間
+const RANK_SEASON = { name: 'S-0', basho: '11月場所', start: '2026/11/1', end: '2026/11/30' };

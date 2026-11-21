@@ -260,3 +260,19 @@
     font-family: 'Yuji Syuku', serif; font-weight: bold; font-size: 1.05rem; color: #a3946f;
     pointer-events: none;
 }
+
+/* 「はい／いいえ」の確認は、はい を左に */
+.create-confirm.yes-first .create-confirm-btns { flex-direction: row-reverse; }
+
+/* --- よみがな・アクセント --- */
+.create-yomi { min-width: 0; }
+.create-yomi-btn { flex: none; }
+.create-accent-box { padding: 22px 28px; }
+.create-accent-title { font-family: 'Yuji Syuku', serif; font-weight: bold; font-size: 1.5rem; margin-bottom: 10px; }
+.create-accent-graph { display: block; margin: 0 auto 18px; touch-action: none; cursor: ns-resize; background: #fff; border: 2px solid #111; border-radius: 6px; }
+.create-accent-graph .acc-grid { stroke: #ddd; stroke-width: 1; stroke-dasharray: 4 4; }
+.create-accent-graph .acc-grid.mid { stroke: #bbb; stroke-dasharray: none; }
+.create-accent-graph .acc-line { fill: none; stroke: #745399; stroke-width: 4; stroke-linejoin: round; }
+.create-accent-graph .acc-dot { fill: #745399; stroke: #fff; stroke-width: 3; }
+.create-accent-graph .acc-dot.rest { fill: #bbb; }
+.create-accent-graph .acc-kana { font-family: 'Yuji Syuku', serif; font-weight: bold; font-size: 20px; text-anchor: middle; fill: #111; }

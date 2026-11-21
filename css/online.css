@@ -5,7 +5,6 @@
 #expedition-screen, #friend-screen, #friendmode-screen { padding-top: 0; }
 /* 遠征の団体戦：CPUの切り替えとランダムは使えない */
 body.online-mode .slot-cpu-switch { display: none !important; }
-body.online-mode #team-select-screen .char-random { opacity: 0.35; pointer-events: none; }
 /* タイトルの「遠征」は2文字なので、個人戦・団体戦と同じ幅にそろえる */
 #start-btn-group .main-start-btn { min-width: 220px; }
 .net-scaling-wrapper {
@@ -79,8 +78,9 @@ body.online-mode #team-select-screen .char-random { opacity: 0.35; pointer-event
 .net-profile-name { font-family: 'Yuji Syuku', serif; font-weight: bold; font-size: 1.2rem; display: flex; align-items: center; gap: 10px; }
 .net-profile-name input {
     width: 170px; font-size: 1.2rem; font-weight: bold; padding: 4px 8px;
-    border: 2px solid #111; border-radius: 4px; font-family: 'M PLUS Rounded 1c', sans-serif;
+    border: 2px solid #111; border-radius: 4px; font-family: 'Yuji Syuku', serif;
 }
+.net-profile-name input:focus, .net-name-edit:focus { outline: none; }
 .net-player-rank { display: flex; align-items: baseline; gap: 14px; font-weight: bold; }
 .net-rank-name { font-family: 'tamanegi', sans-serif; font-size: 2rem; color: #745399; }
 .net-rank-rate { font-size: 1.15rem; }
@@ -158,10 +158,12 @@ body.official-mode #char-select-screen .over-official { opacity: 0.25; filter: g
 }
 /* 長い曲名は電光掲示板のように流す（最初と最後で少し止まる） */
 .player-title-inner { display: inline-block; white-space: nowrap; }
-.player-title-inner.marquee { animation: playerMarquee var(--dur, 6s) linear infinite alternate; }
+/* 長い曲名は、左へ一方向に流れ続ける（同じ曲名を2つ並べて、1つ分進んだら最初に戻る） */
+.player-title-inner.marquee { animation: playerMarquee var(--dur, 6s) linear infinite; }
+.player-title-inner .mq-text { display: inline-block; padding-right: 48px; }
 @keyframes playerMarquee {
-    0%, 15% { transform: translateX(0); }
-    85%, 100% { transform: translateX(var(--shift, 0)); }
+    from { transform: translateX(0); }
+    to { transform: translateX(var(--shift, 0)); }
 }
 .player-seek { display: flex; align-items: center; gap: 12px; flex: none; margin-left: auto; }
 .player-play { width: 54px; padding-left: 0; padding-right: 0; text-align: center; }
@@ -178,7 +180,6 @@ body.online-mode .net-conn-badge { display: block; }
 
 /* --- 遠征中の力士選択：CPU の切り替えとランダムは使えない --- */
 body.online-mode .cpu-switch-container { display: none !important; }
-body.online-mode #char-select-screen .char-random { opacity: 0.35; pointer-events: none; }
 
 /* ランダムマッチ・公式戦は取組数などが決まっているので、相撲形式のボタンは出さない */
 body.prepick-mode #sumo-format-container .format-rules-btn,
@@ -189,7 +190,8 @@ body.prepick-mode #format-popover { display: none !important; }
 .net-group { display: flex; flex-direction: column; align-items: center; gap: 14px; }
 .net-group-title {
     font-family: 'tamanegi', sans-serif; font-size: 2rem; color: #745399; letter-spacing: 0.1em;
-    border-bottom: 3px solid #745399; padding: 0 24px 2px;
+    border-bottom: 3px solid #745399; padding: 0 4px 2px;
+    align-self: stretch; text-align: left; white-space: nowrap;
 }
 .net-group-btns { display: flex; gap: 24px; }
 .net-menu-groups ~ .net-note { top: 540px; line-height: 1.8; font-size: 1.05rem; }
@@ -269,3 +271,234 @@ body.online-mode .net-stats.show { display: block; }
 .net-stats.hidden { opacity: 0.15; }
 .net-stats .bad { color: #ff8a8a; }
 .net-stats .ok { color: #9be79b; }
+
+/* --- 友人戦：相撲形式と曲は部屋を作った人だけが決める --- */
+body.net-friend.net-guest #sumo-format-container { display: none !important; }
+
+
+/* --- 友人戦：CPU も使える（自分の側だけ切り替えられる。相手の側は見るだけ） --- */
+body.online-mode.net-friend #preview-p1 .cpu-switch-container,
+body.online-mode.net-friend #preview-p2 .cpu-switch-container { display: flex !important; }
+body.online-mode.net-friend #team-select-screen .slot-cpu-switch { display: flex !important; }
+body.net-friend.net-side-p1 #preview-p2 .cpu-switch-container,
+body.net-friend.net-side-p2 #preview-p1 .cpu-switch-container,
+body.net-friend.net-side-p1 #team-select-screen [id^="p2-slot-"] .slot-cpu-switch,
+body.net-friend.net-side-p2 #team-select-screen [id^="p1-slot-"] .slot-cpu-switch { opacity: 0.6; }
+body.net-friend.net-side-p1 #preview-p2 .cpu-switch-container *,
+body.net-friend.net-side-p2 #preview-p1 .cpu-switch-container *,
+body.net-friend.net-side-p1 #team-select-screen [id^="p2-slot-"] .slot-cpu-switch *,
+body.net-friend.net-side-p2 #team-select-screen [id^="p1-slot-"] .slot-cpu-switch * { pointer-events: none !important; }
+
+/* --- 部屋名：入れるのは「〇〇」、後ろに「部屋」を添える --- */
+.net-heya { font-family: 'Yuji Syuku', serif; font-weight: bold; }
+.net-register-field { display: flex; align-items: center; gap: 10px; }
+.net-register-field .net-heya { font-size: 1.8rem; color: #111; }
+#net-register-name { width: 260px; }
+.net-profile-name .net-heya { font-size: 1.3rem; margin-left: -4px; }
+
+/* --- 公式戦：相手の「？」の代わりに番付。同じ大きさの箱を積み、今の番付の箱だけ色が変わる --- */
+.net-banzuke { display: none; }
+body.net-official .prepick-hidden-card { background: none; border: none; box-shadow: none; }
+body.net-official .prepick-q { display: none; }
+body.net-official.prepick-mode #team-select-screen .p2-team-panel::after { content: none; display: none; }
+body.prepick-mode #team-select-screen .p2-team-panel > .net-banzuke { visibility: visible; }
+body.net-official.prepick-mode .net-banzuke {
+    display: flex; position: absolute; inset: 0; z-index: 5;
+    flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+}
+.nb-tree {
+    display: flex; flex-direction: column; width: 300px;
+    border: 3px solid #111; border-radius: 10px; overflow: hidden;
+    box-shadow: 0 8px 18px rgba(0,0,0,0.28);
+}
+.nb-box {
+    height: 46px; display: flex; align-items: center; justify-content: center;
+    font-family: 'Yuji Syuku', serif; font-weight: bold; font-size: 1.5rem; letter-spacing: 0.3em; text-indent: 0.3em;
+    color: #3a3226; background: linear-gradient(#fbf7ec, #ebe2c9);
+    border-top: 1px solid rgba(0,0,0,0.25);
+}
+.nb-box:first-child { border-top: none; }
+.nb-box:nth-child(even) { background: linear-gradient(#f4eedd, #e3d8bb); }
+.nb-box.me {
+    color: #fff; background: linear-gradient(#8a68b0, #5e3f86);
+    text-shadow: 1px 1px 0 rgba(0,0,0,0.4);
+    box-shadow: inset 0 0 0 2px rgba(255,255,255,0.35);
+}
+.nb-rate { font-family: 'Yuji Syuku', serif; font-weight: bold; font-size: 1.4rem; color: #3a3226; }
+
+/* --- 取組の画面：相手の欄は操作方法の代わりに、相手の番付とレート --- */
+.net-opp-rate { font-weight: bold; font-size: 1.3rem; line-height: 1.6; color: #333; white-space: nowrap; }
+.net-opp-kind { display: inline-block; margin: 0 8px; padding: 0 8px; background: #745399; color: #fff; border-radius: 8px; font-size: 0.9rem; }
+
+/* --- 誰でも戦・公式戦：「相手を探す」ボタンは使わず、ふだんの「取組開始」の演出から探す --- */
+body.prepick-mode .prepick-bar, body.prepick-mode #team-select-screen .team-prepick-bar { display: none !important; }
+.net-search-pop {
+    display: none; position: fixed; inset: 0; z-index: 9000;
+    background: rgba(0, 0, 0, 0.55); align-items: center; justify-content: center;
+}
+.net-search-pop.active { display: flex; }
+.net-search-box {
+    min-width: 520px; background: #fffaf0; border: 4px solid #111; border-radius: 14px; padding: 34px 48px 28px;
+    display: flex; flex-direction: column; align-items: center; gap: 22px; box-shadow: 0 10px 24px rgba(0,0,0,0.5);
+}
+.net-searching-dots { display: flex; gap: 18px; }
+.net-searching-dots span {
+    width: 22px; height: 22px; border-radius: 50%; background: #745399;
+    animation: netSearch 1.2s ease-in-out infinite;
+}
+.net-searching-dots span:nth-child(2) { animation-delay: 0.2s; }
+.net-searching-dots span:nth-child(3) { animation-delay: 0.4s; }
+.net-search-pop.found .net-searching-dots span { animation: none; opacity: 1; transform: none; }
+.net-search-pop.found .net-search-cancel { display: none; }
+.net-search-status { font-size: 1.6rem; font-weight: bold; color: #111; text-align: center; }
+
+/* --- 番付の表：それぞれの番付の割合（右下に小さく） --- */
+.nb-box { position: relative; }
+.nb-pct {
+    position: absolute; right: 8px; bottom: 3px;
+    font-family: sans-serif; font-size: 0.75rem; font-weight: bold; letter-spacing: 0; text-indent: 0; opacity: 0.6;
+}
+
+/* --- 遠征の優勝の画面：「〇〇部屋の勝ち！」の下の2行目に、レートと番付の変化 --- */
+.winner-anim .net-rate-result { margin-top: 14px; font-size: 1.8rem; line-height: 1.5; color: #fff; font-family: 'Yuji Syuku', serif; }
+
+/* --- 取組の画面：相手の欄は、左の欄と同じ並び（成績は左揃え） --- */
+.net-opp-box { align-items: flex-start !important; justify-content: center; width: 100%; }
+
+/* --- 相手が見つかった時：1行目に知らせ、2行目に相手の力士の顔・部屋名・レート --- */
+.nf-line1 { font-size: 1.8rem; }
+.nf-line2 { display: flex; align-items: center; justify-content: flex-start; gap: 18px; margin-top: 14px; font-size: 1.6rem; }
+.nf-faces { display: flex; gap: 4px; }
+.nf-face {
+    width: 90px; height: 90px; flex: none;
+    background-size: contain; background-position: center bottom; background-repeat: no-repeat;
+    filter: drop-shadow(2px 2px 2px rgba(0,0,0,0.3));
+}
+.nf-rate { color: #745399; }
+
+/* --- 公式戦の見出しの右：場所（シーズン）と期間。下の紫の線もその分のびる --- */
+.net-season {
+    font-family: 'Yuji Syuku', serif; font-size: 0.95rem; color: #745399; letter-spacing: 0.02em;
+    margin-left: 18px; white-space: nowrap; vertical-align: middle;
+}
+
+/* --- タイトル：設定は右上（選ぶ画面の「相撲形式」の場所） --- */
+#start-screen .title-settings-btn { position: absolute !important; top: 10px !important; right: 10px !important; left: auto !important; }
+
+/* 部屋名の欄：「野口」と「部屋」が離れないよう、名前は右に寄せる */
+#net-player-name { text-align: right; }
+
+/* --- タイトル：対面・部屋を押すと、背景が暗くなり、押したボタンから選択肢が飛び出す --- */
+.title-pop { display: none; position: absolute; inset: 0; z-index: 400; }
+.title-pop.active { display: block; }
+.title-pop-dim {
+    position: absolute; left: -3000px; top: -3000px; right: -3000px; bottom: -3000px;
+    background: rgba(0, 0, 0, 0.62); opacity: 0; transition: opacity 0.22s ease;
+}
+.title-pop.open .title-pop-dim { opacity: 1; }
+.pop-item-wrap { position: absolute; transform: translate(-50%, -50%); }
+.pop-item-fly {
+    opacity: 0; transform: translate(-50%, -50%) translate(0, 0) scale(0.35);
+    transition: transform 0.32s cubic-bezier(0.2, 1.45, 0.45, 1), opacity 0.18s ease;
+    display: flex; flex-direction: column; align-items: center;
+}
+.title-pop.open .pop-item-fly { opacity: 1; transform: translate(-50%, -50%) translate(var(--dx), var(--dy)) scale(1); }
+/* 押したボタンは暗くならずに残る（もう一度押すと閉じる） */
+.pop-origin-wrap .pop-origin { min-width: 0; padding: 0; filter: drop-shadow(0 0 6px #c9b3e6) drop-shadow(0 0 14px rgba(201,179,230,0.8)); }
+.pop-item { min-width: 200px; }
+.pop-cap {
+    position: absolute; top: 100%; margin-top: 6px; white-space: nowrap;
+    font-size: 0.85rem; font-weight: bold; color: #f3ecdc; text-shadow: 1px 1px 2px #000;
+}
+
+/* --- 友人戦：部屋を作る・入るのポップアップ --- */
+.friend-pop .friend-pop-create, .friend-pop .friend-pop-join { display: none; flex-direction: column; align-items: center; gap: 14px; }
+.friend-pop.create .friend-pop-create, .friend-pop.join .friend-pop-join { display: flex; }
+.friend-pop-title { font-family: 'Yuji Syuku', serif; font-size: 1.6rem; font-weight: bold; }
+.friend-pop-desc { font-weight: bold; color: #555; }
+.friend-pop .net-room-code { position: static; }
+.friend-pop-status { position: static !important; min-height: 1.4em; text-align: center; }
+/* 試験用（つなぎ方・遅れ）は ?nettest の時だけ */
+.net-test { display: none; }
+body.net-testmode .net-test { display: block; }
+
+/* --- 友人戦：形式（個人戦・団体戦）を選ぶのは部屋を作った人だけ --- */
+body.net-guest #friendmode-screen .net-menu { display: none; }
+
+/* --- 友人戦の力士選択：相手の側のカードは一段暗く、ドッキングの矢印は出さない --- */
+body.net-friend.net-side-p1 #preview-p2, body.net-friend.net-side-p2 #preview-p1,
+body.net-friend.net-side-p1 #team-select-screen .p2-team-panel, body.net-friend.net-side-p2 #team-select-screen .p1-team-panel { filter: brightness(0.72); }
+body.net-friend.net-side-p1 #preview-p2 .empty-dock-face, body.net-friend.net-side-p2 #preview-p1 .empty-dock-face,
+body.net-friend.net-side-p1 #team-select-screen .p2-team-panel .empty-dock-face, body.net-friend.net-side-p2 #team-select-screen .p1-team-panel .empty-dock-face { display: none !important; }
+
+/* --- 取組中：力士の頭の上の部屋名 --- */
+.net-plate {
+    position: absolute; left: 50%; transform: translateX(-50%); z-index: 30; pointer-events: none;
+    background: rgba(0, 0, 0, 0.6); color: #fff; font-weight: bold; font-size: 0.95rem;
+    padding: 1px 10px; border-radius: 3px; white-space: nowrap;
+}
+.rikishi.is-defeated .net-plate { display: none; }
+
+/* --- 友人戦の優勝の画面：入った側は、部屋を作った人が決めるのを待つ --- */
+.net-final-wait { color: #fff; font-weight: bold; font-size: 1.4rem; text-shadow: 2px 2px 0 #000; }
+
+/* --- 相撲形式：行の高さ・右端をそろえ、チェックボックスは同じ大きさで取組数の箱の真ん中に --- */
+#format-popover, #team-format-popover { padding: 44px 24px 22px !important; gap: 14px !important; }
+#format-popover .popover-row, #team-format-popover .popover-row {
+    margin: 0 !important; padding: 0 !important; min-height: 40px;
+    display: flex; justify-content: space-between; align-items: center;
+}
+#format-popover .popover-row label, #team-format-popover .popover-row label { margin: 0 !important; font-size: 1.05rem; }
+#format-popover #match-count-select { margin: 0 !important; width: 72px; }
+#format-popover input[type="checkbox"] {
+    transform: none !important; width: 22px; height: 22px; margin: 0 25px 0 0 !important;
+    accent-color: #745399; cursor: pointer;
+}
+.friend-pop-status:empty { display: none; }
+
+/* 部屋番号は濃くはっきり */
+.friend-pop .net-room-code { color: #745399; }
+.friend-pop .net-code-input { color: #111; }
+
+/* --- 友人戦：部屋に入った人は、相撲形式を選ぶ画面・力士選択で戻れない --- */
+body.net-friend.net-guest #friendmode-screen .net-back,
+body.net-friend.net-guest [onclick^="Online.backFromSelect"] { display: none !important; }
+
+/* --- はい／いいえのポップアップ --- */
+.net-ask-pop { z-index: 9500; }
+.net-ask-text { font-size: 1.4rem; font-weight: bold; text-align: center; white-space: pre-line; line-height: 1.7; }
+.net-ask-btns { display: flex; gap: 24px; }
+
+/* --- 遠隔へ読み込み直す時の幕：閉じる → 閉じたまま読み込む → 開く --- */
+#transition-curtain.cover { animation: curtainCover 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+@keyframes curtainCover { from { transform: translateX(-105%); } to { transform: translateX(0%); } }
+html.net-resume #transition-curtain { transform: translateX(0%); animation: none; }
+html.net-resume #start-screen { visibility: hidden; }
+#transition-curtain.reveal { animation: curtainReveal 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+@keyframes curtainReveal { from { transform: translateX(0%); } to { transform: translateX(105%); } }
+
+/* 曲の一覧：いま流れている曲の行の右端に「再生中」 */
+#bgm-modal .track-item { display: flex; align-items: center; }
+#bgm-modal .track-item .track-name { flex: 1; min-width: 0; }
+#bgm-modal .track-now { flex: none; margin-left: 12px; font-size: 0.85em; font-weight: bold; color: #fff; background: #745399; border: 1px solid #fff; padding: 1px 8px; border-radius: 10px; }
+
+/* 団体戦の相撲形式：選ぶ箱の幅をそろえ、チェックボックスはその真ん中に */
+#team-format-popover select.custom-select { width: 140px; }
+#team-format-popover input[type="checkbox"] {
+    transform: none !important; width: 22px; height: 22px; margin: 0 59px 0 0 !important;
+    accent-color: #745399; cursor: pointer;
+}
+
+/* --- コントローラ・キーで選んでいる所（ボタン以外：一覧の行・選ぶ箱・スライダー・チェック・入力欄など） --- */
+/*   枠線ではなく、マウスを乗せた時と同じく紫に染める */
+.back-to-top-btn.nav-focus { color: #fff !important; transform: translateY(-3px); }
+.back-to-top-btn.nav-focus::after { background-color: #745399 !important; }
+.create-tool-btn.nav-focus, .create-choice.nav-focus, .create-list-item.nav-focus, .popover-close-btn.nav-focus,
+a.nav-focus, .album-item.nav-focus, .track-item.nav-focus, .net-name-edit.nav-focus {
+    background: #745399 !important; color: #fff !important; border-color: #4f3570 !important;
+}
+.nav-focus-row { background: #745399 !important; color: #fff !important; border-radius: 6px; }
+.nav-focus-row label, .nav-focus-row span { color: #fff !important; }
+/* 色の見本は色そのものを変えられないので、大きくして白と紫で縁取る */
+.create-color.nav-focus { transform: scale(1.25); box-shadow: 0 0 0 3px #fff, 0 0 0 6px #745399 !important; z-index: 2; position: relative; }
+#create-accent-graph .acc-dot.nav-sel { fill: #f59e0b; r: 13; }

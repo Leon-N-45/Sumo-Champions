@@ -106,8 +106,9 @@ class GameManager {
             this.handleGrappleInput(code);
             return;
         }
-        if (code === this.p1.controls.u) this.handleInashi(this.p1, this.p2);
-        if (code === this.p2.controls.u) this.handleInashi(this.p2, this.p1);
+        // CPU のいなしは updatePlayer の中で行う（遠征で CPU の操作が入力として届いた時に、二重にしない）
+        if (code === this.p1.controls.u && !this.p1.isCPU) this.handleInashi(this.p1, this.p2);
+        if (code === this.p2.controls.u && !this.p2.isCPU) this.handleInashi(this.p2, this.p1);
     }
 
     // ゲームパッドの入力は gamepad.js が実際のキーイベントとして発行するため、
@@ -279,8 +280,8 @@ class GameManager {
         // ランダムは端末ごとに抽選結果が変わってしまうので使えない
         const online = (typeof Online !== 'undefined' && Online.active);
         if (online && !options.fromNet) {
-            // ランダムはランダムマッチ・公式戦だけ（相手を探す時に抽選する）。フレンドマッチは両者で抽選がずれるので使えない
-            if (playerId !== Online.side || (charId === RANDOM_CHAR_ID && !Online.prepick)) return;
+            // ランダムも使える（友人戦は部屋を作った側が開始の時に抽選、誰かと・公式戦は相手を探す時に抽選）
+            if (playerId !== Online.side) return;
             // 公式戦は強さ50以下の力士だけ
             if (Online.official && charId !== null && charId !== RANDOM_CHAR_ID && !Online.officialOk(RIKISHI_DATA.find(d => d.id === charId))) {
                 settings.showToast(`公式戦は強さ${Online.OFFICIAL_LIMIT}以下の力士だけ選べます`);
@@ -312,7 +313,7 @@ class GameManager {
 
         this.ui.updatePreview(playerId, charId);
         // 遠征：自分で選んだ力士を相手に知らせる
-        if (online && !options.fromNet) Online.sendSelect(charId);
+        if (online && !options.fromNet) Online.sendSelect(charId, !!options.silent);
 
         // マウスで選んだ場合もカーソルを選出先へ合わせる。
         // 位置がずれたままだと、次にコントローラを触った時にカーソルが飛ぶ。
@@ -326,7 +327,9 @@ class GameManager {
         const instrText = document.getElementById('select-instruction-text'); // テキスト
         const oldBtnContainer = document.getElementById('start-btn-container'); // 旧ボタン
 
-        if (p1Ready && p2Ready) {
+        // 遠征の誰でも戦・公式戦：自分の力士が決まれば準備完了（押すと相手を探す）
+        const prepickNet = online && Online.prepick;
+        if (prepickNet ? p1Ready : (p1Ready && p2Ready)) {
             // --- 【準備完了】 ---
 
             // 1. 親コンテナにクラス付与（これでCSSの黒帯などが発動）
@@ -339,7 +342,8 @@ class GameManager {
 
                 // クリックイベント（遠征では、部屋を作った側の設定で両者同時に始める）
                 headerImg.onclick = () => {
-                    if (online) Online.requestStart();
+                    if (prepickNet) Online.beginSearch();
+                    else if (online) Online.requestStart();
                     else this.startGame();
                 };
             }
@@ -390,7 +394,8 @@ class GameManager {
     // ---------------------------------------------------------------
     /** 能力調整を使うか（個人戦の「相撲形式」で選ぶ。団体戦では使わない） */
     statAdjustOn() {
-        if (this.state.isTeamMode) return false;
+        // 団体戦は団体戦の相撲形式の設定、個人戦は個人戦の設定
+        if (this.state.isTeamMode) return !!document.getElementById('team-adjust-check')?.checked;
         return !!document.getElementById('adjust-check')?.checked;
     }
 
@@ -552,10 +557,11 @@ class GameManager {
             this.state.matches = 1; // 団体戦は1取組ずつ進行する
             this.state.deuce = false;
         }
-        // 遠征（オンライン対戦）は人どうしなので CPU は使わない
+        // 遠征（オンライン対戦）で CPU を使えるのは友人戦だけ（CPU の操作は持ち主の端末が考えて送る）
         const onlineMatch = (typeof Online !== 'undefined' && Online.active);
-        let p1IsCPU = !onlineMatch && (document.getElementById('cpu-toggle-p1')?.checked || false);
-        let p2IsCPU = !onlineMatch && (document.getElementById('cpu-toggle-p2')?.checked || false);
+        const cpuAllowed = !onlineMatch || Online.mode === 'friend';
+        let p1IsCPU = cpuAllowed && (document.getElementById('cpu-toggle-p1')?.checked || false);
+        let p2IsCPU = cpuAllowed && (document.getElementById('cpu-toggle-p2')?.checked || false);
         let p1Level = parseInt(document.getElementById('cpu-level-p1')?.value || 3);
         let p2Level = parseInt(document.getElementById('cpu-level-p2')?.value || 3);
         // 団体戦：出場中の力士のスロット設定（人間/CPU・段位）で上書き
@@ -598,6 +604,8 @@ class GameManager {
         if (p2FaceEl) p2FaceEl.style.backgroundImage = `url('${p2DataFixed.img}')`;
 
         this.ui.showGameScreen();
+        // 遠征：下の欄に部屋名、相手の欄には相手の番付とレート
+        if (onlineMatch) Online.paintMatchPanels();
         SoundFX.init();
         // 団体戦は「先鋒戦」画面で 1P→2P の順に顔・名前・ボイスを紹介してから開始する
         if (this.state.isTeamMode && typeof window.teamGame !== 'undefined' && window.teamGame.state.rule === 'kachinuki') {
@@ -777,6 +785,8 @@ class GameManager {
         await this.waitForPause();
         if (this.state.aborted) return;
 
+        this.p1.tachiaiReady = false; this.p2.tachiaiReady = false;
+        this.p1.tachiaiIdle = 0;
         this.state.tachiai = true;
         this.state.active = false;
         this.ui.draw(this.p1, this.p2);
@@ -916,6 +926,24 @@ class GameManager {
             if(this.p1.isCPU) p1Ready = true;
             let p2Ready = [...this.frameKeys].some(k => Object.values(this.p2.controls).includes(k));
             if(this.p2.isCPU) p2Ready = true;
+            // 遠征：通信の遅れで二人の入力の時が少しずれても始まるよう、一度押したら「仕切り済み」として覚えておく
+            if (typeof NetSim !== 'undefined' && NetSim.online) {
+                if (p1Ready) this.p1.tachiaiReady = true;
+                if (p2Ready) this.p2.tachiaiReady = true;
+                p1Ready = !!this.p1.tachiaiReady;
+                p2Ready = !!this.p2.tachiaiReady;
+                // 友人戦以外：仕切り（構えて！）から60秒、何も押さなかった方の負け（二人とも押さなければ引き分け）
+                if (typeof Online !== 'undefined' && Online.mode !== 'friend' && !(p1Ready && p2Ready)) {
+                    this.p1.tachiaiIdle = (this.p1.tachiaiIdle || 0) + 1;
+                    if (this.p1.tachiaiIdle >= this.TACHIAI_IDLE_FRAMES) {
+                        if (!p1Ready && !p2Ready) this.resolveDraw();
+                        else if (!p1Ready) this.resolveMatch(this.p2, this.p1, 'idle');
+                        else this.resolveMatch(this.p1, this.p2, 'idle');
+                        if (this.state.processingEnd) this.state.tachiai = false;
+                        return;
+                    }
+                }
+            }
 
             if (p1Ready && p2Ready) {
                 this.state.tachiai = false;
@@ -948,8 +976,10 @@ class GameManager {
 
         let p1AIKeys = null;
         let p2AIKeys = null;
-        if(this.p1.isCPU) p1AIKeys = this.aiP1.think(this.p1, this.p2, this.grapple);
-        if(this.p2.isCPU) p2AIKeys = this.aiP2.think(this.p2, this.p1, this.grapple);
+        // 遠征（友人戦）の CPU は、その CPU の持ち主の端末が考えた操作が入力として届く
+        const netCpu = typeof NetSim !== 'undefined' && NetSim.online && !this.sandbox;
+        if(this.p1.isCPU) p1AIKeys = netCpu ? this.cpuKeysFromInput(this.p1) : this.aiP1.think(this.p1, this.p2, this.grapple);
+        if(this.p2.isCPU) p2AIKeys = netCpu ? this.cpuKeysFromInput(this.p2) : this.aiP2.think(this.p2, this.p1, this.grapple);
 
         if (this.grapple.active) {
             this.updateGrappleState(p1AIKeys, p2AIKeys);
@@ -961,6 +991,13 @@ class GameManager {
 
         this.checkStaminaEvents();
         this.checkWin();
+    }
+
+    /** この刻みの入力のうち、その力士の操作キーだけを取り出す（遠征の CPU 用） */
+    cpuKeysFromInput(p) {
+        const out = new Set();
+        Object.values(p.controls).forEach(c => { if (this.frameKeys.has(c)) out.add(c); });
+        return out;
     }
 
     checkStaminaEvents() {
@@ -1418,7 +1455,9 @@ class GameManager {
             opp.stumbleDir = (opp.x < p.x) ? -1 : 1;
             // 俵で踏ん張れるか（判断の正確さ＝上の番付ほど踏ん張れる。横綱はほぼ必ず）
             const acc = (CONFIG.AI && CONFIG.AI['LV' + (opp.cpuLevel || 3) + '_ACCURACY']) ?? 0.5;
-            opp.stumbleBrake = Math.random() < acc;
+            // 遠征では二人の端末で同じ結果になる乱数を使う
+            const roll = (typeof NetSim !== 'undefined' && NetSim.online) ? NetSim.detRandom(opp.id === 'p1' ? 1 : 2) : Math.random();
+            opp.stumbleBrake = roll < acc;
         }
     }
 
@@ -2112,6 +2151,9 @@ class GameManager {
         SoundFX.updateInashi('p2', false);
     }
 
+    // 遠征（友人戦以外）で、仕切りから何も押さずに負けになるまでの刻み（60秒）
+    get TACHIAI_IDLE_FRAMES() { return 60 * 60; }
+
     resolveMatch(winner, loser, reason) {
         if(this.state.processingEnd) return;
         // CPUの先読み（お試し計算）では、勝ち負けだけ記録して演出はしない
@@ -2128,7 +2170,9 @@ class GameManager {
         const hitDist = cfg('GAME_RULES.HIT_DIST', 100);
         const isContact = Math.abs(this.p1.x - this.p2.x) <= (hitDist + 20);
 
-        if (winner.actionType === 'inashi' || (reason === 'ringout' && loser.inashiStumble > 0)) {
+        if (reason === 'idle') {
+            kimarite = "不戦勝（時間切れ）";
+        } else if (winner.actionType === 'inashi' || (reason === 'ringout' && loser.inashiStumble > 0)) {
             kimarite = "突き落とし";
         } else {
             if (reason === 'ringout') {
@@ -2243,9 +2287,10 @@ class GameManager {
             // ランダムマッチ・公式戦は、終わったら遠征の画面へ戻るだけ（公式戦はレートの変化も出す）
             const randomFinal = onlineFinal && Online.mode !== 'friend';
             const btnsHtml = randomFinal
-                ? `<div id="net-rate-result" class="net-rate-result"></div><div id="final-btn-container"><button id="auto-top-btn" class="btn" onclick="Online.finishAndReturn()">遠征へ戻る</button></div>`
+                ? `<div id="final-btn-container"><button id="auto-top-btn" class="btn" onclick="Online.finishAndReturn()">戻る (5)</button></div>`
                 : `<div id="final-btn-container"><button class="btn" onclick="${rematchCall}">同じ条件で再戦</button><button id="auto-top-btn" class="btn">${backLabel}</button></div>`;
-            html += `<div class="winner-anim" style="position:relative; z-index:10; font-size:4rem; color:gold; font-weight:900; text-shadow:4px 4px 0 #000; font-family: 'Shippori Mincho', serif;">${winner} 優勝！</div>${btnsHtml}`;
+            const winTitle = onlineFinal && winnerObj ? `${Online.sideRoomName(winnerObj.id)}の勝ち！` : `${winner} 優勝！`;
+            html += `<div class="winner-anim" style="position:relative; z-index:10; font-size:4rem; color:gold; font-weight:900; text-shadow:4px 4px 0 #000; font-family: 'Shippori Mincho', serif;">${winTitle}${randomFinal ? '<div id="net-rate-result" class="net-rate-result"></div>' : ''}</div>${btnsHtml}`;
             document.getElementById('match-info').innerHTML = html;
             if (randomFinal && winnerObj) Online.onMatchFinished(winnerObj.id);
 
@@ -2260,8 +2305,32 @@ class GameManager {
                                     clearInterval(this.finalAdvanceTimer);
                                     this.goToCharSelect('init', 'none');
                                 };
-                                if (randomFinal) return;   // 「遠征へ戻る」は押した時だけ
-                                if (onlineFinal) { autoBtn.onclick = () => Online.finalAction('select'); return; }
+                                if (randomFinal) {
+                                    // 「戻る」：ほかの画面と同じく5秒で戻る（押してもすぐ戻る）
+                                    this.finalAdvanceTimer = setInterval(() => {
+                                        count--;
+                                        if (count > 0) autoBtn.textContent = `戻る (${count})`;
+                                        else { clearInterval(this.finalAdvanceTimer); Online.finishAndReturn(); }
+                                    }, 1000);
+                                    return;
+                                }
+                                if (onlineFinal) {
+                                    // 友人戦：再戦するかは部屋を作った人が決める。何もしなければ5秒で力士選択へ（オフラインと同じ）
+                                    if (!Online.isHost) {
+                                        if (container) container.innerHTML = `<div class="net-final-wait">${Online.roomName(Online.opponent ? Online.opponent.name : '')}が決めています…</div>`;
+                                        return;
+                                    }
+                                    const goSelect = () => { clearInterval(this.finalAdvanceTimer); Online.finalAction('select'); };
+                                    autoBtn.onclick = goSelect;
+                                    autoBtn.textContent = `${btnLabel} (${count})`;
+                                    this.finalAdvanceTimer = setInterval(() => {
+                                        if (this.state.paused) return;
+                                        count--;
+                                        if (count > 0) autoBtn.textContent = `${btnLabel} (${count})`;
+                                        else goSelect();
+                                    }, 1000);
+                                    return;
+                                }
                                 autoBtn.onclick = executeReturn;
                                 this.finalAdvanceTimer = setInterval(()=>{
                                         if (!this.state.paused) {

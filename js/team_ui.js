@@ -92,7 +92,7 @@ class TeamUIManager {
                     classes.push('cat-empty', 'inactive');
                 }
 
-                const costValue = parseInt(charData['コスト']) || 0;
+                const costValue = this.costOf(charData);
                 icon.innerHTML = this._getCostBadgeHtml(costValue, false)
                     + `<button class="icon-detail-btn" onmousedown="event.stopPropagation();" onmouseup="event.stopPropagation();" onclick="event.stopPropagation(); window.teamGame.ui.showCharDetail(${charData.id});" title="力士の詳細"><img src="assets/img/gumbai2.png" alt="詳細"></button>`;
             } else {
@@ -101,7 +101,7 @@ class TeamUIManager {
             if (charData && charData.custom) classes.push('cat-custom');
             if (isCustomRowIndex(i)) {
                 classes.push('custom-row');
-                if (!charData) icon.innerHTML = '<span class="custom-empty-label">新弟子</span>';
+                // 空いている新弟子の枠は、個人戦と同じく文字を出さない
             }
             icon.className = classes.join(' ');
             iconGrid.appendChild(icon);
@@ -122,13 +122,35 @@ class TeamUIManager {
     slotCost(id) {
         if (id === null || id === undefined) return 0;
         if (id === RANDOM_CHAR_ID) return this.randomReserveCost();
-        return parseInt(RIKISHI_DATA.find(d => d.id === id)?.['コスト']) || 0;
+        const d = RIKISHI_DATA.find(x => x.id === id);
+        return d ? this.costOf(d) : 0;
+    }
+
+    /** パワーバランス調整（全員の強さを50・コスト2にそろえる）を使うか */
+    get adjustOn() {
+        return !!document.getElementById('team-adjust-check')?.checked;
+    }
+
+    /** その力士のコスト（パワーバランス調整の時は全員2） */
+    costOf(d) {
+        if (!d) return 0;
+        return this.adjustOn ? 2 : (parseInt(d['コスト']) || 0);
+    }
+
+    /** パワーバランス調整を入れた・切った時：アイコンと編成のコストを描き直す */
+    onAdjustChanged() {
+        // 編成の枠は力士が替わった時だけ描き直すので、コストの札も描き直すよう印を外す
+        document.querySelectorAll('#team-select-screen [id^="p1-slot-"], #team-select-screen [id^="p2-slot-"]')
+            .forEach(s => s.removeAttribute('data-current-char-id'));
+        this.renderCharGrid();
+        this.updateTeamDisplay();
+        this.checkStartCondition();
     }
 
     randomReserveCost() {
         const costs = buildCharGridSlots({ silent: true })
             .filter(d => d && !d.random && !d.custom && d.category !== '空きスロット')
-            .map(d => parseInt(d['コスト']) || 0);
+            .map(d => this.costOf(d));
         return costs.length ? Math.min(...costs) : 0;
     }
 
@@ -148,7 +170,7 @@ class TeamUIManager {
                 const fixedCost = team.reduce((s, id, i) =>
                     s + ((id === null || id === RANDOM_CHAR_ID) ? 0 : this.slotCost(id)), 0);
                 const budget = this.MAX_COST - fixedCost - laterRandoms * reserve;
-                const fits = d => this.MAX_COST >= 99 || (parseInt(d['コスト']) || 0) <= budget;
+                const fits = d => this.MAX_COST >= 99 || this.costOf(d) <= budget;
                 const unique = d => !(this.dupOff && team.includes(d.id));
 
                 team[idx] = pickRandomCharId(d => fits(d) && unique(d))
@@ -373,7 +395,7 @@ class TeamUIManager {
                                     ? this._getRandomSlotHtml(player, index)
                                     : this._getMiniPreviewHtml(c, player, index);
 
-                                const costValue = (charId === RANDOM_CHAR_ID) ? '?' : (parseInt(c['コスト']) || 0);
+                                const costValue = (charId === RANDOM_CHAR_ID) ? '?' : this.costOf(c);
 
                                 const oldBadge = wrapper.querySelector('.cost-badge-wrapper');
                                 if(oldBadge) oldBadge.remove();
@@ -486,9 +508,10 @@ class TeamUIManager {
     }
 
     // スロットのCPU切替（体画像・ラベル・段位表示を更新）
-    toggleSlotCPU(playerId, slotIndex, checked) {
+    toggleSlotCPU(playerId, slotIndex, checked, fromNet = false) {
         if (!this.game.state.slotCPU[playerId]) this.game.state.slotCPU[playerId] = [false, false, false];
         this.game.state.slotCPU[playerId][slotIndex] = checked;
+        if (!fromNet && typeof Online !== 'undefined') Online.onSlotCpuChanged(playerId, slotIndex);
         const slot = document.getElementById(`${playerId}-slot-${slotIndex}`);
         if (!slot) return;
         const bodyImg = slot.querySelector('.body-img');
@@ -505,9 +528,10 @@ class TeamUIManager {
         if (lvl) lvl.style.display = checked ? '' : 'none';
     }
 
-    setSlotLevel(playerId, slotIndex, value) {
+    setSlotLevel(playerId, slotIndex, value, fromNet = false) {
         if (!this.game.state.slotLevel[playerId]) this.game.state.slotLevel[playerId] = [3, 3, 3];
         this.game.state.slotLevel[playerId][slotIndex] = parseInt(value);
+        if (!fromNet && typeof Online !== 'undefined') Online.onSlotCpuChanged(playerId, slotIndex);
     }
 
     // 力士の詳細カード（個人戦と同じパラメータ詳細＋レーダー）を画面中央に大きく表示
@@ -549,16 +573,27 @@ class TeamUIManager {
     checkStartCondition() {
         // 公式戦・団体戦の相手探し前：自分の3人だけで判断し、「相手を探す」を押せるようにする
         if (typeof Online !== 'undefined' && Online.active && Online.prepick) {
+            // 3人が決まれば、ふだんの「取組開始」の演出。押すと相手を探す
             const mine = this.game.state.teams.p1;
-            const ok = mine.every(id => id !== null) && this.teamCost(mine) <= this.MAX_COST;
-            const btn = document.getElementById('team-prepick-search');
-            if (btn) btn.disabled = !ok;
+            const full = mine.every(id => id !== null);
+            const ok = full && this.teamCost(mine) <= this.MAX_COST;
+            const container = document.getElementById('team-char-title-container');
+            const headerImg = document.getElementById('team-select-header-img');
             const instr = document.getElementById('team-select-instruction-text');
+            if (container) container.classList.toggle('torikumi-obi-mode', ok);
+            if (headerImg) {
+                headerImg.src = ok ? 'assets/img/torikumikaishi.png' : 'assets/img/rikishisentaku.png';
+                headerImg.classList.toggle('ready-aura', ok);
+                headerImg.style.cursor = ok ? 'pointer' : 'default';
+                headerImg.onclick = ok ? () => Online.beginSearch() : null;
+            }
             if (instr) {
                 instr.style = '';
-                instr.innerHTML = (mine.every(id => id !== null) && !ok)
-                    ? `<span style="color:#ef4444; font-weight:bold;">コストオーバーです（ 上限  ${this.MAX_COST} ）</span>`
-                    : 'コスト9以下の3人を選べ！（勝ち抜き戦・力士の重複なし）';
+                instr.innerHTML = ok
+                    ? ((typeof MenuNav !== 'undefined') ? MenuNav.readyText() : '↑ をクリックしてゲーム開始だ！')
+                    : full
+                        ? `<span style="color:#ef4444; font-weight:bold;">コストオーバーです（ 上限  ${this.MAX_COST} ）</span>`
+                        : 'コスト9以下の3人を選べ！';
             }
             const old = document.getElementById('start-btn-container');
             if (old) old.style.display = 'none';

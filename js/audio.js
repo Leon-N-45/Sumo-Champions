@@ -36,7 +36,17 @@ const SoundFX = {
 
     // 選曲BGMを停止しつつ、ブラウザの自動再生制限を解除（無音で一瞬再生→即停止）する前処理。
     // 個人戦(goToCharSelect)・団体戦(goToTeamSelect)から共通利用。
+    /**
+     * 今のメニューの曲（遠隔の画面で流し始めた曲）を、選ぶ画面に移っても流し続けるか。
+     * 遠隔の中は取組の後も遠隔の曲（holdBgm）
+     */
+    keepMenuBgm() {
+        if (this.holdBgm) return true;
+        return !!(this.menuBgm && this.bgmAudio === this.menuBgm && !this.bgmAudio.paused);
+    },
+
     unlockSelectBGM() {
+        if (this.keepMenuBgm()) return;   // メニューの曲を止めない
         this.stopBGM();
         this.currentRandomBgm = null;
         this.preloadSelectBGMs();
@@ -140,6 +150,7 @@ const SoundFX = {
 
     // 選曲画面BGMのランダム再生（オープニング曲かキャラ選択曲を50%で選ぶ）
     playRandomSelectBGM() {
+        if (this.keepMenuBgm()) return;   // メニューの曲のまま
         this.stopBGM();
         this.preloadSelectBGMs();
 
@@ -162,6 +173,7 @@ const SoundFX = {
         this.bgmAudio = a;
         this.updateBGMVolume();
         a.play().catch(e => console.warn('BGM再生エラー:', e));
+        this.menuBgm = a;
     },
 
     updateBGMVolume() {
@@ -196,6 +208,11 @@ const SoundFX = {
 
     // ボイス再生（前の音が鳴っていれば止めて重ならないように管理する）
     playVoice(name, volume = 1.0) {
+        // 新弟子：よみがなを UTAU 音源の声で読み上げる（'yomi:ひのくに'）
+        if (typeof name === 'string' && name.startsWith('yomi:') && typeof YomiVoice !== 'undefined') {
+            const d = YomiVoice.decode(name.slice(5));
+            return YomiVoice.speak(d.yomi, this.voiceVolume * volume, d.accent);
+        }
         return new Promise((resolve) => {
                 if(!name) { resolve(); return; }
 

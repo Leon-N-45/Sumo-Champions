@@ -57,7 +57,7 @@ class TeamGameManager {
         if (online && !opts.fromNet) {
             // 遠征：相手の枠は触れない。ランダムは端末ごとに抽選結果が変わるので使えない
             // （公式戦・団体戦は「相手を探す」時に自分で抽選してから送るので使える）
-            if (player !== Online.side || (charId === RANDOM_CHAR_ID && !Online.prepick)) return;
+            if (player !== Online.side) return;
         }
         this.state.teams[player][index] = charId;
         this.ui.updateTeamDisplay();
@@ -162,14 +162,19 @@ class TeamGameManager {
         }
     }
 
-    startTeamMatch() {
+    startTeamMatch(resolvedTeams = null) {
         document.getElementById('team-select-screen').classList.remove('active');
 
         // ランダム枠は、ここで初めて力士を抽選する（重複禁止・コスト上限を守る）。
         // 取組後に編成画面へ戻った時はランダムのまま見せるため、抽選前の編成を覚えておく
+        // （遠隔の友人戦は、部屋を作った側が抽選した結果 resolvedTeams を2人とも使う）
         this.state.teamSelection = { p1: [...this.state.teams.p1], p2: [...this.state.teams.p2] };
-        this.ui.resolveRandomSlots('p1');
-        this.ui.resolveRandomSlots('p2');
+        if (resolvedTeams) {
+            this.state.teams = { p1: [...resolvedTeams.p1], p2: [...resolvedTeams.p2] };
+        } else {
+            this.ui.resolveRandomSlots('p1');
+            this.ui.resolveRandomSlots('p2');
+        }
 
         // 取り組み形式を取得（既定は二本先取）
         const ruleSel = document.getElementById('team-rule-select');
@@ -225,7 +230,10 @@ class TeamGameManager {
             ['p1', 'p2'].forEach(pl => { const c = document.getElementById(`secret-${pl}-circles`); if (c) c.remove(); });
         }
 
+        const onlineSecret = (typeof Online !== 'undefined' && Online.active);
         const checkCPU = (player) => {
+            // 遠征：相手の側は相手の端末が選んで送ってくるので、ここでは自分の側だけ
+            if (onlineSecret && player !== Online.side) return;
             const allCPU = this.state.slotCPU[player] && this.state.slotCPU[player].every(Boolean);
             if (allCPU) {
                 if (this.state.rule === 'kachinuki') {
@@ -233,6 +241,7 @@ class TeamGameManager {
                     setTimeout(() => {
                             this.state.orderPick[player] = order;
                             this.state.secretReady[player] = true;
+                            if (onlineSecret) Online.sendTeamSecret(this.state.round, null, order);
                             document.getElementById(`secret-${player}-ready`).classList.add('active');
                             if (typeof SoundFX !== 'undefined') SoundFX.playTone('parry');
                             this.checkSecretReady();
@@ -245,6 +254,7 @@ class TeamGameManager {
                     setTimeout(() => {
                             this.state.secretSelection[player] = randomIdx;
                             this.state.secretReady[player] = true;
+                            if (onlineSecret) Online.sendTeamSecret(this.state.round, randomIdx, null);
                             document.getElementById(`secret-${player}-ready`).classList.add('active');
                             if (typeof SoundFX !== 'undefined') SoundFX.playTone('parry');
                             this.checkSecretReady();
@@ -675,18 +685,21 @@ class TeamGameManager {
         }
 
         const teamColor = (winner === 'p1') ? 'var(--p1-color)' : ((winner === 'p2') ? 'var(--p2-color)' : null);
-        const titleHtml = teamColor
-            ? `<span style="color:${teamColor};">${winner === 'p1' ? '1P組' : '2P組'}</span> 優勝！`
-            : titleText;
-        html += `<div class="winner-anim" style="position:relative; z-index:10; font-size:4rem; color:gold; font-weight:900; text-shadow:4px 4px 0 #000; font-family: 'Shippori Mincho', serif;">${titleHtml}</div>`;
         // 遠征では、どちらかが押したボタンを両者で同時に行う（勝手に戻る秒読みはしない）
         const online = (typeof Online !== 'undefined' && Online.active);
+        const officialFinal = online && Online.mode !== 'friend';
+        // 遠征は「〇〇部屋の勝ち！」。その下（2行目）にレートと番付の変化
+        const titleHtml = (online && teamColor)
+            ? `<span style="color:${teamColor};">${Online.sideRoomName(winner)}</span>の勝ち！`
+            : teamColor
+                ? `<span style="color:${teamColor};">${winner === 'p1' ? '1P組' : '2P組'}</span> 優勝！`
+                : titleText;
+        html += `<div class="winner-anim" style="position:relative; z-index:10; font-size:4rem; color:gold; font-weight:900; text-shadow:4px 4px 0 #000; font-family: 'Shippori Mincho', serif;">${titleHtml}${officialFinal ? '<div id="net-rate-result" class="net-rate-result"></div>' : ''}</div>`;
         if (online) Online.finalDone = false;
         const rematchCall = online ? "Online.finalAction('team-rematch')" : 'window.teamGame.teamRematch()';
         // 公式戦・団体戦は、終わったら遠征の画面へ戻るだけ（レートの変化も出す）
-        const officialFinal = online && Online.mode !== 'friend';
         html += officialFinal
-            ? `<div id="net-rate-result" class="net-rate-result"></div><div id="final-btn-container"><button id="auto-top-btn" class="btn" onclick="Online.finishAndReturn()">遠征へ戻る</button></div>`
+            ? `<div id="final-btn-container"><button id="auto-top-btn" class="btn" onclick="Online.finishAndReturn()">戻る (5)</button></div>`
             : `<div id="final-btn-container"><button class="btn" onclick="${rematchCall}">同じ条件で再戦</button><button id="auto-top-btn" class="btn">力士選択へ${online ? '' : ' (5)'}</button></div>`;
         const matchInfo = document.getElementById('match-info');
         if (matchInfo) matchInfo.innerHTML = html;
@@ -704,8 +717,33 @@ class TeamGameManager {
                     this.finalAdvanceTimer = null;
                     this.goToTeamSelect('random');
                 };
-                if (officialFinal) return;   // 「遠征へ戻る」だけ
-                if (online) { if (autoBtn) autoBtn.onclick = () => Online.finalAction('team-select'); return; }
+                if (officialFinal) {
+                    // 「戻る」：ほかの画面と同じく5秒で戻る（押してもすぐ戻る）
+                    if (this.finalAdvanceTimer) clearInterval(this.finalAdvanceTimer);
+                    this.finalAdvanceTimer = setInterval(() => {
+                        count--;
+                        if (count > 0) { if (autoBtn) autoBtn.textContent = `戻る (${count})`; }
+                        else { clearInterval(this.finalAdvanceTimer); this.finalAdvanceTimer = null; Online.finishAndReturn(); }
+                    }, 1000);
+                    return;
+                }
+                if (online) {
+                    // 友人戦：再戦するかは部屋を作った人が決める。何もしなければ5秒で編成へ（オフラインと同じ）
+                    if (!Online.isHost) {
+                        if (container) container.innerHTML = `<div class="net-final-wait">${Online.roomName(Online.opponent ? Online.opponent.name : '')}が決めています…</div>`;
+                        return;
+                    }
+                    const goSelect = () => { if (this.finalAdvanceTimer) clearInterval(this.finalAdvanceTimer); this.finalAdvanceTimer = null; Online.finalAction('team-select'); };
+                    if (autoBtn) { autoBtn.onclick = goSelect; autoBtn.textContent = `力士選択へ (${count})`; }
+                    if (this.finalAdvanceTimer) clearInterval(this.finalAdvanceTimer);
+                    this.finalAdvanceTimer = setInterval(() => {
+                        if (typeof game !== 'undefined' && game.state && game.state.paused) return;
+                        count--;
+                        if (count > 0) { if (autoBtn) autoBtn.textContent = `力士選択へ (${count})`; }
+                        else goSelect();
+                    }, 1000);
+                    return;
+                }
                 if (autoBtn) autoBtn.onclick = executeReturn;
                 if (this.finalAdvanceTimer) clearInterval(this.finalAdvanceTimer);
                 this.finalAdvanceTimer = setInterval(() => {

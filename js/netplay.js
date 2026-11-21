@@ -282,6 +282,18 @@ const NetSim = {
 
     /** 自分のキーボード・コントローラの入力をボタンの4ビットにする（1P用・2P用どちらのキーでも操作できる） */
     readLocalButtons(game) {
+        // 友人戦で自分の側を CPU にしている時は、CPU が考えた操作を自分の入力として送る
+        const me = game[this.side];
+        if (me && me.isCPU) {
+            game.tapped.clear();
+            if (!game.state.active) return 0;
+            const ai = this.side === 'p1' ? game.aiP1 : game.aiP2;
+            let keys = null;
+            try { keys = ai.think(me, game[this.otherSide()], game.grapple); } catch (e) { keys = null; }
+            let cb = 0;
+            if (keys) for (const [name, bit] of Object.entries(this.BTN)) if (keys.has(me.controls[name])) cb |= bit;
+            return cb;
+        }
         const keys = game.keys, tapped = game.tapped;
         const sets = [settings.current.controls.p1, settings.current.controls.p2];
         let b = 0;
@@ -301,6 +313,15 @@ const NetSim = {
     },
 
     otherSide() { return this.side === 'p1' ? 'p2' : 'p1'; },
+
+    /** 二人の端末で同じ値になる乱数（0〜1）。刻みの番号と取組の番号から作る */
+    detRandom(salt = 0) {
+        let h = (Math.imul(this.frame + 1, 2654435761) ^ Math.imul(this.bout + 1, 40503) ^ Math.imul(salt + 1, 2246822519)) >>> 0;
+        h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0;
+        h ^= h >>> 13; h = Math.imul(h, 3266489917) >>> 0;
+        h ^= h >>> 16;
+        return (h >>> 0) / 4294967296;
+    },
 
     /** 相手からの通信を受け取る（Online が呼ぶ） */
     receive(msg) {

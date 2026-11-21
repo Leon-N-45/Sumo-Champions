@@ -31,6 +31,7 @@ const MenuNav = {
 
     cursor: { p1: 0, p2: CHAR_GRID.COLS - 1 },   // 力士選択グリッド上の位置（1Pは左上、2Pは右上から）
     focus: 0,                   // ボタンが並ぶ画面での選択位置
+    _navScreen: null,           // 選択位置を合わせ終えた画面
 
     // ---------------------------------------------------------------
     // 画面の判定
@@ -40,11 +41,74 @@ const MenuNav = {
         return !!(el && el.classList.contains('active'));
     },
 
+    // ---------------------------------------------------------------
+    // ボタンが並ぶ画面・ポップアップ（共通の仕組み）
+    //   上下左右で見えているボタンの間を動き、決定で押す。取消は cancel（閉じる・戻る）。
+    //   選ぶ箱（select）は左右で値を変え、スライダーは左右で動かし、チェックは決定で入れ切りする。
+    //   上にあるもの（ポップアップ）ほど前に並べる
+    // ---------------------------------------------------------------
+    LAYERS: [
+        { name: 'netAsk', root: '#net-ask-pop', items: 'button',
+          focus: '.net-ask-no', cancel: () => document.querySelector('#net-ask-pop .net-ask-no')?.click() },
+        { name: 'createConfirm', root: '#create-confirm', items: 'button',
+          focus: '#create-confirm-cancel',
+          cancel: () => {
+              const c = document.getElementById('create-confirm-cancel');
+              (c && c.getClientRects().length ? c : document.getElementById('create-confirm-ok'))?.click();
+          } },
+        { name: 'createAccent', root: '#create-accent', items: 'button',
+          cancel: () => document.getElementById('create-accent').classList.remove('active') },
+        { name: 'netRegister', root: '#net-register', items: 'input, button', cancel: null },
+        { name: 'netRules', root: '#net-rules', items: '.popover-close-btn',
+          cancel: () => document.getElementById('net-rules').classList.remove('active') },
+        { name: 'netSearch', root: '#net-search-pop', items: 'button',
+          cancel: () => { if (!document.getElementById('net-search-pop').classList.contains('found')) Online.cancelRandom(); } },
+        { name: 'friendPop', root: '#friend-pop', items: 'input, button', cancel: () => Online.closeFriendPop() },
+        { name: 'bgmModal', root: '#bgm-modal', items: '.album-item, .track-item, button, input[type="range"]',
+          cancel: () => {
+              const tv = document.getElementById('track-view');
+              if (tv && tv.style.display === 'block' && game.ui.showAlbumView) game.ui.showAlbumView();
+              else game.ui.closeBgmModal();
+          } },
+        { name: 'formatPop', root: '#format-popover', items: 'select, input[type="checkbox"], .popover-close-btn', focus: 'select',
+          cancel: () => document.getElementById('format-popover').classList.remove('active') },
+        { name: 'teamFormatPop', root: '#team-format-popover', items: 'select, input[type="checkbox"], .popover-close-btn', focus: 'select',
+          cancel: () => document.getElementById('team-format-popover').classList.remove('active') }
+    ],
+    // 画面そのもの（力士選択・タイトルより後に判定する）
+    SCREEN_LAYERS: [
+        { name: 'create', root: '#create-screen', items: 'button, input[type="range"], input[type="checkbox"]', focus: '.create-list-item',
+          cancel: () => CreateScreen.close() },
+        { name: 'friendmode', root: '#friendmode-screen', items: 'button', focus: '.net-menu button',
+          cancel: () => { if (Online.isHost || !Online.connected) Online.backFromFriendMode(); } },
+        { name: 'friend', root: '#friend-screen', items: 'button', focus: '.net-menu button', cancel: () => Online.backToTitle() },
+        { name: 'expedition', root: '#expedition-screen', items: '.net-back, .net-menu button, a.net-rules-link', focus: '.net-group-btns button',
+          cancel: () => Online.backToTitle() }
+    ],
+
+    /** その名前の共通の画面・ポップアップ（無ければ null） */
+    layerOf(name) {
+        return this.LAYERS.find(l => l.name === name) || this.SCREEN_LAYERS.find(l => l.name === name) || null;
+    },
+
+    /** ポップアップが出ているか（出ていればその名前） */
+    openLayer(list) {
+        for (const l of list) {
+            const el = document.querySelector(l.root);
+            if (!el) continue;
+            const shown = el.classList.contains('active') && el.getClientRects().length > 0;
+            if (shown) return l.name;
+        }
+        return null;
+    },
+
     /** いま操作対象になっている画面を返す */
     currentScreen() {
         if (this.isActive('settings-modal')) return 'settings';
         if (document.getElementById('char-detail-overlay')) return 'modal';
         if (this.isActive('pause-menu')) return 'pause';
+        const pop = this.openLayer(this.LAYERS);
+        if (pop) return pop;
 
         // 力士選択へ戻っても結果画面のボタンは要素として残るため、
         // style だけでなく実際に画面に出ているかで判定する。
@@ -54,8 +118,9 @@ const MenuNav = {
 
         if (this.isActive('char-select-screen')) return 'charSelect';
         if (this.isActive('team-select-screen')) return 'teamSelect';
+        if (this.isActive('start-screen') && typeof TitleMenu !== 'undefined' && TitleMenu.isOpen()) return 'titlePop';
         if (this.isActive('start-screen')) return 'title';
-        return null;
+        return this.openLayer(this.SCREEN_LAYERS);
     },
 
     /** グリッドを持つ画面かどうか（個人戦・団体戦の力士選択） */
@@ -67,7 +132,13 @@ const MenuNav = {
     buttonsOf(screen) {
         if (screen === 'title') {
             // 押せないボタン（座学など）はカーソルで止まらないよう飛ばす
-            return [...document.querySelectorAll('#start-btn-group button')]
+            // 対面・遠隔・部屋 を先に（はじめは対面を選んだ状態）、右上の設定は最後
+            return [...document.querySelectorAll('#start-btn-group button'), ...document.querySelectorAll('#start-screen .title-settings-btn')]
+                .filter(b => b.offsetParent !== null && !b.disabled);
+        }
+        if (screen === 'titlePop') {
+            // タイトルの上に飛び出した選択肢（対面：個人戦・団体戦／部屋：入門・座学・音楽）
+            return [...document.querySelectorAll('#title-pop .pop-item')]
                 .filter(b => b.offsetParent !== null && !b.disabled);
         }
         if (screen === 'pause') {
@@ -83,6 +154,13 @@ const MenuNav = {
             return [...document.querySelectorAll('#final-btn-container button')]
                 .filter(b => b.offsetParent !== null);
         }
+        const layer = this.layerOf(screen);
+        if (layer) {
+            const root = document.querySelector(layer.root);
+            if (!root) return [];
+            return [...root.querySelectorAll(layer.items)]
+                .filter(b => b.getClientRects().length > 0 && !b.disabled && getComputedStyle(b).visibility !== 'hidden');
+        }
         return [];
     },
 
@@ -96,12 +174,35 @@ const MenuNav = {
     handle(playerId, action) {
         const screen = this.currentScreen();
         if (!screen || screen === 'modal') return false;
+        // 画面が変わった直後の操作でも、選択位置を先に新しい画面の始めに合わせる
+        // （画面の見張りは毎フレームだが、裏に回った時などは遅れることがあるため）
+        if (screen !== this._navScreen && screen !== 'settings') { this._navScreen = screen; this.resetFor(screen); }
+
+        // 遠隔：この端末で操作するのは自分の側だけ（1P のコントローラ・キーで自分の側を動かす）
+        if (this.isGridScreen(screen) && this.onlineSide()) {
+            if (playerId !== 'p1') return false;
+            playerId = this.onlineSide();
+        }
+        // 力士選択の上のボタンの列にいる時
+        if (this.isGridScreen(screen) && this.headerMode) return this.handleHeader(screen, playerId, action);
+
+        // 抑揚のグラフ：左右で音を選び、上下で高さ。決定で試す、取消で閉じる
+        if (screen === 'createAccent') return this.handleAccent(action);
+
+        const layer = this.layerOf(screen);
+        if (layer) {
+            if (action === 'cancel') { if (layer.cancel) layer.cancel(); return true; }
+            if (!this.showsButtonFocus()) return false;
+            return this.handleButtons(screen, action);
+        }
 
         if (screen === 'charSelect') return this.handleCharSelect(playerId, action);
         if (screen === 'teamSelect') return this.handleTeamSelect(playerId, action);
         // 中断メニューは取消でも取組に戻る。設定画面は取消でキャンセルと同じ
         if (screen === 'pause' && action === 'cancel') { game.togglePauseMenu(); return true; }
         if (screen === 'settings' && action === 'cancel') { settings.cancelMenu(); return true; }
+        // タイトルの選択肢は、取消で閉じる
+        if (screen === 'titlePop' && action === 'cancel') { TitleMenu.close(); return true; }
         // 1Pがキーボード・マウスの時は選択中のボタンを出さないので、見えない選択を動かさない
         if (!this.showsButtonFocus()) return false;
         return this.handleButtons(screen, action);
@@ -156,21 +257,195 @@ const MenuNav = {
 
     // --- ボタンが並ぶ画面（タイトル・結果） ---
     handleButtons(screen, action) {
-        const btns = this.buttonsOf(screen);
+        return this.handleButtonsOn(this.buttonsOf(screen), action);
+    },
+
+    handleButtonsOn(btns, action) {
         if (!btns.length) return false;
 
         if (this.focus >= btns.length) this.focus = 0;
+        const el = btns[this.focus];
 
-        if (action === 'confirm') {
-            btns[this.focus].click();
+        // 選ぶ箱：左右で値を変える（決定でも次へ）
+        if (el.tagName === 'SELECT' && (action === 'left' || action === 'right' || action === 'confirm')) {
+            const n = el.options.length;
+            if (!n) return true;
+            const d = action === 'left' ? -1 : 1;
+            el.selectedIndex = action === 'confirm' ? (el.selectedIndex + 1) % n : Math.max(0, Math.min(n - 1, el.selectedIndex + d));
+            el.dispatchEvent(new Event('change', { bubbles: true }));
             return true;
         }
+        // スライダー：左右で動かす
+        if (el.tagName === 'INPUT' && el.type === 'range' && (action === 'left' || action === 'right')) {
+            const step = parseFloat(el.step) || 1;
+            const span = (parseFloat(el.max) - parseFloat(el.min)) || 1;
+            const by = Math.max(step, span >= 50 ? span / 20 : step) * (action === 'left' ? -1 : 1);
+            el.value = Math.max(parseFloat(el.min), Math.min(parseFloat(el.max), parseFloat(el.value) + by));
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+            el.dispatchEvent(new Event('change', { bubbles: true }));
+            return true;
+        }
+        // 番号の欄（部屋番号）：上下で数字を変え、右で次のけた、左で1けた消す。決定で入室
+        if (el.tagName === 'INPUT' && el.inputMode === 'numeric') {
+            let v = el.value.replace(/\D/g, '');
+            const max = parseInt(el.maxLength, 10) > 0 ? parseInt(el.maxLength, 10) : 4;
+            if (action === 'up' || action === 'down') {
+                if (!v) v = '0';
+                const last = (parseInt(v.slice(-1), 10) + (action === 'up' ? 1 : 9)) % 10;
+                v = v.slice(0, -1) + last;
+            } else if (action === 'right') {
+                if (v.length >= max) return this.moveFocus(btns, action);
+                v = v + '0';
+            } else if (action === 'left') {
+                if (!v) return this.moveFocus(btns, action);
+                v = v.slice(0, -1);
+            } else if (action === 'confirm') {
+                if (v.length === max && el.id === 'net-join-code' && typeof Online !== 'undefined') Online.joinRoom();
+                return true;
+            }
+            el.dataset.pad = '1';   // コントローラで入れている間は、4けたそろっても自動では入室しない（決定で入室）
+            el.value = v;
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+            return true;
+        }
+        // 文字の欄：決定で入力できるようにする（キーボードで入れる）
+        if (el.tagName === 'INPUT' && (el.type === 'text' || !el.type) && action === 'confirm') {
+            el.focus();
+            return true;
+        }
+
+        if (action === 'confirm') {
+            el.click();
+            return true;
+        }
+        return this.moveFocus(btns, action);
+    },
+
+    /** 上下左右で、となりのボタンへ選択を動かす */
+    moveFocus(btns, action) {
         const next = this.neighborButton(btns, this.focus, action);
         if (next < 0) return false;
 
         this.focus = next;
         this.paintButtons(btns);
         return true;
+    },
+
+    // --- 力士選択の上のボタンの列（戻る・選曲・相撲形式・CPU の切り替え） ---
+    headerMode: false,
+    headerPlayer: null,
+
+    /** 力士選択の画面で、カーソルとは別に選べるボタン・スイッチ */
+    headerItems(screen) {
+        const root = document.getElementById(screen === 'teamSelect' ? 'team-select-screen' : 'char-select-screen');
+        if (!root) return [];
+        const sel = '.back-to-top-btn, .cpu-switch-container input[type="checkbox"], .cpu-switch-container select, '
+            + '.slot-cpu-switch input[type="checkbox"], .slot-cpu-switch select';
+        return [...root.querySelectorAll(sel)].filter(b => {
+            if (!b.getClientRects().length || b.disabled) return false;
+            const cs = getComputedStyle(b);
+            if (cs.visibility === 'hidden' || cs.pointerEvents === 'none') return false;
+            // 遠隔：相手の側のスイッチは触れない
+            const side = this.onlineSide();
+            if (side) {
+                const other = side === 'p1' ? 'p2' : 'p1';
+                if (b.closest(`#preview-${other}, [id^="${other}-slot-"]`)) return false;
+            }
+            return true;
+        });
+    },
+
+    /** 上のボタンの列へ入る（カーソルに近いものを選んだ状態で） */
+    enterHeader(screen, playerId) {
+        const items = this.headerItems(screen);
+        if (!items.length) return false;
+        const cell = this.gridCells()[this.cursor[playerId]];
+        const cx = cell ? cell.getBoundingClientRect().left + cell.offsetWidth / 2 : 0;
+        let best = 0, bestD = Infinity;
+        items.forEach((b, i) => {
+            const r = b.getBoundingClientRect();
+            const d = Math.abs(r.left + r.width / 2 - cx) + r.top * 0.2;
+            if (d < bestD) { bestD = d; best = i; }
+        });
+        this.headerMode = true;
+        this.headerPlayer = playerId;
+        this.focus = best;
+        this.paintButtons(items);
+        return true;
+    },
+
+    exitHeader() {
+        this.headerMode = false;
+        document.querySelectorAll('.nav-focus').forEach(b => b.classList.remove('nav-focus'));
+        document.querySelectorAll('.nav-focus-row').forEach(r => r.classList.remove('nav-focus-row'));
+        this.paintCursors();
+    },
+
+    handleHeader(screen, playerId, action) {
+        if (playerId !== this.headerPlayer) return false;
+        const items = this.headerItems(screen);
+        if (!items.length || action === 'cancel') { this.exitHeader(); return true; }
+        if (this.focus >= items.length) this.focus = 0;
+        const el = items[this.focus];
+        // 下：一番下の物（カードの CPU スイッチなど）からさらに下なら、力士のマスへ戻る
+        if (action === 'down' && el.tagName !== 'SELECT') {
+            const next = this.neighborButton(items, this.focus, 'down');
+            if (next < 0) { this.exitHeader(); return true; }
+            this.focus = next; this.paintButtons(items); return true;
+        }
+        if (action === 'up' && el.tagName !== 'SELECT') {
+            const next = this.neighborButton(items, this.focus, 'up');
+            if (next >= 0) { this.focus = next; this.paintButtons(items); }
+            return true;
+        }
+        // 選ぶ箱は上下でも値を変えられるよう、下で抜ける代わりに左右で値・上下で移動にする
+        if (el.tagName === 'SELECT' && (action === 'up' || action === 'down')) {
+            const next = this.neighborButton(items, this.focus, action);
+            if (next < 0) { if (action === 'down') this.exitHeader(); return true; }
+            this.focus = next; this.paintButtons(items); return true;
+        }
+        if (el.type === 'checkbox' && action === 'confirm') { el.click(); this.paintButtons(this.headerItems(screen)); return true; }
+        // それ以外（左右・決定）は、ボタンの画面と同じ動き
+        const r = this.handleButtonsOn(items, action);
+        // スイッチを入れ切りすると、カードが描き直されて部品が替わるので選び直す
+        this.paintButtons(this.headerItems(screen));
+        return r;
+    },
+
+    /** 遠隔の対戦で、この端末の側（遠隔でなければ null） */
+    onlineSide() {
+        return (typeof Online !== 'undefined' && Online.active) ? Online.side : null;
+    },
+
+    /** そのプレイヤーの枠（カーソル）を出すか。遠隔は自分の側だけ（1P の操作方法で決める） */
+    showsCursorOf(pid) {
+        const side = this.onlineSide();
+        if (side) return pid === side && settings.usesCursor('p1');
+        return settings.usesCursor(pid);
+    },
+
+    // --- 抑揚のグラフ ---
+    accentCol: 0,
+    handleAccent(action) {
+        const C = (typeof CreateScreen !== 'undefined') ? CreateScreen : null;
+        if (!C) return false;
+        const acc = C.form.accent || [];
+        if (action === 'cancel') { document.getElementById('create-accent').classList.remove('active'); return true; }
+        if (action === 'confirm') { C.playYomi(); return true; }
+        if (!acc.length) return true;
+        this.accentCol = Math.max(0, Math.min(acc.length - 1, this.accentCol));
+        if (action === 'left') this.accentCol = Math.max(0, this.accentCol - 1);
+        if (action === 'right') this.accentCol = Math.min(acc.length - 1, this.accentCol + 1);
+        if (action === 'up') acc[this.accentCol] = Math.min(2, (acc[this.accentCol] ?? 0) + 1);
+        if (action === 'down') acc[this.accentCol] = Math.max(-2, (acc[this.accentCol] ?? 0) - 1);
+        if (action === 'up' || action === 'down') C.markDirty();
+        C.drawAccent();
+        this.paintAccentCol();
+        return true;
+    },
+    paintAccentCol() {
+        const dots = document.querySelectorAll('#create-accent-graph .acc-dot');
+        dots.forEach((d, i) => d.classList.toggle('nav-sel', this.showsButtonFocus() && i === this.accentCol));
     },
 
     /**
@@ -225,7 +500,14 @@ const MenuNav = {
     paintButtons(btns) {
         // 1Pがキーボード・マウスの場合、選択中のボタンの色付けは不要
         const show = this.showsButtonFocus();
+        document.querySelectorAll('.nav-focus').forEach(b => { if (!btns.includes(b)) b.classList.remove('nav-focus'); });
+        document.querySelectorAll('.nav-focus-row').forEach(r => r.classList.remove('nav-focus-row'));
         btns.forEach((b, i) => b.classList.toggle('nav-focus', show && i === this.focus));
+        // 選ぶ箱・チェック・スライダー・入力欄は、その行ごと色を付ける（小さな部品だけだと分かりにくいため）
+        const sel = show ? btns[this.focus] : null;
+        if (sel && (sel.tagName === 'SELECT' || sel.tagName === 'INPUT') && sel.parentElement) sel.parentElement.classList.add('nav-focus-row');
+        const cur = btns[this.focus];
+        if (show && cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' });
     },
 
     // --- 力士選択画面 ---
@@ -262,6 +544,7 @@ const MenuNav = {
         let pos = this.cursor[playerId];
         for (let i = 0; i < this.gridSize; i++) {
             pos += delta;
+            if (pos < 0 && action === 'up' && this.showsButtonFocus()) return this.enterHeader(this.currentScreen(), playerId);
             if (pos < 0 || pos >= cells.length) return false;   // 端で止める
             if (this.isSelectable(cells[pos])) {
                 this.cursor[playerId] = pos;
@@ -284,9 +567,15 @@ const MenuNav = {
         }
 
         if (action === 'confirm') {
-            // 両者とも選び終えていれば、決定で取組開始
+            // 「取組開始」の演出が出ていれば、それを押したのと同じにする
+            // （遠隔の誰かと・公式戦は相手を探す、友人戦は開始を知らせる）
+            const head = document.getElementById('select-header-img');
+            if (head && typeof head.onclick === 'function' && game.state.chars[playerId] !== null) {
+                head.onclick();
+                return true;
+            }
             const st = game.state.chars;
-            if (st.p1 !== null && st.p2 !== null) {
+            if (st.p1 !== null && st.p2 !== null && !this.onlineSide()) {
                 game.startGame();
                 return true;
             }
@@ -298,7 +587,10 @@ const MenuNav = {
         }
 
         // 選び終えた後はカーソルを止める（取消で選び直せる）
-        if (game.state.chars[playerId] !== null) return false;
+        // 選んだ後は、上で上のボタンの列（相撲形式・CPU など）へ行ける
+        if (game.state.chars[playerId] !== null) {
+            return (action === 'up' && this.showsButtonFocus()) ? this.enterHeader('charSelect', playerId) : false;
+        }
         return this.moveCursor(playerId, action);
     },
 
@@ -415,7 +707,7 @@ const MenuNav = {
             if (screen === 'charSelect') {
                 ['p1', 'p2'].forEach(pid => {
                         if (game.state.chars[pid] !== null) return;   // 選出済みのカードは触らない
-                        if (settings.usesCursor(pid)) this.previewUnderCursor(pid);
+                        if (this.showsCursorOf(pid)) this.previewUnderCursor(pid);
                         else game.ui.updatePreview(pid, null);        // マウス操作に切り替えたら空に戻す
                     });
                 this.updateSelectGuide();
@@ -442,7 +734,7 @@ const MenuNav = {
                 const cell = cells[this.cursor[pid]];
                 if (!el) return;
                 // マウスで選ぶ設定のプレイヤーには枠を出さない
-                if (!cell || !settings.usesCursor(pid)) { el.style.display = 'none'; return; }
+                if (!cell || !this.showsCursorOf(pid)) { el.style.display = 'none'; return; }
 
                 cell.classList.add('nav-hover');
 
@@ -507,6 +799,10 @@ const MenuNav = {
     /** 画面が切り替わった時に選択位置を初期化する */
     resetFor(screen) {
         if (this.isGridScreen(screen)) {
+            // ポップアップなどで選んでいた所の色は消しておく
+            this.headerMode = false;
+            document.querySelectorAll('.nav-focus').forEach(b => b.classList.remove('nav-focus'));
+            document.querySelectorAll('.nav-focus-row').forEach(r => r.classList.remove('nav-focus-row'));
             const cells = this.gridCells();
             const first = cells.findIndex(c => this.isSelectable(c));
             const last = cells.map((c, i) => this.isSelectable(c) ? i : -1)
@@ -535,6 +831,13 @@ const MenuNav = {
             const btns = this.buttonsOf(screen);
             // 設定画面は、うっかり保存しないよう「キャンセル」を選んだ状態で開く
             this.focus = (screen === 'settings') ? Math.max(0, btns.length - 1) : 0;
+            // 確かめるポップアップは「いいえ・やめる」を選んだ状態で開く
+            const layer = this.layerOf(screen);
+            if (layer && layer.focus) {
+                const i = btns.findIndex(b => b.matches(layer.focus));
+                if (i >= 0) this.focus = i;
+            }
+            if (screen === 'createAccent') { this.accentCol = 0; this.paintAccentCol(); }
             this.paintButtons(btns);
         }
     },
@@ -584,7 +887,6 @@ const MenuNav = {
         window.addEventListener('blur', () => { this.stopBackHold('p1'); this.stopBackHold('p2'); });
 
         // 画面が変わったら選択位置を初期化する
-        let lastScreen = null;
         let lastOverlay = null;
         let focusBeforeSettings = 0;
         const watch = () => {
@@ -594,7 +896,7 @@ const MenuNav = {
             if (overlay !== lastOverlay) {
                 if (lastOverlay === 'settings') {
                     this.focus = focusBeforeSettings;
-                    if (lastScreen && !this.isGridScreen(lastScreen)) this.paintButtons(this.buttonsOf(lastScreen));
+                    if (this._navScreen && !this.isGridScreen(this._navScreen)) this.paintButtons(this.buttonsOf(this._navScreen));
                 }
                 if (overlay === 'settings') {
                     focusBeforeSettings = this.focus;
@@ -602,8 +904,8 @@ const MenuNav = {
                 }
                 lastOverlay = overlay;
             }
-            if (!overlay && s !== lastScreen) {
-                lastScreen = s;
+            if (!overlay && s !== this._navScreen) {
+                this._navScreen = s;
                 if (s) this.resetFor(s);
             }
             requestAnimationFrame(watch);
