@@ -321,7 +321,9 @@ export class Ranking {
                 if (p && p.secret !== secret) return this.json({ error: 'forbidden' }, 403);
                 // 部屋名は、ほかの人と同じ名前にはできない（新しく登録する時・名前を変える時だけ確かめる）
                 if (!p || p.name !== name) {
-                    const taken = this.sql.exec('SELECT id FROM players WHERE name = ? AND id != ?', name, id).toArray().length > 0;
+                    // 画面では誰でも「〇〇部屋」と出るので、後ろの「部屋」を外した名前どうしで比べる
+                    const base = name.replace(/部屋$/, '');
+                    const taken = this.sql.exec('SELECT id FROM players WHERE (name = ? OR name = ?) AND id != ?', base, base + '部屋', id).toArray().length > 0;
                     if (taken) return this.json({ error: 'name-taken' }, 409);
                 }
                 if (p) this.sql.exec('UPDATE players SET name = ?, updated = ? WHERE id = ?', name, Date.now(), id);

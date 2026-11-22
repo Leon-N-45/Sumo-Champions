@@ -68,10 +68,7 @@ class GameManager {
         // 遠征中に画面の書き換え（requestAnimationFrame）が止まった時の代わり。
         // ウィンドウを切り替えた・最小化した時もゲームを進めて、相手を待たせない（アプリ版で効く）
         this.lastFrameAt = 0;
-        setInterval(() => {
-            const online = (typeof NetSim !== 'undefined' && NetSim.online);
-            if (online && performance.now() - this.lastFrameAt > 60) this.frame(performance.now());
-        }, 1000 / 60);
+        this._watchdog = null;   // setOnlineWatchdog で、遠隔の取組の間だけ動かす
     }
 
     setupInputListeners() {
@@ -231,7 +228,7 @@ class GameManager {
     goToCharSelect(m, seType = 'random'){
         if (typeof SoundFX !== 'undefined') SoundFX.unlockSelectBGM();
 
-        if(this.state.isTransitioning) return;
+        if(this.state.isTransitioning) return Promise.resolve();
         this.state.isTransitioning = true;
 
         // トップ画面以外からの遷移ならアニメをオフにするフラグ
@@ -249,25 +246,11 @@ class GameManager {
             audio.play().catch(()=>{});
         }
 
-        const curtain = document.getElementById('transition-curtain');
-
-        if(curtain) {
-            curtain.classList.add('active');
-
-            // 幕が閉まりきった暗闇の中(400ms)で画面を切り替え
-            setTimeout(() => { this.ui.showCharSelect(m, skipAnim); }, 400);
-
-            // 幕を開ける時間は通常の1500に戻す
-            setTimeout(() => {
-                    curtain.classList.remove('active');
-                    this.state.isTransitioning = false;
-                    if (typeof SoundFX !== 'undefined') SoundFX.playRandomSelectBGM();
-                }, 1500);
-        } else {
-            this.ui.showCharSelect(m, skipAnim);
+        // 幕が閉じきった暗闇の中で画面を切り替え、開ききったら選ぶ画面の曲
+        return Curtain.run(() => this.ui.showCharSelect(m, skipAnim)).then(() => {
             this.state.isTransitioning = false;
             if (typeof SoundFX !== 'undefined') SoundFX.playRandomSelectBGM();
-        }
+        });
     }
 
     /**
@@ -325,7 +308,6 @@ class GameManager {
         const container = document.getElementById('char-title-container'); // 親コンテナ
         const headerImg = document.getElementById('select-header-img');    // 画像
         const instrText = document.getElementById('select-instruction-text'); // テキスト
-        const oldBtnContainer = document.getElementById('start-btn-container'); // 旧ボタン
 
         // 遠征の誰でも戦・公式戦：自分の力士が決まれば準備完了（押すと相手を探す）
         const prepickNet = online && Online.prepick;
@@ -337,14 +319,14 @@ class GameManager {
 
             // 2. 画像変更 & エフェクトクラス付与 & クリックイベント
             if (headerImg) {
-                headerImg.src = "assets/img/torikumikaishi.png";
+                headerImg.src = "assets/img/ui/heading_start.png";
                 headerImg.classList.add('ready-aura'); // CSSで定義したオーラアニメーション
 
                 // クリックイベント（遠征では、部屋を作った側の設定で両者同時に始める）
                 headerImg.onclick = () => {
                     if (prepickNet) Online.beginSearch();
                     else if (online) Online.requestStart();
-                    else this.startGame();
+                    else Stages.openPicker(() => this.startGame());   // 土俵を選んでから始める
                 };
             }
 
@@ -356,9 +338,6 @@ class GameManager {
                 else instrText.textContent = "↑ をクリックしてゲーム開始だ！";
             }
 
-            // 4. 旧ボタンは非表示
-            if (oldBtnContainer) oldBtnContainer.style.display = 'none';
-
         } else {
             // --- 【選択中】 ---
 
@@ -367,7 +346,7 @@ class GameManager {
 
             // 2. 画像リセット
             if (headerImg) {
-                headerImg.src = "assets/img/rikishisentaku.png";
+                headerImg.src = "assets/img/ui/heading_select.png";
                 headerImg.classList.remove('ready-aura');
                 headerImg.onclick = null;
             }
@@ -381,8 +360,6 @@ class GameManager {
                 else instrText.textContent = "顔をドラッグして体にドッキングさせろ！";
             }
 
-            // 旧ボタン非表示のまま
-            if (oldBtnContainer) oldBtnContainer.style.display = 'none';
         }
         // 遠征：案内の文を「自分の力士を選べ／相手を待っています」に差し替える
         if (online) Online.updateSelectGuide();
@@ -543,6 +520,9 @@ class GameManager {
         this.ui.updateControlsDisplay();
         this.state.matches = parseInt(document.getElementById('match-count-select').value);
         this.state.deuce = document.getElementById('deuce-check').checked;
+        this.state.stageChoice = Stages.readChoice(this);
+        // 個人戦は新しい取組の始まり：ランダムの「前の一番」を忘れる（団体戦は団体戦の始まりで忘れる）
+        if (!this.state.isTeamMode) Stages._lastRandom = null;
 
         // config.js で取組数を固定している場合は、画面の選択より優先する。過半数を先取した時点で決着するので優勝決定戦は使わない
         if (typeof FIXED_MATCH_COUNT === 'number' && FIXED_MATCH_COUNT > 0) {
@@ -593,8 +573,9 @@ class GameManager {
         document.getElementById('p2-cpu-badge').style.display = p2IsCPU ? 'inline-block' : 'none';
         document.getElementById('p1-controls').style.opacity = p1IsCPU ? '0.3' : '1';
         document.getElementById('p2-controls').style.opacity = p2IsCPU ? '0.3' : '1';
-        document.querySelector('#p1 .body-img').src = `assets/img/${bodyImageFile('p1', p1IsCPU, p1Data)}`;
-        document.querySelector('#p2 .body-img').src = `assets/img/${bodyImageFile('p2', p2IsCPU, p2Data)}`;
+        // 体（身支度でまわしの色を変えていれば、その色の体）
+        document.querySelector('#p1 .body-img').src = Dressing.bodySrc(bodyImageFile('p1', p1IsCPU, p1Data), p1Data.id, 'p1');
+        document.querySelector('#p2 .body-img').src = Dressing.bodySrc(bodyImageFile('p2', p2IsCPU, p2Data), p2Data.id, 'p2');
 
         // 追加：操作説明エリアに選択した顔画像を表示
         const p1FaceEl = document.getElementById('p1-control-face');
@@ -639,6 +620,8 @@ class GameManager {
 
         this.ui.resetVisuals(this.p1, this.p2);
         this.p1.resetState(); this.p2.resetState();
+        // 仕切りの間は画面を描き直さないので、HP のゲージ（特殊演出の光り方を含む）をここで新しくしておく
+        this.ui.updateBar(this.p1, 'p1'); this.ui.updateBar(this.p2, 'p2');
 
         // 勝ち抜き：勝ち残った側は前の取組の「体力上限値」と「残HP」を引き継ぐ（残HPが20未満で勝った場合は20まで回復）
         if (this.state.isTeamMode && typeof window.teamGame !== 'undefined' && window.teamGame.state.rule === 'kachinuki') {
@@ -675,6 +658,8 @@ class GameManager {
         this.state.processingEnd = false;
         this.lastHit = null;
         this.keys.clear(); this.tapped.clear();
+        // この一番のステージ（ランダムなら一番ごとに決め直す）
+        Stages.setup(this);
 
         this.aiP1.reset(); this.aiP2.reset();
         this.aiP1.aiKeys.clear(); this.aiP2.aiKeys.clear();
@@ -791,6 +776,34 @@ class GameManager {
         this.state.active = false;
         this.ui.draw(this.p1, this.p2);
     }
+    /**
+     * 優勝の画面の秒読み。ボタンに「label (n)」と出し、0 になった時か押した時に onDone。
+     * 中断メニューを開いている間は止まる。戻り値はタイマー（呼んだ側の finalAdvanceTimer に入れる）
+     */
+    startFinalCountdown(btn, label, onDone, seconds = 5) {
+        let count = seconds;
+        let timer = null;
+        const done = () => { clearInterval(timer); onDone(); };
+        if (btn) { btn.onclick = done; btn.textContent = `${label} (${count})`; }
+        timer = setInterval(() => {
+            if (this.state.paused) return;
+            count--;
+            if (count > 0) { if (btn) btn.textContent = `${label} (${count})`; }
+            else done();
+        }, 1000);
+        return timer;
+    }
+
+    /** 遠隔の取組中だけ、画面の書き換えが止まった時の代わりにゲームを進める（ウィンドウを切り替えた・最小化した時） */
+    setOnlineWatchdog(on) {
+        if (on && !this._watchdog) {
+            this._watchdog = setInterval(() => {
+                if (performance.now() - this.lastFrameAt > 60) this.frame(performance.now());
+            }, 1000 / 60);
+        }
+        if (!on && this._watchdog) { clearInterval(this._watchdog); this._watchdog = null; }
+    }
+
     waitForCurtain() {
         return new Promise((resolve) => {
                 const curtain = document.getElementById('transition-curtain');
@@ -902,6 +915,8 @@ class GameManager {
             if (this.p2.animClass) this.p2.el.classList.add(this.p2.animClass);
         }
         // 立ち合い中(tachiai=true)は入力待ちで画面更新の必要がないため描画スキップ（元の挙動準拠）
+        // ステージの仕掛け（座布団・シーソーの傾きなど）の見た目
+        if (this.stageFx) Stages.render(this);
     }
 
     // 物理・ゲームロジックのみを行うメソッド（1フレーム分の処理）
@@ -981,13 +996,17 @@ class GameManager {
         if(this.p1.isCPU) p1AIKeys = netCpu ? this.cpuKeysFromInput(this.p1) : this.aiP1.think(this.p1, this.p2, this.grapple);
         if(this.p2.isCPU) p2AIKeys = netCpu ? this.cpuKeysFromInput(this.p2) : this.aiP2.think(this.p2, this.p1, this.grapple);
 
+        const x0 = [this.p1.x, this.p2.x];
         if (this.grapple.active) {
             this.updateGrappleState(p1AIKeys, p2AIKeys);
         } else {
             this.updatePlayer(this.p1, this.p2, this.p1.controls, p1AIKeys);
             this.updatePlayer(this.p2, this.p1, this.p2.controls, p2AIKeys);
-            this.physics();
+            // トランポリンで高さが大きく違う時は、ぶつからずに飛び越える
+            if (!Stages.noContact(this)) this.physics();
         }
+        // ステージの仕掛け（氷の滑り・座布団・トランポリン・シーソー）
+        Stages.step(this, x0);
 
         this.checkStaminaEvents();
         this.checkWin();
@@ -1055,7 +1074,7 @@ class GameManager {
 
         // --- 2. クールタイム・物理リバウンド処理 (気絶中も実行される必要がある) ---
         if (p.cooldown > 0) {
-            const friction = cfg('PHYSICS.FRICTION', 0.85);
+            const friction = Stages.friction(this, cfg('PHYSICS.FRICTION', 0.85));
             p.x += p.rebound;
             p.rebound *= friction;
             p.cooldown--;
@@ -1390,11 +1409,13 @@ class GameManager {
                     finalDmg = 0;
                 }
 
+                // 押している時だけダメージ（触れているだけ・よろけて寄りかかっているだけでは減らない）
+                if (!this.p1.isPushing) finalDmg = 0;
+
                 if (finalDmg > 0) {
                     this.p2.stamina -= finalDmg;
                     this.p2.recoveryDelay = recoveryWait;
-                    // ダメージがある時だけ表示
-                    if(Math.random() < 0.1 || finalDmg > 1.0) this.ui.showDamage(this.p2, finalDmg);
+                    this.showPushDamage(this.p2, finalDmg);
                 }
 
                 this.checkWin();
@@ -1408,10 +1429,12 @@ class GameManager {
                     finalDmg = 0;
                 }
 
+                if (!this.p2.isPushing) finalDmg = 0;
+
                 if (finalDmg > 0) {
                     this.p1.stamina -= finalDmg;
                     this.p1.recoveryDelay = recoveryWait;
-                    if(Math.random() < 0.1 || finalDmg > 1.0) this.ui.showDamage(this.p1, finalDmg);
+                    this.showPushDamage(this.p1, finalDmg);
                 }
 
                 this.checkWin();
@@ -1877,6 +1900,21 @@ class GameManager {
         this.ui.els.grappleInd.style.display = 'none';
     }
 
+    /**
+     * 押し合いの小さなダメージの数字。毎刻み出すと「ズダダダ」と連打に見えるので、
+     * ためておいて約0.3秒ごとに合計を1つだけ出す（数字の表示だけ。減り方は変えない）
+     */
+    showPushDamage(p, dmg) {
+        if (this.sandbox) return;
+        const now = performance.now();
+        p._pushDmg = (p._pushDmg || 0) + dmg;
+        if (!p._pushDmgAt || now - p._pushDmgAt >= 300) {
+            this.ui.showDamage(p, Math.round(p._pushDmg * 10) / 10);
+            p._pushDmg = 0;
+            p._pushDmgAt = now;
+        }
+    }
+
     checkWin(){
         if(this.state.processingEnd) return;
 
@@ -1910,6 +1948,17 @@ class GameManager {
         const p1Out = this.isOutOfRing(this.p1);
         const p2Out = this.isOutOfRing(this.p2);
 
+        // トランポリン：組んだまま二人とも土俵の外に着地したら、より外側にいる方の負け
+        if (p1Out && p2Out && Stages.kind(this) === 'trampoline') {
+            const outer = Stages.outerOf(this, this.p1, this.p2);
+            if (outer) {
+                const inner = outer === this.p1 ? this.p2 : this.p1;
+                this.resolveMatch(inner, outer, 'ringout');
+                this.stopInashiSound();
+                return;
+            }
+        }
+
         // 両者リングアウト（同体）
         if (p1Out && p2Out) {
             this.resolveDraw();
@@ -1938,6 +1987,8 @@ class GameManager {
 
     /** 力士の足が土俵の外に出ているか */
     isOutOfRing(p) {
+        // トランポリンで宙にいる間は、まだ土俵を割っていない（土俵の外に着地したら勇み足）
+        if (Stages.airborne(this, p)) return false;
         const leftLimit = cfg('GAME_RULES.RING_EDGE_LEFT', 115);
         const rightLimit = cfg('GAME_RULES.RING_EDGE_RIGHT', 1085);
         const scaleObj = p.getPhysiqueScale ? p.getPhysiqueScale() : {x: 1.0, y: 1.0};
@@ -2300,45 +2351,22 @@ class GameManager {
                                 if (this.state.aborted) return;
                                 const container = document.getElementById('final-btn-container'); if(container) container.style.display = 'flex';
                                 const autoBtn = document.getElementById('auto-top-btn');
-                                let count = 5;
-                                const executeReturn = () => {
-                                    clearInterval(this.finalAdvanceTimer);
-                                    this.goToCharSelect('init', 'none');
-                                };
                                 if (randomFinal) {
-                                    // 「戻る」：ほかの画面と同じく5秒で戻る（押してもすぐ戻る）
-                                    this.finalAdvanceTimer = setInterval(() => {
-                                        count--;
-                                        if (count > 0) autoBtn.textContent = `戻る (${count})`;
-                                        else { clearInterval(this.finalAdvanceTimer); Online.finishAndReturn(); }
-                                    }, 1000);
+                                    // 「戻る」：ほかの画面と同じく5秒で戻る（押してもすぐ戻る）。
+                                    // 公式戦はレートの変化が出てから数え始める（途中で読み込み直すと出ないため）
+                                    Online.waitRatingShown().then(() => {
+                                        if (this.state.aborted) return;
+                                        this.finalAdvanceTimer = this.startFinalCountdown(autoBtn, '戻る', () => Online.finishAndReturn());
+                                    });
                                     return;
                                 }
                                 if (onlineFinal) {
                                     // 友人戦：再戦するかは部屋を作った人が決める。何もしなければ5秒で力士選択へ（オフラインと同じ）
-                                    if (!Online.isHost) {
-                                        if (container) container.innerHTML = `<div class="net-final-wait">${Online.roomName(Online.opponent ? Online.opponent.name : '')}が決めています…</div>`;
-                                        return;
-                                    }
-                                    const goSelect = () => { clearInterval(this.finalAdvanceTimer); Online.finalAction('select'); };
-                                    autoBtn.onclick = goSelect;
-                                    autoBtn.textContent = `${btnLabel} (${count})`;
-                                    this.finalAdvanceTimer = setInterval(() => {
-                                        if (this.state.paused) return;
-                                        count--;
-                                        if (count > 0) autoBtn.textContent = `${btnLabel} (${count})`;
-                                        else goSelect();
-                                    }, 1000);
+                                    if (!Online.isHost) { Online.showFinalWait(container); return; }
+                                    this.finalAdvanceTimer = this.startFinalCountdown(autoBtn, btnLabel, () => Online.finalAction('select'));
                                     return;
                                 }
-                                autoBtn.onclick = executeReturn;
-                                this.finalAdvanceTimer = setInterval(()=>{
-                                        if (!this.state.paused) {
-                                            count--;
-                                            if(count>0) autoBtn.textContent = `${btnLabel} (${count})`;
-                                            else executeReturn();
-                                        }
-                                    }, 1000);
+                                this.finalAdvanceTimer = this.startFinalCountdown(autoBtn, btnLabel, () => this.goToCharSelect('init', 'none'));
                             }; }).catch(e => {
                             if (this.state.aborted) return;
                             const container = document.getElementById('final-btn-container'); if(container) container.style.display = 'flex';

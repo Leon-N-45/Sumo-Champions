@@ -32,6 +32,8 @@ const MenuNav = {
     cursor: { p1: 0, p2: CHAR_GRID.COLS - 1 },   // 力士選択グリッド上の位置（1Pは左上、2Pは右上から）
     focus: 0,                   // ボタンが並ぶ画面での選択位置
     _navScreen: null,           // 選択位置を合わせ終えた画面
+    _navChangedAt: 0,           // 画面が替わった時刻
+    CONFIRM_GUARD_MS: 350,      // 画面が替わってから、この間は決定を受け付けない（連打の押し過ぎ防止）
 
     // ---------------------------------------------------------------
     // 画面の判定
@@ -48,6 +50,18 @@ const MenuNav = {
     //   上にあるもの（ポップアップ）ほど前に並べる
     // ---------------------------------------------------------------
     LAYERS: [
+        // 土俵選択：前に選んだ土俵を選んだ状態で開く
+        { name: 'stagePick', root: '#stage-pick', items: '.stage-card.is-center, .stage-pick-back', esc: true,
+          focus: '.stage-card.is-center',
+          // 左右は手札を回す（選んでいるのが戻るボタンでも回す）
+          handle: (action) => {
+              if (action === 'left' || action === 'right') { Stages.rotate(action === 'right' ? 1 : -1); return true; }
+              // 決定は真ん中のカード（戻るボタンを選んでいる時だけは戻る）
+              if (action === 'confirm' && !document.querySelector('#stage-pick .stage-pick-back.nav-focus')) { Stages.chooseCenter(); return true; }
+              return false;
+          },
+          cancel: () => Stages.closePicker() },
+        { name: 'titlePop', root: '#title-pop', items: '.pop-item', esc: true, cancel: () => TitleMenu.close() },
         { name: 'netAsk', root: '#net-ask-pop', items: 'button',
           focus: '.net-ask-no', cancel: () => document.querySelector('#net-ask-pop .net-ask-no')?.click() },
         { name: 'createConfirm', root: '#create-confirm', items: 'button',
@@ -77,6 +91,10 @@ const MenuNav = {
     ],
     // 画面そのもの（力士選択・タイトルより後に判定する）
     SCREEN_LAYERS: [
+        // 身支度：ドラッグの代わりに決定で選ぶ（顔＝カードへ・装飾＝つける・カード＝装飾を方向キーで動かす）
+        { name: 'dressing', root: '#dressing-screen', items: '.dr-back, #preview-dress, #dress-icon-grid .char-select-icon:not(.inactive), .dr-tabs .parts-cat, .dr-part, .dr-reset', focus: '#dress-icon-grid .p1-active',
+          handle: (action) => Dressing.navHandle(action),
+          cancel: () => Dressing.close() },
         { name: 'create', root: '#create-screen', items: 'button, input[type="range"], input[type="checkbox"]', focus: '.create-list-item',
           cancel: () => CreateScreen.close() },
         { name: 'friendmode', root: '#friendmode-screen', items: 'button', focus: '.net-menu button',
@@ -94,7 +112,7 @@ const MenuNav = {
     /** ポップアップが出ているか（出ていればその名前） */
     openLayer(list) {
         for (const l of list) {
-            const el = document.querySelector(l.root);
+            const el = l._el || (l._el = document.querySelector(l.root));
             if (!el) continue;
             const shown = el.classList.contains('active') && el.getClientRects().length > 0;
             if (shown) return l.name;
@@ -102,8 +120,18 @@ const MenuNav = {
         return null;
     },
 
-    /** いま操作対象になっている画面を返す */
+    /** いま操作対象になっている画面を返す（同じフレームの中では前の答えを使う） */
     currentScreen() {
+        const now = performance.now();
+        if (this._screenAt && now - this._screenAt < 4) return this._screen;
+        this._screen = this.computeScreen();
+        this._screenAt = now;
+        return this._screen;
+    },
+    /** 画面が変わったかもしれない時（キーを押した時など）は、覚えた答えを捨てる */
+    forgetScreen() { this._screenAt = 0; },
+
+    computeScreen() {
         if (this.isActive('settings-modal')) return 'settings';
         if (document.getElementById('char-detail-overlay')) return 'modal';
         if (this.isActive('pause-menu')) return 'pause';
@@ -118,7 +146,6 @@ const MenuNav = {
 
         if (this.isActive('char-select-screen')) return 'charSelect';
         if (this.isActive('team-select-screen')) return 'teamSelect';
-        if (this.isActive('start-screen') && typeof TitleMenu !== 'undefined' && TitleMenu.isOpen()) return 'titlePop';
         if (this.isActive('start-screen')) return 'title';
         return this.openLayer(this.SCREEN_LAYERS);
     },
@@ -134,11 +161,6 @@ const MenuNav = {
             // 押せないボタン（座学など）はカーソルで止まらないよう飛ばす
             // 対面・遠隔・部屋 を先に（はじめは対面を選んだ状態）、右上の設定は最後
             return [...document.querySelectorAll('#start-btn-group button'), ...document.querySelectorAll('#start-screen .title-settings-btn')]
-                .filter(b => b.offsetParent !== null && !b.disabled);
-        }
-        if (screen === 'titlePop') {
-            // タイトルの上に飛び出した選択肢（対面：個人戦・団体戦／部屋：入門・座学・音楽）
-            return [...document.querySelectorAll('#title-pop .pop-item')]
                 .filter(b => b.offsetParent !== null && !b.disabled);
         }
         if (screen === 'pause') {
@@ -176,7 +198,8 @@ const MenuNav = {
         if (!screen || screen === 'modal') return false;
         // 画面が変わった直後の操作でも、選択位置を先に新しい画面の始めに合わせる
         // （画面の見張りは毎フレームだが、裏に回った時などは遅れることがあるため）
-        if (screen !== this._navScreen && screen !== 'settings') { this._navScreen = screen; this.resetFor(screen); }
+        if (screen !== this._navScreen && screen !== 'settings') { this._navScreen = screen; this._navChangedAt = performance.now(); this.resetFor(screen); }
+        if (action === 'confirm' && performance.now() - (this._navChangedAt || 0) < this.CONFIRM_GUARD_MS) return true;
 
         // 遠隔：この端末で操作するのは自分の側だけ（1P のコントローラ・キーで自分の側を動かす）
         if (this.isGridScreen(screen) && this.onlineSide()) {
@@ -191,6 +214,7 @@ const MenuNav = {
 
         const layer = this.layerOf(screen);
         if (layer) {
+            if (layer.handle && layer.handle(action)) return true;
             if (action === 'cancel') { if (layer.cancel) layer.cancel(); return true; }
             if (!this.showsButtonFocus()) return false;
             return this.handleButtons(screen, action);
@@ -201,8 +225,6 @@ const MenuNav = {
         // 中断メニューは取消でも取組に戻る。設定画面は取消でキャンセルと同じ
         if (screen === 'pause' && action === 'cancel') { game.togglePauseMenu(); return true; }
         if (screen === 'settings' && action === 'cancel') { settings.cancelMenu(); return true; }
-        // タイトルの選択肢は、取消で閉じる
-        if (screen === 'titlePop' && action === 'cancel') { TitleMenu.close(); return true; }
         // 1Pがキーボード・マウスの時は選択中のボタンを出さないので、見えない選択を動かさない
         if (!this.showsButtonFocus()) return false;
         return this.handleButtons(screen, action);
@@ -341,17 +363,14 @@ const MenuNav = {
         if (!root) return [];
         const sel = '.back-to-top-btn, .cpu-switch-container input[type="checkbox"], .cpu-switch-container select, '
             + '.slot-cpu-switch input[type="checkbox"], .slot-cpu-switch select';
+        // 遠隔：相手の側のスイッチは触れない
+        const side = this.onlineSide();
+        const other = side ? (side === 'p1' ? 'p2' : 'p1') : null;
         return [...root.querySelectorAll(sel)].filter(b => {
             if (!b.getClientRects().length || b.disabled) return false;
+            if (other && b.closest(`#preview-${other}, [id^="${other}-slot-"]`)) return false;
             const cs = getComputedStyle(b);
-            if (cs.visibility === 'hidden' || cs.pointerEvents === 'none') return false;
-            // 遠隔：相手の側のスイッチは触れない
-            const side = this.onlineSide();
-            if (side) {
-                const other = side === 'p1' ? 'p2' : 'p1';
-                if (b.closest(`#preview-${other}, [id^="${other}-slot-"]`)) return false;
-            }
-            return true;
+            return cs.visibility !== 'hidden' && cs.pointerEvents !== 'none';
         });
     },
 
@@ -376,9 +395,13 @@ const MenuNav = {
 
     exitHeader() {
         this.headerMode = false;
-        document.querySelectorAll('.nav-focus').forEach(b => b.classList.remove('nav-focus'));
-        document.querySelectorAll('.nav-focus-row').forEach(r => r.classList.remove('nav-focus-row'));
+        this.clearFocus();
         this.paintCursors();
+    },
+
+    /** 選んでいる所の色を消す（keep に入っている物は残す） */
+    clearFocus(keep = []) {
+        document.querySelectorAll('.nav-focus').forEach(b => { if (!keep.includes(b)) b.classList.remove('nav-focus'); });
     },
 
     handleHeader(screen, playerId, action) {
@@ -410,6 +433,15 @@ const MenuNav = {
         // スイッチを入れ切りすると、カードが描き直されて部品が替わるので選び直す
         this.paintButtons(this.headerItems(screen));
         return r;
+    },
+
+    /** 文字の欄に入力中か（チェック・スライダーなどは除く） */
+    isTyping() {
+        const el = document.activeElement;
+        if (!el) return false;
+        if (el.isContentEditable || el.tagName === 'TEXTAREA') return true;
+        if (el.tagName !== 'INPUT') return false;
+        return !['checkbox', 'radio', 'range', 'button', 'submit'].includes((el.type || 'text').toLowerCase()) && !el.readOnly;
     },
 
     /** 遠隔の対戦で、この端末の側（遠隔でなければ null） */
@@ -500,12 +532,9 @@ const MenuNav = {
     paintButtons(btns) {
         // 1Pがキーボード・マウスの場合、選択中のボタンの色付けは不要
         const show = this.showsButtonFocus();
-        document.querySelectorAll('.nav-focus').forEach(b => { if (!btns.includes(b)) b.classList.remove('nav-focus'); });
-        document.querySelectorAll('.nav-focus-row').forEach(r => r.classList.remove('nav-focus-row'));
+        this.clearFocus(btns);
+        // 色を付けるのは、選んでいる部品そのものだけ（見た目は css/online.css の nav-focus）
         btns.forEach((b, i) => b.classList.toggle('nav-focus', show && i === this.focus));
-        // 選ぶ箱・チェック・スライダー・入力欄は、その行ごと色を付ける（小さな部品だけだと分かりにくいため）
-        const sel = show ? btns[this.focus] : null;
-        if (sel && (sel.tagName === 'SELECT' || sel.tagName === 'INPUT') && sel.parentElement) sel.parentElement.classList.add('nav-focus-row');
         const cur = btns[this.focus];
         if (show && cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' });
     },
@@ -576,9 +605,11 @@ const MenuNav = {
             }
             const st = game.state.chars;
             if (st.p1 !== null && st.p2 !== null && !this.onlineSide()) {
-                game.startGame();
+                Stages.openPicker(() => game.startGame());
                 return true;
             }
+            // もう選んでいる人の決定は何もしない（同じ力士を選び直して、呼び上げが何度も鳴らないように）
+            if (st[playerId] !== null) return true;
             const cell = cells[this.cursor[playerId]];
             if (!this.isSelectable(cell)) return false;
             game.selectChar(playerId, parseInt(cell.dataset.id));
@@ -801,8 +832,7 @@ const MenuNav = {
         if (this.isGridScreen(screen)) {
             // ポップアップなどで選んでいた所の色は消しておく
             this.headerMode = false;
-            document.querySelectorAll('.nav-focus').forEach(b => b.classList.remove('nav-focus'));
-            document.querySelectorAll('.nav-focus-row').forEach(r => r.classList.remove('nav-focus-row'));
+            this.clearFocus();
             const cells = this.gridCells();
             const first = cells.findIndex(c => this.isSelectable(c));
             const last = cells.map((c, i) => this.isSelectable(c) ? i : -1)
@@ -850,6 +880,15 @@ const MenuNav = {
         window.addEventListener('keydown', (e) => {
                 if (typeof settings !== 'undefined' && settings.waitingForKey) return;
                 if (e.repeat) return;
+                // 文字の欄（名前・読み・部屋番号など）に打ち込んでいる時は、キーを画面の操作にしない。
+                // コントローラはキーの合図を作って送る（isTrusted が false）ので、そちらはこれまでどおり動かす
+                if (e.isTrusted && this.isTyping()) return;
+                this.forgetScreen();
+                // Esc で閉じられるポップアップ（タイトルの選択肢）
+                if (e.code === 'Escape') {
+                    const l = this.layerOf(this.currentScreen());
+                    if (l && l.esc) { e.preventDefault(); l.cancel(); return; }
+                }
                 if (this.handleDetailCard(e)) { e.preventDefault(); return; }
                 if (!this.currentScreen()) return;
 
@@ -906,6 +945,7 @@ const MenuNav = {
             }
             if (!overlay && s !== this._navScreen) {
                 this._navScreen = s;
+                this._navChangedAt = performance.now();
                 if (s) this.resetFor(s);
             }
             requestAnimationFrame(watch);

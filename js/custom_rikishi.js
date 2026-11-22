@@ -47,8 +47,6 @@ const CustomRikishi = {
 
     /** 保存データ1件を、ゲームで使う力士データ（RIKISHI_DATA の1件と同じ形）にする */
     toCharData(r) {
-        // 呼び上げの声に使う音を、先に読み込んでほどいておく（選んだ時にすぐ声が出るように）
-        if (r && r.yomi && typeof YomiVoice !== 'undefined') YomiVoice.load().then(() => YomiVoice.warm(r.yomi)).catch(() => {});
         const stats = {};
         STAT_KEYS.forEach(k => { stats[k] = clampInt(r[k], 1, 10, 3); });
         const type = calcPlayType(stats);
@@ -115,7 +113,7 @@ const CreateScreen = {
     form: null,
     tool: 'pen',
     color: '#111111',
-    size: 9,
+    size: 7,          // 自分で描く時のペンの太さ（はじめ）
     history: [],
     drawing: false,
 
@@ -130,17 +128,11 @@ const CreateScreen = {
         if (list.length >= CustomRikishi.MAX_COUNT) this.edit(list[0].id);
         else this.newRikishi();
         this.renderList();
-        const curtain = document.getElementById('transition-curtain');
-        const show = () => {
+        Curtain.run(() => {
             document.getElementById('start-screen').classList.remove('active');
             document.getElementById('create-screen').classList.add('active');
             if (typeof initFastScale === 'function') initFastScale();
-        };
-        if (curtain) {
-            curtain.classList.add('active');
-            setTimeout(show, 400);
-            setTimeout(() => curtain.classList.remove('active'), 900);
-        } else show();
+        });
     },
 
     async close() {
@@ -209,19 +201,17 @@ const CreateScreen = {
         // 能力
         const statBox = document.getElementById('create-stats');
         const statLabels = { power: 'チカラ', tech: 'ギジュツ', speed: 'ハヤサ', stamina: 'タイリョク', spirit: 'キモチ', reversal: 'ギャクテン' };
+        // 能力も身長・体重と同じスライダー（1〜10）
         STAT_KEYS.forEach(k => {
             const row = document.createElement('div');
-            row.className = 'create-stat-row';
+            row.className = 'create-field create-stat-field';
             row.innerHTML = `
-                <span class="create-stat-name">${statLabels[k]}</span>
-                <button class="create-step" data-k="${k}" data-d="-1">－</button>
-                <div class="create-stat-bar"><div class="create-stat-fill" id="create-fill-${k}"></div></div>
-                <span class="create-stat-val" id="create-val-${k}">3</span>
-                <button class="create-step" data-k="${k}" data-d="1">＋</button>`;
+                <span class="create-label">${statLabels[k]}</span>
+                <input type="range" id="create-stat-${k}" class="create-range" min="1" max="10" step="1" value="3">
+                <span class="create-range-val create-stat-val" id="create-val-${k}">3</span>`;
             statBox.appendChild(row);
-        });
-        statBox.querySelectorAll('.create-step').forEach(b => {
-            b.onclick = () => this.step(b.dataset.k, parseInt(b.dataset.d, 10));
+            const el = row.querySelector('input');
+            el.oninput = () => this.setStat(k, parseInt(el.value, 10));
         });
         document.getElementById('create-stats-random').onclick = () => this.randomStats();
 
@@ -280,7 +270,6 @@ const CreateScreen = {
         document.getElementById('parts-random').onclick = () => {
             this.parts = FaceParts.randomRecipe();
             this.partsChanged();
-            this.partsAuto = true;
         };
         document.getElementById('parts-reset').onclick = () => {
             this.parts = FaceParts.defaultRecipe();
@@ -310,7 +299,6 @@ const CreateScreen = {
     parts: null,            // パーツのレシピ（FaceParts）
     partsCat: 'face',       // いま選んでいるパーツの分類
     drawnOver: false,       // パーツの顔に、自分で描き足したか
-    partsAuto: false,       // 今のパーツが「おまかせ」のままか（自分でパーツを選んでいないか）
 
     /** 顔の作り方を切り替える */
     async setFaceMode(mode) {
@@ -344,7 +332,6 @@ const CreateScreen = {
 
     /** パーツを変えた時：顔を描き直し、選択の表示も更新する */
     partsChanged({ ui = true } = {}) {
-        this.partsAuto = false;   // 自分でパーツを選んだ
         this.markDirty();
         this.renderParts({ ui });
     },
@@ -454,16 +441,20 @@ const CreateScreen = {
     //   保存されるのは、キャンバスに見えている部分（これまでどおり）
     // ---------------------------------------------------------------
     WORLD_K: 1.5,                     // world の細かさ（キャンバスの1点を何点で持つか）
+    WORLD_KEEP: 4,                    // 元に戻すの記録のうち、見切れ分まで持つ回数
     world: null,
     view: { s: 1, x: 0, y: 0 },       // world をキャンバスへ出す時の倍率とずらし
 
     resetWorld() {
         this.world = null;
+        this.worldFresh = false;
         this.view = { s: 1, x: 0, y: 0 };
     },
 
     /** 今のキャンバス（楕円の中）を world に書き写す。world は毎回新しく作る（元に戻すで前のものを使えるように） */
     bakeWorld() {
+        // 前に書き写してから絵が変わっていなければ、作り直さない
+        if (this.world && this.worldFresh) return;
         const W = this.CANVAS_W, H = this.CANVAS_H, k = this.WORLD_K;
         const nw = document.createElement('canvas');
         nw.width = Math.round(3 * W * k); nw.height = Math.round(3 * H * k);
@@ -480,9 +471,13 @@ const CreateScreen = {
         // 楕円の内側は今のキャンバス、外側は前の絵。ふちのぼかしで二重に薄くならないよう、
         //   前の絵 ×（1 − 楕円）＋ キャンバス × 楕円 を足し合わせて作る
         c.save(); toWorld(c); c.globalCompositeOperation = 'destination-out'; ellipse(c); c.restore();
-        const lay = document.createElement('canvas');
-        lay.width = nw.width; lay.height = nw.height;
+        // 作業用の絵は1枚を使い回す（書き写すたびに大きな絵を作らない）
+        if (!this._lay) { this._lay = document.createElement('canvas'); this._lay.width = nw.width; this._lay.height = nw.height; }
+        const lay = this._lay;
         const l = lay.getContext('2d');
+        l.setTransform(1, 0, 0, 1, 0, 0);
+        l.globalCompositeOperation = 'source-over';
+        l.clearRect(0, 0, lay.width, lay.height);
         l.imageSmoothingQuality = 'high';
         toWorld(l);
         l.drawImage(this.canvas, 0, 0);
@@ -492,6 +487,7 @@ const CreateScreen = {
         c.drawImage(lay, 0, 0);
         c.globalCompositeOperation = 'source-over';
         this.world = nw;
+        this.worldFresh = true;
     },
 
     /** world を今の倍率・ずらしでキャンバスに描き直す */
@@ -508,6 +504,7 @@ const CreateScreen = {
         ctx.drawImage(this.world, 0, 0);
         ctx.restore();
         this.applyMask();
+        this.worldFresh = true;   // 今のキャンバスは world そのもの
     },
 
     /** ズームを始める：今の絵を world に書き写し、ここを真ん中（スライダー0）にする */
@@ -663,10 +660,12 @@ const CreateScreen = {
         this.markDirty();   // 絵を変える操作の直前に必ず呼ばれる
         // パーツで作った顔に描き足した印（パーツに戻る時は、描き足した分が消えると知らせる）
         if (this.faceMode === 'draw') this.drawnOver = true;
+        this.worldFresh = false;   // この後キャンバスが変わる
         this.history.push({ img: this.ctx.getImageData(0, 0, this.CANVAS_W, this.CANVAS_H), world: this.world, view: { ...this.view } });
         if (this.history.length > 30) this.history.shift();
-        // 大きな絵をたくさん持ちすぎないよう、古い分は見切れ分の記録を手放す（その分まで戻すと見切れ分は消える）
-        for (let i = 0; i < this.history.length - 12; i++) this.history[i].world = undefined;
+        // 大きな絵をたくさん持ちすぎないよう、直近 WORLD_KEEP 回より前は見切れ分の記録を手放す（そこまで戻すと見切れ分は消える）
+        const old = this.history.length - 1 - this.WORLD_KEEP;
+        if (old >= 0) this.history[old].world = undefined;
     },
 
     undo() {
@@ -674,7 +673,7 @@ const CreateScreen = {
         if (!prev) return;
         this.ctx.putImageData(prev.img, 0, 0);
         if (prev.world === undefined) this.resetWorld();
-        else { this.world = prev.world; this.view = { ...prev.view }; }
+        else { this.world = prev.world; this.view = { ...prev.view }; this.worldFresh = false; }
         this.markDirty();
         // ズーム中に戻したら、戻した絵を新しい基準にしてスライダーを真ん中へ
         if (this.tool === 'zoom') this.setTool('zoom');
@@ -807,7 +806,6 @@ const CreateScreen = {
         this.loadFace(null);
         // 新しく作る時は、まず「自分で描く」から。パーツのタブを押すと、おまかせのパーツで始まる
         this.parts = null;
-        this.partsAuto = false;
         this.partsCat = 'face';
         this.faceMode = 'draw';
         this.drawnOver = false;
@@ -835,7 +833,6 @@ const CreateScreen = {
         this.fitAccent();
         // パーツで作って描き足していない顔は、パーツのまま直せるように開く。それ以外は絵として開く
         this.parts = r.parts ? FaceParts.normalize(r.parts) : null;
-        this.partsAuto = false;
         this.partsCat = 'face';
         this.drawnOver = !!r.drawnOver;
         if (this.parts && !r.drawnOver) {
@@ -854,16 +851,18 @@ const CreateScreen = {
 
     strength() { return calcStrength(this.form); },
 
-    step(k, d) {
-        const v = this.form[k] + d;
-        if (v < 1 || v > 10) return;
-        const next = { ...this.form, [k]: v };
-        if (d > 0 && calcStrength(next) > CustomRikishi.STRENGTH_LIMIT) {
-            this.flashLimit();
-            return;
+    /**
+     * 能力のスライダーを動かした時。強さの上限を超える所までは上げられないので、
+     * 超える時は上げられる一番上で止めて、強さのゲージを光らせる
+     */
+    setStat(k, want) {
+        const limit = CustomRikishi.STRENGTH_LIMIT;
+        let v = Math.max(1, Math.min(10, want));
+        if (v > this.form[k]) {
+            while (v > this.form[k] && calcStrength({ ...this.form, [k]: v }) > limit) v--;
+            if (v < want) this.flashLimit();
         }
-        this.form[k] = v;
-        this.markDirty();
+        if (v !== this.form[k]) { this.form[k] = v; this.markDirty(); }
         this.refresh();
     },
 
@@ -908,11 +907,8 @@ const CreateScreen = {
             // カードと同じく、3以下は赤・8以上は青
             valEl.classList.toggle('stat-low', f[k] <= 3);
             valEl.classList.toggle('stat-high', f[k] >= 8);
-            document.getElementById(`create-fill-${k}`).style.width = `${f[k] * 10}%`;
-            const plus = document.querySelector(`.create-step[data-k="${k}"][data-d="1"]`);
-            const minus = document.querySelector(`.create-step[data-k="${k}"][data-d="-1"]`);
-            plus.disabled = f[k] >= 10 || calcStrength({ ...f, [k]: f[k] + 1 }) > limit;
-            minus.disabled = f[k] <= 1;
+            const slider = document.getElementById(`create-stat-${k}`);
+            if (slider && parseInt(slider.value, 10) !== f[k]) slider.value = f[k];
         });
 
         document.getElementById('create-strength-val').textContent = str;
@@ -969,12 +965,17 @@ const CreateScreen = {
      */
     updatePreview() {
         this.paintTools();
-        const box = document.getElementById('preview-create');
-        if (!box || !this.form) return;
-        this.renderCard('create', box);
-        // 登場の動きは画面を開いた最初の1回だけ（数値を変えるたびに飛び込んでくると見づらい）
-        if (this._cardShown) box.classList.add('no-dock');
-        this._cardShown = true;
+        if (this._previewQueued) return;
+        this._previewQueued = true;
+        requestAnimationFrame(() => {
+            this._previewQueued = false;
+            const box = document.getElementById('preview-create');
+            if (!box || !this.form) return;
+            this.renderCard('create', box);
+            // 登場の動きは画面を開いた最初の1回だけ（数値を変えるたびに飛び込んでくると見づらい）
+            if (this._cardShown) box.classList.add('no-dock');
+            this._cardShown = true;
+        });
     },
 
     /** 作りかけの力士のカードを、指定した枠（preview-<playerId>）に描く */
@@ -1133,7 +1134,6 @@ const CreateScreen = {
                 b.className = 'create-list-item create-list-char' + (r.id === this.editingId ? ' active' : '');
                 const bgCss = charBgCss(d);
                 b.style.backgroundImage = bgCss ? `url('${r.face}'), ${bgCss}` : `url('${r.face}')`;
-                b.title = r.name;
                 b.innerHTML = costBadgeHtml(d['コスト'], false);
                 b.onclick = () => this.switchTo(r.id);
             } else {
@@ -1141,7 +1141,6 @@ const CreateScreen = {
                 if (active) newMarked = true;
                 b.className = 'create-list-item create-list-empty' + (active ? ' active' : '');
                 b.innerHTML = '<span class="create-list-plus">＋</span>';
-                b.title = '新しく作る';
                 b.onclick = () => this.switchTo(null);
             }
             box.appendChild(b);

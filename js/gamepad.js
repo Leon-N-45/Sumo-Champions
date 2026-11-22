@@ -245,6 +245,12 @@ const GamepadInput = {
         if (typeof settings !== 'undefined' && settings.waitingForKey) return;
 
         const pads = this.getPads();
+        // コントローラが1台もつながっていなければ何もしない（外れた直後は、押しっぱなしを解除する）
+        if (!pads.length) {
+            if (this._hadPads) { this._releaseAll(); this._hadPads = false; }
+            return;
+        }
+        this._hadPads = true;
 
         // 選択画面などを操作中は、face ボタンを決定・取消として扱う
         const onMenu = (typeof MenuNav !== 'undefined') && !!MenuNav.currentScreen();

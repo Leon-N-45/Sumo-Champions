@@ -308,7 +308,7 @@ root/
         <p>最大24スロットの力士定義データ。<code>js/player.js</code> にてインスタンス化される。</p>
         <table>
             <tr><th>項目</th><th>説明</th></tr>
-            <tr><td><strong>画像ファイル</strong></td><td><code>assets/img/</code> 以下のファイル名。顔グラフィックとして使用。</td></tr>
+            <tr><td><strong>画像ファイル</strong></td><td><code>assets/img/faces/</code> 以下のファイル名。顔グラフィックとして使用。</td></tr>
             <tr><td><strong>体格 (Physique)</strong></td><td>1〜5の5段階。当たり判定および描画スケール（0.75倍〜1.45倍）を決定。</td></tr>
             <tr><td><strong>ステータス</strong></td><td>チカラ、ギジュツ、ハヤサ、タイリョク。基本値5を中心とした10段階評価。</td></tr>
             <tr><td><strong>ユニークスキル</strong></td><td>
@@ -352,9 +352,12 @@ root/
         <h3>6.1 画像アセット仕様</h3>
         <table>
             <tr><th>カテゴリ</th><th>ファイル名規則</th><th>用途</th></tr>
-            <tr><td>力士（体）</td><td><code>rikiship1.png</code>, <code>rikiship2.png</code></td><td>P1(青), P2(赤)の胴体。CPU時は<code>rikishiCPU.png</code>。</td></tr>
-            <tr><td>行司</td><td><code>gyouzi_hakkeyoi.png</code> 等</td><td>試合状況に応じて差し替え。左右反転で使用。</td></tr>
-            <tr><td>背景</td><td><code>ryogoku-kokugikan.jpg</code></td><td>ステージ背景。</td></tr>
+            <tr><td>力士（顔）</td><td><code>faces/○○.png</code></td><td>スプレッドシートの画像列のファイル名。専用背景は同じ場所に<code>bs_○○.png</code>。</td></tr>
+            <tr><td>力士（体）</td><td><code>body/p1.png</code>, <code>body/p2.png</code></td><td>P1(青), P2(赤)の胴体。衣装は<code>body/p1_dress.png</code>など。CPU時は<code>body/cpu.png</code>。</td></tr>
+            <tr><td>力士カード</td><td><code>card/</code></td><td>枠（frame_back / frame_front）、タイプ別背景（bg_○○）、タイプの印（type_○○）。</td></tr>
+            <tr><td>行司・土俵</td><td><code>battle/</code></td><td>行司（gyoji_hakkeyoi 等。試合状況に応じて差し替え、左右反転で使用）、国技館（arena）、俵（rope）。</td></tr>
+            <tr><td>アルバム</td><td><code>albums/</code></td><td>音楽プレイヤーのアルバム画像（スプレッドシートのファイル名）。</td></tr>
+            <tr><td>画面の部品</td><td><code>ui/</code></td><td>タイトル、見出し、幕、軍配、ランダムの絵。</td></tr>
         </table>
 
         <h3>6.2 音声アセット仕様</h3>

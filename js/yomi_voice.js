@@ -10,9 +10,10 @@
  */
 const YomiVoice = {
     BASE: 'assets/voice/hinoroid',
-    MORA_SEC: 0.16,        // 1音の長さ
-    LAST_SEC: 0.50,        // 最後の音を伸ばす長さ
+    MORA_SEC: 0.19,        // 1音の長さ（ゆっくりめの方が本人に近い）
+    LAST_SEC: 0.55,        // 最後の音を伸ばす長さ
     FADE_SEC: 0.12,        // 最後の音の消え方
+    JOIN_FADE: 0.06,       // 次の音へ移る時に、前の音が消える長さ
     index: null,
     bin: null,
     rate: 22050,
@@ -155,6 +156,15 @@ const YomiVoice = {
         this.plan(yomi).forEach(p => { if (p.alias) this.buffer(p.alias); });
     },
 
+    /** そのよみがなを呼べるように、声を読み込んで使う音をほどいておく（同じよみがなは1回だけ） */
+    prepared: new Set(),
+    prepare(yomi) {
+        const y = this.normalize(yomi);
+        if (!y || this.prepared.has(y)) return;
+        this.prepared.add(y);
+        this.load().then(() => this.warm(y)).catch(() => {});
+    },
+
     /** はじめのアクセント：1音目は低く、2音目から高く（平板。名前によくある形） */
     defaultAccent(yomi) {
         return this.morae(yomi).map((m, i) => (i === 0 ? 0 : 1));
@@ -176,6 +186,7 @@ const YomiVoice = {
     // ---------------------------------------------------------------
     GAIN: 1.35,            // 全体の音量（音源は小さめに録られているので少し上げる）
     SEMI_PER_LEVEL: 2,     // アクセントの1段の高さ（半音）
+    BASE_SEMI: -2,         // 全体の高さ（半音）。低めの方が本人に近い
 
     /** よみがなを読み上げる。鳴り終わる頃に解決する Promise を返す */
     async speak(yomi, volume = 1, accent = []) {
@@ -194,18 +205,26 @@ const YomiVoice = {
         return ctx.startRendering();
     },
 
+    /** 音の出口。音が割れないよう、大きくなりすぎた所だけを抑える（リミッター）。出口ごとに1つだけ作る */
+    outputOf(ctx) {
+        if (!ctx.createDynamicsCompressor) return ctx.destination;
+        if (!ctx._yomiOut) {
+            const comp = ctx.createDynamicsCompressor();
+            comp.threshold.value = -6; comp.knee.value = 6; comp.ratio.value = 8;
+            comp.attack.value = 0.003; comp.release.value = 0.1;
+            comp.connect(ctx.destination);
+            ctx._yomiOut = comp;
+        }
+        return ctx._yomiOut;
+    },
+
     /** 音を並べて鳴らす予約をする。鳴り終わるまでの秒数を返す */
     schedule(ctx, yomi, volume, startAt, accent = []) {
         const plan = this.plan(yomi, accent);
         if (!plan.length) return 0;
         const out = ctx.createGain();
         out.gain.value = volume * this.GAIN;
-        if (ctx.createDynamicsCompressor) {
-            const comp = ctx.createDynamicsCompressor();
-            comp.threshold.value = -6; comp.knee.value = 6; comp.ratio.value = 8;
-            comp.attack.value = 0.003; comp.release.value = 0.1;
-            out.connect(comp); comp.connect(ctx.destination);
-        } else out.connect(ctx.destination);
+        out.connect(this.outputOf(ctx));
 
         const D = this.MORA_SEC;
         // 音ごとの「言い始め（先行発声の点）」の時刻
@@ -213,18 +232,17 @@ const YomiVoice = {
         const notes = plan.map(p => { const n = { ...p, at: t }; t += D; return n; });
         // 前の音が短いので、先行発声（前の母音を含む）は前の音の長さに合わせて縮める。
         // 高くした音は速く再生されるので、その分だけ元の音の長さを使う
-        const items = notes.filter(n => !n.rest).map(n => {
+        const items = notes.map((n, i) => ({ n, i })).filter(({ n }) => !n.rest).map(({ n, i }) => {
             const it = this.buffer(n.alias);
-            const i = notes.indexOf(n);
             const before = i > 0 ? notes[i - 1] : null;
-            const rate = Math.pow(2, (n.lvl * this.SEMI_PER_LEVEL) / 12);
+            const rate = Math.pow(2, (n.lvl * this.SEMI_PER_LEVEL + this.BASE_SEMI) / 12);
             // 言い始め（最初・っ の後）は、頭の無音を飛ばして声の出る所から鳴らす（選んでから声が出るまでの間を短く）
             const head = !before || before.rest;
             const lead = head
                 ? Math.max(0.02, (it.pre - Math.min(it.onset, it.pre - 0.02)) / rate)
                 : Math.min(it.pre / rate, D * 0.75);
             const ovl = (!before || before.rest) ? 0.005 : Math.min(it.ovl, lead * 0.4);
-            return { ...n, it, rate, lead, ovl };
+            return { ...n, idx: i, it, rate, lead, ovl };
         });
         const t0 = startAt + (items.length ? items[0].lead : 0);   // 最初の音の言い始め
         let endAll = startAt;
@@ -242,16 +260,18 @@ const YomiVoice = {
 
         items.forEach((n, k) => {
             const next = items[k + 1];
-            const last = !next || notes.indexOf(next) !== notes.indexOf(n) + 1;   // 次が無い・次の前に休み
+            const last = !next || next.idx !== n.idx + 1;   // 次が無い・次の前に休み
             const s = t0 + n.at - n.lead;                                          // この音を鳴らし始める時刻
             const from = n.it.pre - n.lead * n.rate;                               // 音の頭（前の母音）を飛ばす分
             const onset = t0 + n.at;                                               // 言い始め（母音の始まり）
             if (!last) {
-                // 次の音と重なる所でふわっと消える
-                const end = t0 + next.at - next.lead + next.ovl;
+                // 母音は次の音の言い始めまで鳴らし、その直前で消す。
+                // 次の音の頭（前の母音＋子音）と重なる間は両方が鳴るので、すき間ができない
+                const end = t0 + next.at;
+                const fade = Math.min(this.JOIN_FADE, end - (s + n.ovl));
                 play(n, s, from, end - s, g => {
                     g.setValueAtTime(0, s); g.linearRampToValueAtTime(1, s + n.ovl);
-                    g.setValueAtTime(1, end - next.ovl); g.linearRampToValueAtTime(0, end);
+                    g.setValueAtTime(1, end - fade); g.linearRampToValueAtTime(0, end);
                 });
                 return;
             }
@@ -288,12 +308,9 @@ const YomiVoice = {
     }
 };
 window.YomiVoice = YomiVoice;
+// ゲームを開いてから少し後に、よみがなのある新弟子の声だけ先に用意する（初めて呼ぶ時に待たないように）。
+// 新弟子がいなければ、声は読み込まない
 setTimeout(() => {
-    try {
-        const list = JSON.parse(localStorage.getItem('sumochamp_custom_rikishi') || '[]');
-        // 新弟子のよみがなに使う音は、先にほどいておく（初めて呼ぶ時に待たないように）
-        if (Array.isArray(list) && list.some(r => r && r.yomi)) {
-            YomiVoice.load().then(() => list.forEach(r => r && r.yomi && YomiVoice.warm(r.yomi))).catch(() => {});
-        }
-    } catch (e) {}
-}, 1000);
+    if (typeof CustomRikishi === 'undefined') return;
+    CustomRikishi.load().forEach(r => { if (r.yomi) YomiVoice.prepare(r.yomi); });
+}, 3000);

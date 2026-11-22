@@ -3,8 +3,8 @@
    1260×900 の基準枠の中に配置し、index.html の initFastScale で拡縮する
    ========================================================= */
 #expedition-screen, #friend-screen, #friendmode-screen { padding-top: 0; }
-/* 遠征の団体戦：CPUの切り替えとランダムは使えない */
-body.online-mode .slot-cpu-switch { display: none !important; }
+/* 遠隔の団体戦：CPUの切り替えは友人戦だけ */
+body.online-mode:not(.net-friend) .slot-cpu-switch { display: none !important; }
 /* タイトルの「遠征」は2文字なので、個人戦・団体戦と同じ幅にそろえる */
 #start-btn-group .main-start-btn { min-width: 220px; }
 .net-scaling-wrapper {
@@ -33,27 +33,12 @@ body.online-mode .slot-cpu-switch { display: none !important; }
     font-size: 1.15rem; font-weight: bold; color: #555; line-height: 2;
 }
 
-/* --- 相手探し --- */
-#random-screen { padding-top: 0; }
+/* --- 友人戦の形式を選ぶ画面の知らせ --- */
 .net-random-rule {
     position: absolute; top: 190px; width: 100%; text-align: center;
     font-size: 1.3rem; font-weight: bold; color: #555;
 }
-.net-searching {
-    position: absolute; top: 360px; width: 100%; display: flex; justify-content: center; gap: 22px;
-}
-.net-searching span {
-    width: 28px; height: 28px; border-radius: 50%; background: #745399;
-    animation: netSearch 1.2s ease-in-out infinite;
-}
-.net-searching span:nth-child(2) { animation-delay: 0.2s; }
-.net-searching span:nth-child(3) { animation-delay: 0.4s; }
 @keyframes netSearch { 0%, 100% { transform: scale(0.5); opacity: 0.3; } 50% { transform: scale(1); opacity: 1; } }
-.net-random-status {
-    position: absolute; top: 450px; width: 100%; text-align: center;
-    font-size: 1.7rem; font-weight: bold; color: #111;
-}
-.net-random-cancel { position: absolute; top: 600px; width: 100%; display: flex; justify-content: center; }
 
 /* --- 取組中に相手の通信が止まった時 --- */
 .net-wait-overlay {
@@ -80,22 +65,10 @@ body.online-mode .slot-cpu-switch { display: none !important; }
     width: 170px; font-size: 1.2rem; font-weight: bold; padding: 4px 8px;
     border: 2px solid #111; border-radius: 4px; font-family: 'Yuji Syuku', serif;
 }
-.net-profile-name input:focus, .net-name-edit:focus { outline: none; }
-.net-player-rank { display: flex; align-items: baseline; gap: 14px; font-weight: bold; }
-.net-rank-name { font-family: 'tamanegi', sans-serif; font-size: 2rem; color: #745399; }
-.net-rank-rate { font-size: 1.15rem; }
-.net-rank-rec { font-size: 1rem; color: #555; }
+.net-profile-name input:focus, .net-name-edit:focus, #net-register-name:focus, #net-join-code:focus { outline: none; }
 
 /* --- ランダムマッチ・公式戦：力士を選んでから相手を探す --- */
-.prepick-bar, .prepick-hidden-card { display: none; }
-body.prepick-mode .prepick-bar {
-    position: absolute; top: 210px; left: 50%; transform: translateX(-50%); z-index: 60;
-    display: flex; align-items: center; gap: 20px;
-}
-/* 見出し（ランダムマッチ・公式戦）は出さず、中央に「相手を探す」だけを置く */
-.prepick-title { display: none; }
-.prepick-search { font-size: 1.5rem; padding: 8px 36px; }
-.prepick-search:disabled { opacity: 0.4; cursor: default; }
+.prepick-hidden-card { display: none; }
 /* 相手のカードは伏せる */
 body.prepick-mode #preview-p2 { visibility: hidden; }
 body.prepick-mode .prepick-hidden-card {
@@ -171,15 +144,16 @@ body.official-mode #char-select-screen .over-official { opacity: 0.25; filter: g
 .player-time { color: #fff; font-weight: bold; font-variant-numeric: tabular-nums; min-width: 3em; text-align: center; }
 
 /* 遠征中のつながり方（右下に小さく） */
+/* 画面の外枠（太さ 24px・いちばん上に描かれる）に隠れないよう、枠の内側に置く */
 .net-conn-badge {
-    position: fixed; right: 10px; bottom: 8px; z-index: 9000; display: none;
+    position: fixed; right: 32px; bottom: 32px; z-index: 9000; display: none;
     background: rgba(17,17,17,0.75); color: #fff; font-size: 12px; font-weight: bold;
     padding: 3px 10px; border-radius: 10px; pointer-events: none;
 }
 body.online-mode .net-conn-badge { display: block; }
 
-/* --- 遠征中の力士選択：CPU の切り替えとランダムは使えない --- */
-body.online-mode .cpu-switch-container { display: none !important; }
+/* --- 遠隔の力士選択：CPU の切り替えは友人戦だけ --- */
+body.online-mode:not(.net-friend) .cpu-switch-container { display: none !important; }
 
 /* ランダムマッチ・公式戦は取組数などが決まっているので、相撲形式のボタンは出さない */
 body.prepick-mode #sumo-format-container .format-rules-btn,
@@ -196,15 +170,8 @@ body.prepick-mode #format-popover { display: none !important; }
 .net-group-btns { display: flex; gap: 24px; }
 .net-menu-groups ~ .net-note { top: 540px; line-height: 1.8; font-size: 1.05rem; }
 
-/* 部屋名の横：個人戦・団体戦それぞれの番付とレート */
-.net-rank-kind { display: inline-block; margin-right: 18px; }
-.net-rank-label { font-weight: bold; color: #745399; margin-right: 6px; }
 
 /* --- 公式戦・団体戦：自分の3人を決めてから相手を探す（相手の組は見えない） --- */
-.team-prepick-bar { display: none; }
-body.prepick-mode #team-select-screen .team-prepick-bar {
-    display: flex; position: absolute; top: 200px; left: 50%; transform: translateX(-50%); z-index: 60;
-}
 body.prepick-mode #team-select-screen .p2-team-panel { position: relative; }
 body.prepick-mode #team-select-screen .p2-team-panel > * { visibility: hidden; }
 body.prepick-mode #team-select-screen .p2-team-panel::after {
@@ -262,8 +229,9 @@ body.prepick-mode #team-format-popover { display: none !important; }
 .net-rules-box ul { margin: 0; padding-left: 1.3em; font-weight: bold; color: #333; line-height: 1.75; }
 
 /* 遠征中の通信の状態（画面の右下に小さく） */
+/* 通信の状態：つながり方の帯のすぐ上（帯と重ならないように） */
 .net-stats {
-    display: none; position: fixed; right: 10px; bottom: 8px; z-index: 900;
+    display: none; position: fixed; right: 32px; bottom: 58px; z-index: 9000;
     background: rgba(0, 0, 0, 0.55); color: #fff; font-size: 12px; font-weight: bold;
     padding: 3px 8px; border-radius: 6px; cursor: pointer; font-family: 'M PLUS Rounded 1c', sans-serif;
 }
@@ -277,9 +245,6 @@ body.net-friend.net-guest #sumo-format-container { display: none !important; }
 
 
 /* --- 友人戦：CPU も使える（自分の側だけ切り替えられる。相手の側は見るだけ） --- */
-body.online-mode.net-friend #preview-p1 .cpu-switch-container,
-body.online-mode.net-friend #preview-p2 .cpu-switch-container { display: flex !important; }
-body.online-mode.net-friend #team-select-screen .slot-cpu-switch { display: flex !important; }
 body.net-friend.net-side-p1 #preview-p2 .cpu-switch-container,
 body.net-friend.net-side-p2 #preview-p1 .cpu-switch-container,
 body.net-friend.net-side-p1 #team-select-screen [id^="p2-slot-"] .slot-cpu-switch,
@@ -330,8 +295,6 @@ body.net-official.prepick-mode .net-banzuke {
 .net-opp-rate { font-weight: bold; font-size: 1.3rem; line-height: 1.6; color: #333; white-space: nowrap; }
 .net-opp-kind { display: inline-block; margin: 0 8px; padding: 0 8px; background: #745399; color: #fff; border-radius: 8px; font-size: 0.9rem; }
 
-/* --- 誰でも戦・公式戦：「相手を探す」ボタンは使わず、ふだんの「取組開始」の演出から探す --- */
-body.prepick-mode .prepick-bar, body.prepick-mode #team-select-screen .team-prepick-bar { display: none !important; }
 .net-search-pop {
     display: none; position: fixed; inset: 0; z-index: 9000;
     background: rgba(0, 0, 0, 0.55); align-items: center; justify-content: center;
@@ -383,7 +346,7 @@ body.prepick-mode .prepick-bar, body.prepick-mode #team-select-screen .team-prep
 }
 
 /* --- タイトル：設定は右上（選ぶ画面の「相撲形式」の場所） --- */
-#start-screen .title-settings-btn { position: absolute !important; top: 10px !important; right: 10px !important; left: auto !important; }
+#start-screen .title-settings-btn { top: 10px; right: 10px; left: auto; }
 
 /* 部屋名の欄：「野口」と「部屋」が離れないよう、名前は右に寄せる */
 #net-player-name { text-align: right; }
@@ -442,18 +405,6 @@ body.net-friend.net-side-p1 #team-select-screen .p2-team-panel .empty-dock-face,
 /* --- 友人戦の優勝の画面：入った側は、部屋を作った人が決めるのを待つ --- */
 .net-final-wait { color: #fff; font-weight: bold; font-size: 1.4rem; text-shadow: 2px 2px 0 #000; }
 
-/* --- 相撲形式：行の高さ・右端をそろえ、チェックボックスは同じ大きさで取組数の箱の真ん中に --- */
-#format-popover, #team-format-popover { padding: 44px 24px 22px !important; gap: 14px !important; }
-#format-popover .popover-row, #team-format-popover .popover-row {
-    margin: 0 !important; padding: 0 !important; min-height: 40px;
-    display: flex; justify-content: space-between; align-items: center;
-}
-#format-popover .popover-row label, #team-format-popover .popover-row label { margin: 0 !important; font-size: 1.05rem; }
-#format-popover #match-count-select { margin: 0 !important; width: 72px; }
-#format-popover input[type="checkbox"] {
-    transform: none !important; width: 22px; height: 22px; margin: 0 25px 0 0 !important;
-    accent-color: #745399; cursor: pointer;
-}
 .friend-pop-status:empty { display: none; }
 
 /* 部屋番号は濃くはっきり */
@@ -482,12 +433,6 @@ html.net-resume #start-screen { visibility: hidden; }
 #bgm-modal .track-item .track-name { flex: 1; min-width: 0; }
 #bgm-modal .track-now { flex: none; margin-left: 12px; font-size: 0.85em; font-weight: bold; color: #fff; background: #745399; border: 1px solid #fff; padding: 1px 8px; border-radius: 10px; }
 
-/* 団体戦の相撲形式：選ぶ箱の幅をそろえ、チェックボックスはその真ん中に */
-#team-format-popover select.custom-select { width: 140px; }
-#team-format-popover input[type="checkbox"] {
-    transform: none !important; width: 22px; height: 22px; margin: 0 59px 0 0 !important;
-    accent-color: #745399; cursor: pointer;
-}
 
 /* --- コントローラ・キーで選んでいる所（ボタン以外：一覧の行・選ぶ箱・スライダー・チェック・入力欄など） --- */
 /*   枠線ではなく、マウスを乗せた時と同じく紫に染める */
@@ -497,8 +442,17 @@ html.net-resume #start-screen { visibility: hidden; }
 a.nav-focus, .album-item.nav-focus, .track-item.nav-focus, .net-name-edit.nav-focus {
     background: #745399 !important; color: #fff !important; border-color: #4f3570 !important;
 }
-.nav-focus-row { background: #745399 !important; color: #fff !important; border-radius: 6px; }
-.nav-focus-row label, .nav-focus-row span { color: #fff !important; }
+/* 選ぶ箱：箱そのものを紫に */
+select.nav-focus { background: #745399 !important; color: #fff !important; border-color: #4f3570 !important; }
+/* 文字・番号の入力欄：欄そのものを薄い紫に */
+input.nav-focus:not([type="checkbox"]):not([type="range"]) { background: #efe6f8 !important; border-color: #745399 !important; }
+/* チェック：チェックの入った小さな枠だけを紫に */
+.pop-ctl:has(> input[type="checkbox"].nav-focus) { background: #745399; border-radius: 6px; }
+input[type="checkbox"].nav-focus { accent-color: #f59e0b; }
+/* スライダー：スライダーの色だけ変える */
+input[type="range"].nav-focus { accent-color: #f59e0b; filter: drop-shadow(0 0 3px #745399); }
+/* CPU のスイッチ：本物のチェックは見えないので、スイッチだけを光らせる */
+.switch:has(> input.nav-focus) .slider, .slot-cpu-switch .switch:has(input.nav-focus) .slider { box-shadow: 0 0 0 3px #fff, 0 0 0 6px #745399; }
 /* 色の見本は色そのものを変えられないので、大きくして白と紫で縁取る */
 .create-color.nav-focus { transform: scale(1.25); box-shadow: 0 0 0 3px #fff, 0 0 0 6px #745399 !important; z-index: 2; position: relative; }
 #create-accent-graph .acc-dot.nav-sel { fill: #f59e0b; r: 13; }

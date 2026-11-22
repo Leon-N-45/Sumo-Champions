@@ -1,0 +1,91 @@
+/* --- dressing.css : 身支度（装飾・まわし・スキン） --- */
+
+/* 顔に重ねる装飾。顔（.head）は背景に顔画像を「下ぞろえ・はみ出さない大きさ」で置いているので、同じ箱に重ねる */
+.head .dress-acc {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    overflow: visible; pointer-events: none; display: block;
+}
+
+/* ===== 身支度の画面（1260x900 の枠を画面に合わせて拡縮。並びは個人戦の力士選択と同じ） ===== */
+#dressing-screen { padding-top: 0; }
+#dressing-screen .net-back { left: 40px; right: auto; }
+.dr-title {
+    position: absolute; top: 34px; width: 100%; text-align: center;
+    font-family: 'tamanegi', sans-serif; font-size: 4rem; color: #111; line-height: 1;
+    text-shadow: 3px 3px 0 #d8cdb0;
+}
+
+/* 左：力士カード（.preview-box の大きさ・場所をそのまま使う）。力士の上の装飾はドラッグで動かせる */
+#preview-dress .cpu-switch-container,
+#preview-dress .preview-badge-control,
+#preview-dress .empty-dock-face,
+#preview-dressbig .cpu-switch-container,
+#preview-dressbig .preview-badge-control { display: none !important; }
+#preview-dress { cursor: pointer; }
+#preview-dress.drag-hover { box-shadow: 0 0 0 6px #3b82f6; }
+#preview-dress .acc-g, #preview-dressbig .acc-g { pointer-events: all; cursor: grab; }
+#preview-dress .acc-g.dragging, #preview-dressbig .acc-g.dragging { cursor: grabbing; }
+#preview-dress .preview-char-img .head { cursor: default; }
+
+/* 真ん中：力士の一覧は個人戦の #icon-grid と同じ（css/ui.css で同じ決まりを使う） */
+#dress-icon-grid .char-select-icon { cursor: grab; }
+#dress-icon-grid .char-select-icon.nav-focus { box-shadow: 0 0 0 6px #745399 !important; }
+
+/* 右：部品の欄（2P のカードの場所・大きさ） */
+.dr-parts {
+    position: absolute; right: -10px; top: 63%; transform: translateY(-50%);
+    width: 400px; height: 600px; box-sizing: border-box; z-index: 5;
+}
+.dr-tabs { grid-template-columns: repeat(3, 1fr); }
+.dr-tabs .parts-cat { font-size: 1rem; padding: 6px 0; }
+.dr-tabs .parts-cat.nav-focus { background: #745399; color: #fff; }
+.dr-list { grid-template-columns: repeat(3, 1fr); gap: 10px; align-content: start; overflow-y: auto; }
+.dr-part {
+    position: relative; flex-direction: column; justify-content: flex-start; aspect-ratio: auto; height: 118px; padding: 6px 2px 0;
+}
+.dr-part.nav-focus { background: #745399 !important; border-color: #4f3570 !important; }
+.dr-part.nav-focus .dr-part-name { color: #fff; }
+.dr-part.locked { opacity: 0.45; cursor: not-allowed; }
+.dr-part-name {
+    position: absolute; left: 0; right: 0; bottom: 5px; text-align: center;
+    font-family: "M PLUS Rounded 1c", sans-serif; font-weight: 800; font-size: 0.85rem !important; color: #111;
+}
+/* 見本の顔・体 */
+.dr-face.head {
+    position: relative; top: 0; left: 0; transform: none; margin: 0 auto;
+    width: 74px; height: 74px; filter: none;
+    background-position: center bottom; background-size: contain; background-repeat: no-repeat;
+}
+.dr-body { width: 84px; height: 84px; object-fit: contain; display: block; margin: 0 auto; }
+.dr-note {
+    font-family: "M PLUS Rounded 1c", sans-serif; font-weight: 700; font-size: 0.85rem; color: #555; line-height: 1.4;
+}
+.dr-reset.nav-focus { background: #745399 !important; color: #fff !important; }
+
+/* 部品の欄からドラッグしている装飾 */
+.dr-ghost { position: fixed; z-index: 100000; pointer-events: none; opacity: 0.85; }
+.dr-ghost svg { width: 100%; height: 100%; display: block; overflow: visible; }
+
+/* 装飾の欄：装飾の絵だけを大きく（renderParts で絵のある範囲に合わせる） */
+.dr-acc-icon { width: 80px; height: 74px; display: block; margin: 2px auto 0; overflow: visible; pointer-events: none; }
+.dr-acc-part { cursor: grab; touch-action: none; }
+
+/* 力士アイコン（選ぶ画面の顔のマス）に重ねる装飾。顔は余白の内側に「はみ出さない大きさ」で置いてある */
+.char-select-icon .icon-acc {
+    position: absolute; left: 4px; top: 4px; width: calc(100% - 8px); height: calc(100% - 8px);
+    overflow: visible; pointer-events: none; z-index: 1;
+}
+.dr-zoom { min-width: 44px; font-size: 1.2rem !important; font-weight: 900; }
+
+/* ドラッグしている顔（薄く出る顔）にも装飾 */
+#drag-ghost .icon-acc { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+/* ほかの力士がつけている装飾 */
+.dr-part.in-use { opacity: 0.4; cursor: not-allowed; }
+
+/* 身支度のカードの力士は、上下に揺れる動き（呼吸）をしない */
+#preview-dress .rikishi-body, #preview-dressbig .rikishi-body { animation: none !important; }
+
+/* コントローラ：カードを選んでいる時の色、装飾を方向キーで動かしている時 */
+#preview-dress.nav-focus { box-shadow: 0 0 0 6px #745399; }
+#preview-dress.acc-moving { box-shadow: 0 0 0 6px #f59e0b, 0 0 24px 6px rgba(245, 158, 11, 0.6); }
+.dr-tabs .parts-cat.nav-focus, .dr-part.nav-focus, .dr-reset.nav-focus { background: #745399 !important; color: #fff !important; }

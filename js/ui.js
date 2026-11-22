@@ -282,7 +282,7 @@ class UIManager {
     buildBattleSprite(charId, side, isCPU = false) {
         const c = (typeof RIKISHI_DATA !== 'undefined') ? RIKISHI_DATA.find(d => d.id === charId) : null;
         if (!c) return '';
-        const bodyImg = `assets/img/${bodyImageFile(side === 'p1' ? 'p1' : 'p2', isCPU, c)}`;
+        const bodyImg = Dressing.bodySrc(bodyImageFile(side === 'p1' ? 'p1' : 'p2', isCPU, c), c.id, side === 'p1' ? 'p1' : 'p2');
         const faceSrc = this.getImagePath(c.img);
         const w = c.weight || 3;
         const h = c.height || 3;
@@ -298,7 +298,7 @@ class UIManager {
         return `<div class="rikishi" style="position:relative; bottom:auto; left:auto; width:130px; height:160px;">
             <div class="rikishi-body" style="animation: idleBreath ${breathDur}s infinite ease-in-out;">
                 <img src="${bodyImg}" class="body-img" style="transform: scale(${scaleX}, ${scaleY}); transform-origin: bottom center;">
-                <div class="head" style="background-image:url('${faceSrc}'); top:${headTop}px; transform:translateX(-50%);"></div>
+                <div class="head" style="background-image:url('${faceSrc}'); top:${headTop}px; transform:translateX(-50%);">${typeof Dressing !== 'undefined' ? Dressing.headInner(c.id, faceSrc, side === 'p1' ? 'p1' : 'p2') : ''}</div>
             </div>
         </div>`;
     }
@@ -369,9 +369,12 @@ class UIManager {
     }
 
     resize() {
-        const baseW = 1260; const baseH = 900;
-        const winW = window.innerWidth - 60;
-        const winH = window.innerHeight - 60;
+        // スマホ・タブレットでは下の操作説明（キーの絵）を出さないので、その分だけ取組の画面を大きくする（css/touch.css）
+        const touch = document.body.classList.contains('touch-mode');
+        const baseW = 1260; const baseH = touch ? 700 : 900;
+        const margin = touch ? 28 : 60;
+        const winW = window.innerWidth - margin;
+        const winH = window.innerHeight - margin;
         const scale = Math.min(winW / baseW, winH / baseH);
         const uiScale = Math.min(scale, 1.0);
 
@@ -396,10 +399,9 @@ class UIManager {
         }
     }
 
+    /** 力士の顔画像の場所（assets/img/faces の中） */
     getImagePath(filename) {
-        if (!filename) return '';
-        if (filename.startsWith('http') || filename.startsWith('data:')) return filename;
-        return filename.includes('/') ? filename : `assets/img/${filename}`;
+        return faceImagePath(filename);
     }
 
     updateControlsDisplay() {
@@ -1131,9 +1133,9 @@ class UIManager {
 
     setGyojiImage(type) {
         if (!this.els.gyoji) return;
-        if (type === 'hakkeyoi') this.els.gyoji.src = 'assets/img/gyouzi_hakkeyoi.png';
-        if (type === 'nokotta') this.els.gyoji.src = 'assets/img/gyouzi_nokotta.png';
-        if (type === 'syoubuari') this.els.gyoji.src = 'assets/img/gyouzi_syoubuari.png';
+        if (type === 'hakkeyoi') this.els.gyoji.src = 'assets/img/battle/gyoji_hakkeyoi.png';
+        if (type === 'nokotta') this.els.gyoji.src = 'assets/img/battle/gyoji_nokotta.png';
+        if (type === 'syoubuari') this.els.gyoji.src = 'assets/img/battle/gyoji_shoubuari.png';
     }
 
     /**
@@ -1188,9 +1190,14 @@ class UIManager {
         this.initDraggableIcons();
     }
 
-    /** 力士アイコンのグリッドを描く（一番下の段は新弟子） */
-    renderCharGrid() {
-        const iconGrid = document.querySelector('#char-select-screen #icon-grid') || document.getElementById('icon-grid');
+    /**
+     * 力士アイコンのグリッドを描く（一番下の段は新弟子）
+     *   target : 描く場所（省略時は力士選択の画面）。身支度の画面も同じものを使う
+     *   opts.selected : 身支度で選んでいる力士（1P と同じ印を付ける）
+     *   opts.noRandom : ランダムのマスを選べないようにする（身支度）
+     */
+    renderCharGrid(target = null, opts = {}) {
+        const iconGrid = target || document.querySelector('#char-select-screen #icon-grid') || document.getElementById('icon-grid');
         if (!iconGrid) return;
         iconGrid.innerHTML = '';
         const gridSlots = buildCharGridSlots();
@@ -1200,9 +1207,9 @@ class UIManager {
             let classes = ['char-select-icon'];
             if (charData && charData.random) {
                 icon.dataset.id = RANDOM_CHAR_ID;
-                icon.title = 'ランダム';
                 icon.style.backgroundImage = `url('${RANDOM_CHAR_IMG}')`;
                 classes.push('char-random');
+                if (opts.noRandom) classes.push('inactive');
             }
             else if (charData) {
                 icon.dataset.id = charData.id;
@@ -1238,7 +1245,8 @@ class UIManager {
                 if (charData.category !== "空きスロット") {
                     // 能力調整を使う時は全員コスト2
                     const adjOn = this.game && this.game.statAdjustOn && this.game.statAdjustOn();
-                    icon.innerHTML = costBadgeHtml(adjOn ? 2 : (parseInt(charData['コスト']) || 0), false);
+                    icon.innerHTML = costBadgeHtml(adjOn ? 2 : (parseInt(charData['コスト']) || 0), false)
+                        + (typeof Dressing !== 'undefined' ? Dressing.iconAccHtml(charData.id) : '');   // 身支度の装飾
                 }
 
             } else {
@@ -1252,6 +1260,12 @@ class UIManager {
             iconGrid.appendChild(icon);
         }
         // 選び中の力士の印を付け直す
+        if (target) {
+            iconGrid.querySelectorAll('.char-select-icon').forEach(icon => {
+                if (parseInt(icon.dataset.id) === opts.selected) icon.classList.add('p1-active');
+            });
+            return;
+        }
         const chars = (this.game && this.game.state && this.game.state.chars) || {};
         iconGrid.querySelectorAll('.char-select-icon').forEach(icon => {
             const id = parseInt(icon.dataset.id);
@@ -1264,7 +1278,7 @@ class UIManager {
         const ghost = document.getElementById('drag-ghost');
         let isDragging = false; let dragId = null; let dragSource = null;
 
-        document.addEventListener('mousedown', (e) => {
+        document.addEventListener('pointerdown', (e) => {
                 const icon = e.target.closest('.char-select-icon');
                 if (icon) {
                     if (icon.classList.contains('inactive') || icon.classList.contains('secret-hidden') || !icon.hasAttribute('data-id')) return;
@@ -1273,6 +1287,7 @@ class UIManager {
                     const ghostImg = (dragId === RANDOM_CHAR_ID) ? RANDOM_CHAR_IMG
                                    : charData ? this.getImagePath(charData.img) : '';
                     ghost.style.backgroundImage = `url('${ghostImg}')`;
+                    ghost.innerHTML = (typeof Dressing !== 'undefined' ? Dressing.iconAccHtml(dragId) : '');   // 身支度の装飾も一緒に
                     ghost.style.display = 'block';
                     this.moveGhost(ghost, e.clientX, e.clientY); return;
                 }
@@ -1284,11 +1299,12 @@ class UIManager {
                     e.preventDefault(); isDragging = true; dragId = charId; dragSource = pId;
                     const charData = RIKISHI_DATA.find(d => d.id === charId);
                     ghost.style.backgroundImage = `url('${charData ? this.getImagePath(charData.img) : ""}')`;
+                    ghost.innerHTML = (typeof Dressing !== 'undefined' ? Dressing.iconAccHtml(charId) : '');   // 身支度の装飾も一緒に
                     ghost.style.display = 'block';
                     head.classList.add('dragging-source'); this.moveGhost(ghost, e.clientX, e.clientY);
                 }
             });
-        document.addEventListener('mousemove', (e) => {
+        document.addEventListener('pointermove', (e) => {
                 if (!isDragging) return;
                 e.preventDefault(); this.moveGhost(ghost, e.clientX, e.clientY);
                 const p1Box = document.getElementById('preview-p1'); const p2Box = document.getElementById('preview-p2');
@@ -1297,7 +1313,7 @@ class UIManager {
                 if (this.isHit(e.clientX, e.clientY, rect1)) p1Box.classList.add('drag-hover');
                 else if (this.isHit(e.clientX, e.clientY, rect2)) p2Box.classList.add('drag-hover');
             });
-        document.addEventListener('mouseup', (e) => {
+        document.addEventListener('pointerup', (e) => {
                 if (!isDragging) return;
                 isDragging = false; ghost.style.display = 'none';
                 document.querySelectorAll('.preview-char-img .head').forEach(el => el.classList.remove('dragging-source'));
@@ -1343,7 +1359,7 @@ class UIManager {
 
         const previewChar = (charId !== null && typeof RIKISHI_DATA !== 'undefined')
             ? RIKISHI_DATA.find(d => d.id === charId) : null;
-        const imgName = `assets/img/${bodyImageFile(playerId, isCPU, previewChar)}`;
+        const imgName = Dressing.bodySrc(bodyImageFile(playerId, isCPU, previewChar), previewChar ? previewChar.id : null, playerId);
 
         const checked = isCPU ? 'checked' : '';
         const levelStyle = isCPU ? 'display:block;' : 'display:none;';
@@ -1390,7 +1406,7 @@ class UIManager {
             container.innerHTML = `${switchHtml}
             <div class="random-card-fill" style="background-image:url('${RANDOM_CHAR_IMG}');"></div>
             <div class="preview-char-img is-selected">
-                <img src="assets/img/TypeNazo.png" class="type-kanji-icon" alt="謎">
+                <img src="assets/img/card/type_unknown.png" class="type-kanji-icon" alt="謎">
             </div>
             <div class="preview-info">
                 ${radarGuideHtml}
@@ -1442,9 +1458,12 @@ class UIManager {
         const selectedClass = (charId !== null) ? 'is-selected' : '';
 
         let headStyle = 'display:none;';
+        let headInner = '';
         if (charId !== null && charData) {
-            const src = this.getImagePath ? this.getImagePath(charData.img) : `assets/img/${charData.img}`;
+            const src = this.getImagePath(charData.img);
             headStyle = `background-image:url('${src}');`;
+            // 身支度（飾り・肌）
+            if (typeof Dressing !== 'undefined') headInner = Dressing.headInner(charData.id, src, playerId);
         }
 
         let bodyAnimStyle = '';
@@ -1514,7 +1533,7 @@ class UIManager {
             <div class="anim-wrapper ${dockClass}">
                 <div class="rikishi-body" ${bodyAnimStyle}>
                     <img src="${imgName}" class="body-img" ${bodyImgStyle}>
-                    <div class="head" style="${headStyle}"></div>
+                    <div class="head" style="${headStyle}">${headInner}</div>
                 </div>
             </div>
         </div>`;
@@ -1693,11 +1712,11 @@ class UIManager {
         let html = `
             <div class="album-grid">
                 <div class="album-item ${isRandomSelected ? 'selected-album' : ''}" onclick="game.ui.selectRandomAlbum()">
-                    <img src="assets/img/random.png" onerror="this.src='assets/img/rikishiflame.png'">
+                    <img src="assets/img/ui/random.png" onerror="this.src='assets/img/card/frame_back.png'">
                     <div>ランダム</div>
                 </div>
                 <div class="album-item" onclick="game.ui.renderTracks('all')">
-                    <img src="assets/img/allmusic.png" onerror="this.src='assets/img/rikishiflame.png'">
+                    <img src="assets/img/albums/all_songs.png" onerror="this.src='assets/img/card/frame_back.png'">
                     <div>曲一覧</div>
                 </div>
             </div>
@@ -1723,11 +1742,11 @@ class UIManager {
                     cat.albums.forEach(alb => {
                             const isSelected = (alb.id === activeAlbumId);
                             const highlightClass = isSelected ? 'selected-album' : '';
-                            const imgSrc = alb.img.includes('/') ? alb.img : `assets/img/${alb.img}`;
+                            const imgSrc = albumImagePath(alb.img);
 
                             html += `
                     <div class="album-item ${highlightClass}" onclick="game.ui.renderTracks('${alb.id}')">
-                        <img src="${imgSrc}" onerror="this.src='assets/img/rikishiflame.png'">
+                        <img src="${imgSrc}" onerror="this.src='assets/img/card/frame_back.png'">
                         <div>${alb.name}</div>
                     </div>`;
                         });
@@ -1962,7 +1981,7 @@ class UIManager {
             footer.innerHTML = `
                 <div id="bgm-status-text" class="player-title"><span class="player-title-inner">${now}</span></div>
                 <div class="player-seek">
-                    <button class="btn preview-btn player-play ${playing ? 'is-playing' : ''}" ${dis} onclick="game.ui.playerTogglePause()" title="${playing ? '止める' : '流す'}">${playing ? '❚❚' : '▶'}</button>
+                    <button class="btn preview-btn player-play ${playing ? 'is-playing' : ''}" ${dis} onclick="game.ui.playerTogglePause()">${playing ? '❚❚' : '▶'}</button>
                     <span id="player-time" class="player-time">0:00</span>
                     <input id="player-seek" class="player-seek-bar" type="range" min="0" max="1000" value="0" step="1" ${dis}>
                     <span id="player-dur" class="player-time">0:00</span>
@@ -2060,3 +2079,42 @@ class UIManager {
         this.renderAlbums();
     }
 }
+/**
+ * 幕（画面の切り替え）。幕を閉じ、閉じきった所で swap を呼び、幕が開ききったら解決する Promise を返す。
+ * 幕の動き（css の curtainAnim・1.5秒）に合わせた時間は、ここだけに書く。
+ * 幕が開ききってからする事（曲を流す・案内を出す）は .then() に書く
+ */
+const Curtain = {
+    SWAP_MS: 400,     // 幕が閉じきるまで
+    OPEN_MS: 1500,    // 幕が開ききるまで
+    run(swap) {
+        const el = document.getElementById('transition-curtain');
+        if (!el) { if (swap) swap(); return Promise.resolve(); }
+        // 前の幕がまだ動いていても、最初から動かし直す
+        el.classList.remove('active');
+        void el.offsetWidth;
+        el.classList.add('active');
+        return new Promise(resolve => {
+            setTimeout(() => { if (swap) swap(); }, this.SWAP_MS);
+            setTimeout(() => { el.classList.remove('active'); resolve(); }, this.OPEN_MS);
+        });
+    }
+};
+/** 読み込み直す前に幕を閉じる（閉じきったら解決する） */
+Curtain.cover = function () {
+    const el = document.getElementById('transition-curtain');
+    if (!el) return Promise.resolve();
+    el.classList.remove('active', 'reveal');
+    el.classList.add('cover');
+    return new Promise(r => setTimeout(r, 520));
+};
+/** 読み込み直した後、閉じたままの幕を開ける（index.html の net-resume の印で閉じた状態から始まる） */
+Curtain.reveal = function () {
+    const el = document.getElementById('transition-curtain');
+    if (el) {
+        el.classList.add('reveal');
+        setTimeout(() => el.classList.remove('reveal'), 1000);
+    }
+    document.documentElement.classList.remove('net-resume');
+};
+window.Curtain = Curtain;

@@ -34,19 +34,20 @@ const SoundFX = {
         }
     },
 
-    // 選曲BGMを停止しつつ、ブラウザの自動再生制限を解除（無音で一瞬再生→即停止）する前処理。
-    // 個人戦(goToCharSelect)・団体戦(goToTeamSelect)から共通利用。
-    /**
-     * 今のメニューの曲（遠隔の画面で流し始めた曲）を、選ぶ画面に移っても流し続けるか。
-     * 遠隔の中は取組の後も遠隔の曲（holdBgm）
-     */
-    keepMenuBgm() {
-        if (this.holdBgm) return true;
-        return !!(this.menuBgm && this.bgmAudio === this.menuBgm && !this.bgmAudio.paused);
+    // 遠隔の中など、選ぶ画面でも流し続ける決まった曲（null なら、ふだんどおり選ぶ画面の曲）
+    menuTrack: null,
+
+    /** 今その決まった曲が流れているか */
+    playingMenuTrack() {
+        return !!(this.menuTrack && this.bgmAudio && this.bgmAudio.dataset && this.bgmAudio.dataset.file === this.menuTrack);
     },
 
+    // 選曲BGMを停止しつつ、ブラウザの自動再生制限を解除（無音で一瞬再生→即停止）する前処理。
+    // 個人戦(goToCharSelect)・団体戦(goToTeamSelect)から共通利用。
+
     unlockSelectBGM() {
-        if (this.keepMenuBgm()) return;   // メニューの曲を止めない
+        // 決まった曲がある時は、それ以外（取組の曲など）だけ止める
+        if (this.menuTrack) { if (!this.playingMenuTrack()) this.stopBGM(); return; }
         this.stopBGM();
         this.currentRandomBgm = null;
         this.preloadSelectBGMs();
@@ -150,7 +151,7 @@ const SoundFX = {
 
     // 選曲画面BGMのランダム再生（オープニング曲かキャラ選択曲を50%で選ぶ）
     playRandomSelectBGM() {
-        if (this.keepMenuBgm()) return;   // メニューの曲のまま
+        if (this.menuTrack) { this.playLoopBGM(this.menuTrack); return; }   // 決まった曲のまま
         this.stopBGM();
         this.preloadSelectBGMs();
 
@@ -173,7 +174,18 @@ const SoundFX = {
         this.bgmAudio = a;
         this.updateBGMVolume();
         a.play().catch(e => console.warn('BGM再生エラー:', e));
-        this.menuBgm = a;
+    },
+
+    /** 団体戦の編成画面の曲（決まった曲があればそちら） */
+    playTeamSelectBGM() {
+        if (this.menuTrack) { this.playLoopBGM(this.menuTrack); return; }
+        if (!this.charSelectAudio) return;
+        this.stopBGM();
+        this.bgmAudio = this.charSelectAudio;
+        this.bgmAudio.currentTime = 0;
+        this.bgmAudio.muted = false;
+        this.updateBGMVolume();
+        this.bgmAudio.play().catch(e => console.warn('BGM再生エラー:', e));
     },
 
     updateBGMVolume() {

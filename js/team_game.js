@@ -67,7 +67,7 @@ class TeamGameManager {
     goToTeamSelect(seType = 'random') {
         if (typeof SoundFX !== 'undefined') SoundFX.unlockSelectBGM();
 
-        if (this.state.isTransitioning) return;
+        if (this.state.isTransitioning) return Promise.resolve();
         this.state.isTransitioning = true;
 
         // 勝ち抜きの順番発表などが進行中でも確実に止める：中断フラグ・発表オーバーレイ・ボイスを処理
@@ -82,7 +82,6 @@ class TeamGameManager {
             this.ui.updateTeamDisplay();
         }
 
-        const curtain = document.getElementById('transition-curtain');
         const gameWrapper = document.getElementById('game-wrapper');
         const isReturningFromGame = gameWrapper && gameWrapper.style.display !== 'none';
 
@@ -98,9 +97,7 @@ class TeamGameManager {
             audio.play().catch(()=>{});
         }
 
-        if (curtain) {
-            curtain.classList.add('active');
-            setTimeout(() => {
+        return Curtain.run(() => {
                     document.getElementById('start-screen').classList.remove('active');
                     if (gameWrapper) gameWrapper.style.display = 'none';
                     const resOverlay = document.getElementById('result-overlay');
@@ -147,22 +144,15 @@ class TeamGameManager {
                                 });
                         }
                     }
-                }, 400);
-
-            setTimeout(() => {
-                    curtain.classList.remove('active');
+                }).then(() => {
                     this.state.isTransitioning = false;
                     if (typeof SoundFX !== 'undefined') SoundFX.playRandomSelectBGM();
-                }, 1500);
-        } else {
-            document.getElementById('start-screen').classList.remove('active');
-            document.getElementById('team-select-screen').classList.add('active');
-            this.state.isTransitioning = false;
-            if (typeof SoundFX !== 'undefined') SoundFX.playRandomSelectBGM();
-        }
+                });
     }
 
     startTeamMatch(resolvedTeams = null) {
+        // 団体戦の始まり：ランダムのステージの「前の一番」を忘れる（遠征で二人の抽選をそろえるため）
+        if (typeof Stages !== "undefined") Stages._lastRandom = null;
         document.getElementById('team-select-screen').classList.remove('active');
 
         // ランダム枠は、ここで初めて力士を抽選する（重複禁止・コスト上限を守る）。
@@ -310,11 +300,10 @@ class TeamGameManager {
                 const row = document.createElement('div');
                 row.className = `secret-char-row ${isUsed ? 'used-char' : ''}`;
 
-                const imgSrc = charData.img.includes('/') ? charData.img : `assets/img/${charData.img}`;
+                const imgSrc = faceImagePath(charData.img);
 
                 // 力士を押すと、その力士のカード（能力）を大きく見られる
                 row.classList.add('can-view');
-                row.title = 'カードを見る';
                 row.addEventListener('click', () => this.ui.showCharDetail(charId));
 
                 row.innerHTML = `
@@ -507,16 +496,13 @@ class TeamGameManager {
         }
 
         // 暗幕を流して次の取組（発表なし・開始前のキー待ち状態）へ
-        const curtain = document.getElementById('transition-curtain');
-        if (curtain) curtain.classList.add('active');
-        setTimeout(() => {
-                const gameWrapper = document.getElementById('game-wrapper');
-                if (gameWrapper) gameWrapper.style.display = 'none';
-                const resOverlay = document.getElementById('result-overlay');
-                if (resOverlay) { resOverlay.classList.remove('final-mode', 'visible'); resOverlay.style.background = ''; }
-                this.startKachinukiBout();
-            }, 400);
-        setTimeout(() => { if (curtain) curtain.classList.remove('active'); }, 1500);
+        Curtain.run(() => {
+            const gameWrapper = document.getElementById('game-wrapper');
+            if (gameWrapper) gameWrapper.style.display = 'none';
+            const resOverlay = document.getElementById('result-overlay');
+            if (resOverlay) { resOverlay.classList.remove('final-mode', 'visible'); resOverlay.style.background = ''; }
+            this.startKachinukiBout();
+        });
     }
 
     // 残り1名（未使用の力士）を自動選出する（3戦目で選択肢が無いとき用）
@@ -601,23 +587,14 @@ class TeamGameManager {
                 }, 400);
             } else {
                 // 通常：暗幕カーテンで覆ってシークレット選出画面へ戻る
-                const curtain = document.getElementById('transition-curtain');
-                if (curtain) curtain.classList.add('active');
-
-                setTimeout(() => {
-                        const gameWrapper = document.getElementById('game-wrapper');
-                        if (gameWrapper) gameWrapper.style.display = 'none';
-
-                        // バトルのリザルトを消す
-                        const resOverlay = document.getElementById('result-overlay');
-                        if (resOverlay) { resOverlay.classList.remove('final-mode', 'visible'); resOverlay.style.background = ''; }
-
-                        this.showSecretScreen();
-                    }, 400);
-
-                setTimeout(() => {
-                        if (curtain) curtain.classList.remove('active');
-                    }, 1500);
+                Curtain.run(() => {
+                    const gameWrapper = document.getElementById('game-wrapper');
+                    if (gameWrapper) gameWrapper.style.display = 'none';
+                    // バトルのリザルトを消す
+                    const resOverlay = document.getElementById('result-overlay');
+                    if (resOverlay) { resOverlay.classList.remove('final-mode', 'visible'); resOverlay.style.background = ''; }
+                    this.showSecretScreen();
+                });
             }
         }
     }
@@ -711,50 +688,21 @@ class TeamGameManager {
                 const container = document.getElementById('final-btn-container');
                 if (container) container.style.display = 'flex';
                 const autoBtn = document.getElementById('auto-top-btn');
-                let count = 5;
-                const executeReturn = () => {
-                    if (this.finalAdvanceTimer) clearInterval(this.finalAdvanceTimer);
-                    this.finalAdvanceTimer = null;
-                    this.goToTeamSelect('random');
-                };
+                if (this.finalAdvanceTimer) clearInterval(this.finalAdvanceTimer);
+                const countdown = (label, onDone) => { this.finalAdvanceTimer = game.startFinalCountdown(autoBtn, label, onDone); };
                 if (officialFinal) {
                     // 「戻る」：ほかの画面と同じく5秒で戻る（押してもすぐ戻る）
-                    if (this.finalAdvanceTimer) clearInterval(this.finalAdvanceTimer);
-                    this.finalAdvanceTimer = setInterval(() => {
-                        count--;
-                        if (count > 0) { if (autoBtn) autoBtn.textContent = `戻る (${count})`; }
-                        else { clearInterval(this.finalAdvanceTimer); this.finalAdvanceTimer = null; Online.finishAndReturn(); }
-                    }, 1000);
+                    // 公式戦はレートの変化が出てから数え始める（途中で読み込み直すと出ないため）
+                    Online.waitRatingShown().then(() => countdown('戻る', () => Online.finishAndReturn()));
                     return;
                 }
                 if (online) {
                     // 友人戦：再戦するかは部屋を作った人が決める。何もしなければ5秒で編成へ（オフラインと同じ）
-                    if (!Online.isHost) {
-                        if (container) container.innerHTML = `<div class="net-final-wait">${Online.roomName(Online.opponent ? Online.opponent.name : '')}が決めています…</div>`;
-                        return;
-                    }
-                    const goSelect = () => { if (this.finalAdvanceTimer) clearInterval(this.finalAdvanceTimer); this.finalAdvanceTimer = null; Online.finalAction('team-select'); };
-                    if (autoBtn) { autoBtn.onclick = goSelect; autoBtn.textContent = `力士選択へ (${count})`; }
-                    if (this.finalAdvanceTimer) clearInterval(this.finalAdvanceTimer);
-                    this.finalAdvanceTimer = setInterval(() => {
-                        if (typeof game !== 'undefined' && game.state && game.state.paused) return;
-                        count--;
-                        if (count > 0) { if (autoBtn) autoBtn.textContent = `力士選択へ (${count})`; }
-                        else goSelect();
-                    }, 1000);
+                    if (!Online.isHost) { Online.showFinalWait(container); return; }
+                    countdown('力士選択へ', () => Online.finalAction('team-select'));
                     return;
                 }
-                if (autoBtn) autoBtn.onclick = executeReturn;
-                if (this.finalAdvanceTimer) clearInterval(this.finalAdvanceTimer);
-                this.finalAdvanceTimer = setInterval(() => {
-                    if (typeof game !== 'undefined' && game.state && game.state.paused) return;
-                    count--;
-                    if (count > 0) {
-                        if (autoBtn) autoBtn.textContent = `力士選択へ (${count})`;
-                    } else {
-                        executeReturn();
-                    }
-                }, 1000);
+                countdown('力士選択へ', () => this.goToTeamSelect('random'));
             };
             const audio = new Audio('assets/se/appare.mp3');
             audio.play().then(() => { audio.onended = reveal; }).catch(() => reveal());
@@ -782,9 +730,7 @@ class TeamGameManager {
         this.state.orderPick = { p1: [], p2: [] };
         this.state.kachinuki = { p1cur: 0, p2cur: 0, lineup: { p1: [], p2: [] }, carrySide: null, carryStamina: 0, carryMaxStamina: 0 };
 
-        const curtain = document.getElementById('transition-curtain');
-        if (curtain) curtain.classList.add('active');
-        setTimeout(() => {
+        Curtain.run(() => {
             const gameWrapper = document.getElementById('game-wrapper');
             if (gameWrapper) gameWrapper.style.display = 'none';
             const ro = document.getElementById('result-overlay');
@@ -792,10 +738,7 @@ class TeamGameManager {
             const mi = document.getElementById('match-info');
             if (mi) mi.innerHTML = '';
             this.showSecretScreen();
-        }, 400);
-        setTimeout(() => {
-            if (curtain) curtain.classList.remove('active');
-        }, 1500);
+        });
     }
 }
 

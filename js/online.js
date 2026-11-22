@@ -18,6 +18,7 @@
  */
 const Online = {
     active: false,      // つながっていて、遠征の対戦の流れの中にいるか
+    prepick: false,     // 誰かと・公式戦（先に力士を選んでから相手を探す）か
     isHost: false,      // 部屋を作った側（1P・左）か
     side: 'p1',
     room: '',
@@ -29,26 +30,20 @@ const Online = {
     // ---------------------------------------------------------------
     // 画面の切り替え
     // ---------------------------------------------------------------
-    show(id) {
-        const curtain = document.getElementById('transition-curtain');
-        const swap = () => {
+    show(id, onSwap) {
+        return Curtain.run(() => {
             document.querySelectorAll('.screen.active').forEach(s => s.classList.remove('active'));
             document.getElementById(id).classList.add('active');
             if (typeof initFastScale === 'function') initFastScale();
-        };
-        if (curtain) {
-            curtain.classList.add('active');
-            setTimeout(swap, 400);
-            // 幕のアニメーション（1.5秒）が流れ切ってから外す（途中で外すと、幕がその場で消えてしまう）
-            setTimeout(() => curtain.classList.remove('active'), 1500);
-        } else swap();
+            if (onSwap) onSwap();
+        });
     },
 
     EXPEDITION_BGM: 'bgm12.mp3',   // 遠征の画面で流す曲
 
     /** 遠征の中にいる間は、選ぶ画面に移っても遠征の曲のまま（取組の曲は取組で流れる） */
-    holdExpeditionBgm() {
-        if (typeof SoundFX !== 'undefined') SoundFX.holdBgm = true;
+    useExpeditionBgm() {
+        if (typeof SoundFX !== 'undefined') SoundFX.menuTrack = this.EXPEDITION_BGM;
     },
 
     /** 公式戦の見出しの右：「S-0 11月場所　期間：2026/11/1～2026/11/30」 */
@@ -58,7 +53,7 @@ const Online = {
     },
 
     openExpedition() {
-        this.holdExpeditionBgm();
+        this.useExpeditionBgm();
         this.paintSeason();
         // タイトルの個人戦・団体戦と同じく、押した時に掛け声を鳴らす
         if (typeof SoundFX !== 'undefined') {
@@ -66,18 +61,11 @@ const Online = {
             voice.volume = SoundFX.voiceVolume;
             voice.play().catch(() => {});
         }
-        this.show('expedition-screen');
-        // 幕が開ききったら遠征の曲
-        setTimeout(() => this.playExpeditionBgm(), 1500);   // 幕が開ききってから（ほかのモードと同じ1.5秒）
+        this.show('expedition-screen').then(() => this.playExpeditionBgm());   // 幕が開ききったら遠隔の曲
         this.ensurePlayer();   // 部屋名・番付・レートを出す（初めてなら部屋名の登録を促す）
     },
 
     /** 取組の曲を止め、幕が開ききってから遠隔の曲を流す（ほかのモードと同じ1.5秒） */
-    playExpeditionBgmAfterCurtain() {
-        if (typeof SoundFX !== 'undefined') SoundFX.stopBGM();
-        setTimeout(() => this.playExpeditionBgm(), 1500);
-    },
-
     /** 遠征の画面の曲（同じ曲が流れていれば、そのまま続ける） */
     playExpeditionBgm() {
         if (typeof SoundFX !== 'undefined') SoundFX.playLoopBGM(this.EXPEDITION_BGM);
@@ -139,6 +127,7 @@ const Online = {
 
     openFriendMatch() {
         this.mode = 'friend';
+        this.prepick = false;
         this.setStatus('');
         document.getElementById('net-room-code').textContent = '----';
         document.getElementById('net-create-box').classList.remove('waiting');
@@ -413,7 +402,7 @@ const Online = {
     //   公式戦は先に二勝した方の勝ち（三番勝負）。終わるとレートと番付が動く。
     // ---------------------------------------------------------------
     BEST_OF: 3,   // 公式戦の取組数（過半数＝2勝で決着）
-    NET_VERSION: 2,   // 遠征のやり取りの版。相手と違う時は対戦しない（古い版どうしだと途中で止まるため）
+    NET_VERSION: 3,   // 遠征のやり取りの版。相手と違う時は対戦しない（古い版どうしだと途中で止まるため）
     START_TIMEOUT_MS: 25000,   // 相手が見つかってから、これだけ待っても取組が始まらなければ取りやめる
     RANDOM_RULES: { matches: 2, deuce: true },   // ランダムマッチ：二番勝負・優勝決定戦あり（固定）
 
@@ -440,27 +429,21 @@ const Online = {
         this.theirPick = null;
         this.matchOver = false;
         this.teamMode = (mode === 'official-team');
-        document.body.classList.add('online-mode', 'prepick-mode');
-        document.body.classList.toggle('official-mode', mode === 'official');
-        document.body.classList.toggle('net-official', mode === 'official' || mode === 'official-team');
+        this.syncBodyClasses();
         game.state.chars.p1 = null; game.state.chars.p2 = null;
-        const title = document.getElementById('prepick-title');
-        if (title) title.textContent = this.modeName(mode);
         if (this.official) this.ensurePlayer();
         document.getElementById('expedition-screen').classList.remove('active');
         if (this.teamMode) {
             // 公式戦・団体戦：3人を決めてから相手を探す。ルール（勝ち抜き・重複なし・コスト9）は固定
-            startTeamMode();
+            const opened = startTeamMode();
             const tg = window.teamGame;
             tg.state.teams = { p1: [null, null, null], p2: [null, null, null] };
             tg.state.slotCPU = { p1: [false, false, false], p2: [false, false, false] };
             this.applyTeamRules(this.OFFICIAL_TEAM_RULES);
-            setTimeout(() => this.updateTeamGuide(), 1600);
             this.paintBanzuke();
-            return;
+            return opened.then(() => this.updateTeamGuide());
         }
-        game.goToCharSelect('2P');
-        setTimeout(() => this.updateSelectGuide(), 600);
+        return game.goToCharSelect('2P').then(() => this.updateSelectGuide());
     },
 
     /** 団体戦のルール（取り組み形式・コスト・重複）を設定の欄に入れて、編成の画面に反映する */
@@ -503,10 +486,6 @@ const Online = {
             this.myPick = pick;
         }
         const mode = this.mode;
-        const title = document.getElementById('random-title');
-        if (title) title.textContent = this.modeName(mode);
-        const rule = document.getElementById('random-rule');
-        if (rule) rule.textContent = '';
         document.getElementById('net-search-pop')?.classList.add('active');
         this.searchStart = Date.now();
         this.setRandomStatus('相手を探しています…');
@@ -528,7 +507,7 @@ const Online = {
                 this.isHost = msg.role === 'host';
                 this.side = this.isHost ? 'p1' : 'p2';
                 this.room = msg.room;
-                this.setRandomStatus('相手が見つかりました！ 相手とつないでいます…');
+                this.setRandomStatus('相手が見つかりました！ 相手とつないでいます…', true);
                 this.watchStart();
                 this.rulesReceived = false;
                 this.pendingStartMsg = null;
@@ -539,12 +518,11 @@ const Online = {
         };
         ws.onerror = () => this.setRandomStatus('サーバーにつながりません。インターネットの接続を確かめてください');
         // 待っている間の経過時間と、接続を保つための合図
+        // 待っている間、接続を保つための合図
         this.searchTimer = setInterval(() => {
             if (this.connected || !this.lobby) return;
-            const sec = Math.floor((Date.now() - this.searchStart) / 1000);
-            this.setRandomStatus('相手を探しています…');
-            if (sec % 20 === 0 && ws.readyState === WebSocket.OPEN) ws.send('ping');
-        }, 1000);
+            if (ws.readyState === WebSocket.OPEN) ws.send('ping');
+        }, 20000);
     },
 
     /** 相手が見つかったのに取組が始まらない時は、知らせて遠征の画面へ戻る（止まったままにしない） */
@@ -595,15 +573,17 @@ const Online = {
         this.started = false;
         this.teamMode = false;
         this.matchOver = false;
-        document.body.classList.remove('online-mode', 'prepick-mode', 'official-mode', 'net-official');
+        this.syncBodyClasses();
         if (typeof game !== 'undefined' && game.state) {
             game.state.isTeamMode = false;
             game.state.teamCPUOverride = null;
-            // 選ぶ画面を「選んでいない」状態に戻しておく（次に入った時に前の選択が残らないように）
-            setTimeout(() => { try { game.selectChar('p1', null, { silent: true }); game.selectChar('p2', null, { silent: true }); } catch (e) {} }, 450);
         }
-        this.show('expedition-screen');
-        setTimeout(() => { this.paintSeason(); this.ensurePlayer(); }, 450);
+        this.show('expedition-screen', () => {
+            // 選ぶ画面を「選んでいない」状態に戻しておく（次に入った時に前の選択が残らないように）
+            try { game.selectChar('p1', null, { silent: true }); game.selectChar('p2', null, { silent: true }); } catch (e) {}
+            this.paintSeason();
+            this.ensurePlayer();
+        });
     },
 
     hideSearchPop() {
@@ -652,6 +632,25 @@ const Online = {
         return ids;
     },
 
+    /**
+     * 相手の新弟子を、この遠隔の間だけ使える力士として加える（保存はしない）。
+     * 同じ中身が届いた時は前に加えたものを使う（選び直すたびに増えていかないように）
+     */
+    adoptCustom(rec) {
+        if (!this.remoteCustoms) this.remoteCustoms = new Map();
+        const key = `${rec.id}|${rec.updated || ''}|${rec.name || ''}`;
+        const known = this.remoteCustoms.get(key);
+        if (known !== undefined && RIKISHI_DATA.some(d => d.id === known)) return known;
+        const d = CustomRikishi.toCharData({ ...rec, id: 50000 + (++this.remoteCustomSeq) });
+        d.custom = false;       // 自分の新弟子の段には並べない
+        d.draft = true;         // 力士選択のマスにも並べない
+        d.remoteCustom = true;
+        RIKISHI_DATA.push(d);
+        this.remoteCustoms.set(key, d.id);
+        if (rec.yomi && typeof YomiVoice !== 'undefined') YomiVoice.prepare(rec.yomi);   // 呼び上げの声を先に用意
+        return d.id;
+    },
+
     pickMessage(id) {
         const msg = { t: 'pick', id };
         const d = RIKISHI_DATA.find(x => x.id === id);
@@ -665,14 +664,9 @@ const Online = {
     /** 相手から届いた力士を、この端末で使える力士にする（自作の力士は中身から作る） */
     adoptRemotePick(p) {
         if (!p) return null;
-        if (p.id === RANDOM_CHAR_ID) return RANDOM_CHAR_ID;   // 友人戦のランダム（部屋を作った側が開始の時に抽選する）
-        let id = p.id;
-        if (p.custom) {
-            const d = CustomRikishi.toCharData({ ...p.custom, id: 50000 + (++this.remoteCustomSeq) });
-            d.custom = false; d.draft = true; d.remoteCustom = true;
-            RIKISHI_DATA.push(d);
-            id = d.id;
-        }
+        // 友人戦のランダム（部屋を作った側が開始の時に抽選する）。誰かと・公式戦では受け付けない
+        if (p.id === RANDOM_CHAR_ID) return (this.mode === 'friend' && !this.prepick) ? RANDOM_CHAR_ID : null;
+        const id = p.custom ? this.adoptCustom(p.custom) : p.id;
         const d = RIKISHI_DATA.find(x => x.id === id);
         if (!d) return null;
         if (this.mode === 'official' && !this.officialOk(d)) return null;   // 公式戦・個人戦は強さの上限あり
@@ -725,7 +719,6 @@ const Online = {
         tg.state.teams[other] = [...theirs];
         tg.state.slotCPU = { p1: [false, false, false], p2: [false, false, false] };
         this.applyTeamRules(this.OFFICIAL_TEAM_RULES);
-        document.getElementById('random-screen').classList.remove('active');
         tg.startTeamMatch();
     },
 
@@ -747,7 +740,7 @@ const Online = {
         if (deuce) deuce.checked = rules.deuce;
         const adjust = document.getElementById('adjust-check');
         if (adjust) adjust.checked = false;   // ランダムマッチ・公式戦は能力調整なし
-        document.querySelectorAll('#random-screen, #char-select-screen').forEach(s => s.classList.remove('active'));
+        document.getElementById('char-select-screen').classList.remove('active');
         game.startGame();
     },
 
@@ -761,11 +754,7 @@ const Online = {
     /** 読み込み直して、指定の画面を開く（遠征の画面へ戻る時など） */
     reloadTo(screen) {
         try { sessionStorage.setItem('sumocham-open', screen); } catch (e) {}
-        const curtain = document.getElementById('transition-curtain');
-        if (!curtain) { location.reload(); return; }
-        curtain.classList.remove('active', 'reveal');
-        curtain.classList.add('cover');
-        setTimeout(() => location.reload(), 520);
+        Curtain.cover().then(() => location.reload());
     },
 
     /** 読み込み直した後、遠征の画面を開く必要があれば開く */
@@ -780,13 +769,8 @@ const Online = {
             document.getElementById('start-screen').classList.remove('active');
             document.getElementById('expedition-screen').classList.add('active');
             if (typeof initFastScale === 'function') initFastScale();
-            const curtain = document.getElementById('transition-curtain');
-            if (curtain) {
-                curtain.classList.add('reveal');
-                document.documentElement.classList.remove('net-resume');
-                setTimeout(() => curtain.classList.remove('reveal'), 1000);
-            } else document.documentElement.classList.remove('net-resume');
-            this.holdExpeditionBgm();
+            Curtain.reveal();
+            this.useExpeditionBgm();
             this.playExpeditionBgm();
             this.paintSeason();
             await this.ensurePlayer();
@@ -801,9 +785,10 @@ const Online = {
         // 読み込み直した直後は、ゲームの準備（ネットワーク巡業中…）が終わるのを待ってから進む
         const group = document.getElementById('start-btn-group');
         if (group && group.style.display === 'none' && tries < 60) { setTimeout(() => this.resumeAgain(again, tries + 1), 250); return; }
-        this.startRandom(again.mode);
+        const opened = this.startRandom(again.mode);
+        if (!opened) return;
         const has = id => id !== null && id !== undefined && (id === RANDOM_CHAR_ID || RIKISHI_DATA.some(d => d.id === id));
-        setTimeout(() => {
+        opened.then(() => {
             if (again.mode === 'official-team') {
                 const tg = window.teamGame;
                 if (!tg || !Array.isArray(again.team)) return;
@@ -811,7 +796,7 @@ const Online = {
             } else if (has(again.pick)) {
                 game.selectChar('p1', again.pick, { silent: true });
             }
-        }, 2000);
+        });
     },
 
     // --- 三番勝負が終わった時（ランダムマッチ・公式戦） ---
@@ -823,9 +808,18 @@ const Online = {
         await this.reportResult(winnerSide === this.side ? 'win' : 'lose');
     },
 
+    /** レートの変化が出るか、あきらめるまで待つ（優勝の画面の「戻る」の秒読みは、その後に始める） */
+    waitRatingShown(maxMs = 15000) {
+        const p = this.ratingShown || Promise.resolve();
+        return Promise.race([p, new Promise(r => setTimeout(r, maxMs))]);
+    },
+
     async reportResult(result) {
         if (!this.player || this.reported) return;
         this.reported = true;
+        let done;
+        this.ratingShown = new Promise(r => { done = r; });
+        this._ratingDone = done;
         const beforeR = this.rateOf(this.profile);
         const before = beforeR ? beforeR.rating : null;
         try {
@@ -845,9 +839,11 @@ const Online = {
                 } else {
                     el.textContent = '';
                     this.pollRating(beforeR, el, 0);
+                    return;   // 決まるまで待つ（決まったら pollRating が知らせる）
                 }
             }
         } catch (e) { console.warn('結果を報告できませんでした', e); }
+        if (this._ratingDone) this._ratingDone();
     },
 
     /** 先に報告した側は、相手の報告で結果が決まるのを少し待って、レートの変化を出す */
@@ -855,8 +851,8 @@ const Online = {
     rateChangeHtml(before, now) {
         const lines = [`レート：${before.rating}→${now.rating}`];
         if (before.rank && now.rank && before.rank !== now.rank) {
-            const up = this.BANZUKE_ORDER.indexOf(now.rank) < this.BANZUKE_ORDER.indexOf(before.rank);
-            lines.push(`番付：${before.rank}→${now.rank}に${up ? '昇進！' : '降格…'}`);
+            const a = this.BANZUKE_ORDER.indexOf(before.rank), b = this.BANZUKE_ORDER.indexOf(now.rank);
+            lines.push(a >= 0 && b >= 0 ? `番付：${before.rank}→${now.rank}に${b < a ? '昇進！' : '降格…'}` : `番付：${now.rank}`);
         } else if (now.rank) {
             lines.push(`番付：${now.rank}`);
         }
@@ -871,7 +867,7 @@ const Online = {
 
     async pollRating(beforeR, el, tries) {
         const before = beforeR ? beforeR.rating : null;
-        if (tries > 8) { el.textContent = '結果はあとで反映されます（遠征の画面でレートを確かめられます）'; return; }
+        if (tries > 8) { el.textContent = '結果はあとで反映されます（遠征の画面でレートを確かめられます）'; if (this._ratingDone) this._ratingDone(); return; }
         await new Promise(r => setTimeout(r, 3000));
         try {
             const res = await fetch(`${ONLINE_SIGNAL_URL}/rank/me?id=${this.player.id}`);
@@ -880,6 +876,7 @@ const Online = {
             if (was && now && now.games > was.games) {
                 this.profile = me;
                 el.innerHTML = before !== null ? this.rateChangeHtml(beforeR, now) : '';
+                if (this._ratingDone) this._ratingDone();
                 return;
             }
         } catch (e) {}
@@ -897,13 +894,11 @@ const Online = {
         this.reloadTo('expedition');
     },
 
-    setRandomStatus(text) {
-        ['random-status', 'net-search-status'].forEach(id => {
-            const el = document.getElementById(id);
-            if (el) el.textContent = text;
-        });
-        // 見つかった後は「探しています」の動きを止める
-        document.getElementById('net-search-pop')?.classList.toggle('found', /見つかりました|つながりました/.test(text));
+    setRandomStatus(text, found = false) {
+        const el = document.getElementById('net-search-status');
+        if (el) el.textContent = text;
+        // 見つかった後は「探しています」の動きを止め、「中断」を消す
+        document.getElementById('net-search-pop')?.classList.toggle('found', found);
     },
 
     /** 公式戦で使える力士か（強さが上限以下か）。自作の力士は能力から計算し直して確かめる */
@@ -916,6 +911,7 @@ const Online = {
     /** 部屋から出る（相手に知らせる） */
     leave() {
         clearTimeout(this.startWatch);
+        if (typeof Stages !== "undefined") Stages.closePicker();   // 土俵選択の途中で通信が切れたら閉じる
         this.stopPing();
         if (this.statsTimer) { clearInterval(this.statsTimer); this.statsTimer = null; }
         document.getElementById('net-stats')?.classList.remove('show');
@@ -928,7 +924,7 @@ const Online = {
         this.link = null;
         this.connected = false;
         this.parts = {};
-        document.body.classList.remove('net-side-p1', 'net-side-p2', 'net-guest', 'net-friend');
+        this.syncBodyClasses();
         if (typeof NetSim !== 'undefined') NetSim.end();
     },
 
@@ -966,9 +962,9 @@ const Online = {
         const turnReady = this.fetchTurn();
         const sendWs = (o) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(o)); };
         // 1通をそのまま送る（直接つながっていれば直接、まだなら仲介サーバー経由）
-        const sendOne = (msg) => {
+        const sendOne = (msg, str) => {
             const ch = FAST_TYPES.has(msg.t) ? fast : safe;
-            if (ch && ch.readyState === 'open') ch.send(JSON.stringify(msg));
+            if (ch && ch.readyState === 'open') ch.send(str || JSON.stringify(msg));
             else sendWs({ t: 'relay', m: msg });   // 直接つながるまでは仲介サーバー経由
         };
         // 新弟子の顔の絵などで大きくなった通信は、小分けにして送る
@@ -979,15 +975,11 @@ const Online = {
         const link = {
             direct: false,
             send: (msg) => {
-                if (!FAST_TYPES.has(msg.t)) {
-                    const str = JSON.stringify(msg);
-                    if (str.length > PART) {
-                        const id = ++partSeq, n = Math.ceil(str.length / PART);
-                        for (let i = 0; i < n; i++) sendOne({ t: 'part', id, i, n, s: str.slice(i * PART, (i + 1) * PART) });
-                        return;
-                    }
-                }
-                sendOne(msg);
+                if (FAST_TYPES.has(msg.t)) { sendOne(msg); return; }
+                const str = JSON.stringify(msg);
+                if (str.length <= PART) { sendOne(msg, str); return; }
+                const id = ++partSeq, n = Math.ceil(str.length / PART);
+                for (let i = 0; i < n; i++) sendOne({ t: 'part', id, i, n, s: str.slice(i * PART, (i + 1) * PART) });
             },
             close: () => {
                 closed = true;
@@ -1204,7 +1196,7 @@ const Online = {
         this.paintMatchPanels();
         const text = this.opponentText();
         // 相手が見つかった／入ってきた画面にも出す
-        if (this.prepick && !this.started) this.setRandomStatus('相手が見つかりました！');
+        if (this.prepick && !this.started) this.setRandomStatus('相手が見つかりました！', true);
         if (this.mode === 'friend') this.paintFriendMode();
         settings.showToast(`${text}　／　あなたは${this.sideText()}`);
         this.paintConnBadge();
@@ -1233,8 +1225,9 @@ const Online = {
         const set = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
         set(`${me}-control-name`, this.roomName(this.myName()));
         set(`${other}-control-name`, this.opponent ? this.roomName(this.opponent.name) : '相手');
-        const title = document.getElementById(`${other}-control-name`)?.parentElement;
-        if (title) title.childNodes.forEach(nd => { if (nd.nodeType === 3 && nd.textContent.includes('操作')) nd.textContent = ' '; });
+        const label = (side) => document.getElementById(`${side}-control-name`)?.parentElement?.querySelector('.control-label');
+        if (label(me)) label(me).style.display = '';
+        if (label(other)) label(other).style.display = 'none';
         const box = document.getElementById(`${other}-controls`);
         if (box) {
             const o = this.opponent || {};
@@ -1309,8 +1302,8 @@ const Online = {
             case 'sel':
                 this.applyRemoteSelect(msg);
                 return;
-            case 'startReq':        // 入った側が「開始」を押した → 部屋を作った側が始める
-                if (this.isHost) this.startMatch();
+            case 'startReq':        // 入った側が「開始」を押した → 部屋を作った側が土俵を選んで始める
+                if (this.isHost && !this.started && !Stages.isPickerOpen()) Stages.openPicker(() => this.startMatch());
                 return;
             case 'start':
                 if (this.isHost) return;
@@ -1345,7 +1338,7 @@ const Online = {
                 this.applyRemoteTeamSelect(msg);
                 return;
             case 'tstartReq':
-                if (this.isHost) this.startTeamMatchOnline();
+                if (this.isHost && !this.started && !Stages.isPickerOpen()) Stages.openPicker(() => this.startTeamMatchOnline());
                 return;
             case 'tstart':
                 if (this.isHost) return;
@@ -1546,14 +1539,8 @@ const Online = {
         this.active = true;
         this.started = false;
         this.setStatus('つながりました！');
-        document.body.classList.add('online-mode');
-        // 自分がどちらの側か（左＝1P・右＝2P）を画面に出す。友人戦の相撲形式・曲は部屋を作った人だけが決める
-        document.body.classList.remove('net-side-p1', 'net-side-p2');
-        document.body.classList.add('net-side-' + this.side);
-        document.body.classList.toggle('net-guest', !this.isHost);
-        document.body.classList.toggle('net-friend', this.mode === 'friend');
+        this.syncBodyClasses();
         this.parts = {};
-        document.body.classList.toggle('official-mode', this.mode === 'official');   // 強さ50の制限は個人戦だけ
         if (this.mode === 'friend' && this.isLocalMode()) this.setConnType('local');
         else this.setConnType(this.link && this.link.direct ? 'direct' : 'relay');
         NetSim.begin(game, this.side, this.link);
@@ -1574,7 +1561,7 @@ const Online = {
         this.sendWho();
         // ランダムマッチ・公式戦：力士は選び済み。相手には見せずに知らせ合い、そのまま取組へ
         if (this.prepick) {
-            this.setRandomStatus('つながりました！ 力士を知らせ合っています…');
+            this.setRandomStatus('つながりました！ 力士を知らせ合っています…', true);
             this.theirPickMsg = null;
             this.reported = false;
             this.link.send(this.teamMode ? this.teamPickMessage(this.myTeam) : this.pickMessage(this.myPick));
@@ -1585,8 +1572,7 @@ const Online = {
         this.modeChosen = false;
         setTimeout(() => {
             document.getElementById('friend-pop')?.classList.remove('active', 'create', 'join');
-            this.show('friendmode-screen');
-            this.paintFriendMode();
+            this.show('friendmode-screen', () => this.paintFriendMode());
         }, 600);
     },
 
@@ -1612,13 +1598,8 @@ const Online = {
         this.teamMode = (kind === 'team');
         if (!this.teamMode && typeof game !== 'undefined') { game.state.isTeamMode = false; game.state.teamCPUOverride = null; }
         document.getElementById('friendmode-screen').classList.remove('active');
-        if (this.teamMode) {
-            startTeamMode();
-            setTimeout(() => this.updateTeamGuide(), 1600);
-        } else {
-            game.goToCharSelect('2P');
-            setTimeout(() => this.updateSelectGuide(), 600);
-        }
+        if (this.teamMode) startTeamMode().then(() => this.updateTeamGuide());
+        else game.goToCharSelect('2P').then(() => this.updateSelectGuide());
     },
 
     /** 友人戦：つないだまま、個人戦・団体戦を切り替える（どちらが押しても2人とも切り替わる） */
@@ -1642,8 +1623,7 @@ const Online = {
             if (t) t.checked = false;
             try { game.ui.updatePreview(p, null); } catch (e) {}
         });
-        this.show('friendmode-screen');
-        setTimeout(() => this.paintFriendMode(), 400);
+        this.show('friendmode-screen', () => this.paintFriendMode());
     },
 
     // ---------------------------------------------------------------
@@ -1739,7 +1719,7 @@ const Online = {
 
     /** 団体戦を始める（部屋を作った側の取り組み形式・コスト・重複の設定で、両者同時に） */
     requestTeamStart() {
-        if (this.isHost) this.startTeamMatchOnline();
+        if (this.isHost) Stages.openPicker(() => this.startTeamMatchOnline());   // 土俵は部屋を作った側が選ぶ
         else { this.link.send({ t: 'tstartReq' }); settings.showToast('開始を相手に知らせました'); }
     },
 
@@ -1754,9 +1734,13 @@ const Online = {
         tg.ui.resolveRandomSlots('p2');
         const teams = { p1: [...tst.teams.p1], p2: [...tst.teams.p2] };
         tst.teams = before;
+        // ランダムの枠の抽選結果（どの枠が・どの力士に）。抽選に入るのは元からいる力士だけなので、番号は2人で同じ
+        const rand = { p1: {}, p2: {} };
+        ['p1', 'p2'].forEach(p => before[p].forEach((id, i) => { if (id === RANDOM_CHAR_ID) rand[p][i] = teams[p][i]; }));
         this.link.send({ t: 'tstart', rule: val('team-rule-select'), cost: val('team-cost-limit-select'), dup: val('team-dup-select'), bgm: this.chooseMatchBgm(),
             adjust: !!document.getElementById('team-adjust-check')?.checked,
-            slotCPU: tst.slotCPU, slotLevel: tst.slotLevel, teams });
+            stage: Stages.valid(game.state.stagePick),
+            slotCPU: tst.slotCPU, slotLevel: tst.slotLevel, rand });
         tg.startTeamMatch(teams);
     },
 
@@ -1770,13 +1754,22 @@ const Online = {
         set('team-dup-select', msg.dup);
         const adj = document.getElementById('team-adjust-check');
         if (adj) adj.checked = !!msg.adjust;
+        game.state.stagePick = Stages.valid(msg.stage);   // 土俵も部屋を作った側の選んだものにそろえる
         // CPU の枠は部屋を作った側の記録にそろえる（途中の知らせが前後して届いても同じになるように）
         const tst = window.teamGame.state;
         if (msg.slotCPU && msg.slotLevel) {
             tst.slotCPU = { p1: [...msg.slotCPU.p1], p2: [...msg.slotCPU.p2] };
             tst.slotLevel = { p1: [...msg.slotLevel.p1], p2: [...msg.slotLevel.p2] };
         }
-        window.teamGame.startTeamMatch(msg.teams && msg.teams.p1 && msg.teams.p2 ? msg.teams : null);
+        // ランダムの枠だけ、部屋を作った側の抽選結果に置きかえる（ほかの枠はこの端末の番号のまま）
+        let resolved = null;
+        if (msg.rand && msg.rand.p1 && msg.rand.p2) {
+            resolved = { p1: [...tst.teams.p1], p2: [...tst.teams.p2] };
+            ['p1', 'p2'].forEach(p => Object.entries(msg.rand[p]).forEach(([i, id]) => {
+                if (RIKISHI_DATA.some(d => d.id === id)) resolved[p][+i] = id;
+            }));
+        }
+        window.teamGame.startTeamMatch(resolved);
     },
 
     /** 出場する力士（勝ち抜きは出場順）を決めた時。中身は送るが、相手の画面には「選出済」だけ出る */
@@ -1818,16 +1811,7 @@ const Online = {
 
     applyRemoteSelect(msg) {
         const otherSide = this.side === 'p1' ? 'p2' : 'p1';
-        let id = msg.id;
-        if (msg.custom) {
-            // 相手の自作力士を、この取組の間だけ使える力士として加える（保存はしない）
-            const d = CustomRikishi.toCharData({ ...msg.custom, id: 50000 + (++this.remoteCustomSeq) });
-            d.custom = false;       // 自分の新弟子の段には並べない
-            d.draft = true;         // 力士選択のマスにも並べない
-            d.remoteCustom = true;
-            RIKISHI_DATA.push(d);
-            id = d.id;
-        }
+        let id = msg.custom ? this.adoptCustom(msg.custom) : msg.id;
         // 公式戦：相手の力士がルール（強さ50以下）に合うか、こちらでも計算して確かめる
         if (this.official && id !== null && !this.officialOk(RIKISHI_DATA.find(x => x.id === id))) {
             settings.showToast('相手の力士が公式戦のルールに合わないため、選び直しを待っています');
@@ -1845,11 +1829,8 @@ const Online = {
         const text = document.getElementById('select-instruction-text');
         if (!text) return;
         const st = game.state.chars;
-        const mine = st[this.side], theirs = st[this.side === 'p1' ? 'p2' : 'p1'];
         // ランダムマッチ・公式戦：選んでから相手を探す
         if (this.prepick) {
-            const btn = document.getElementById('prepick-search');
-            if (btn) btn.disabled = (st.p1 === null);
             // 選ぶ前は何も出さない。選んだら、ふだんの「取組開始」の時と同じ案内
             text.textContent = (st.p1 === null) ? ''
                 : (typeof MenuNav !== 'undefined' && MenuNav.readyText) ? MenuNav.readyText() : '↑ をクリックしてゲーム開始だ！';
@@ -1863,7 +1844,7 @@ const Online = {
     // 取組を始める（部屋を作った側の設定で、両者同時に始める）
     // ---------------------------------------------------------------
     requestStart() {
-        if (this.isHost) this.startMatch();
+        if (this.isHost) Stages.openPicker(() => this.startMatch());   // 土俵は部屋を作った側が選ぶ
         else { this.link.send({ t: 'startReq' }); settings.showToast('開始を相手に知らせました'); }
     },
 
@@ -1878,7 +1859,8 @@ const Online = {
         // ランダムは部屋を作った側がここで抽選し、2人とも同じ力士にする（自作の力士は抽選に入らない）
         const rand = {};
         ['p1', 'p2'].forEach(p => { if (st[p] === RANDOM_CHAR_ID) { rand[p] = pickRandomCharId(); st[p] = rand[p]; } });
-        this.link.send({ t: 'start', matches, deuce, adjust, bgm: this.chooseMatchBgm(), cpu: this.cpuState(), rand });
+        const stage = Stages.valid(game.state.stagePick);
+        this.link.send({ t: 'start', matches, deuce, adjust, stage, bgm: this.chooseMatchBgm(), cpu: this.cpuState(), rand });
         game.startGame();
     },
 
@@ -1909,6 +1891,7 @@ const Online = {
         if (deuce) deuce.checked = !!msg.deuce;
         const adjust = document.getElementById('adjust-check');
         if (adjust) adjust.checked = !!msg.adjust;   // 能力調整も部屋を作った側の設定にそろえる
+        game.state.stagePick = Stages.valid(msg.stage);   // 土俵も部屋を作った側の選んだものにそろえる
         if (msg.cpu) ['p1', 'p2'].forEach(p => msg.cpu[p] && this.setCpu(p, msg.cpu[p].on, msg.cpu[p].level));
         if (msg.rand) ['p1', 'p2'].forEach(p => { if (msg.rand[p] !== undefined && msg.rand[p] !== null) game.state.chars[p] = msg.rand[p]; });
         game.startGame();
@@ -1918,6 +1901,11 @@ const Online = {
      * 優勝の画面のボタン（再戦・力士選択へ）。どちらかが押したら、両者で同じことをする。
      *   kind : 'rematch' | 'select'
      */
+    /** 友人戦の優勝の画面：部屋に入った人は、部屋を作った人が決めるのを待つ */
+    showFinalWait(container) {
+        if (container) container.innerHTML = `<div class="net-final-wait">${this.roomName(this.opponent ? this.opponent.name : '')}が決めています…</div>`;
+    },
+
     finalDone: false,
     finalAction(kind, fromNet = false) {
         if (this.finalDone) return;   // 2人がほぼ同時に押しても1回だけ
@@ -1930,14 +1918,11 @@ const Online = {
         } else if (kind === 'team-select') {
             if (window.teamGame.finalAdvanceTimer) clearInterval(window.teamGame.finalAdvanceTimer);
             this.started = false;
-            window.teamGame.goToTeamSelect('random');
-            this.playExpeditionBgmAfterCurtain();
-            setTimeout(() => this.updateTeamGuide(), 1600);
+            window.teamGame.goToTeamSelect('random').then(() => this.updateTeamGuide());
         } else {
             if (game.finalAdvanceTimer) clearInterval(game.finalAdvanceTimer);
-            game.goToCharSelect('init', 'none');
-            this.onBackToSelect();
-            this.playExpeditionBgmAfterCurtain();
+            this.started = false;
+            game.goToCharSelect('init', 'none').then(() => this.updateSelectGuide());
         }
     },
 
@@ -1956,11 +1941,21 @@ const Online = {
         });
     },
 
-    /** 取組がすべて終わって力士選択に戻った時（もう一度選び直して始められるようにする） */
-    onBackToSelect() {
-        if (!this.active) return;
-        this.started = false;
-        setTimeout(() => this.updateSelectGuide(), 600);
+    /** 遠隔の状態から、<body> の印をまとめて付け外しする（css はこの印で見た目を切り替える） */
+    syncBodyClasses() {
+        // toggle に undefined を渡すと「付け外しを入れ替える」動きになるので、必ず true / false にする
+        const b = document.body.classList;
+        const on = !!this.active;
+        const conn = on && !!this.connected;
+        b.toggle('online-mode', on);
+        b.toggle('prepick-mode', on && !!this.prepick);
+        b.toggle('official-mode', on && this.mode === 'official');   // 強さ50の制限は個人戦だけ
+        b.toggle('net-official', on && !!this.official);
+        // 自分がどちらの側か（左＝1P・右＝2P）。友人戦の相撲形式・曲は部屋を作った人だけが決める
+        b.toggle('net-side-p1', conn && this.side === 'p1');
+        b.toggle('net-side-p2', conn && this.side === 'p2');
+        b.toggle('net-guest', conn && !this.isHost);
+        b.toggle('net-friend', conn && this.mode === 'friend');
     }
 };
 

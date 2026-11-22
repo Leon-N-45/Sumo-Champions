@@ -2,7 +2,7 @@
  * face_parts.js
  * 入門（キャラクリエイト）の「パーツで作る」。輪郭・髪・眉・目・鼻・口などを選んで顔を組み立てる。
  *
- * 絵柄は、いまの力士たちの顔画像（assets/img/onosato.png など）に合わせている。
+ * 絵柄は、いまの力士たちの顔画像（assets/img/faces/onosato.png など）に合わせている。
  *   - 輪郭線：細め（元の絵で4〜5px ＝ この320pxの絵で約3.5px）の濃い線
  *   - 色：元の絵から拾った色（肌 #fbc5a6・#fdac75・#e6a273、髪 #31322b に明るい筋 #4a4944、
  *         唇 #d49581、眉の下の影 #d2a081）
@@ -32,8 +32,8 @@ const FaceParts = {
         { id: 'eye', label: '目' },
         { id: 'nose', label: '鼻' },
         { id: 'mouth', label: '口' },
-        { id: 'cheek', label: 'ほお' },
-        { id: 'beard', label: '装飾' }   // 中身の名前は beard のまま（保存データとの互換のため）。無精ひげ・ひげ剃りあと＋眼鏡などの飾り
+        { id: 'cheek', label: 'ほお' }
+        // 「装飾」（中身の名前は beard）はやめた。飾りは身支度でつける（js/dressing.js）
     ],
 
     // 各パーツ10種類（[記号, 名前]。名前は画面には出さず、説明用）
@@ -97,7 +97,7 @@ const FaceParts = {
             nose: { type: pick(['standard', 'standard', 'standard', 'big', 'big', 'el', 'ku', 'shadow', 'hook', 'round', 'up', 'tiny']), y: Math.round(between(-3, 3)), size: +between(0.95, 1.12).toFixed(2) },
             mouth: { type: pick(['neutral', 'neutral', 'neutral', 'smile', 'teeth', 'frown', 'thick', 'small', 'smirk', 'pout']), color: pick(this.COLORS.mouth.slice(0, 3)), y: Math.round(between(-3, 3)), size: +between(0.95, 1.1).toFixed(2) },
             cheek: { type: pick(['none', 'none', 'none', 'blush', 'blush', 'lines', 'puffy', 'dimple', 'mole']) },
-            beard: { type: pick(['none', 'none', 'none', 'none', 'none', 'stubble', 'stubble', 'shadow', 'glasses', 'hachimaki', 'bandage']) }
+            beard: { type: 'none' }   // 装飾はやめたので、おまかせでも付けない
         };
     },
 
@@ -109,6 +109,8 @@ const FaceParts = {
             out[k] = { ...d[k], ...((r && r[k]) || {}) };
             if (!this.TYPES[k].some(([id]) => id === out[k].type)) out[k].type = d[k].type;
         }
+        // 装飾（beard）はやめたので、前に付けていても外す（飾りは身支度でつける）
+        out.beard = { ...out.beard, type: 'none' };
         return out;
     },
 

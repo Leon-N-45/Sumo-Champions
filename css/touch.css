@@ -1,0 +1,60 @@
+/* --- touch.css : スマホ・タブレット（指で触る画面）用（body.touch-mode の時だけ） --- */
+
+/* 取組の画面のボタン。左手で移動、右手でいなし・溜め */
+#touch-pad { display: none; }
+body.touch-mode #touch-pad.show {
+    display: block; position: fixed; inset: 0; z-index: 9500; pointer-events: none;
+}
+#touch-pad .tp-group {
+    position: absolute; bottom: max(18px, env(safe-area-inset-bottom)); display: flex; gap: 14px; pointer-events: none;
+}
+#touch-pad .tp-move { left: max(22px, env(safe-area-inset-left)); }
+#touch-pad .tp-act { right: max(22px, env(safe-area-inset-right)); align-items: flex-end; }
+#touch-pad .tp-btn {
+    pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+    width: min(19vh, 120px); height: min(19vh, 120px); border-radius: 50%;
+    border: 4px solid rgba(17, 17, 17, 0.85); background: rgba(255, 250, 240, 0.55);
+    color: #111; font-family: 'M PLUS Rounded 1c', sans-serif; font-weight: 900; font-size: min(5vh, 1.6rem);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+    display: flex; align-items: center; justify-content: center;
+}
+#touch-pad .tp-btn.on { background: rgba(116, 83, 153, 0.85); color: #fff; transform: scale(0.94); }
+/* 溜めは押し続けるので、いなしより大きく下に */
+#touch-pad .tp-charge { width: min(23vh, 140px); height: min(23vh, 140px); }
+#touch-pad .tp-inashi { margin-bottom: min(12vh, 70px); }
+#touch-pad .tp-pause {
+    position: absolute; top: max(4px, env(safe-area-inset-top)); left: max(4px, env(safe-area-inset-left));
+    pointer-events: auto; width: 54px; height: 40px; border-radius: 10px;
+    border: 3px solid #111; background: rgba(255, 250, 240, 0.8); font-weight: 900; font-size: 1.1rem;
+}
+#touch-pad.no-pause .tp-pause { display: none; }
+
+/* 縦持ちの時は横向きにしてもらう */
+#touch-rotate { display: none; }
+@media (orientation: portrait) {
+    body.touch-mode #touch-rotate {
+        display: flex; position: fixed; inset: 0; z-index: 200000;
+        flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+        background: #111; color: #fff; font-family: 'M PLUS Rounded 1c', sans-serif; font-weight: 800; font-size: 1.4rem;
+    }
+    body.touch-mode .tp-rotate-icon { font-size: 4rem; animation: tpRotate 1.6s ease-in-out infinite; }
+}
+@keyframes tpRotate { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(90deg); } }
+
+/* 指でつかんで動かす所は、つかんでいる間に画面がスクロールしないように */
+body.touch-mode .char-select-icon,
+body.touch-mode .team-slot .head,
+body.touch-mode .team-slot .random-slot-img,
+body.touch-mode .preview-char-img .head,
+body.touch-mode #dressing-screen .acc-g,
+body.touch-mode .dr-acc-part,
+body.touch-mode #stage-pick { touch-action: none; }
+/* 指で触る画面では、長押しの文字選択・拡大を止める */
+body.touch-mode { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+body.touch-mode input, body.touch-mode textarea { -webkit-user-select: text; user-select: text; }
+
+/* 取組の画面：キーの操作説明は指では使わないので出さず、その分だけ取組の画面を大きく（js/ui.js の resize も 700 で計算） */
+body.touch-mode #controls-info { display: none !important; }
+body.touch-mode #game-wrapper { height: 700px; }
+#touch-pad .tp-btn { white-space: nowrap; }
+#touch-pad .tp-inashi { font-size: min(4.2vh, 1.3rem); }

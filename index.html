@@ -2,6 +2,11 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
+  <!-- スマホ・タブレット：画面の幅に合わせ、指でつまんだ拡大はしない（ゲームが自分で画面に合わせる） -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <title>スモチャン -Sumo Champions- Ver.20.0.0</title>
   <script>
     // 遠隔から読み込み直した時は、幕を閉じたまま始める（読み込み中のタイトル画面を見せない）
@@ -17,6 +22,8 @@
   <link rel="stylesheet" href="css/team.css">
   <link rel="stylesheet" href="css/create.css">
   <link rel="stylesheet" href="css/online.css">
+  <link rel="stylesheet" href="css/dressing.css">
+  <link rel="stylesheet" href="css/touch.css">
 </head>
 <body>
     <div id="sumo-frame"></div>
@@ -26,7 +33,7 @@
             <div style="pointer-events: auto; width: 100%; height: 100%; position: relative;">
                 
                 <div id="team-char-title-container" style="transition: all 0.5s ease; position: absolute; top: 40px; will-change: transform; width: 100%; text-align: center; z-index: 50;">
-                    <img id="team-select-header-img" src="assets/img/rikishisentaku.png" alt="力士選択" class="char-select-title-img">
+                    <img id="team-select-header-img" src="assets/img/ui/heading_select.png" alt="力士選択" class="char-select-title-img">
                     <div id="team-select-instruction-text" class="char-select-desc">コスト合計が<span style="color:#745399; -webkit-text-stroke:2px #000; font-size:1.6em; font-family:'tamanegi', sans-serif; font-weight:900; padding:0 4px; vertical-align:baseline;">8</span>以下になるように3人組を編成しろ！</div>
                 </div>
 
@@ -35,12 +42,12 @@
                 <div id="sumo-format-container">
                     <button class="back-to-top-btn format-btn" onclick="game.ui.openBgmModal()">選曲</button>
                     <button class="back-to-top-btn format-btn format-rules-btn" onclick="document.getElementById('team-format-popover').classList.toggle('active')">相撲形式</button>
-                   <div id="team-format-popover" class="format-popover" style="position: absolute; top: 50px; right: 0; background: #fff; border: 3px solid #000; border-radius: 8px; padding: 20px;  z-index: 400; display: none; flex-direction: column; gap: 15px; width: 320px;">
+                   <div id="team-format-popover" class="format-popover" style="position: absolute; top: 50px; right: 0; background: #fff; border: 3px solid #000; border-radius: 8px; z-index: 400; display: none; flex-direction: column; width: 320px;">
                         <div class="popover-close-btn" onclick="document.getElementById('team-format-popover').classList.remove('active')" style="cursor:pointer; text-align:right; font-weight:bold;">✕</div>
                         
                         <div class="popover-row">
                             <label>コスト制限</label>
-                            <select id="team-cost-limit-select" class="custom-select" style="font-size: 1.2rem; padding: 5px;">
+                            <span class="pop-ctl"><select id="team-cost-limit-select" class="custom-select" style="font-size: 1.2rem; padding: 5px;">
                                 <option value="5">5</option>
                                 <option value="6">6</option>
                                 <option value="7">7</option>
@@ -53,34 +60,38 @@
                                 <option value="14">14</option>
                                 <option value="15">15</option>
                                 <option value="99">∞</option>
-                            </select>
+                            </select></span>
                         </div>
                         <div class="popover-row">
                             <label>取り組み形式</label>
-                            <select id="team-rule-select" class="custom-select" style="font-size: 1.2rem; padding: 5px;">
+                            <span class="pop-ctl"><select id="team-rule-select" class="custom-select" style="font-size: 1.2rem; padding: 5px;">
                                 <option value="nihon" selected>二本先取</option>
                                 <option value="kachinuki">勝ち抜き</option>
-                            </select>
+                            </select></span>
                         </div>
                         <div class="popover-row">
                             <label>力士の重複</label>
-                            <select id="team-dup-select" class="custom-select" style="font-size: 1.2rem; padding: 5px;">
+                            <span class="pop-ctl"><select id="team-dup-select" class="custom-select" style="font-size: 1.2rem; padding: 5px;">
                                 <option value="off" selected>なし</option>
                                 <option value="on">あり</option>
-                            </select>
+                            </select></span>
                         </div>
                         <div class="popover-row">
                             <label>パワーバランス調整</label>
-                            <input type="checkbox" id="team-adjust-check" onchange="window.teamGame && window.teamGame.ui.onAdjustChanged()">
+                            <span class="pop-ctl"><input type="checkbox" id="team-adjust-check" onchange="window.teamGame && window.teamGame.ui.onAdjustChanged()"></span>
+                        </div>
+                        <div class="popover-row">
+                            <label>ランダムステージ</label>
+                            <span class="pop-ctl"><input type="checkbox" id="team-random-stage-check"></span>
+                        </div>
+                        <div class="popover-row">
+                            <label>バラエティステージ</label>
+                            <span class="pop-ctl"><input type="checkbox" id="team-variety-stage-check" checked></span>
                         </div>
                     </div>
                     <style>#team-format-popover.active { display: flex !important; }</style>
                 </div>
 
-                <!-- 公式戦・団体戦：先に自分の3人を決めてから相手を探す -->
-                <div id="team-prepick-bar" class="team-prepick-bar">
-                  <button id="team-prepick-search" class="btn prepick-search" disabled onclick="Online.beginSearch()">相手を探す</button>
-                </div>
 
                 <div id="icon-grid" class="char-icon-grid"></div>
                 <!-- コントローラ・キーボードで詳細カードを開くボタンの案内（MenuNav が中身を入れる） -->
@@ -147,9 +158,9 @@
   <div id="start-screen" class="screen active">
     <div id="start-content-wrapper" style="width: 1260px; height: 900px; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); transform-origin: center center; display: flex; flex-direction: column; align-items: center; justify-content: center;">
         <button class="back-to-top-btn quit-btn" onclick="quitGame()">ゲーム終了</button>
-        <button class="back-to-top-btn format-btn title-settings-btn" onclick="settings.openMenu()">設定</button>
+        <button class="back-to-top-btn title-settings-btn" onclick="settings.openMenu()">設定</button>
         <div id="title-pop" class="title-pop"></div>
-        <img src="assets/img/title.png" alt="スモチャン" class="title-logo">
+        <img src="assets/img/ui/title_logo.png" alt="スモチャン" class="title-logo">
         
         <div style="margin-top: 40px; height: 260px; display: flex; flex-direction: column; align-items: center; justify-content: center;">
             <div id="network-loading-msg">ネットワーク巡業中…</div>
@@ -272,16 +283,6 @@
     </div>
   </div>
 
-  <!-- ランダムマッチ・公式戦の相手探し -->
-  <div id="random-screen" class="screen">
-    <div class="net-scaling-wrapper">
-      <div id="random-title" class="net-title">誰でも戦</div>
-      <div id="random-rule" class="net-random-rule"></div>
-      <div class="net-searching"><span></span><span></span><span></span></div>
-      <div id="random-status" class="net-random-status"></div>
-      <div class="net-random-cancel"><button class="btn net-btn" onclick="Online.cancelRandom()">探すのをやめる</button></div>
-    </div>
-  </div>
 
     <!-- 部屋を作る・入る：押した後はポップアップ -->
     <div id="friend-pop" class="net-search-pop friend-pop">
@@ -300,6 +301,36 @@
         <button class="btn net-btn" onclick="Online.closeFriendPop()">中断</button>
       </div>
     </div>
+
+  <!-- 身支度：既存の力士に飾りをつけたり、顔の肌を変えたりする（js/dressing.js） -->
+  <div id="dressing-screen" class="screen">
+    <div class="net-scaling-wrapper">
+      <button class="back-to-top-btn net-back dr-back">戻る</button>
+      <div class="dr-title">身支度</div>
+      <!-- 左：力士カード（個人戦の 1P のカードと同じ） -->
+      <div id="preview-dress" class="preview-box p1-box dr-card"></div>
+      <!-- 真ん中：力士の一覧 -->
+      <div id="dress-icon-grid"></div>
+      <!-- 右：部品（入門のパーツの欄と同じ形） -->
+      <div class="create-panel dr-parts">
+        <div class="create-heading">所持品</div>
+        <div class="parts-cats dr-tabs"></div>
+        <div class="parts-types dr-list"></div>
+        <div class="dr-note"></div>
+        <div class="parts-actions dr-tools"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 土俵選択：取組開始を押した後に、どの土俵で戦うかを選ぶ -->
+  <div id="stage-pick" class="screen stage-pick">
+    <div class="net-scaling-wrapper">
+      <button class="back-to-top-btn net-back stage-pick-back">戻る</button>
+      <div class="stage-pick-title">土俵選択</div>
+      <!-- 土俵カード（js/stages.js が Stages シートの内容で作る） -->
+      <div class="stage-pick-grid"></div>
+    </div>
+  </div>
 
   <!-- はい／いいえを聞くポップアップ -->
   <div id="net-ask-pop" class="net-search-pop net-ask-pop">
@@ -368,7 +399,7 @@
   <!-- 遠征中のつながり方の表示（直接 or サーバー経由） -->
   <div id="net-conn-badge" class="net-conn-badge"></div>
   <!-- 遠征中の通信の状態（往復時間・遅らせ幅・巻き戻し・つながり方）。押すと隠せる -->
-  <div id="net-stats" class="net-stats" title="押すと隠します" onclick="this.classList.toggle('hidden')"></div>
+  <div id="net-stats" class="net-stats" onclick="this.classList.toggle('hidden')"></div>
 
   <!-- 新力士入門（キャラクリエイト）。中身の動きは js/custom_rikishi.js -->
   <div id="create-screen" class="screen">
@@ -419,27 +450,27 @@
 
           <div class="create-tool-row draw-only">
             <div id="create-tools" class="create-tools">
-              <button class="create-icon-btn active" data-tool="pen" title="ペン">
+              <button class="create-icon-btn active" data-tool="pen">
                 <svg viewBox="0 0 24 24"><path d="M3 21l3.8-1 11.4-11.4a2 2 0 0 0 0-2.8l-1-1a2 2 0 0 0-2.8 0L3 16.2z"/><path d="M13.5 6.5l4 4"/></svg>
               </button>
-              <button class="create-icon-btn" data-tool="fill" title="塗る">
+              <button class="create-icon-btn" data-tool="fill">
                 <svg viewBox="0 0 24 24"><path d="M4 11l7-7 8 8-7 7a2 2 0 0 1-2.8 0L4 13.8a2 2 0 0 1 0-2.8z"/><path d="M4 12h15"/><path d="M20.5 16s1.5 2 1.5 3a1.5 1.5 0 0 1-3 0c0-1 1.5-3 1.5-3z" class="fillme"/></svg>
               </button>
-              <button class="create-icon-btn" data-tool="eraser" title="消しゴム">
+              <button class="create-icon-btn" data-tool="eraser">
                 <svg viewBox="0 0 24 24"><path d="M8 20h12"/><path d="M4.5 14.5l9-9a2 2 0 0 1 2.8 0l3.2 3.2a2 2 0 0 1 0 2.8L12 19H8.5z"/><path d="M9 10l5 5"/></svg>
               </button>
-              <button class="create-icon-btn" data-tool="move" title="移動（ドラッグで絵をずらす）">
+              <button class="create-icon-btn" data-tool="move">
                 <svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18"/><path d="M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/></svg>
               </button>
-              <button class="create-icon-btn" data-tool="zoom" title="ズーム（下のスライダーで大きさを変える）">
+              <button class="create-icon-btn" data-tool="zoom">
                 <svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5l5 5M7.5 10.5h6M10.5 7.5v6"/></svg>
               </button>
             </div>
             <div class="create-tools">
-              <button class="create-icon-btn" id="create-undo" title="一つ戻す">
+              <button class="create-icon-btn" id="create-undo">
                 <svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
               </button>
-              <button class="create-icon-btn" id="create-clear" title="全部消す">
+              <button class="create-icon-btn" id="create-clear">
                 <svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M5.5 7l1 13h11l1-13M9 7V4h6v3"/></svg>
               </button>
             </div>
@@ -447,7 +478,7 @@
           <!-- ズームの時だけ「太さ」が「縮尺」に変わる（真ん中が今の大きさ、右で大きく・左で小さく） -->
           <div class="create-size-row draw-only">
             <span id="create-size-label" class="create-size-label">太さ</span>
-            <input type="range" id="create-size" class="create-range" min="2" max="30" step="1" value="9">
+            <input type="range" id="create-size" class="create-range" min="2" max="30" step="1" value="7">
             <span class="create-size-dot-box"><span id="create-size-dot" class="create-size-dot"></span><span id="create-zoom-val" class="create-zoom-val"></span></span>
           </div>
           <div id="create-colors" class="create-colors draw-only"></div>
@@ -672,7 +703,7 @@
         <div style="pointer-events: auto; width: 100%; height: 100%; position: relative;">
             
             <div id="char-title-container">
-                <img id="select-header-img" src="assets/img/rikishisentaku.png" alt="力士選択" class="char-select-title-img">
+                <img id="select-header-img" src="assets/img/ui/heading_select.png" alt="力士選択" class="char-select-title-img">
                 <div id="select-instruction-text" class="char-select-desc">顔をドラッグして体にドッキングさせろ！</div>
             </div>
 
@@ -688,16 +719,25 @@
                     <div class="popover-close-btn" onclick="document.getElementById('format-popover').classList.remove('active')">✕</div>
                     <div class="popover-row">
                         <label>取組数</label>
-                        <select id="match-count-select" class="custom-select"></select>
+                        <span class="pop-ctl"><select id="match-count-select" class="custom-select"></select></span>
                     </div>
                     <div class="popover-row">
                         <label>優勝決定戦モード</label>
-                        <input type="checkbox" id="deuce-check" checked>
+                        <span class="pop-ctl"><input type="checkbox" id="deuce-check" checked></span>
                     </div>
                     <!-- パワーバランス調整：全員の強さを50・コスト2にそろえる。力士の得意・不得意は残す -->
                     <div class="popover-row">
                         <label>パワーバランス調整</label>
-                        <input type="checkbox" id="adjust-check" onchange="game.onAdjustChanged()">
+                        <span class="pop-ctl"><input type="checkbox" id="adjust-check" onchange="game.onAdjustChanged()"></span>
+                    </div>
+                    <!-- ランダムステージ：入れると土俵選択を出さずにランダム。バラエティステージ：切るとマジメな土俵だけ -->
+                    <div class="popover-row">
+                        <label>ランダムステージ</label>
+                        <span class="pop-ctl"><input type="checkbox" id="random-stage-check"></span>
+                    </div>
+                    <div class="popover-row">
+                        <label>バラエティステージ</label>
+                        <span class="pop-ctl"><input type="checkbox" id="variety-stage-check" checked></span>
                     </div>
                     <div class="popover-row" style="display:none;">
                         <label>BGM</label>
@@ -717,20 +757,10 @@
                 <div id="preview-p2" class="preview-box p2-box"></div>
             </div>
             
-            <!-- ランダムマッチ・公式戦：先に力士を選んでから相手を探す -->
-            <div id="prepick-bar" class="prepick-bar">
-              <div id="prepick-title" class="prepick-title">誰でも戦</div>
-              <button id="prepick-search" class="btn prepick-search" disabled onclick="Online.beginSearch()">相手を探す</button>
-            </div>
             <div class="prepick-hidden-card">
               <div class="prepick-q">？</div>
             </div>
 
-            <div id="start-btn-container">
-                <button class="start-big-btn" onclick="game.startGame()">
-                    <img src="assets/img/battlestart.png" alt="TORIKUMI！" class="torikumi-img">
-                </button>
-            </div>
         </div>
     </div>
   </div>
@@ -772,15 +802,15 @@
         </div>
         
         <div id="gyoji-container">
-            <img id="gyoji-img" src="assets/img/gyouzi_hakkeyoi.png">
+            <img id="gyoji-img" src="assets/img/battle/gyoji_hakkeyoi.png">
         </div>
 
         <div id="call-display">はっけよい…</div>
         <div id="grapple-indicator" class="grappling-anim">寄り！</div>
         <div id="p1-stun-mark" class="stun-mark">★★★</div><div id="p2-stun-mark" class="stun-mark">★★★</div>
         
-        <div id="p1" class="rikishi"><div class="rikishi-body"><img src="assets/img/rikiship1.png" class="body-img"><div id="p1-head" class="head"></div></div></div>
-        <div id="p2" class="rikishi"><div class="rikishi-body"><img src="assets/img/rikiship2.png" class="body-img"><div id="p2-head" class="head"></div></div></div>
+        <div id="p1" class="rikishi"><div class="rikishi-body"><img src="assets/img/body/p1.png" class="body-img"><div id="p1-head" class="head"></div></div></div>
+        <div id="p2" class="rikishi"><div class="rikishi-body"><img src="assets/img/body/p2.png" class="body-img"><div id="p2-head" class="head"></div></div></div>
       </div>
 
       <div id="bgm-toast">♪ <span id="bgm-name"></span></div>
@@ -795,7 +825,7 @@
       <div class="control-box" style="flex-direction: row; align-items: center; justify-content: flex-start; gap: 20px;">
         <div id="p1-control-face" class="control-face-icon"></div>
         <div style="flex: 1; display:flex; flex-direction:column;">
-            <div class="control-title" style="color:var(--p1-color);"><span id="p1-control-name">P1</span> 操作 <span id="p1-cpu-badge" style="background:#000; color:#fff; font-size:0.6rem; padding:1px 5px; border-radius:4px; display:none;">CPU</span></div>
+            <div class="control-title" style="color:var(--p1-color);"><span id="p1-control-name">P1</span> <span class="control-label">操作</span> <span id="p1-cpu-badge" style="background:#000; color:#fff; font-size:0.6rem; padding:1px 5px; border-radius:4px; display:none;">CPU</span></div>
             <div id="p1-controls" style="display:flex; flex-direction:column; gap:5px;">
                 <div class="control-row"><span class="key">A</span> <span class="key">D</span> &nbsp; 移動</div>
                 <div class="control-row"><span class="key">W</span> &nbsp; いなし</div>
@@ -808,7 +838,7 @@
       
       <div class="control-box" style="flex-direction: row; align-items: center; justify-content: flex-end; gap: 20px; text-align:right;">
         <div style="flex: 1; display:flex; flex-direction:column; align-items:flex-end;">
-            <div class="control-title" style="color:var(--p2-color); width:100%;"><span id="p2-control-name">P2</span> 操作 <span id="p2-cpu-badge" style="background:#000; color:#fff; font-size:0.6rem; padding:1px 5px; border-radius:4px; display:none;">CPU</span></div>
+            <div class="control-title" style="color:var(--p2-color); width:100%;"><span id="p2-control-name">P2</span> <span class="control-label">操作</span> <span id="p2-cpu-badge" style="background:#000; color:#fff; font-size:0.6rem; padding:1px 5px; border-radius:4px; display:none;">CPU</span></div>
             <div id="p2-controls" style="display:flex; flex-direction:column; align-items:flex-end; gap:5px;">
                 <div class="control-row">移動 &nbsp; <span class="key">←</span> <span class="key">→</span></div>
                 <div class="control-row">いなし &nbsp; <span class="key">↑</span></div>
@@ -852,6 +882,7 @@
   <script src="js/data.js"></script>
   <script src="js/face_parts.js"></script>
   <script src="js/custom_rikishi.js"></script>
+  <script src="js/dressing.js"></script>
   <script src="js/settings.js"></script>
   <script src="js/idle.js"></script>
   <script src="js/navigation.js"></script>
@@ -863,9 +894,11 @@
   <script src="js/netplay.js"></script>
   <script src="js/online.js"></script>
   <script src="js/ui.js"></script>
+  <script src="js/stages.js"></script>
   <script src="js/game.js"></script>
   <script src="js/team_ui.js"></script>
   <script src="js/team_game.js"></script>
+  <script src="js/touch.js"></script>
   
   <script>
     // タイトル画面の「ゲーム終了」ボタン。アプリ版はウィンドウを閉じて終了する
@@ -888,8 +921,10 @@
                 { label: '団体戦', run: () => startTeamMode() }
             ],
             heya: [
-                { label: '入門', cap: 'オリジナル力士をクリエイト', run: () => CreateScreen.open() },
+                // 4つの時は 左・左上・右上・右 の順に並ぶ
                 { label: '座学', cap: '遊び方', run: () => window.open('manual.html', '_blank') },
+                { label: '入門', cap: 'オリジナル力士を作成', run: () => CreateScreen.open() },
+                { label: '身支度', cap: 'おしゃれをする', run: () => Dressing.open() },
                 { label: '音楽', cap: '曲を聴く', run: () => game.ui.openMusicPlayer() }
             ]
         },
@@ -914,15 +949,18 @@
             const cx = (br.left + br.width / 2 - wr.left) / scale;
             const cy = (br.top + br.height / 2 - wr.top) / scale;
             const items = this.MENUS[kind];
-            // 押したボタンの上に、弧の形で並べる（2つなら左上・右上、3つなら左・上・右）
-            const angles = items.length === 2 ? [-145, -35] : [-150, -90, -30];
-            const R = items.length === 2 ? 200 : 240;
+            // 押したボタンの上に、弧の形で並べる（2つなら左上・右上、3つなら左・上・右、4つなら扇に4つ）
+            // 4つの時は、押したボタンを中心にした円の上へ等しい間隔で（下のボタンに重ならない高さから）
+            const angles = items.length === 2 ? [-145, -35] : items.length === 3 ? [-150, -90, -30] : [-153, -111, -69, -27];
+            const R = items.length === 2 ? 200 : items.length === 3 ? 240 : 250;
+            // 4つの時は横長の円（横に広げて、上の2つが重ならないように）
+            const RX = items.length === 4 ? 330 : R;
             let html = '<div class="title-pop-dim"></div>';
             html += `<div class="pop-item-wrap pop-origin-wrap" style="left:${cx}px; top:${cy}px;">`
                 + `<button class="btn main-start-btn pop-origin" style="width:${br.width / scale}px; height:${br.height / scale}px;">${originBtn.textContent}</button></div>`;
             items.forEach((it, i) => {
                 const rad = angles[i] * Math.PI / 180;
-                html += `<div class="pop-item-wrap pop-item-fly" style="left:${cx}px; top:${cy}px; --dx:${Math.cos(rad) * R}px; --dy:${Math.sin(rad) * R}px; transition-delay:${i * 55}ms;">`
+                html += `<div class="pop-item-wrap pop-item-fly" style="left:${cx}px; top:${cy}px; --dx:${Math.cos(rad) * RX}px; --dy:${Math.sin(rad) * R}px; transition-delay:${i * 55}ms;">`
                     + `<button class="btn main-start-btn pop-item" data-i="${i}">${it.label}</button>`
                     + (it.cap ? `<div class="pop-cap">${it.cap}</div>` : '') + '</div>';
             });
@@ -936,11 +974,6 @@
             pop.classList.add('active');
             void pop.offsetWidth;   // 飛び出す前の位置を一度描いてから動かす
             pop.classList.add('open');
-            // キー・コントローラは、飛び出した1つ目から選ぶ
-            if (typeof MenuNav !== 'undefined') {
-                MenuNav.focus = 0;
-                if (MenuNav.buttonsOf) MenuNav.paintButtons(MenuNav.buttonsOf('titlePop'));
-            }
         },
 
         close(instant = false) {
@@ -952,9 +985,6 @@
             if (instant) done(); else setTimeout(done, 260);
         }
     };
-    document.addEventListener('keydown', (e) => {
-        if (e.code === 'Escape' && TitleMenu.isOpen()) { e.preventDefault(); TitleMenu.close(); }
-    });
     window.TitleMenu = TitleMenu;
 
     function startTeamMode() {
@@ -963,72 +993,19 @@
             window.teamGame = new TeamGameManager();
         }
 
-        // BGMのアンロックと停止処理
         if (typeof SoundFX !== 'undefined') {
-            if(SoundFX.bgmAudio && !SoundFX.holdBgm) SoundFX.bgmAudio.pause();
-            SoundFX.currentRandomBgm = null;
-            if(typeof SoundFX.preloadSelectBGMs === 'function') SoundFX.preloadSelectBGMs();
-            
-            const unlockAudio = (audioObj) => {
-                if (!audioObj) return;
-                const prevVol = audioObj.volume;
-                audioObj.volume = 0; // 無音でアンロック（一瞬のBGM音漏れを防ぐ）
-                const playPromise = audioObj.play();
-                if (playPromise !== undefined) {
-                    playPromise.then(() => {
-                        audioObj.pause();
-                        audioObj.currentTime = 0;
-                        audioObj.volume = prevVol;
-                    }).catch(() => { audioObj.volume = prevVol; });
-                } else {
-                    audioObj.volume = prevVol;
-                }
-            };
-            unlockAudio(SoundFX.openingAudio);
-            unlockAudio(SoundFX.charSelectAudio);
-
-            // 1. ボイスの再生（どすこい等のランダム再生）
-            const soundFile = SoundFX.pickTitleVoice();
-            const audio = new Audio(`assets/se/${soundFile}.mp3`);
+            // 今の曲を止め、ブラウザの自動再生の制限を外しておく（個人戦の入口と同じ）
+            SoundFX.unlockSelectBGM();
+            // ボイスの再生（どすこい等のランダム再生）
+            const audio = new Audio(`assets/se/${SoundFX.pickTitleVoice()}.mp3`);
             audio.volume = SoundFX.voiceVolume !== undefined ? SoundFX.voiceVolume : 1.0;
             audio.play().catch(()=>{});
         }
-
-        const curtain = document.getElementById('transition-curtain');
-        if (curtain) {
-            // 2. 幕を閉める
-            curtain.classList.add('active');
-
-            // 3. 幕が閉まりきった暗闇の中(400ms後)で、DOM（画面）を切り替える
-            setTimeout(() => {
-                document.getElementById('start-screen').classList.remove('active');
-                document.getElementById('team-select-screen').classList.add('active');
-            }, 400);
-
-            // 4. 幕を開け、BGMを開始する(1500ms後)
-            setTimeout(() => {
-                curtain.classList.remove('active');
-                playTeamSelectBGM();
-            }, 1500);
-        } else {
-            // 万が一幕の要素が無い場合のフォールバック
+        // 幕が閉じたら編成画面に替え、開ききったら編成画面の曲
+        return Curtain.run(() => {
             document.getElementById('start-screen').classList.remove('active');
             document.getElementById('team-select-screen').classList.add('active');
-            playTeamSelectBGM();
-        }
-
-        // 編成画面用BGMを確実に鳴らす内部関数
-        function playTeamSelectBGM() {
-            if (typeof SoundFX !== 'undefined' && SoundFX.holdBgm) return;   // 遠征の中は遠征の曲のまま
-            if (typeof SoundFX !== 'undefined' && SoundFX.charSelectAudio) {
-                SoundFX.bgmAudio = SoundFX.charSelectAudio;
-                SoundFX.bgmAudio.currentTime = 0;
-                if (SoundFX.bgmVolume !== undefined) {
-                    SoundFX.bgmAudio.volume = SoundFX.bgmVolume * 0.66;
-                }
-                SoundFX.bgmAudio.play().catch(e => console.warn("BGM再生エラー:", e));
-            }
-        }
+        }).then(() => { if (typeof SoundFX !== 'undefined') SoundFX.playTeamSelectBGM(); });
     }
 
     // 各画面の 1260x900 基準ラッパーをウィンドウサイズに合わせて拡縮する

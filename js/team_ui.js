@@ -47,6 +47,7 @@ class TeamUIManager {
 
     /** 力士アイコンのグリッドを描く（一番下の段は新弟子） */
     renderCharGrid() {
+        const adj = this.adjustOn;   // パワーバランス調整（全員コスト2）か
         const iconGrid = document.querySelector('#team-select-screen #icon-grid') || document.getElementById('icon-grid');
         if (!iconGrid) return;
         iconGrid.innerHTML = '';
@@ -60,14 +61,13 @@ class TeamUIManager {
 
             if (charData && charData.random) {
                 icon.dataset.id = RANDOM_CHAR_ID;
-                icon.title = 'ランダム';
                 icon.style.backgroundImage = `url('${RANDOM_CHAR_IMG}')`;
                 classes.push('char-random');
             }
             else if (charData) {
                 icon.dataset.id = charData.id;
                 const bgCss = charBgCss(charData);
-                const faceImg = charData.img.includes('/') ? charData.img : `assets/img/${charData.img}`;
+                const faceImg = faceImagePath(charData.img);
 
                 if (bgCss) {
                     // 顔 → 専用背景 → タイプ別背景 の順に重ねる
@@ -92,9 +92,10 @@ class TeamUIManager {
                     classes.push('cat-empty', 'inactive');
                 }
 
-                const costValue = this.costOf(charData);
+                const costValue = this.costOf(charData, adj);
                 icon.innerHTML = this._getCostBadgeHtml(costValue, false)
-                    + `<button class="icon-detail-btn" onmousedown="event.stopPropagation();" onmouseup="event.stopPropagation();" onclick="event.stopPropagation(); window.teamGame.ui.showCharDetail(${charData.id});" title="力士の詳細"><img src="assets/img/gumbai2.png" alt="詳細"></button>`;
+                    + (typeof Dressing !== 'undefined' ? Dressing.iconAccHtml(charData.id) : '')   // 身支度の装飾
+                    + `<button class="icon-detail-btn" onpointerdown="event.stopPropagation();" onpointerup="event.stopPropagation();" onclick="event.stopPropagation(); window.teamGame.ui.showCharDetail(${charData.id});"><img src="assets/img/ui/gunbai_button.png" alt="詳細"></button>`;
             } else {
                 classes.push('inactive');
             }
@@ -132,9 +133,9 @@ class TeamUIManager {
     }
 
     /** その力士のコスト（パワーバランス調整の時は全員2） */
-    costOf(d) {
+    costOf(d, adj = this.adjustOn) {
         if (!d) return 0;
-        return this.adjustOn ? 2 : (parseInt(d['コスト']) || 0);
+        return adj ? 2 : (parseInt(d['コスト']) || 0);
     }
 
     /** パワーバランス調整を入れた・切った時：アイコンと編成のコストを描き直す */
@@ -148,9 +149,10 @@ class TeamUIManager {
     }
 
     randomReserveCost() {
+        const adj = this.adjustOn;
         const costs = buildCharGridSlots({ silent: true })
             .filter(d => d && !d.random && !d.custom && d.category !== '空きスロット')
-            .map(d => this.costOf(d));
+            .map(d => this.costOf(d, adj));
         return costs.length ? Math.min(...costs) : 0;
     }
 
@@ -160,6 +162,7 @@ class TeamUIManager {
 
     /** チームのランダム枠を、重複禁止とコスト上限を守って実際の力士に置き換える */
     resolveRandomSlots(player) {
+        const adj = this.adjustOn;
         const team = this.game.state.teams[player];
         const randIdx = team.map((id, i) => id === RANDOM_CHAR_ID ? i : -1).filter(i => i >= 0);
         const reserve = this.randomReserveCost();
@@ -170,7 +173,7 @@ class TeamUIManager {
                 const fixedCost = team.reduce((s, id, i) =>
                     s + ((id === null || id === RANDOM_CHAR_ID) ? 0 : this.slotCost(id)), 0);
                 const budget = this.MAX_COST - fixedCost - laterRandoms * reserve;
-                const fits = d => this.MAX_COST >= 99 || this.costOf(d) <= budget;
+                const fits = d => this.MAX_COST >= 99 || this.costOf(d, adj) <= budget;
                 const unique = d => !(this.dupOff && team.includes(d.id));
 
                 team[idx] = pickRandomCharId(d => fits(d) && unique(d))
@@ -188,8 +191,9 @@ class TeamUIManager {
             const charData = RIKISHI_DATA.find(d => d.id === id);
             if (charData || id === RANDOM_CHAR_ID) {
                 const faceImg = !charData ? RANDOM_CHAR_IMG
-                              : charData.img.includes('/') ? charData.img : `assets/img/${charData.img}`;
+                              : faceImagePath(charData.img);
                 this.els.ghost.style.backgroundImage = `url('${faceImg}')`;
+                this.els.ghost.innerHTML = charData ? (typeof Dressing !== 'undefined' ? Dressing.iconAccHtml(charData.id) : '') : '';   // 身支度の装飾も一緒に
                 this.els.ghost.style.display = 'block';
                 this.els.ghost.style.width = '120px';
                 this.els.ghost.style.height = '120px';
@@ -201,7 +205,7 @@ class TeamUIManager {
             }
         };
 
-        document.addEventListener('mousedown', (e) => {
+        document.addEventListener('pointerdown', (e) => {
                 // 詳細ボタン（gumbai）クリック時はドラッグ判定を行わずクリックを通す
                 if (e.target.closest('.icon-detail-btn')) return;
                 const listIcon = e.target.closest('.char-select-icon');
@@ -233,7 +237,7 @@ class TeamUIManager {
                 }
             });
 
-        document.addEventListener('mousemove', (e) => {
+        document.addEventListener('pointermove', (e) => {
                 if (!isDragging) return;
                 e.preventDefault();
                 this.moveGhost(e.clientX, e.clientY);
@@ -248,7 +252,7 @@ class TeamUIManager {
                     });
             });
 
-        document.addEventListener('mouseup', (e) => {
+        document.addEventListener('pointerup', (e) => {
                 if (!isDragging) return;
                 isDragging = false;
                 this.els.ghost.style.display = 'none';
@@ -447,7 +451,7 @@ class TeamUIManager {
         // タイプにも一致しない場合はバランス背景にフォールバック）
         let bgCss = charBgCss(charData);
         if (!charTypeAssets(charData).bg) {
-            const fallback = `url('assets/img/${isLegend ? 'baransu2_bg.png' : 'baransu1_bg.png'}')`;
+            const fallback = `url('assets/img/card/${isLegend ? 'bg_balance_legend.png' : 'bg_balance.png'}')`;
             bgCss = bgCss ? `${bgCss}, ${fallback}` : fallback;
         }
 
@@ -460,8 +464,8 @@ class TeamUIManager {
             <div class="preview-char-img is-selected" style="transform: scale(${combinedScale}) !important; bottom: 25px;">
                 <div class="anim-wrapper ${dockClass}">
                     <div class="rikishi-body" style="${bodyAnimStyle}">
-                        <img src="assets/img/${bodyImg}" class="body-img" style="${bodyImgStyle}">
-                        <div class="head" style="background-image:url('${charData.img.includes('/') ? charData.img : 'assets/img/' + charData.img}'); top: ${headTop}px; display: block; width:100px; height:100px; transform: scale(1.15); left:50%; transform-origin: center center; margin-left: -50px; position:absolute;"></div>
+                        <img src="${Dressing.bodySrc(bodyImg, charData.id, playerId)}" class="body-img" style="${bodyImgStyle}">
+                        <div class="head" style="background-image:url('${faceImagePath(charData.img)}'); top: ${headTop}px; display: block; width:100px; height:100px; transform: scale(1.15); left:50%; transform-origin: center center; margin-left: -50px; position:absolute;">${typeof Dressing !== 'undefined' ? Dressing.headInner(charData.id, faceImagePath(charData.img), playerId) : ''}</div>
                     </div>
                 </div>
             </div>
@@ -520,7 +524,7 @@ class TeamUIManager {
             const charId = (this.game.state.teams[playerId] || [])[slotIndex];
             const charData = (charId !== null && charId !== undefined)
                 ? RIKISHI_DATA.find(d => d.id === charId) : null;
-            bodyImg.src = `assets/img/${bodyImageFile(playerId, checked, charData)}`;
+            bodyImg.src = Dressing.bodySrc(bodyImageFile(playerId, checked, charData), charData ? charData.id : null, playerId);
         }
         const cont = slot.querySelector('.slot-cpu-switch');
         if (cont) cont.classList.toggle('is-cpu', checked);
@@ -554,7 +558,7 @@ class TeamUIManager {
         ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); });
     }
     _getEmptySlotHtml(playerId) {
-        const imgName = `assets/img/rikishi${playerId}.png`;
+        const imgName = `assets/img/body/${playerId}.png`;
         const combinedScale = 0.44;
         const emptyBodyScale = 0.912;
 
@@ -563,7 +567,7 @@ class TeamUIManager {
                 <div class="anim-wrapper">
                     <div class="rikishi-body" style="transform-origin: bottom center;">
                         <img src="${imgName}" class="body-img" style="transform: scale(${emptyBodyScale}, ${emptyBodyScale}); transform-origin: bottom center;">
-                        <div class="head empty-dock-face" style="background-image:url('assets/img/dockface.png'); background-size: contain; background-repeat: no-repeat; background-position: center; width: 450px; height: 450px; top: -100px; left: 50%; transform: translateX(-50%) scale(1.15); display: block; animation: dock-blink 2s ease-in-out infinite; opacity: 0.3;"></div>
+                        <div class="head empty-dock-face" style="background-image:url('assets/img/card/face_slot.png'); background-size: contain; background-repeat: no-repeat; background-position: center; width: 450px; height: 450px; top: -100px; left: 50%; transform: translateX(-50%) scale(1.15); display: block; animation: dock-blink 2s ease-in-out infinite; opacity: 0.3;"></div>
                     </div>
                 </div>
             </div>
@@ -571,96 +575,45 @@ class TeamUIManager {
     }
 
     checkStartCondition() {
-        // 公式戦・団体戦の相手探し前：自分の3人だけで判断し、「相手を探す」を押せるようにする
-        if (typeof Online !== 'undefined' && Online.active && Online.prepick) {
-            // 3人が決まれば、ふだんの「取組開始」の演出。押すと相手を探す
-            const mine = this.game.state.teams.p1;
-            const full = mine.every(id => id !== null);
-            const ok = full && this.teamCost(mine) <= this.MAX_COST;
-            const container = document.getElementById('team-char-title-container');
-            const headerImg = document.getElementById('team-select-header-img');
-            const instr = document.getElementById('team-select-instruction-text');
-            if (container) container.classList.toggle('torikumi-obi-mode', ok);
-            if (headerImg) {
-                headerImg.src = ok ? 'assets/img/torikumikaishi.png' : 'assets/img/rikishisentaku.png';
-                headerImg.classList.toggle('ready-aura', ok);
-                headerImg.style.cursor = ok ? 'pointer' : 'default';
-                headerImg.onclick = ok ? () => Online.beginSearch() : null;
-            }
-            if (instr) {
-                instr.style = '';
-                instr.innerHTML = ok
-                    ? ((typeof MenuNav !== 'undefined') ? MenuNav.readyText() : '↑ をクリックしてゲーム開始だ！')
-                    : full
-                        ? `<span style="color:#ef4444; font-weight:bold;">コストオーバーです（ 上限  ${this.MAX_COST} ）</span>`
-                        : 'コスト9以下の3人を選べ！';
-            }
-            const old = document.getElementById('start-btn-container');
-            if (old) old.style.display = 'none';
-            return;
-        }
-        const p1Team = this.game.state.teams.p1;
-        const p2Team = this.game.state.teams.p2;
-
-        const p1Ready = p1Team.every(id => id !== null);
-        const p2Ready = p2Team.every(id => id !== null);
-
-        const p1Cost = this.teamCost(p1Team);
-        const p2Cost = this.teamCost(p2Team);
-
-        const isCostOk = (p1Cost <= this.MAX_COST && p2Cost <= this.MAX_COST);
-        const isReady = p1Ready && p2Ready && isCostOk;
+        // 公式戦・団体戦の相手探し前は自分の3人だけ、ふだんは両方の3人がそろってコストを守れていれば準備完了
+        const online = typeof Online !== 'undefined' && Online.active;
+        const prepick = online && Online.prepick;
+        const teams = (prepick ? ['p1'] : ['p1', 'p2']).map(p => this.game.state.teams[p]);
+        const full = teams.every(t => t.every(id => id !== null));
+        const isCostOk = teams.every(t => this.teamCost(t) <= this.MAX_COST);
+        const isReady = full && isCostOk;
 
         const container = document.getElementById('team-char-title-container');
         const headerImg = document.getElementById('team-select-header-img');
         const instrText = document.getElementById('team-select-instruction-text');
 
-        const oldBtnContainer = document.getElementById('start-btn-container');
-        if (oldBtnContainer) oldBtnContainer.style.display = 'none';
 
+        if (container) container.classList.toggle('torikumi-obi-mode', isReady);
+        if (headerImg) {
+            headerImg.src = isReady ? 'assets/img/ui/heading_start.png' : 'assets/img/ui/heading_select.png';
+            headerImg.classList.toggle('ready-aura', isReady);
+            headerImg.style.cursor = isReady ? 'pointer' : 'default';
+            // 押した時：相手を探す前なら相手を探す。遠隔は部屋を作った側のルールで両者同時に始める
+            headerImg.onclick = !isReady ? null : () => {
+                if (prepick) Online.beginSearch();
+                else if (online) Online.requestTeamStart();
+                else Stages.openPicker(() => this.game.startTeamMatch());   // 土俵を選んでから始める
+            };
+        }
+        if (!instrText) return;
+        instrText.style = '';
+        const displayMax = this.MAX_COST >= 99 ? '∞' : this.MAX_COST;
         if (isReady) {
-            if (container) container.classList.add('torikumi-obi-mode');
-
-            if (headerImg) {
-                headerImg.src = "assets/img/torikumikaishi.png";
-                headerImg.classList.add('ready-aura');
-                headerImg.style.cursor = 'pointer';
-                headerImg.onclick = () => {
-                    // 遠征では、部屋を作った側のルール（取り組み形式・コスト）で両者同時に始める
-                    if (typeof Online !== 'undefined' && Online.active) Online.requestTeamStart();
-                    else this.game.startTeamMatch();
-                };
-            }
-
-            if (instrText) {
-                instrText.textContent = (typeof MenuNav !== 'undefined')
-                    ? MenuNav.readyText() : "↑ をクリックしてゲーム開始だ！";
-                instrText.style = "";
-            }
-
+            instrText.textContent = (typeof MenuNav !== 'undefined') ? MenuNav.readyText() : '↑ をクリックしてゲーム開始だ！';
+        } else if (full && !isCostOk) {
+            instrText.innerHTML = `<span style="color:#ef4444; font-weight:bold;">コストオーバーです（ 上限  ${displayMax} ）</span>`;
+        } else if (prepick) {
+            instrText.innerHTML = `コスト${this.MAX_COST}以下の3人を選べ！`;
+        } else if (this.MAX_COST >= 99) {
+            instrText.innerHTML = '好きな3人組を編成しろ！';
         } else {
-            if (container) container.classList.remove('torikumi-obi-mode');
-
-            if (headerImg) {
-                headerImg.src = "assets/img/rikishisentaku.png";
-                headerImg.classList.remove('ready-aura');
-                headerImg.style.cursor = 'default';
-                headerImg.onclick = null;
-            }
-
-            if (instrText) {
-                const displayMax = this.MAX_COST >= 99 ? '∞' : this.MAX_COST;
-                if (p1Ready && p2Ready && !isCostOk) {
-                    instrText.innerHTML = `<span style="color:#ef4444; font-weight:bold;">コストオーバーです（ 上限  ${displayMax} ）</span>`;
-                } else {
-                    if (this.MAX_COST >= 99) {
-                        instrText.innerHTML = `好きな3人組を編成しろ！`;
-                    } else {
-                        // ここで数字が最新の MAX_COST に書き換わります
-                        instrText.innerHTML = `コスト合計が<span style="color:#FFF; -webkit-text-stroke:1px #000; font-size:2rem; font-family:'tamanegi', sans-serif; font-weight:900; padding:0 4px; vertical-align:baseline;">${this.MAX_COST}</span>以下になるように3人組を編成しろ！`;
-                    }
-                }
-            }
+            // ここで数字が最新の MAX_COST に書き換わります
+            instrText.innerHTML = `コスト合計が<span style="color:#FFF; -webkit-text-stroke:1px #000; font-size:2rem; font-family:'tamanegi', sans-serif; font-weight:900; padding:0 4px; vertical-align:baseline;">${this.MAX_COST}</span>以下になるように3人組を編成しろ！`;
         }
     }
 }

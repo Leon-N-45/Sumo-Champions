@@ -109,14 +109,6 @@
     z-index: 5;
 }
 
-#start-btn-container {
-    position: absolute;
-    width: 100%;
-    bottom: 60px;
-    text-align: center;
-    pointer-events: auto;
-}
-
 /* --- タイプ別 登場アニメーション設定（個人戦・団体戦共通。ui.css側からも参照） --- */
 @keyframes dockBalance { 0% { transform: translateY(-50px) scale(0.9); opacity: 0; } 20% { transform: translateY(0) scale(1); opacity: 1; } 35% { transform: rotate(-15deg) translateY(-15px); } 50% { transform: rotate(0) translateY(5px) scale(1.05, 0.95); } 65% { transform: rotate(15deg) translateY(-15px); } 80% { transform: rotate(0) translateY(5px) scale(1.05, 0.95); } 100% { transform: rotate(0) translateY(0) scale(1); } }
 @keyframes dockTech { 0% { transform: scale(0) rotate(-360deg); opacity: 0; } 60% { transform: scale(1.2) rotate(20deg) translateY(-10px); opacity: 1; } 80% { transform: scale(0.9) rotate(-10deg); } 100% { transform: scale(1) rotate(0); } }
@@ -396,7 +388,7 @@
     height: 180px;
 
     /* 軍配画像の読み込み */
-    background-image: url('../assets/img/gumbai.png');
+    background-image: url('../assets/img/ui/gunbai.png');
     background-size: contain;
     background-position: center;
     background-repeat: no-repeat;

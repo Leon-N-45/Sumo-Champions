@@ -152,16 +152,10 @@
 @keyframes createOver { 0%, 100% { transform: none; } 25% { transform: translateX(-6px); border-color: #dc2626; } 75% { transform: translateX(6px); border-color: #dc2626; } }
 
 .create-stats { display: flex; flex-direction: column; gap: 9px; }
-.create-stat-row { display: grid; grid-template-columns: 96px 32px 1fr 30px 32px; align-items: center; gap: 8px; }
-.create-stat-name { font-weight: bold; font-size: 1.05rem; }
-.create-step {
-    width: 32px; height: 32px; border: 2px solid #111; border-radius: 4px; background: #fff;
-    font-weight: 900; font-size: 1.1rem; cursor: pointer; padding: 0; line-height: 1;
-}
-.create-step:disabled { opacity: 0.3; cursor: default; }
-.create-stat-bar { height: 12px; background: #eee; border: 2px solid #111; border-radius: 6px; overflow: hidden; }
-.create-stat-fill { height: 100%; background: #f59e0b; transition: width 0.12s; }
-.create-stat-val { font-weight: 900; font-size: 1.25rem; text-align: center; }
+/* 能力：身長・体重と同じスライダーの行。名前（ギャクテン など5文字）が入る幅にそろえる */
+.create-stat-field .create-range { flex: 1; }
+.create-stats .create-label, .create-body-rows .create-label { width: 96px; }
+.create-stat-val { font-weight: 900; }
 .create-stat-val.stat-low { color: #dc2626; }    /* 3以下 */
 .create-stat-val.stat-high { color: #2563eb; }   /* 8以上 */
 

@@ -10,12 +10,12 @@
    土台にも同じ背景を少し暗くして敷いておく */
 #stage-container {
     background: linear-gradient(rgba(0,0,0,0.35), rgba(0,0,0,0.35)),
-                url('../assets/img/ryogoku-kokugikan.png') center bottom/cover no-repeat;
+                url('../assets/img/battle/arena.png') center bottom/cover no-repeat;
 }
 
 #stage {
     width: 100%; height: 100%;
-    background: url('../assets/img/ryogoku-kokugikan.png') center bottom/cover no-repeat;
+    background: url('../assets/img/battle/arena.png') center bottom/cover no-repeat;
     overflow: hidden; position: relative;
 }
 
@@ -123,7 +123,7 @@
     height: 120%;
     /* 先頭の / はサイトのルートを指すため、GitHub Pages のような
        サブディレクトリ配信や file:// では見つからない。相対パスで指定する。 */
-    background-image: url('../assets/img/nawa.png');
+    background-image: url('../assets/img/battle/rope.png');
     background-size: 300% 200%;
     background-repeat: no-repeat;
     background-color: transparent;
@@ -349,3 +349,113 @@
 #slowmo-fx .sm-vignette { position: absolute; inset: 0; background: radial-gradient(ellipse 70% 65% at 50% 55%, transparent 45%, rgba(10, 8, 30, 0.6) 100%); }
 .rikishi.slowmo-ghost { pointer-events: none; z-index: 9; filter: blur(2px) brightness(1.15); animation: none !important; }
 .rikishi.slowmo-ghost * { animation-play-state: paused !important; }
+
+/* ===== ステージ（氷・座布団・トランポリン・シーソー） ===== */
+/* 氷：土俵を青白く、つるっと光らせる */
+#stage.stage-ice .ground-area {
+    background: linear-gradient(180deg, #f0fbff 0%, #bfe6f7 45%, #8fcbe6 100%);
+    box-shadow: inset 0 6px 10px rgba(255,255,255,0.8);
+}
+/* トランポリン：土俵の左右に置いた台（青い枠の黒い布、ふちにバネ） */
+.tramp-pad {
+    position: absolute; top: -14px; height: 18px; z-index: 22; pointer-events: none;
+    background:
+        repeating-linear-gradient(90deg, #d1d5db 0 3px, transparent 3px 11px) 0 100% / 100% 6px no-repeat,
+        linear-gradient(180deg, #1f2937 0%, #111827 100%);
+    border: 3px solid #2563eb; border-radius: 6px;
+    box-shadow: 0 3px 4px rgba(0,0,0,0.45);
+}
+/* 座布団 */
+.zabuton {
+    position: absolute; width: 66px; height: 30px; z-index: 30; pointer-events: none;
+    background: linear-gradient(180deg, #a855f7, #6b21a8);
+    border: 2px solid #3b0764; border-radius: 10px;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.35);
+}
+.zabuton::after {
+    content: ''; position: absolute; left: 50%; top: 50%; width: 8px; height: 8px;
+    transform: translate(-50%, -50%); background: #fbbf24; border-radius: 50%;
+}
+/* シーソー：土俵を板にして、真ん中の下に三角の支点を置く */
+.seesaw-pivot { display: none; }
+#stage.stage-seesaw .ground-area { bottom: 30px; height: 20px; transform-origin: 50% 50%; border-radius: 3px; }
+#stage.stage-seesaw .shikiri-line { bottom: 0; height: 100%; }
+#stage.stage-seesaw .boundary-line { bottom: 0; height: 100%; }
+#stage.stage-seesaw .seesaw-pivot {
+    display: block; position: absolute; left: 50%; bottom: 0; z-index: 19;
+    width: 110px; height: 40px; transform: translateX(-50%);
+    background: linear-gradient(180deg, #e0b878 0%, #b28650 100%);
+    clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+#stage.stage-seesaw::after {
+    content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 8px; z-index: 18;
+    background: #6b5444; pointer-events: none;
+}
+
+/* ===== 土俵選択（取組開始の後に出す） ===== */
+/* 力士選択の画面の上に重ねる、1画面の土俵選択（1260x900 の枠を画面に合わせて拡縮） */
+#stage-pick { z-index: 210; padding-top: 0; }
+.stage-pick-title {
+    position: absolute; top: 26px; width: 100%; text-align: center;
+    font-family: 'tamanegi', sans-serif; font-size: 3.6rem; color: #111; line-height: 1;
+    text-shadow: 3px 3px 0 #d8cdb0;
+}
+/* 土俵カードの左上の一文字だけに使う太い字（M PLUS 1p の極太。「陸」の1字だけを取り出したもの） */
+@font-face {
+    font-family: 'StageMark';
+    font-weight: 900;
+    src: url('../assets/fonts/google/mplus1p_black_riku.woff2') format('woff2');
+}
+/* 手札：カードは全部同じ場所に重ね、扇の上の位置へ動かす（js/stages.js の layoutCards） */
+.stage-pick-grid {
+    position: absolute; left: 50%; top: 150px; width: 400px; height: 600px;
+    transform: translateX(-50%);
+}
+.stage-pick-grid .stage-card {
+    position: absolute; left: 0; top: 0;
+    transform-origin: 50% 50%;
+    transition: transform 0.3s cubic-bezier(.25,.8,.25,1), opacity 0.25s, filter 0.25s, box-shadow 0.12s;
+    filter: brightness(var(--dark, 1));
+}
+/* 端のカードを押して2枚以上回す時は、1枚ぶんを速く動かす */
+.stage-pick-grid.fast .stage-card { transition-duration: 0.12s, 0.12s, 0.12s, 0.12s; }
+/* 力士カードと同じ 400×600（枠の絵を引き伸ばして使う。中身の位置もそれに合わせる） */
+.stage-card {
+    position: relative; width: 400px; height: 600px; padding: 0;
+    background: url('../assets/img/card/stageflame.png') no-repeat center / 100% 100%;
+    border: none; border-radius: 8px; cursor: pointer; container-type: inline-size;
+}
+/* 真ん中のカード：選んでいる時は紫に光る。横のカードは乗せると少し明るくなる */
+.stage-card.is-center.nav-focus, .stage-card.is-center:hover {
+    box-shadow: 0 0 0 5px #745399, 0 0 26px 8px rgba(116, 83, 153, 0.75);
+}
+.stage-card.is-side:hover { filter: brightness(calc(var(--dark, 1) + 0.25)); }
+.stage-card > div { position: absolute; overflow: hidden; }
+/* 左上の一文字：力士カードのタイプの印と同じ場所・大きさ。茶色に黒いふち */
+.stage-card > .sc-mark {
+    left: 55.5px; top: 59px; width: 50px; height: 50px; overflow: visible;
+    display: flex; align-items: center; justify-content: center;
+    filter: drop-shadow(2px 2px 2px rgba(0,0,0,0.3));
+}
+.sc-mark span {
+    font-family: 'StageMark', sans-serif; font-weight: 900; font-size: 46px; line-height: 1;
+    color: #8b5a2b; -webkit-text-stroke: 5px #000; paint-order: stroke fill;
+}
+.sc-img { left: 13.98%; top: 22.7%; width: 72.04%; height: 49.86%; background: #222; }
+.sc-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* 名前・タイプは力士カード（.preview-name / .preview-badge-type）と同じ場所・同じ文字 */
+.stage-card > .sc-name {
+    left: 30px; top: 69px; width: 100%; overflow: visible; text-align: center;
+    font-family: "M PLUS Rounded 1c", sans-serif; font-weight: 800; font-size: 1.8rem; line-height: 1;
+    color: #fff; -webkit-text-stroke: 1px #000; text-shadow: 2px 2px 0 #000, -1px -1px 0 #000;
+    white-space: nowrap;
+}
+.stage-card > .sc-type {
+    left: 270px; top: 44px; overflow: visible; padding: 3px 12px; border-radius: 4px;
+    font-family: "M PLUS Rounded 1c", sans-serif; font-weight: 500; font-size: 0.74rem; color: #ffe100;
+    white-space: nowrap;
+}
+.sc-desc {
+    left: 14.8%; top: 76.5%; width: 70.7%; height: 17.5%; padding: 2% 2.5%; box-sizing: border-box;
+    font-family: "M PLUS Rounded 1c", sans-serif; font-weight: 800; color: #111; font-size: 3.6cqw; line-height: 1.35; text-align: left;
+}

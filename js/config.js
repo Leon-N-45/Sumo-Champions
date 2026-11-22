@@ -15,7 +15,8 @@ const SHEET_GID = {
     CONFIG: '1162573541',
     CHARS:  '1541301449',
     BGM:    '1627618732',
-    ALBUMS: '848223505'
+    ALBUMS: '848223505',
+    STAGES: '612947285'
 };
 
 const sheetCsvUrl = (gid) =>
@@ -25,7 +26,8 @@ const DATA_URLS = {
     CONFIG: sheetCsvUrl(SHEET_GID.CONFIG),
     CHARS:  sheetCsvUrl(SHEET_GID.CHARS),
     BGM:    sheetCsvUrl(SHEET_GID.BGM),
-    ALBUMS: sheetCsvUrl(SHEET_GID.ALBUMS)
+    ALBUMS: sheetCsvUrl(SHEET_GID.ALBUMS),
+    STAGES: sheetCsvUrl(SHEET_GID.STAGES)
 };
 
 // ============================================================
@@ -257,16 +259,16 @@ function speedAnimDuration(speed) {
 // ------------------------------------------------------------
 // スプレッドシートの「衣装」列で、力士ごとの体画像を切り替える。
 //
-// 下の対応表にある値を書くと rikishi<p1|p2><接尾辞>.png が使われる。
-//   例) 衣装列に「ドレス」→ rikiship1doresu.png / rikiship2doresu.png
-// 空欄なら通常のまわし姿 rikiship1.png / rikiship2.png になる。
+// 下の対応表にある値を書くと assets/img/body/<p1|p2>_<接尾辞>.png が使われる。
+//   例) 衣装列に「ドレス」→ body/p1_dress.png / body/p2_dress.png
+// 空欄なら通常のまわし姿 body/p1.png / body/p2.png になる。
 //
-// 衣装を増やすときは、画像を assets/img に置いてこの表へ1行足すだけでよい。
-//   例) ' 紋付': 'montsuki' → rikiship1montsuki.png を用意する
+// 衣装を増やすときは、画像を assets/img/body に置いてこの表へ1行足すだけでよい。
+//   例) '紋付': 'montsuki' → body/p1_montsuki.png / body/p2_montsuki.png を用意する
 // ============================================================
 const COSTUME_BODY_SUFFIX = {
-    'まわし': '',        // 通常のまわし姿（rikiship1.png / rikiship2.png）
-    'ドレス': 'doresu'
+    'まわし': '',        // 通常のまわし姿（body/p1.png / body/p2.png）
+    'ドレス': 'dress'
 };
 
 // 「衣装」列がまだ無いスプレッドシート向けの予備判定。
@@ -292,23 +294,50 @@ function usesDressBody(charData) {
 }
 
 /**
- * 力士の体画像のファイル名を決める。
+ * 力士の体画像のファイル名を決める（assets/img から見た場所。例: 'body/p1.png'）。
  *   playerId : 'p1' | 'p2'（詳細表示など、それ以外の値は p2 の見た目を使う）
  *   isCPU    : CPU操作なら true（CPU専用の体を使うため衣装は反映しない）
  *   charData : RIKISHI_DATA の1件
  */
 function bodyImageFile(playerId, isCPU, charData) {
-    if (isCPU) return 'rikishiCPU.png';
+    if (isCPU) return 'body/cpu.png';
     // updatePreview は 'detailview' のようなプレイヤー以外の識別子でも呼ばれる。
     // 存在しないファイル名を組み立てないよう、p1以外はすべてp2の体に寄せる。
-    const side = (playerId === 'p1') ? 'p1' : 'p2';
-    return `rikishi${side}${costumeSuffix(charData)}.png`;
+    // 身支度の画面（'dress'）は 1P と同じ青い体で見せる
+    const side = (playerId === 'p1' || String(playerId).startsWith('dress')) ? 'p1' : 'p2';
+    const suffix = costumeSuffix(charData);
+    return `body/${side}${suffix ? '_' + suffix : ''}.png`;
+}
+
+// ============================================================
+// ■ 画像の置き場所（assets/img の中）
+//   faces/  : 力士の顔（スプレッドシートの「画像」列のファイル名）
+//   albums/ : 音楽プレイヤーのアルバム画像（スプレッドシートのファイル名）
+//   body/   : 力士の体（衣装ごと）
+//   card/   : 力士カードの枠・背景・タイプの印
+//   battle/ : 取組の画面（国技館・俵・行司）
+//   ui/     : タイトル・見出し・幕・軍配など
+// ============================================================
+/** 力士の顔画像の場所（ファイル名だけなら faces/ の中。URL・画像データ・パス付きはそのまま） */
+function faceImagePath(img) {
+    if (!img) return '';
+    if (img.startsWith('http') || img.startsWith('data:') || img.includes('/')) return img;
+    // 身支度で特殊スキンを選んでいれば、その顔にする（js/dressing.js）
+    if (typeof Dressing !== 'undefined') img = Dressing.mapFace(img);
+    return `assets/img/faces/${img}`;
+}
+
+/** アルバム画像の場所（ファイル名だけなら albums/ の中） */
+function albumImagePath(img) {
+    if (!img) return '';
+    if (img.startsWith('http') || img.startsWith('data:') || img.includes('/')) return img;
+    return `assets/img/albums/${img}`;
 }
 
 // ============================================================
 // ■ 力士ごとの専用背景
 // ------------------------------------------------------------
-// 顔画像の名前に「bs_」を付けた画像を assets/img に置くと、
+// 顔画像の名前に「bs_」を付けた画像を assets/img/faces に置くと、
 // その力士の背景として自動で使われる（コードの変更は不要）。
 //   例) 顔が hino2.png なら、背景は bs_hino2.png
 // 置いていない力士は、従来どおりタイプ別（パワー・スピード等）の背景になる。
@@ -323,7 +352,7 @@ const CUSTOM_BG_PREFIX = 'bs_';
 // 命名規則に合わない背景を使いたい時だけ、ここに書く（キーは顔画像のファイル名）。
 // スプレッドシートに「背景画像」列があれば、そちらが最優先になる。
 const CUSTOM_BACKGROUNDS = {
-    // 'hino1.png': 'special_bg.png'
+    // 'hino1.png': 'special_bg.png'   （assets/img/faces から見た場所）
 };
 
 /**
@@ -336,8 +365,9 @@ function charBgFiles(charData) {
     const isDataImg = (charData.img || '').startsWith('data:');
     const imgName = isDataImg ? '' : (charData.img || '').split('/').pop();   // パス付きで渡る場合もある
     const explicit = (charData.bgImage || '').trim() || CUSTOM_BACKGROUNDS[imgName];
-    if (explicit) files.push(explicit);
-    else if (imgName && CUSTOM_BG_PREFIX) files.push(CUSTOM_BG_PREFIX + imgName);
+    // 専用背景は顔画像と同じ faces/ に置く
+    if (explicit) files.push(explicit.includes('/') ? explicit : 'faces/' + explicit);
+    else if (imgName && CUSTOM_BG_PREFIX) files.push('faces/' + CUSTOM_BG_PREFIX + imgName);
 
     const typeBg = charTypeAssets(charData).bg;
     if (typeBg) files.push(typeBg);
@@ -358,11 +388,11 @@ function charTypeAssets(charData) {
     const desc = charData.desc || "";
 
     let typed;
-    if (desc.includes('パワー'))          typed = { bg: isLegend ? 'chikara2_bg.png' : 'chikara1_bg.png', typeImg: 'TypePower.png' };
-    else if (desc.includes('スピード'))   typed = { bg: isLegend ? 'hayasa2_bg.png'  : 'hayasa1_bg.png',  typeImg: 'TypeSpeed.png' };
-    else if (desc.includes('テクニック')) typed = { bg: isLegend ? 'gizyutu2_bg.png' : 'gizyutu1_bg.png', typeImg: 'TypeTech.png' };
-    else if (desc.includes('バランス'))   typed = { bg: isLegend ? 'baransu2_bg.png' : 'baransu1_bg.png', typeImg: 'TypeBalance.png' };
-    else                                  typed = { bg: '', typeImg: 'TypeBalance.png' };
+    if (desc.includes('パワー'))          typed = { bg: isLegend ? 'card/bg_power_legend.png' : 'card/bg_power.png', typeImg: 'card/type_power.png' };
+    else if (desc.includes('スピード'))   typed = { bg: isLegend ? 'card/bg_speed_legend.png' : 'card/bg_speed.png', typeImg: 'card/type_speed.png' };
+    else if (desc.includes('テクニック')) typed = { bg: isLegend ? 'card/bg_tech_legend.png' : 'card/bg_tech.png', typeImg: 'card/type_tech.png' };
+    else if (desc.includes('バランス'))   typed = { bg: isLegend ? 'card/bg_balance_legend.png' : 'card/bg_balance.png', typeImg: 'card/type_balance.png' };
+    else                                  typed = { bg: '', typeImg: 'card/type_balance.png' };
 
     // 専用背景の重ね合わせは charBgFiles / charBgCss で行う
     return typed;
@@ -535,7 +565,7 @@ function selectScreenScale() {
 
 // スプシの力士の段の一番右下のマスは「ランダム」。選ぶと、スプシの力士から1人を抽選する。
 const RANDOM_CHAR_ID = -1;
-const RANDOM_CHAR_IMG = 'assets/img/random.png';   // 選曲画面の「ランダム」と同じ画像
+const RANDOM_CHAR_IMG = 'assets/img/ui/random.png';   // 選曲画面の「ランダム」と同じ画像
 const RANDOM_SLOT = { id: RANDOM_CHAR_ID, random: true };
 const RANDOM_SLOT_INDEX = CHAR_GRID.OFFICIAL_SIZE - 1;
 

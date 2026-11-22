@@ -51,7 +51,7 @@ class Player {
         this.elBody.className = 'rikishi-body';
 
         this.imgBody = document.createElement('img');
-        this.imgBody.src = `assets/img/rikishi${id}.png`;
+        this.imgBody.src = `assets/img/body/${id}.png`;
         this.imgBody.className = 'body-img';
 
         this.elHead = document.createElement('div');
@@ -95,6 +95,8 @@ class Player {
         this.baseStats = data;
         if(this.elHead) {
             this.elHead.style.backgroundImage = `url('${data.img}')`;
+            // 身支度（飾り・肌）を重ねる
+            if (typeof Dressing !== 'undefined') Dressing.applyTo(this.elHead, data.id, data.img, this.id);
         }
         this.updateSize();
     }
@@ -206,6 +208,9 @@ class Player {
 
         this.initialMaxStamina = this.maxStamina;
         this.stamina = this.maxStamina;
+        // 前の取組の「キモチ」「ギャクテン」の発動を持ち越さない（仕切りの間も HP の特殊演出が出ないように）
+        this.spiritActive = false;
+        this.reversalActive = false;
 
         this.charge = 0;
         this.isDefeated = false;

@@ -6,6 +6,7 @@
 let RIKISHI_DATA = [];
 let BGM_DATA = [];
 let ALBUM_DATA = [];
+let STAGE_DATA = [];   // 土俵（ステージ）のカード：スプシの Stages シート
 
 // ユーティリティ: 待機関数
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
@@ -155,6 +156,7 @@ async function loadExternalData() {
                             name: row['名前'] || "Unknown",
                             nickname: (row['二つ名'] || row['通り名'] || "").trim(), // 名前に添える二つ名
                             img: row['画像ファイル'] || "",
+                            skin: (row['特殊スキンファイル'] || '').trim(),   // 身支度で選べる特殊スキン（顔画像。無ければ空）
                             desc: (row['タイプ'] || "バランス").replace("ギジュツ", "テクニック") + "タイプ",
                             playType: (row['タイプ'] || "バランス").replace("ギジュツ", "テクニック"),
                             aiType: row['思考'] || "素直",
@@ -230,6 +232,26 @@ async function loadExternalData() {
                     }).filter(data => data.file);
 
                 console.log("BGMデータを読み込みました:", BGM_DATA.length + "件");
+            }
+        }
+
+        // 5. 土俵（ステージ）データの取得
+        {
+            const text = await getSheetCsv('STAGES');
+            if (text) {
+                const rows = parseCSV(text);
+                STAGE_DATA = rows.map(row => {
+                        const id = parseInt(row['ID'], 10);
+                        if (isNaN(id)) return null;
+                        return {
+                            id,
+                            name: row['ステージ名'] || '',
+                            img: (row['ステー時画像ファイル'] || row['ステージ画像ファイル'] || '').trim(),
+                            type: row['タイプ'] || '',
+                            desc: row['説明'] || ''
+                        };
+                    }).filter(d => d !== null);
+                console.log("土俵データを読み込みました:", STAGE_DATA.length + "件");
             }
         }
 

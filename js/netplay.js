@@ -169,6 +169,8 @@ const NetSim = {
             grapple: { active: !!g.active, master: g.master ? g.master.id : null, slave: g.slave ? g.slave.id : null },
             state: { active: game.state.active, tachiai: game.state.tachiai },
             lastHit: game.lastHit || null,
+            // ステージの仕掛け（座布団の位置・シーソーの傾きなど。数値と配列だけ）
+            stage: game.stageFx ? JSON.parse(JSON.stringify(game.stageFx)) : null,
             frameKeys: [...game.frameKeys],
             prevFrameKeys: [...game.prevFrameKeys]
         };
@@ -184,6 +186,7 @@ const NetSim = {
         game.state.active = s.state.active;
         game.state.tachiai = s.state.tachiai;
         if ('lastHit' in s) game.lastHit = s.lastHit;
+        if ('stage' in s) game.stageFx = s.stage ? JSON.parse(JSON.stringify(s.stage)) : null;
         game.frameKeys = new Set(s.frameKeys);
         game.prevFrameKeys = new Set(s.prevFrameKeys);
     },
@@ -266,6 +269,7 @@ const NetSim = {
         this.install(game);
         this.game = game;
         this.online = true;
+        if (game.setOnlineWatchdog) game.setOnlineWatchdog(true);
         this.side = side;
         this.link = link;
         this.bout = 0;
@@ -275,6 +279,7 @@ const NetSim = {
     end() {
         this.online = false;
         this.link = null;
+        if (this.game && this.game.setOnlineWatchdog) this.game.setOnlineWatchdog(false);
     },
 
     // ボタンの4ビット： 上=1 下=2 左=4 右=8
