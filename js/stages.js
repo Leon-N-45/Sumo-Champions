@@ -142,7 +142,7 @@ const Stages = {
     SLOT_Y: [0, 46, 120, 205, 290],
     SLOT_DEG: [0, 13, 24, 35, 45],
     CENTER_BOTTOM: 885,   // 真ん中のカードの下の端（1260×900 の枠の中の高さ）
-    FRAME_INNER: 24,      // 画面の外枠の内側の線までの幅（css/base.css の #sumo-frame。スマホでは 12：css/touch.css）
+    FRAME_INNER: 24,      // 画面の外枠の内側の線までの幅（css/base.css の #sumo-frame。スマホは外枠の位置が端末で変わるので --fi-t：js/config.js の touchFit）
 
     centerKind() {
         const n = this.CARD_ORDER.length;
@@ -244,7 +244,7 @@ const Stages = {
         const cardH = 600 * this.SCALES[0];
         const cardTop = this.CENTER_BOTTOM - cardH;                           // 真ん中のカードの上の端
         // (枠の上 + s×見出しの上 − 外枠の線) = s×(カードの上 − 見出しの下) を見出しの上について解く
-        const tt = (s * (cardTop - titleH) - wr.top + (document.body.classList.contains('touch-mode') ? 12 : this.FRAME_INNER)) / (2 * s);
+        const tt = (s * (cardTop - titleH) - wr.top + (document.body.classList.contains('touch-mode') ? (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--fi-t')) || 22) : this.FRAME_INNER)) / (2 * s);
         title.style.top = Math.max(0, tt).toFixed(1) + 'px';
         grid.style.top = (cardTop + (cardH - 600) / 2).toFixed(1) + 'px';
     },

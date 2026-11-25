@@ -573,10 +573,23 @@ function selectScreenScale() {
  */
 function touchFit() {
     if (!document.body || !document.body.classList.contains('touch-mode')) return null;
-    const FRAME = 12;   // 外枠の太さ（css/touch.css）
-    const w = window.innerWidth - FRAME * 2, h = window.innerHeight - FRAME * 2;
-    const scale = Math.min(w / 1260, h / 900);
-    return { scale, width: Math.max(1260, Math.floor(w / scale)) };
+    // 外枠（css/touch.css。丸い角・切り欠きを避けて内側に置いてある）の内側の線から、さらに少し空けた所までを使う
+    const INNER = 6 + 2 + 2 + 6;   // 外枠の太さ＋すき間＋内側の線＋余白
+    const fr = document.getElementById('sumo-frame');
+    const r = fr ? fr.getBoundingClientRect() : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+    const box = { left: r.left + INNER, top: r.top + INNER, width: r.width - INNER * 2, height: r.height - INNER * 2 };
+    // 取組の画面のボタンなど、画面に直接置く物のための外枠の内側の線の位置
+    const root = document.documentElement.style;
+    root.setProperty('--fi-l', (r.left + 10) + 'px');
+    root.setProperty('--fi-t', (r.top + 10) + 'px');
+    root.setProperty('--fi-r', (window.innerWidth - r.right + 10) + 'px');
+    root.setProperty('--fi-b', (window.innerHeight - r.bottom + 10) + 'px');
+    const scale = Math.min(box.width / 1260, box.height / 900);
+    return {
+        scale, box,
+        width: Math.max(1260, Math.floor(box.width / scale)),
+        cx: box.left + box.width / 2, cy: box.top + box.height / 2    // 外枠の真ん中（切り欠きで左右がずれる時のため）
+    };
 }
 
 // スプシの力士の段の一番右下のマスは「ランダム」。選ぶと、スプシの力士から1人を抽選する。

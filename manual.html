@@ -290,6 +290,15 @@
 
     <h2>1. 対戦の準備</h2>
     <div class="card">
+        <h3>タイトル画面のメニュー</h3>
+        <ul class="detail-list" style="font-size:1.1rem;">
+            <li><strong>・対面</strong><span class="desc">・同じ画面で遊びます。「個人戦」と「団体戦」から選べます。CPUとの対戦もここから。</span></li>
+            <li><strong>・遠隔</strong><span class="desc">・オンラインで世界中の力士と対戦します（くわしくは「8. 遠隔」）。</span></li>
+            <li><strong>・部屋</strong><span class="desc">・「入門」「身支度」「座学」「音楽」があります（くわしくは「9. 部屋」）。</span></li>
+        </ul>
+    </div>
+
+    <div class="card">
         <h3>力士の選び方</h3>
         <p style="font-size: 1.5rem; text-align: center; margin-bottom: 30px; font-weight: bold; color:#333;">
             <span style="background:rgba(0,0,0,0.05); padding:2px 10px; border-radius:4px; border:1px solid #ccc;">顔アイコン</span>を
@@ -303,7 +312,9 @@
                     <strong style="color:var(--p1-color);">P1：左側</strong> / <strong style="color:var(--p2-color);">P2：右側</strong>
                 </div>
                 ①使用したい力士の顔アイコンを操作する力士の体にドラッグします。<br>
-                ②アイコンをドロップするとカード内にステータスが表示されてキャラクター選択が完了します。
+                ②アイコンをドロップするとカード内にステータスが表示されてキャラクター選択が完了します。<br>
+                ※スマホでは指で顔をドラッグします。コントローラでは十字キーで選んで決定ボタンです。<br>
+                ※右下の「？」はランダム。取組開始の時に誰になるかが決まります。
             </div>
 
             <div style="background:rgba(0, 0, 0, 0.03); padding:25px; border-radius:12px; border:2px dashed #aaa; font-size: 1.1rem;">
@@ -484,13 +495,20 @@
             </div>
             <div>
                 <h4 style="border-bottom: 1px solid #ccc; padding-bottom:5px;">BGM・相撲形式</h4>
-                <p style="font-size:1.1rem; color:#555;">「曲選択」ボタンから、アルバム一覧形式で好きなBGMをセットできます。<br>
-                「相撲形式」からは<strong>取り組み数</strong>の変更や、勝敗が並んだ時の<strong>優勝決定戦モード</strong>のON/OFFが選べます。</p>
+                <p style="font-size:1.1rem; color:#555;">「選曲」ボタンから、アルバム一覧形式で好きなBGMをセットできます。<br>
+                「相撲形式」からは次の設定ができます。</p>
+                <ul class="detail-list" style="font-size:1.05rem;">
+                    <li><strong>・取組数</strong><span class="desc">・何番勝負にするかを選びます。</span></li>
+                    <li><strong>・優勝決定戦モード</strong><span class="desc">・勝敗が並んだ時に決定戦を行うかどうか。</span></li>
+                    <li><strong>・パワーバランス調整</strong><span class="desc">・全員の強さを50にそろえます（力士ごとの得意・不得意は残ります）。</span></li>
+                    <li><strong>・ランダムステージ</strong><span class="desc">・土俵選択を出さずに、土俵をランダムで決めます。</span></li>
+                    <li><strong>・バラエティステージ</strong><span class="desc">・切ると、マジメな土俵（文化的）だけになります。</span></li>
+                </ul>
             </div>
         </div>
 
         <div style="text-align:center; margin-top:40px; background:linear-gradient(90deg, #4c1d95, #7e22ce); color:#fff; padding:20px; border-radius:8px; border:2px solid #a855f7; font-weight:900; font-size:1.5rem; letter-spacing:2px; box-shadow: 0 4px 10px rgba(0,0,0,0.2);">
-            準備ができたら「TORIKUMI！」を押して開始！
+            2人そろうと、上の見出しが「取組開始」に変わります。<br>押したら土俵を選んで開始！
         </div>
     </div>
 
@@ -549,7 +567,7 @@
                 <dd>左右に移動します。入力中に相手と接触すると「張り手」や「寄り」に派生します。</dd>
 
                 <dt>チャージ（下）</dt>
-                <dd>一定数を溜めることで技が使えます。実は防御としても使えます。<br><strong style="color:var(--gold-text);">※チャージは押し続けている間だけ溜まり、指を離すと0に戻ります。</strong>技が出るまで指を離さないのがコツです。</dd>
+                <dd>押している間ゲージが溜まり、一定数を溜めることで技が使えます。実は防御としても使えます。<br>溜めている間はタイリョクを少しずつ使い、溜めながら動くとゲージの増え方が遅くなります。<br><strong style="color:var(--gold-text);">※ゲージは指を離しても残りますが、技はチャージを押している間しか出せません。</strong></dd>
 
                 <dt>いなし（上）</dt>
                 <dd>相手の攻撃を回避します。タイミングよく相手が押してきた時に使うと体勢を入れ替えて有利になります。が、失敗すると大きな隙をさらします。</dd>
@@ -568,16 +586,32 @@
             </tr>
             <tr style="border-bottom:1px solid #eee;">
                 <td style="padding:15px; font-weight:bold; color:#333;">ぶちかまし</td>
-                <td style="padding:15px; color:#555;">チャージ<span style="color:var(--gold-text); font-weight:bold;">50%</span><br> + 「張り手」</td>
+                <td style="padding:15px; color:#555;">チャージ<span style="color:var(--gold-text); font-weight:bold;">50%</span><br> + チャージを押しながら「張り手」</td>
                 <td style="padding:15px; color:#555; line-height: 1.6;">相手を後方に大きく突き飛ばします。<br>※チャージが100%溜まっていれば2連続で撃てます。<br>※ハヤサが高い力士なら、そのまま「寄り」に繋げることもできます。
 </td>
             </tr>
             <tr>
                 <td style="padding:15px; font-weight:bold; color:var(--p2-color);">掴み投げ</td>
-                <td style="padding:15px; color:#555;">チャージ<span style="color:var(--p2-color); font-weight:bold;">100%</span> <br>+ 「いなし」</td>
+                <td style="padding:15px; color:#555;">チャージ<span style="color:var(--p2-color); font-weight:bold;">100%</span> <br>+ チャージを押しながら「いなし」</td>
                 <td style="padding:15px; color:#555; line-height: 1.6;">相手を掴んで反対方向に豪快に投げ飛ばします。</td>
             </tr>
         </table>
+
+        <hr style="margin: 40px 0; border: none; border-top: 1px dashed #ccc;">
+
+        <h3 style="border-bottom:none; margin-bottom:20px;">スマホで遊ぶ時</h3>
+        <p style="color:#555; font-size:1.1rem;">横向きにして遊びます。取組中は画面にボタンが出ます。<br>
+        同時押しが難しいので、必殺技は<strong>それぞれのボタン1つ</strong>で出せます。</p>
+        <ul class="detail-list" style="font-size:1.1rem;">
+            <li><strong>・◀ ▶（左手）</strong><span class="desc">・移動・張り手</span></li>
+            <li><strong>・いなし／溜め（右手）</strong><span class="desc">・キーボードの上・下と同じ</span></li>
+            <li><strong>・ぶちかまし</strong><span class="desc">・溜めながら相手の方へ進み、ゲージ50%以上で当たると出ます。</span></li>
+            <li><strong>・掴み投げ</strong><span class="desc">・ゲージ100%で出ます。足りない間は溜めになります。</span></li>
+        </ul>
+        <p style="color:#555; font-size:1.05rem;">左上の「Ⅱ」で中断できます。</p>
+
+        <h3 style="border-bottom:none; margin:30px 0 20px;">コントローラで遊ぶ時</h3>
+        <p style="color:#555; font-size:1.1rem;">ゲームパッドをつなぐと、十字キーで移動、ボタンで溜め・いなしができます。メニューも十字キーと決定・キャンセルで操作できます。</p>
     </div>
 
     <h2>3. ゲームの流れ</h2>
@@ -751,13 +785,58 @@
         </div>
     </div>
 
-    <h2>7. 勝つためのコツ</h2>
+    <h2>7. 土俵（ステージ）</h2>
+    <div class="card">
+        <p style="color:#333; font-size:1.1rem;">「取組開始」を押すと土俵選択になります。カードを左右に回して、戦う土俵を選びましょう。<br>
+        団体戦で「ランダムステージ」にすると、取り組みごとに土俵が変わります。</p>
+        <ul class="detail-list" style="font-size:1.1rem;">
+            <li><strong>・文化的</strong><span class="desc">・マジメな取り組みができる、ふつうの土俵。</span></li>
+            <li><strong>・流氷</strong><span class="desc">・つるつる滑る床。止まりたい所で止まれないぞ。</span></li>
+            <li><strong>・座布団</strong><span class="desc">・観客から座布団が飛んでくる。当たるとダメージ。いなし中はすり抜けられる。</span></li>
+            <li><strong>・トランポリン</strong><span class="desc">・踏むと大ジャンプ。空中でぶつかると大きくはじかれる。</span></li>
+            <li><strong>・シーソー</strong><span class="desc">・重い方に土俵が傾く。</span></li>
+            <li><strong>・ランダム</strong><span class="desc">・上の土俵からランダムで選ばれます。</span></li>
+        </ul>
+    </div>
+
+    <h2>8. 遠隔（オンライン対戦）</h2>
+    <div class="card">
+        <p style="color:#333; font-size:1.1rem;">インターネットで、ほかの人と対戦します。はじめて入った時は、あなたの名前になる<strong>「部屋名」</strong>を登録します。</p>
+        <div class="grid-2" style="align-items:stretch;">
+            <div style="background:rgba(0,0,0,0.03); padding:25px; border-radius:12px; border:2px solid #ddd;">
+                <h4 style="color:#333; border-bottom:1px solid #ccc; padding-bottom:8px;">非公式戦</h4>
+                <p style="color:#555; font-size:1.1rem; line-height:1.7;">
+                <strong>友人と</strong>：部屋を作って、友だちに入ってもらいます。個人戦・団体戦が選べます。<br>
+                <strong>誰かと</strong>：対戦相手を自動で探します。<br>
+                勝ち負けはレートに関係しません。</p>
+            </div>
+            <div style="background:rgba(116, 83, 153, 0.06); padding:25px; border-radius:12px; border:2px solid #745399;">
+                <h4 style="color:#745399; border-bottom:1px solid rgba(116,83,153,0.3); padding-bottom:8px;">公式戦（個人・団体）</h4>
+                <p style="color:#555; font-size:1.1rem; line-height:1.7;">
+                勝ち負けで<strong>レート</strong>（はじめは1500）が上下し、<strong>番付</strong>が前相撲から横綱まで上がっていきます。<br>
+                使えるのは<strong style="color:var(--gold-text);">強さ50以下</strong>の力士だけ。<br>
+                場所（期間）や細かい決まりは「取組要項を見る」で確認できます。</p>
+            </div>
+        </div>
+    </div>
+
+    <h2>9. 部屋</h2>
+    <div class="card">
+        <ul class="detail-list" style="font-size:1.1rem;">
+            <li><strong>・入門</strong><span class="desc">・オリジナル力士を作成します。顔はパーツで作るか、自分で描けます。能力はスライダーで決め、強さは50まで。5人まで作れて、力士選択の一番下の段に並びます。</span></li>
+            <li><strong>・身支度</strong><span class="desc">・力士をおしゃれにします。飾りをドラッグして顔に付け、大きさや位置を変えられます（1つの飾りは1人にだけ）。まわしの色や、特別なスキンも変えられます。</span></li>
+            <li><strong>・座学</strong><span class="desc">・このページです。</span></li>
+            <li><strong>・音楽</strong><span class="desc">・ゲームの曲を聴けます。</span></li>
+        </ul>
+    </div>
+
+    <h2>10. 勝つためのコツ</h2>
     <div class="card">
         <p style="color:#333; font-size:1.1rem; margin-bottom:25px;">基本は4ボタン。でも、その奥には意外と深い駆け引きが眠っています。</p>
         <div style="padding: 25px; background: rgba(0,0,0,0.03); border-radius: 12px; border: 1px solid #ddd;">
             <dl class="action-desc-list">
-                <dt>チャージは「溜め続ける」</dt>
-                <dd>チャージは押している間だけ溜まり、指を離すと0に戻ります。技を出すと決めたら、発動するまで指を離さないのが鉄則です。</dd>
+                <dt>チャージは「溜めておく」</dt>
+                <dd>ゲージは指を離しても残るので、離れている間に溜めておけます。ただし技はチャージを押している間しか出ません。技を出すと決めたら、もう一度チャージを押しながら仕掛けましょう。</dd>
 
                 <dt>「溜めない」スピードを活かす</dt>
                 <dd>溜めずに動くと素早く移動できます。一気に距離を詰めたり、軽い張り手や「寄り」を仕掛けたり――溜めないことにもちゃんと利点があります。</dd>

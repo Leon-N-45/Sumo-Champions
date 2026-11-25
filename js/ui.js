@@ -369,16 +369,33 @@ class UIManager {
     }
 
     resize() {
-        // スマホ・タブレットでは下の操作説明（キーの絵）を出さないので、その分だけ取組の画面を大きくする（css/touch.css）
+        // スマホ・タブレットでは下の操作説明（キーの絵）を出さず、代わりに土俵の下へ指で押すボタンの帯（200）を置く。
+        // 体力の欄は土俵の上の観客の所に重ねるので、高さは 8＋土俵600＋帯200＋8（css/touch.css）
         const touch = document.body.classList.contains('touch-mode');
-        const baseW = 1260; const baseH = touch ? 700 : 900;
+        const baseW = 1260; const baseH = touch ? 816 : 900;
         const margin = touch ? 28 : 60;
         const winW = window.innerWidth - margin;
         const winH = window.innerHeight - margin;
-        const scale = Math.min(winW / baseW, winH / baseH);
+        let scale = Math.min(winW / baseW, winH / baseH);
         const uiScale = Math.min(scale, 1.0);
 
-        this.els.wrapper.style.transform = `scale(${scale})`;
+        // スマホ：取組の画面は外枠の内側の高さいっぱいに拡大し、横は画面の端まで広げる。
+        // 土俵（1200 幅。力士の位置の計算はこの幅のまま）は真ん中に置き、左右には同じ国技館の背景を続ける（css/touch.css の --stage-side）
+        const tf = touch && typeof touchFit === 'function' ? touchFit() : null;
+        if (tf) {
+            scale = Math.min(tf.box.height / baseH, tf.box.width / 1240);
+            const w = Math.max(1240, Math.floor(tf.box.width / scale));
+            this.els.wrapper.style.width = w + 'px';
+            this.els.wrapper.style.setProperty('--stage-side', ((w - 40 - 1200) / 2) + 'px');
+            const dx = tf.cx - window.innerWidth / 2, dy = tf.cy - window.innerHeight / 2;
+            this.els.wrapper.style.transform = `translate(${dx}px, ${dy}px) scale(${scale})`;
+            // 指で押すボタンの大きさ：土俵の下の帯（200）に収まる大きさ（js/touch.js・css/touch.css）
+            document.documentElement.style.setProperty('--tp-size', Math.max(44, Math.round(200 * scale - 14)) + 'px');
+        } else {
+            this.els.wrapper.style.width = '';
+            this.els.wrapper.style.removeProperty('--stage-side');
+            this.els.wrapper.style.transform = `scale(${scale})`;
+        }
 
         const startWrapper = document.getElementById('start-content-wrapper');
         if (startWrapper) startWrapper.style.transform = `translate(-50%, -50%) scale(${scale})`;
@@ -388,7 +405,7 @@ class UIManager {
 
         document.querySelectorAll('.pause-box, .settings-scale-wrapper, .modal-window').forEach(box => {
                 // スマホでは、設定などの箱を横幅いっぱいまで大きくして文字を読める大きさに（高さは css/touch.css で収める）
-                // 中断メニュー・選曲は、横と高さの両方に収まる大きさ（箱の元の大きさ 600×500・BOX_SIZE）
+                // 中断メニュー・選曲は、横と高さの両方に収まる大きさ（箱の元の大きさ：中断 600×500・選曲 760×500）
                 const size = box.classList.contains('pause-box') ? [600, 500]
                     : box.classList.contains('modal-window') ? [760, 500] : [1000, 0];
                 const s = !touch ? uiScale

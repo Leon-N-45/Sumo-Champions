@@ -3,11 +3,10 @@
  * スマホ・タブレット（指で触る画面）で遊べるようにする。
  *
  *   ・取組の画面にだけ、指で押すボタンを出す
- *       左手：◀ ▶（移動）／ 右手：いなし・溜め・必殺
- *     スマホでは同時押しが難しいので、必殺技は「必殺」ボタン＋向きで出す。
- *       必殺＋相手の方へ　 → ぶちかまし（溜めを握ったまま前へ。ゲージ50以上）
- *       必殺＋相手と逆の方へ → 掴み投げ（溜めを握ったまま、いなし。ゲージ満タン）
- *       必殺だけ　　　　　　→ 溜めと同じ
+ *       左手：◀ ▶（移動）／ 右手：いなし・溜め・ぶちかまし・掴み投げ
+ *     スマホでは同時押しが難しいので、必殺技はそれぞれ1つのボタンで出す。
+ *       ぶちかまし → 溜めを握ったまま相手の方へ（ゲージ50以上で当たると出る）
+ *       掴み投げ　 → 溜めを握ったまま、いなし（ゲージ満タンの時だけ。足りない間は溜める）
  *     ボタンは、毎刻みの入力を読む直前（beforeSample）に、その力士の操作キー（設定の 1P のキーなど）を
  *     押した・放したのと同じにするので、取組の計算・遠隔（オンライン対戦）の通信は、キーボードの時と何も変わらない。
  *   ・中断メニューを開くボタン（Esc の代わり）
@@ -19,14 +18,15 @@ const TouchPad = {
     BUTTONS: [
         { id: 'l', label: '◀', cls: 'tp-left', group: 'move' },
         { id: 'r', label: '▶', cls: 'tp-right', group: 'move' },
+        { id: 'nage', label: '掴み投げ', cls: 'tp-nage', group: 'act' },
+        { id: 'buchi', label: 'ぶちかまし', cls: 'tp-buchi', group: 'act' },
         { id: 'inashi', label: 'いなし', cls: 'tp-inashi', group: 'act' },
-        { id: 'special', label: '必殺', cls: 'tp-special', group: 'act' },
         { id: 'charge', label: '溜め', cls: 'tp-charge', group: 'act' }
     ],
     held: {},            // 押している指：ボタン名 → 指の番号
     tapped: {},          // 1刻みより短く押して放したボタン（次の刻みで1回だけ押したことにする）
     out: new Set(),      // 前の刻みに、指のボタンから押していたキー
-    combo: null,         // 必殺と組み合わせている向き（'fwd' / 'back'）
+    combo: null,         // 押している必殺技のボタン（'buchi' / 'nage'）
     el: null,
 
     /** 指で触る画面か */
@@ -57,7 +57,7 @@ const TouchPad = {
             const btn = document.createElement('button');
             btn.className = 'tp-btn ' + b.cls;
             btn.dataset.id = b.id;
-            btn.innerHTML = b.id === 'special' ? '<span>必殺</span><i class="tp-gauge"></i>' : b.label;
+            btn.textContent = b.label;
             pad.querySelector(b.group === 'move' ? '.tp-move' : '.tp-act').appendChild(btn);
             // 押した指を覚えて、離した・外れた時に放す（同時押しもできる）
             btn.addEventListener('pointerdown', e => {
@@ -112,18 +112,16 @@ const TouchPad = {
         const left = this.on('l') && !this.on('r'), right = this.on('r') && !this.on('l');
         // 相手の方が前（向きは力士の位置で決まる）
         const fwdIsRight = !me || !opp || me.x <= opp.x;
-        const fwd = fwdIsRight ? right : left, back = fwdIsRight ? left : right;
 
-        if (this.on('special')) {
-            // 必殺：溜めを握り続ける。向きと組み合わせると技になる
+        const combo = this.on('buchi') ? 'buchi' : this.on('nage') ? 'nage' : null;
+        if (combo) {
+            // 必殺技：溜めを握り続ける。押し始めの刻みは溜めだけにする（前・いなしを「押した瞬間」として届けるため）
             want.add(c.d);
-            const combo = fwd ? 'fwd' : back ? 'back' : null;
-            // 組み合わせが変わった刻みは、溜めだけにする（前・いなしを「押した瞬間」として届けるため）
             const fresh = combo !== this.combo;
             this.combo = combo;
-            if (combo === 'fwd' && !fresh) want.add(fwdIsRight ? c.r : c.l);
-            // 掴み投げはゲージ満タンの時だけ（足りない時は、いなしにならないよう何もしない）
-            if (combo === 'back' && !fresh && me && me.charge >= 100) want.add(c.u);
+            if (combo === 'buchi' && !fresh) want.add(fwdIsRight ? c.r : c.l);
+            // 掴み投げはゲージ満タンの時だけ（足りない時は、いなしにならないよう溜めるだけ）
+            if (combo === 'nage' && !fresh && me && me.charge >= 100) want.add(c.u);
         } else {
             this.combo = null;
             if (left) want.add(c.l);
@@ -145,24 +143,15 @@ const TouchPad = {
         if (this.el) this.el.querySelectorAll('.tp-btn.on').forEach(b => b.classList.remove('on'));
     },
 
-    /** 必殺ボタンに、今のゲージを出す（50でぶちかまし、満タンで掴み投げが出せる） */
-    paintSpecial() {
-        const btn = this.el && this.el.querySelector('.tp-special');
-        if (!btn || typeof game === 'undefined') return;
-        const me = game[this.side()];
-        const v = me ? Math.max(0, Math.min(100, me.charge || 0)) : 0;
-        btn.style.setProperty('--g', v + '%');
-        btn.classList.toggle('lv1', v >= 50 && v < 100);
-        btn.classList.toggle('lv2', v >= 100);
-    },
-
     /** 取組の画面の時だけボタンを出す（中断メニューや結果の間は出さない） */
     watch() {
         const tick = () => {
             const wrap = document.getElementById('game-wrapper');
             const inBattle = !!(wrap && wrap.style.display && wrap.style.display !== 'none');
             const paused = typeof game !== 'undefined' && game.state && game.state.paused;
-            const show = inBattle && !paused;
+            // 取組が終わって次を選ぶ画面（結果）が出ている間も出さない
+            const result = document.getElementById('result-overlay');
+            const show = inBattle && !paused && !(result && result.classList.contains('visible'));
             // スマホ1台では2Pを動かす人がいないので、対面の力士選択を初めて開いた時は2PをCPUにしておく（切り替えは自由）
             const select = document.getElementById('char-select-screen');
             if (!this._cpuSet && select && select.classList.contains('active')
@@ -175,7 +164,6 @@ const TouchPad = {
             }
             if (this.el) {
                 if (!show && this.el.classList.contains('show')) this.releaseAll();
-                if (show) this.paintSpecial();
                 this.el.classList.toggle('show', show);
                 // 遠隔の対戦は止められないので、中断のボタンは出さない
                 this.el.classList.toggle('no-pause', typeof NetSim !== 'undefined' && !!NetSim.online);

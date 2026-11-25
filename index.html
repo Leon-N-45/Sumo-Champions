@@ -24,12 +24,12 @@
 
   <link rel="stylesheet" href="css/base.css?v=22e99689">
   <link rel="stylesheet" href="css/ui.css?v=0348db10">
-  <link rel="stylesheet" href="css/battle.css?v=17709c06">
+  <link rel="stylesheet" href="css/battle.css?v=6c3a32c0">
   <link rel="stylesheet" href="css/team.css?v=fcadad94">
   <link rel="stylesheet" href="css/create.css?v=0822863e">
   <link rel="stylesheet" href="css/online.css?v=54869eb9">
   <link rel="stylesheet" href="css/dressing.css?v=00a1afac">
-  <link rel="stylesheet" href="css/touch.css?v=c8eaa6d0">
+  <link rel="stylesheet" href="css/touch.css?v=274f4534">
 </head>
 <body>
     <div id="sumo-frame"></div>
@@ -885,7 +885,7 @@
 
   <div id="transition-curtain"></div>
 
-  <script src="js/config.js?v=0cb364de"></script>
+  <script src="js/config.js?v=837e1752"></script>
   <script src="js/data_local.js?v=207f9599"></script>
   <script src="js/data.js?v=bd6e2f0f"></script>
   <script src="js/face_parts.js?v=e1502464"></script>
@@ -901,12 +901,12 @@
   <script src="js/ai.js?v=f2eb36cc"></script>
   <script src="js/netplay.js?v=ddb7463e"></script>
   <script src="js/online.js?v=c85fcbef"></script>
-  <script src="js/ui.js?v=8f1409d1"></script>
-  <script src="js/stages.js?v=41138456"></script>
+  <script src="js/ui.js?v=dad4ea36"></script>
+  <script src="js/stages.js?v=a189200d"></script>
   <script src="js/game.js?v=c3c1b650"></script>
   <script src="js/team_ui.js?v=50065ac1"></script>
   <script src="js/team_game.js?v=ca6c4e12"></script>
-  <script src="js/touch.js?v=1595c7c4"></script>
+  <script src="js/touch.js?v=52c16210"></script>
   <script src="js/debug.js?v=032ee15a"></script>
   
   <script>
@@ -961,9 +961,11 @@
             // 押したボタンの上に、弧の形で並べる（2つなら左上・右上、3つなら左・上・右、4つなら扇に4つ）
             // 4つの時は、押したボタンを中心にした円の上へ等しい間隔で（下のボタンに重ならない高さから）
             const angles = items.length === 2 ? [-145, -35] : items.length === 3 ? [-150, -90, -30] : [-153, -111, -69, -27];
-            const R = items.length === 2 ? 200 : items.length === 3 ? 240 : 250;
+            // スマホではボタンを大きくする分（css/touch.css の .pop-item）、円も大きく
+            const K = document.body.classList.contains('touch-mode') ? 1.4 : 1;
+            const R = (items.length === 2 ? 200 : items.length === 3 ? 240 : 250) * K;
             // 4つの時は横長の円（横に広げて、上の2つが重ならないように）
-            const RX = items.length === 4 ? 330 : R;
+            const RX = items.length === 4 ? 330 * K : R;
             let html = '<div class="title-pop-dim"></div>';
             html += `<div class="pop-item-wrap pop-origin-wrap" style="left:${cx}px; top:${cy}px;">`
                 + `<button class="btn main-start-btn pop-origin" style="width:${br.width / scale}px; height:${br.height / scale}px;">${originBtn.textContent}</button></div>`;
@@ -1026,9 +1028,11 @@
         const tf = touchFit();
         const scale = tf ? tf.scale : Math.min(winW / baseW, winH / baseH);
         const width = (tf ? tf.width : baseW) + 'px';
+        // スマホでは外枠の真ん中に置く（カメラの切り欠きで外枠が左右にずれる時のため）
+        const place = w => { w.style.width = width; w.style.left = tf ? tf.cx + 'px' : ''; w.style.top = tf ? tf.cy + 'px' : ''; };
         ['start-content-wrapper', 'create-scaling-wrapper', 'select-scaling-wrapper', 'team-select-scaling-wrapper', 'team-secret-scaling-wrapper']
-            .forEach(id => { const w = document.getElementById(id); if (w) w.style.width = width; });
-        document.querySelectorAll('.net-scaling-wrapper').forEach(w => { w.style.width = width; });
+            .forEach(id => { const w = document.getElementById(id); if (w) place(w); });
+        document.querySelectorAll('.net-scaling-wrapper').forEach(place);
         
         const startWrapper = document.getElementById('start-content-wrapper');
         if (startWrapper) startWrapper.style.transform = `translate(-50%, -50%) scale(${scale})`;

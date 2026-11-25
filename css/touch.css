@@ -5,42 +5,30 @@
 body.touch-mode #touch-pad.show {
     display: block; position: fixed; inset: 0; z-index: 9500; pointer-events: none;
 }
+/* ボタンは外枠の内側に置く（--fi-l/r/t/b：外枠の内側の線の位置。js/config.js の touchFit で入れる） */
 #touch-pad .tp-group {
-    position: absolute; bottom: max(16px, env(safe-area-inset-bottom)); display: flex; gap: 14px; pointer-events: none;
+    position: absolute; bottom: calc(var(--fi-b, 22px) + 10px); display: flex; gap: 14px; pointer-events: none;
 }
-#touch-pad .tp-move { left: max(22px, env(safe-area-inset-left)); gap: min(3vh, 18px); }
-#touch-pad .tp-act { right: max(22px, env(safe-area-inset-right)); align-items: flex-end; }
+#touch-pad .tp-move { left: calc(var(--fi-l, 22px) + 8px); gap: min(3vh, 18px); }
 #touch-pad .tp-btn {
     pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
     width: min(19vh, 120px); height: min(19vh, 120px); border-radius: 50%;
     border: 4px solid rgba(17, 17, 17, 0.7); background: rgba(255, 250, 240, 0.4);
     color: #111; font-family: 'M PLUS Rounded 1c', sans-serif; font-weight: 900; font-size: min(5vh, 1.6rem);
     box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
-    display: flex; align-items: center; justify-content: center;
+    display: flex; align-items: center; justify-content: center; padding: 0; line-height: 1.1;
 }
 #touch-pad .tp-btn.on { background: rgba(116, 83, 153, 0.85); color: #fff; transform: scale(0.94); }
-/* 右手：溜め（押し続ける）を角に大きく、必殺はその左、いなしは溜めの上。親指を少し動かすだけで届く並び */
-#touch-pad .tp-act { width: min(50vh, 300px); height: min(46vh, 280px); display: block; }
-#touch-pad .tp-act .tp-btn { position: absolute; }
-#touch-pad .tp-charge { right: 0; bottom: 0; width: min(24vh, 140px); height: min(24vh, 140px); }
-#touch-pad .tp-special { right: min(26vh, 152px); bottom: 0; width: min(21vh, 124px); height: min(21vh, 124px); }
-#touch-pad .tp-inashi { right: min(4vh, 22px); bottom: min(26vh, 152px); width: min(20vh, 116px); height: min(20vh, 116px); }
-/* 必殺：まわりの輪がゲージ。50でぶちかまし（黄）、満タンで掴み投げ（赤）が出せる */
-#touch-pad .tp-special { flex-direction: column; overflow: visible; }
-#touch-pad .tp-special .tp-gauge {
-    position: absolute; inset: -9px; border-radius: 50%; pointer-events: none;
-    background: conic-gradient(rgba(116, 83, 153, 0.9) var(--g, 0%), rgba(17, 17, 17, 0.15) 0);
-    -webkit-mask: radial-gradient(circle, transparent calc(50% - 6px), #000 calc(50% - 5px));
-            mask: radial-gradient(circle, transparent calc(50% - 6px), #000 calc(50% - 5px));
-}
-#touch-pad .tp-special.lv1 .tp-gauge { background: conic-gradient(#e0a400 var(--g), rgba(17, 17, 17, 0.15) 0); }
-#touch-pad .tp-special.lv2 .tp-gauge { background: #d3302a; }
-#touch-pad .tp-special.lv2 { animation: tpReady 0.8s ease-in-out infinite alternate; }
-@keyframes tpReady { from { box-shadow: 0 0 6px 2px rgba(211, 48, 42, 0.4); } to { box-shadow: 0 0 18px 6px rgba(211, 48, 42, 0.8); } }
+/* 右手：掴み投げ・ぶちかまし・いなし・溜め を1列に（溜めは親指の一番近い右の端）。
+   ボタンは土俵の下の帯の中に並べて、指で土俵が隠れないようにする（大きさ --tp-size は js/ui.js の resize で入れる） */
+#touch-pad .tp-act { right: calc(var(--fi-r, 22px) + 8px); display: flex; align-items: flex-end; gap: min(2.4vw, 14px); }
+#touch-pad .tp-group .tp-btn { width: var(--tp-size, 70px); height: var(--tp-size, 70px); font-size: calc(var(--tp-size, 70px) * 0.26); }
+#touch-pad .tp-buchi, #touch-pad .tp-nage { font-size: calc(var(--tp-size, 70px) * 0.19) !important; letter-spacing: -0.03em; }
+#touch-pad .tp-inashi { font-size: calc(var(--tp-size, 70px) * 0.23) !important; }
 #touch-pad .tp-pause {
-    position: absolute; top: max(16px, env(safe-area-inset-top)); left: max(16px, env(safe-area-inset-left));
-    pointer-events: auto; width: 54px; height: 40px; border-radius: 10px;
-    border: 3px solid #111; background: rgba(255, 250, 240, 0.8); font-weight: 900; font-size: 1.1rem;
+    position: absolute; top: calc(var(--fi-t, 22px) + 8px); left: calc(var(--fi-l, 22px) + 8px);
+    pointer-events: auto; width: 54px; height: 40px; border-radius: 10px; padding: 0;
+    border: 3px solid #111; background: rgba(255, 250, 240, 0.85); color: #111; font-weight: 900; font-size: 1.1rem;
 }
 #touch-pad.no-pause .tp-pause { display: none; }
 
@@ -70,13 +58,16 @@ body.touch-mode input, body.touch-mode textarea { -webkit-user-select: text; use
 
 /* 取組の画面：キーの操作説明は指では使わないので出さず、その分だけ取組の画面を大きく（js/ui.js の resize も 700 で計算） */
 body.touch-mode #controls-info { display: none !important; }
-body.touch-mode #game-wrapper { height: 700px; }
+body.touch-mode #game-wrapper { height: 816px; padding: 8px; flex-shrink: 0; }   /* 横に広げた幅（js/ui.js の resize）を、画面の幅に合わせて縮めない */
 #touch-pad .tp-btn { white-space: nowrap; }
-#touch-pad .tp-inashi { font-size: min(4.2vh, 1.3rem); }
 
-/* 画面の外枠：スマホでは細くして、中を広く使う（js/config.js の touchFit も 12px で計算） */
-body.touch-mode #sumo-frame { border-width: 8px; }
-body.touch-mode #sumo-frame::after { inset: 2px; border-width: 2px; }
+/* 画面の外枠：スマホの丸い角・カメラの切り欠きに切られないよう、少し内側に置いて角を丸める。
+   外側は黒く塗る。中身はこの内側に収める（js/config.js の touchFit が外枠の位置を計る） */
+body.touch-mode #sumo-frame {
+    inset: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)) !important;
+    border-width: 6px !important; border-radius: 26px; box-shadow: 0 0 0 200px #111;   /* css/team.css が !important で 0・16px にしているため */
+}
+body.touch-mode #sumo-frame::after { inset: 2px; border-width: 2px; border-radius: 19px; }
 
 /* 指で押しやすく：画面の隅の小さなボタン（戻る・設定など）と、大きなボタンを拡大する */
 body.touch-mode .back-to-top-btn { zoom: 1.7; }
@@ -85,21 +76,27 @@ body.touch-mode .main-start-btn { zoom: 1.3; }
 /* --- 横に広げた枠（js/config.js の touchFit）に合わせて、左右に固定していた物を端へ --- */
 /* 力士選択：2Pのカードと案内を右端へ */
 body.touch-mode #preview-area { width: 100% !important; }
-body.touch-mode #select-guide-p2 { left: auto; right: 190px; transform: translateX(50%); }
 /* カードは枠の内側へ。空いた真ん中は、アイコン（指で押す所）を大きく */
 body.touch-mode .p1-box { left: 24px; }
 body.touch-mode .p2-box, body.touch-mode .dr-parts { right: 24px; }
-body.touch-mode #select-guide-p1 { left: 224px; }
-body.touch-mode #select-guide-p2 { right: 224px; }
+/* 力士選択のカードは、空いた左右を使って大きく（上の見出しの高さから下の端まで） */
+body.touch-mode #preview-area .preview-box { top: 98px; transform: scale(1.32); }
+body.touch-mode #preview-area .p1-box { transform-origin: top left; }
+body.touch-mode #preview-area .p2-box { transform-origin: top right; }
+/* カードの上のキーの案内は、指では使わないので出さない */
+body.touch-mode .select-card-guide { display: none !important; }
 body.touch-mode #icon-grid, body.touch-mode #dress-icon-grid { top: 540px !important; transform: translate(-50%, -50%) scale(1) !important; }
+body.touch-mode #icon-grid { top: 552px !important; transform: translate(-50%, -50%) scale(1.04) !important; }
 
 /* 遠隔：下が空いているので、ボタンの段を大きく、右上の部屋名も読める大きさに */
 body.touch-mode #expedition-screen .net-menu.net-menu-groups { top: 270px; transform: scale(1.35); transform-origin: top center; }
 body.touch-mode #expedition-screen .net-profile { zoom: 1.6; top: 12px; right: 12px; }
 /* タイトルの扇のメニュー：真ん中の押したボタンは、押した大きさのまま（幅・高さは index.html で拡大後の大きさを入れる） */
-body.touch-mode #title-pop .pop-origin { zoom: 1; font-size: 2.6rem; }
-body.touch-mode #title-pop .pop-item { zoom: 1; }
-body.touch-mode #title-pop .pop-cap { zoom: 1.4; }
+body.touch-mode #title-pop .pop-origin { zoom: 1; font-size: 3.4rem; }
+body.touch-mode #title-pop .pop-item { zoom: 1.4; }
+body.touch-mode #title-pop .pop-cap { zoom: 1.7; }
+/* タイトルの3つのボタンは、さらに大きく */
+body.touch-mode #start-btn-group .main-start-btn { zoom: 1.65; }
 
 /* 入門：スライダーは、つまみの上下も指で触れるように当たりを広く */
 body.touch-mode .create-range { height: 30px; }
@@ -108,3 +105,29 @@ body.touch-mode .create-range { height: 30px; }
    拡大した後の見た目で、下のボタンまで画面の高さに収まるように */
 body.touch-mode .settings-box { max-height: calc((100vh - 110px) / var(--box-scale, 1)) !important; max-width: none !important; width: 1000px !important; }
 body.touch-mode .settings-scale-wrapper { height: auto !important; }
+
+/* --- 取組の画面：横いっぱいに広げる（js/ui.js の resize が枠の幅と --stage-side を入れる） --- */
+/* 土俵（力士が動く 1200 幅）は真ん中のまま。左右には同じ国技館の背景を続けて、土俵と一緒にズームする */
+/* 土俵（600）の下に、ボタンを置く帯（200）。帯は土俵の外の床の色 */
+body.touch-mode #stage-container { width: 100%; height: 800px; flex-shrink: 0; background: linear-gradient(#5b4636, #3e2f24); }
+body.touch-mode #stage { height: 600px; }
+/* 体力の欄は、左上の一時停止ボタンの分だけ右から */
+body.touch-mode .ui-layer { position: absolute !important; top: 8px; right: 8px; width: calc(100% - 146px); z-index: 60 !important; background: var(--bg-paper) !important; }
+body.touch-mode #stage { width: 1200px; margin: 0 auto; background: none; overflow: visible; }
+body.touch-mode #stage::before {
+    content: ''; position: absolute; top: 0; bottom: 0; pointer-events: none;
+    left: calc(-1 * var(--stage-side, 0px)); right: calc(-1 * var(--stage-side, 0px));
+    /* 下の帯は土俵の外の床（土俵より一段低く、暗い色） */
+    background: linear-gradient(transparent calc(100% - 46px), #5b4636 calc(100% - 46px)),
+                url('../assets/img/battle/arena.png') center bottom / cover no-repeat;
+}
+/* 外枠と重ならないよう、相撲形式の窓は画面の真ん中に大きく出す（周りは暗く） */
+body.touch-mode #format-popover.active,
+body.touch-mode #team-format-popover.active {
+    position: fixed; left: 50% !important; right: auto !important; top: 50%; margin: 0;
+    transform: translate(-50%, -50%) scale(2.1); transform-origin: center center; animation: none;
+    box-shadow: 0 0 0 4000px rgba(0, 0, 0, 0.5), 0 6px 16px rgba(0, 0, 0, 0.4); z-index: 500;
+}
+/* 窓を開いている間は、相撲形式のボタンの箱ごと一番手前に（アイコンの上に暗い幕がかかるように） */
+body.touch-mode *:has(> #format-popover.active),
+body.touch-mode *:has(> #team-format-popover.active) { z-index: 600 !important; }
