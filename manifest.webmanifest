@@ -1,0 +1,17 @@
+{
+  "name": "スモチャン -Sumo Champions-",
+  "short_name": "スモチャン",
+  "description": "令和最新版 相撲遊戯",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#f3ecd8",
+  "theme_color": "#111111",
+  "icons": [
+    { "src": "assets/img/ui/icon_192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/img/ui/icon_512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/img/ui/icon_512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

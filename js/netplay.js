@@ -299,6 +299,8 @@ const NetSim = {
             if (keys) for (const [name, bit] of Object.entries(this.BTN)) if (keys.has(me.controls[name])) cb |= bit;
             return cb;
         }
+        // スマホの指のボタンを、この刻みのキーにする（js/touch.js）
+        if (typeof TouchPad !== 'undefined') TouchPad.beforeSample(game);
         const keys = game.keys, tapped = game.tapped;
         const sets = [settings.current.controls.p1, settings.current.controls.p2];
         let b = 0;

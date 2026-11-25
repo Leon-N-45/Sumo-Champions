@@ -387,7 +387,14 @@ class UIManager {
         if (selectWrapper) selectWrapper.style.transform = `translate(-50%, -50%) scale(${selectScreenScale()})`;
 
         document.querySelectorAll('.pause-box, .settings-scale-wrapper, .modal-window').forEach(box => {
-                box.style.transform = `scale(${uiScale})`;
+                // スマホでは、設定などの箱を横幅いっぱいまで大きくして文字を読める大きさに（高さは css/touch.css で収める）
+                // 中断メニュー・選曲は、横と高さの両方に収まる大きさ（箱の元の大きさ 600×500・BOX_SIZE）
+                const size = box.classList.contains('pause-box') ? [600, 500]
+                    : box.classList.contains('modal-window') ? [760, 500] : [1000, 0];
+                const s = !touch ? uiScale
+                    : Math.min(1, (window.innerWidth - 40) / size[0], size[1] ? (window.innerHeight - 24) / size[1] : 1);
+                box.style.transform = `scale(${s})`;
+                box.style.setProperty('--box-scale', s);
             });
 
         if (this.els.dayOverlay) this.els.dayOverlay.style.fontSize = `calc(8rem * ${scale})`;
@@ -397,6 +404,8 @@ class UIManager {
             footer.style.transform = `scale(${uiScale})`;
             footer.style.transformOrigin = 'bottom center';
         }
+        // ほかの画面の枠も合わせ直す（スマホの表示に切り替えた時など。index.html の initFastScale）
+        if (typeof window.initFastScale === 'function') window.initFastScale();
     }
 
     /** 力士の顔画像の場所（assets/img/faces の中） */

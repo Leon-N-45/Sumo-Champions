@@ -3,9 +3,13 @@
  * スマホ・タブレット（指で触る画面）で遊べるようにする。
  *
  *   ・取組の画面にだけ、指で押すボタンを出す
- *       左手：◀ ▶（移動）／ 右手：いなし（押す）・溜め（押し続ける）
- *     ボタンは、その力士の操作キー（設定の 1P のキーなど）を押したのと同じにするので、
- *     取組の計算・遠隔（オンライン対戦）の通信は、キーボードの時と何も変わらない。
+ *       左手：◀ ▶（移動）／ 右手：いなし・溜め・必殺
+ *     スマホでは同時押しが難しいので、必殺技は「必殺」ボタン＋向きで出す。
+ *       必殺＋相手の方へ　 → ぶちかまし（溜めを握ったまま前へ。ゲージ50以上）
+ *       必殺＋相手と逆の方へ → 掴み投げ（溜めを握ったまま、いなし。ゲージ満タン）
+ *       必殺だけ　　　　　　→ 溜めと同じ
+ *     ボタンは、毎刻みの入力を読む直前（beforeSample）に、その力士の操作キー（設定の 1P のキーなど）を
+ *     押した・放したのと同じにするので、取組の計算・遠隔（オンライン対戦）の通信は、キーボードの時と何も変わらない。
  *   ・中断メニューを開くボタン（Esc の代わり）
  *   ・縦持ちの時は「横向きにしてください」と出す
  *
@@ -13,12 +17,16 @@
  */
 const TouchPad = {
     BUTTONS: [
-        { key: 'l', label: '◀', cls: 'tp-left' },
-        { key: 'r', label: '▶', cls: 'tp-right' },
-        { key: 'u', label: 'いなし', cls: 'tp-inashi' },
-        { key: 'd', label: '溜め', cls: 'tp-charge' }
+        { id: 'l', label: '◀', cls: 'tp-left', group: 'move' },
+        { id: 'r', label: '▶', cls: 'tp-right', group: 'move' },
+        { id: 'inashi', label: 'いなし', cls: 'tp-inashi', group: 'act' },
+        { id: 'special', label: '必殺', cls: 'tp-special', group: 'act' },
+        { id: 'charge', label: '溜め', cls: 'tp-charge', group: 'act' }
     ],
     held: {},            // 押している指：ボタン名 → 指の番号
+    tapped: {},          // 1刻みより短く押して放したボタン（次の刻みで1回だけ押したことにする）
+    out: new Set(),      // 前の刻みに、指のボタンから押していたキー
+    combo: null,         // 必殺と組み合わせている向き（'fwd' / 'back'）
     el: null,
 
     /** 指で触る画面か */
@@ -27,7 +35,10 @@ const TouchPad = {
     },
 
     init() {
-        if (!this.isTouch()) return;
+        // デバッグルームで「スマホの操作ボタンを出す」にしたタブは、読み込み直しても指の画面のまま
+        let forced = false;
+        try { forced = sessionStorage.getItem('sumocham-touch') === '1'; } catch (e) { forced = false; }
+        if (!this.isTouch() && !forced) return;
         document.body.classList.add('touch-mode');
         this.build();
         this.watch();
@@ -45,17 +56,18 @@ const TouchPad = {
         this.BUTTONS.forEach(b => {
             const btn = document.createElement('button');
             btn.className = 'tp-btn ' + b.cls;
-            btn.dataset.key = b.key;
-            btn.textContent = b.label;
-            pad.querySelector(b.key === 'l' || b.key === 'r' ? '.tp-move' : '.tp-act').appendChild(btn);
+            btn.dataset.id = b.id;
+            btn.innerHTML = b.id === 'special' ? '<span>必殺</span><i class="tp-gauge"></i>' : b.label;
+            pad.querySelector(b.group === 'move' ? '.tp-move' : '.tp-act').appendChild(btn);
             // 押した指を覚えて、離した・外れた時に放す（同時押しもできる）
             btn.addEventListener('pointerdown', e => {
                 e.preventDefault();
                 try { btn.setPointerCapture(e.pointerId); } catch (err) { /* 無くても動く */ }
-                this.press(b.key, e.pointerId);
+                this.held[b.id] = e.pointerId;
+                this.tapped[b.id] = true;
                 btn.classList.add('on');
             });
-            const up = e => { if (this.held[b.key] === e.pointerId) { this.release(b.key); btn.classList.remove('on'); } };
+            const up = e => { if (this.held[b.id] === e.pointerId) { delete this.held[b.id]; btn.classList.remove('on'); } };
             btn.addEventListener('pointerup', up);
             btn.addEventListener('pointercancel', up);
             btn.addEventListener('lostpointercapture', up);
@@ -81,32 +93,67 @@ const TouchPad = {
         return 'p1';
     },
 
-    code(key) {
-        const c = (typeof settings !== 'undefined' && settings.current && settings.current.controls[this.side()]) || {};
-        return c[key];
+    controls() {
+        return (typeof settings !== 'undefined' && settings.current && settings.current.controls[this.side()]) || {};
     },
 
-    /** ボタンを押した：その力士の操作キーを押したのと同じにする */
-    press(key, pointerId) {
-        if (typeof game === 'undefined') return;
-        const code = this.code(key);
-        if (!code) return;
-        this.held[key] = pointerId;
-        game.keys.add(code);
-        // 押した瞬間の操作（いなし など）は、キーボードと同じく次の刻みで処理される
-        if (game.state.active && !game.state.paused) game.tapped.add(code);
-    },
+    /** ボタンが押されているか（1刻みより短い押しも、1回は押したことにする） */
+    on(id) { return this.held[id] !== undefined || !!this.tapped[id]; },
 
-    release(key) {
-        delete this.held[key];
-        if (typeof game === 'undefined') return;
-        const code = this.code(key);
-        if (code) game.keys.delete(code);
+    /**
+     * 毎刻み、ゲームが入力を読む直前に呼ばれる（game.sampleInput / NetSim.readLocalButtons）。
+     * 指のボタンの状態から、この刻みに押しているキーを決めて game.keys に入れる。
+     */
+    beforeSample(gm) {
+        if (!this.el || !document.body.classList.contains('touch-mode')) return;
+        const c = this.controls();
+        const me = gm[this.side()], opp = gm[this.side() === 'p1' ? 'p2' : 'p1'];
+        const want = new Set();
+        const left = this.on('l') && !this.on('r'), right = this.on('r') && !this.on('l');
+        // 相手の方が前（向きは力士の位置で決まる）
+        const fwdIsRight = !me || !opp || me.x <= opp.x;
+        const fwd = fwdIsRight ? right : left, back = fwdIsRight ? left : right;
+
+        if (this.on('special')) {
+            // 必殺：溜めを握り続ける。向きと組み合わせると技になる
+            want.add(c.d);
+            const combo = fwd ? 'fwd' : back ? 'back' : null;
+            // 組み合わせが変わった刻みは、溜めだけにする（前・いなしを「押した瞬間」として届けるため）
+            const fresh = combo !== this.combo;
+            this.combo = combo;
+            if (combo === 'fwd' && !fresh) want.add(fwdIsRight ? c.r : c.l);
+            // 掴み投げはゲージ満タンの時だけ（足りない時は、いなしにならないよう何もしない）
+            if (combo === 'back' && !fresh && me && me.charge >= 100) want.add(c.u);
+        } else {
+            this.combo = null;
+            if (left) want.add(c.l);
+            if (right) want.add(c.r);
+            if (this.on('inashi')) want.add(c.u);
+            if (this.on('charge')) want.add(c.d);
+        }
+        this.tapped = {};
+        // 前の刻みに指で押していて、今は押していないキーを放す（キーボードで押しているキーは触らない）
+        this.out.forEach(code => { if (!want.has(code)) gm.keys.delete(code); });
+        want.forEach(code => { if (code) gm.keys.add(code); });
+        this.out = want;
     },
 
     releaseAll() {
-        Object.keys(this.held).forEach(k => this.release(k));
+        this.held = {}; this.tapped = {}; this.combo = null;
+        if (typeof game !== 'undefined') this.out.forEach(code => game.keys.delete(code));
+        this.out = new Set();
         if (this.el) this.el.querySelectorAll('.tp-btn.on').forEach(b => b.classList.remove('on'));
+    },
+
+    /** 必殺ボタンに、今のゲージを出す（50でぶちかまし、満タンで掴み投げが出せる） */
+    paintSpecial() {
+        const btn = this.el && this.el.querySelector('.tp-special');
+        if (!btn || typeof game === 'undefined') return;
+        const me = game[this.side()];
+        const v = me ? Math.max(0, Math.min(100, me.charge || 0)) : 0;
+        btn.style.setProperty('--g', v + '%');
+        btn.classList.toggle('lv1', v >= 50 && v < 100);
+        btn.classList.toggle('lv2', v >= 100);
     },
 
     /** 取組の画面の時だけボタンを出す（中断メニューや結果の間は出さない） */
@@ -128,6 +175,7 @@ const TouchPad = {
             }
             if (this.el) {
                 if (!show && this.el.classList.contains('show')) this.releaseAll();
+                if (show) this.paintSpecial();
                 this.el.classList.toggle('show', show);
                 // 遠隔の対戦は止められないので、中断のボタンは出さない
                 this.el.classList.toggle('no-pause', typeof NetSim !== 'undefined' && !!NetSim.online);

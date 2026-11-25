@@ -117,6 +117,8 @@ class GameManager {
      * 前の刻みに無くて今の刻みにあるキーを「押した瞬間」として handleActionPress に渡す。
      */
     sampleInput() {
+        // スマホの指のボタンを、この刻みのキーにする（js/touch.js）
+        if (typeof TouchPad !== 'undefined') TouchPad.beforeSample(this);
         const codes = new Set([...Object.values(this.p1.controls), ...Object.values(this.p2.controls)]);
         const now = new Set();
         codes.forEach(c => { if (this.keys.has(c) || this.tapped.has(c)) now.add(c); });

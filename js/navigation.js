@@ -50,6 +50,17 @@ const MenuNav = {
     //   上にあるもの（ポップアップ）ほど前に並べる
     // ---------------------------------------------------------------
     LAYERS: [
+        // デバッグルーム：取消・Esc で閉じる
+        { name: 'debugRoom', root: '#debug-room', items: 'button', esc: true, cancel: () => DebugRoom.close() },
+        // 遠隔のはじめての案内：決定・取消で次の文へ。ほかの操作は下の画面へ通さない
+        { name: 'netIntro', root: '#net-intro', items: '.net-intro-form.show input, .net-intro-form.show button',
+          handle: (action) => {
+              // 入力の間はふつうの操作（入力欄・登録ボタン）。文の間は決定・取消で次の文へ、ほかは下の画面へ通さない
+              if (document.querySelector('#net-intro .net-intro-form.show')) return false;
+              if ((action === 'confirm' || action === 'cancel') && Online.introSkip) Online.introSkip();
+              return true;
+          },
+          cancel: () => {} },
         // 土俵選択：前に選んだ土俵を選んだ状態で開く
         { name: 'stagePick', root: '#stage-pick', items: '.stage-card.is-center, .stage-pick-back', esc: true,
           focus: '.stage-card.is-center',
@@ -160,7 +171,7 @@ const MenuNav = {
         if (screen === 'title') {
             // 押せないボタン（座学など）はカーソルで止まらないよう飛ばす
             // 対面・遠隔・部屋 を先に（はじめは対面を選んだ状態）、右上の設定は最後
-            return [...document.querySelectorAll('#start-btn-group button'), ...document.querySelectorAll('#start-screen .title-settings-btn')]
+            return [...document.querySelectorAll('#start-btn-group button'), ...document.querySelectorAll('#start-screen .title-settings-btn, #start-screen .title-debug-btn')]
                 .filter(b => b.offsetParent !== null && !b.disabled);
         }
         if (screen === 'pause') {

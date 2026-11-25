@@ -204,9 +204,68 @@ body.prepick-mode #team-format-popover { display: none !important; }
 
 /* 部屋名の登録 */
 .net-register-overlay {
-    display: none; position: absolute; inset: 0; z-index: 500;
+    display: none; position: absolute; inset: -4000px; z-index: 500;
     background: rgba(0, 0, 0, 0.55); align-items: center; justify-content: center;
+    /* この幕は遠隔の画面の拡大縮小の枠の中にあるので、枠の外までそのまま大きくして画面全体を暗くする
+       （上下左右に同じだけ広げるので、真ん中は枠の真ん中のまま） */
 }
+/* 案内の後：後ろは暗いまま、入力の画面だけが浮かび上がる */
+.net-register-overlay.from-intro { background: rgba(0, 0, 0, 0.92); }
+/* 暗い幕を出している間も、左上の「戻る」は押せるように幕より上へ */
+#expedition-screen .net-back { z-index: 600; }
+.net-register-overlay.from-intro.active .net-register-box { animation: netIntroIn 0.9s ease both; }
+
+/* はじめて遠隔に入った時の案内：暗い画面に文が浮かび上がって消える（js/online.js の playIntro） */
+#net-intro {
+    display: none; position: absolute; inset: -4000px; z-index: 550;
+    background: rgba(0, 0, 0, 0.94); align-items: center; justify-content: center; cursor: pointer;
+}
+#net-intro.active { display: flex; animation: netIntroFade 1.2s ease both; }
+#net-intro.leaving { opacity: 0; transition: opacity 0.8s ease; }
+@keyframes netIntroFade { from { opacity: 0; } to { opacity: 1; } }
+/* 文と入力欄は、遠隔の画面の枠（1260×900）の中に置く（枠ごと画面に合わせて拡大縮小される） */
+.net-intro-stage { position: relative; width: 1260px; height: 900px; flex: none; }
+.net-intro-line {
+    position: absolute; left: 50%; top: 450px; width: 1100px; transform: translate(-50%, calc(-50% + 10px));
+    text-align: center; color: #fff; line-height: 1.8;
+    font-family: 'M PLUS Rounded 1c', sans-serif; font-weight: 800; font-size: 2.3rem;
+    letter-spacing: 0.06em; opacity: 0;
+    transition: opacity 0.9s ease, transform 0.9s ease;
+}
+.net-intro-line.show { opacity: 1; transform: translate(-50%, -50%); }
+/* 部屋名を聞く文は、真ん中より少し上に */
+.net-intro-line.ask { top: 360px; }
+/* 入力欄：暗闇に浮かぶ白い線と、選ぶと紫に光る */
+.net-intro-form {
+    position: absolute; left: 50%; top: 500px; transform: translate(-50%, 12px);
+    display: flex; flex-direction: column; align-items: center; gap: 22px; cursor: default;
+    opacity: 0; pointer-events: none; transition: opacity 0.9s ease, transform 0.9s ease;
+}
+.net-intro-form.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.net-intro-field { display: flex; align-items: baseline; gap: 14px; }
+#net-intro-name {
+    width: 360px; padding: 8px 6px; text-align: center;
+    font-family: 'M PLUS Rounded 1c', sans-serif; font-weight: 800; font-size: 2.2rem; color: #fff;
+    background: transparent; border: none; border-bottom: 3px solid rgba(255, 255, 255, 0.75);
+    caret-color: #c9b3e0; outline: none; transition: border-color 0.3s, box-shadow 0.3s;
+}
+#net-intro-name::placeholder { color: rgba(255, 255, 255, 0.28); }
+#net-intro-name:focus, #net-intro-name.nav-focus {
+    border-bottom-color: #b794e0; box-shadow: 0 10px 18px -12px rgba(183, 148, 224, 0.9);
+}
+.net-intro-heya { font-family: 'M PLUS Rounded 1c', sans-serif; font-weight: 800; font-size: 2rem; color: rgba(255, 255, 255, 0.85); }
+.net-intro-btn {
+    min-width: 200px; padding: 12px 40px; border-radius: 999px; cursor: pointer;
+    font-family: 'M PLUS Rounded 1c', sans-serif; font-weight: 800; font-size: 1.5rem; letter-spacing: 0.2em;
+    color: #fff; background: transparent; border: 2px solid rgba(255, 255, 255, 0.8);
+    transition: background 0.25s, border-color 0.25s, transform 0.15s;
+}
+.net-intro-btn:hover, .net-intro-btn.nav-focus { background: #745399; border-color: #b794e0; }
+.net-intro-btn:active { transform: scale(0.97); }
+.net-intro-btn:disabled { opacity: 0.5; cursor: default; }
+.net-intro-error { min-height: 1.6em; color: #ff9db0; font-family: 'M PLUS Rounded 1c', sans-serif; font-weight: 700; font-size: 1.1rem; }
+
+@keyframes netIntroIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 .net-register-overlay.active { display: flex; }
 .net-register-box {
     background: #fffaf0; border: 4px solid #111; border-radius: 14px; padding: 30px 44px;
@@ -456,3 +515,49 @@ input[type="range"].nav-focus { accent-color: #f59e0b; filter: drop-shadow(0 0 3
 /* 色の見本は色そのものを変えられないので、大きくして白と紫で縁取る */
 .create-color.nav-focus { transform: scale(1.25); box-shadow: 0 0 0 3px #fff, 0 0 0 6px #745399 !important; z-index: 2; position: relative; }
 #create-accent-graph .acc-dot.nav-sel { fill: #f59e0b; r: 13; }
+
+/* --- タイトル：デバッグルームは上の真ん中 --- */
+#start-screen .title-debug-btn { top: 10px; left: 50%; right: auto; width: 180px; margin-left: -90px; padding-left: 0; padding-right: 0; }
+
+/* --- デバッグルーム（js/debug.js） --- */
+.debug-room {
+    display: none; position: fixed; inset: 0; z-index: 9200;
+    background: rgba(0, 0, 0, 0.6); align-items: center; justify-content: center;
+}
+.debug-room.active { display: flex; }
+.debug-box {
+    width: min(860px, 92vw); max-height: 88vh; overflow-y: auto;
+    background: #fffaf0; border: 4px solid #111; border-radius: 14px; padding: 22px 30px 26px;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5); font-family: 'M PLUS Rounded 1c', sans-serif;
+}
+.debug-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.debug-title { font-family: 'tamanegi', sans-serif; font-size: 2.2rem; color: #111; }
+.debug-close { padding: 6px 18px; border: 3px solid #111; border-radius: 8px; background: #fff; font-weight: 800; cursor: pointer; }
+.debug-info {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 4px 18px;
+    background: #f1eadb; border-radius: 8px; padding: 10px 14px; margin-bottom: 10px; font-size: 0.95rem;
+}
+.debug-info span { color: #666; margin-right: 8px; }
+.debug-group { font-family: 'Yuji Syuku', serif; font-weight: bold; font-size: 1.2rem; border-bottom: 2px solid #111; margin: 14px 0 8px; }
+.debug-row { display: flex; align-items: center; gap: 16px; padding: 5px 0; }
+.debug-btn {
+    flex: none; width: 270px; padding: 9px 10px; border: 3px solid #111; border-radius: 8px;
+    background: #fff; font-family: 'M PLUS Rounded 1c', sans-serif; font-weight: 800; font-size: 1rem; cursor: pointer;
+}
+.debug-btn:hover, .debug-btn.nav-focus, .debug-close.nav-focus { background: #745399; color: #fff; }
+.debug-btn.danger { border-color: #b91c1c; color: #b91c1c; }
+.debug-btn.danger:hover, .debug-btn.danger.nav-focus { background: #b91c1c; color: #fff; }
+.debug-desc { font-size: 0.9rem; color: #444; line-height: 1.4; }
+
+/* --- 遠隔の右上の部屋名：番付と同じ文字で、右上の隅に --- */
+.net-profile { top: 22px; right: 16px; padding: 0; gap: 0; background: none; border: none; border-radius: 0; box-shadow: none; }
+/* 名前を変える欄は、今は出さない（入口は別に作る。Online.toggleNameEdit は残してある） */
+.net-profile-name { display: none; }
+.net-sign {
+    display: none; align-items: baseline; white-space: nowrap;
+    font-family: 'Yuji Syuku', serif; font-weight: bold; font-size: 1.15rem; color: #333;   /* 番付の文字と同じ */
+    /* 画面全体の枠と同じ二重線（外は太い黒、内は細い線） */
+    padding: 7px 16px; border: 3px solid #111; border-radius: 2px;
+    box-shadow: inset 0 0 0 3px #f5ecd8, inset 0 0 0 4px #111;
+}
+.net-sign.show { display: flex; }

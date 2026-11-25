@@ -79,7 +79,10 @@ function applyConfigValue(key, value) {
 async function getSheetCsv(key) {
     const local = (typeof LOCAL_CSV !== 'undefined') ? LOCAL_CSV[key] : null;
 
-    if (typeof OFFLINE_MODE !== 'undefined' && OFFLINE_MODE) {
+    // デバッグルームの「スプシから読み込み直す」を押したタブだけは、スプシを読む
+    let liveData = false;
+    try { liveData = sessionStorage.getItem('sumocham-live-data') === '1'; } catch (e) { liveData = false; }
+    if (typeof OFFLINE_MODE !== 'undefined' && OFFLINE_MODE && !liveData) {
         if (!local) console.warn(`[offline] ${key} がdata_local.jsにありません。`);
         return local || null;
     }

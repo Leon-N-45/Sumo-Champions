@@ -61,13 +61,13 @@ const FIXED_BATTLE_BGM = '';
 // ============================================================
 // ■ オフラインモード
 // ------------------------------------------------------------
-// true  … 通信を一切せず js/data_local.js のデータだけで動く（ネットのない場所向け）
-// false … スプシを参照する。失敗・遅延した場合は data_local.js へ自動的に退避する
+// true  … スプシを毎回読みに行かず、js/data_local.js のデータだけで動く（起動が速く、通信の影響を受けない）
+// false … 起動のたびにスプシを参照する。失敗・遅延した場合は data_local.js へ自動的に退避する
 //
-// スプシを編集したら次を実行して data_local.js を焼き直すこと:
-//     node tools/build_data.js
+// スプシを編集したら、update-data.bat（中身は node tools/build_data.js）を実行して
+// data_local.js を焼き直し、公開すること
 // ============================================================
-const OFFLINE_MODE = false;
+const OFFLINE_MODE = true;
 
 // スプシ参照時の打ち切り時間（ミリ秒）。応答が返らないまま起動が止まるのを防ぐ。
 const FETCH_TIMEOUT_MS = 5000;
@@ -555,12 +555,28 @@ CHAR_GRID.CUSTOM_COUNT = CHAR_GRID.SIZE - CHAR_GRID.OFFICIAL_SIZE;    // 新弟�
 // 余白が同じになるように縮める（カードは基準枠より左右へ10pxはみ出している）。
 // 数値は css/ui.css の値（外枠16px・カード幅400px・左右-10px・アイコン100px・間隔10px・縮小0.82）。
 function selectScreenScale() {
+    const tf = touchFit();
+    if (tf) return tf.scale;
     const FRAME = 16;
     const cardSpan = 1260 + 10 * 2;                                       // 左カードの左端〜右カードの右端
     const gridW = (CHAR_GRID.COLS * 100 + (CHAR_GRID.COLS - 1) * 10) * 0.82;
     const innerGap = (1260 - gridW) / 2 - (400 - 10);                     // カード〜アイコン欄
     const byWidth = (window.innerWidth - FRAME * 2) / (cardSpan + innerGap * 2);
     return Math.min(byWidth, (window.innerHeight - 60) / 900);
+}
+
+/**
+ * スマホ・タブレット（body.touch-mode）の画面の合わせ方。
+ * 横長の画面で左右に大きな余白が出ないよう、1260×900 の枠を高さいっぱいに拡大し、
+ * 枠の横幅を画面の横長に合わせて広げる（端に置いたボタンは画面の隅へ寄り、真ん中のものは真ん中のまま）。
+ * パソコンでは null（今までどおり）。
+ */
+function touchFit() {
+    if (!document.body || !document.body.classList.contains('touch-mode')) return null;
+    const FRAME = 12;   // 外枠の太さ（css/touch.css）
+    const w = window.innerWidth - FRAME * 2, h = window.innerHeight - FRAME * 2;
+    const scale = Math.min(w / 1260, h / 900);
+    return { scale, width: Math.max(1260, Math.floor(w / scale)) };
 }
 
 // スプシの力士の段の一番右下のマスは「ランダム」。選ぶと、スプシの力士から1人を抽選する。

@@ -236,7 +236,12 @@ const Online = {
         }
         this.player = p;
         // まだ部屋名を登録していなければ、登録してもらう（登録すると名簿に載る）
-        if (!p.registered) { this.showRegister(); this.paintProfile(); return p; }
+        // はじめての時は、暗い画面に案内の文を浮かび上がらせてから、部屋名を登録してもらう
+        if (!p.registered) {
+            this.paintProfile();
+            this.playIntro();
+            return p;
+        }
         try {
             const res = await fetch(ONLINE_SIGNAL_URL + '/rank/player', {
                 method: 'POST', headers: { 'content-type': 'application/json' },
@@ -284,9 +289,121 @@ const Online = {
         } catch (e) { return 'offline'; }
     },
 
-    showRegister() {
+    // ---------------------------------------------------------------
+    // はじめて遠隔に入った時の案内（暗い画面に文が浮かび上がって消える）
+    // ---------------------------------------------------------------
+    INTRO_LINES: [
+        '遠隔モードにようこそ！',
+        'ここでは遠隔（オンライン）を利用して<br>世界中の力士と遊ぶことができます。'
+    ],
+    // 最後の文：消さずに残し、その下で部屋名を入れてもらう
+    INTRO_ASK: 'まずはあなたのユーザー名となる<br>「部屋名」を登録しましょう。',
+    // 登録した後の文（1つめは消え、2つめの後で暗闇ごと消える）
+    INTRO_BYE: ['素敵なお部屋ですね！', 'それでは世界のスモチャンを目指して、<br>行ってらっしゃい！'],
+    INTRO_DARK_MS: 1800,     // はじめの暗闇の長さ
+    INTRO_FADE_MS: 900,      // 浮かび上がる・消える速さ
+    INTRO_HOLD_MS: 2200,     // 出ている長さ
+
+    /**
+     * はじめて遠隔に入った時の案内。暗い画面に文が浮かび上がっては消え、
+     * 最後に暗闇の中で部屋名を登録してもらう。登録が済んで暗闇が消えたら解決する。
+     * 画面を押す・決定で、次の文へ進む（入力の間は進まない）
+     */
+    playIntro() {
+        if (this._introPlaying) return this._introPlaying;
+        let ov = document.getElementById('net-intro');
+        if (!ov) {
+            ov = document.createElement('div');
+            ov.id = 'net-intro';
+            ov.innerHTML = '<div class="net-intro-stage">'
+                + '<div class="net-intro-line"></div>'
+                + '<div class="net-intro-form">'
+                + '<div class="net-intro-field"><input id="net-intro-name" type="text" maxlength="8" autocomplete="off" placeholder="例：野口"><span class="net-intro-heya">部屋</span></div>'
+                + '<button class="net-intro-btn">登録</button>'
+                + '<div class="net-intro-error"></div>'
+                + '</div></div>';
+            const wrap = document.querySelector('#expedition-screen .net-scaling-wrapper') || document.body;
+            wrap.appendChild(ov);
+        }
+        const line = ov.querySelector('.net-intro-line');
+        const form = ov.querySelector('.net-intro-form');
+        const input = ov.querySelector('#net-intro-name');
+        const btn = ov.querySelector('.net-intro-btn');
+        const err = ov.querySelector('.net-intro-error');
+        line.innerHTML = ''; line.classList.remove('show', 'ask');
+        form.classList.remove('show'); err.textContent = ''; input.value = '';
+        // 暗い幕も、何も無い所から浮かび上がる
+        ov.classList.remove('active', 'leaving'); void ov.offsetWidth;
+        ov.classList.add('active');
+        const stillHere = () => document.getElementById('expedition-screen')?.classList.contains('active');
+
+        let skip = null;
+        this.introSkip = () => { if (skip) skip(); };
+        // 文の間は、画面を押すと次へ（入力欄・ボタンを押した時は進めない）
+        ov.onclick = (e) => { if (!e.target.closest('.net-intro-form')) this.introSkip(); };
+        const wait = ms => new Promise(r => { const t = setTimeout(r, ms); skip = () => { clearTimeout(t); r(); }; });
+        const say = async (html, hold = this.INTRO_HOLD_MS) => {
+            line.innerHTML = html;
+            line.classList.remove('show'); void line.offsetWidth;
+            line.classList.add('show');
+            await wait(this.INTRO_FADE_MS + hold);
+            line.classList.remove('show');
+            await wait(this.INTRO_FADE_MS * 0.7);
+        };
+
+        this._introPlaying = (async () => {
+            await wait(this.INTRO_DARK_MS);              // はじめはしばらく暗闇だけ
+            for (const l of this.INTRO_LINES) { if (!stillHere()) break; await say(l); }
+            if (stillHere()) {
+                // 最後の文は真ん中より少し上に残し、その下に入力欄を出す
+                line.innerHTML = this.INTRO_ASK;
+                line.classList.add('ask'); void line.offsetWidth;
+                line.classList.add('show');
+                skip = null;
+                await new Promise(r => setTimeout(r, this.INTRO_FADE_MS * 0.6));
+                form.classList.add('show');
+                setTimeout(() => input.focus(), 200);
+                // 登録が済むまで待つ（文はそのまま残す）
+                const ok = await new Promise(resolve => {
+                    this._introDone = resolve;
+                    const submit = async () => {
+                        const name = this.baseName(input.value);
+                        if (!name) { err.textContent = '部屋名を入れてください'; return; }
+                        btn.disabled = true; err.textContent = '登録しています…';
+                        const r = await this.saveName(name);
+                        btn.disabled = false;
+                        if (r === 'taken') { err.textContent = 'その部屋名はもう使われています。別の名前にしてください'; return; }
+                        if (r === 'offline') { err.textContent = 'サーバーにつながりません。少し待ってからもう一度お試しください'; return; }
+                        resolve(true);
+                    };
+                    btn.onclick = submit;
+                    input.onkeydown = (e) => { if (e.key === 'Enter') submit(); };
+                });
+                this._introDone = null;
+                if (ok && stillHere()) {
+                    // 登録の後：入力欄と文を消して、ひとこと言ってから暗闇ごと消える
+                    form.classList.remove('show');
+                    line.classList.remove('show');
+                    await wait(this.INTRO_FADE_MS);
+                    line.classList.remove('ask');
+                    await say(this.INTRO_BYE[0], 1400);
+                    await say(this.INTRO_BYE[1], 2000);
+                }
+            }
+            ov.classList.add('leaving');
+            await new Promise(r => setTimeout(r, 800));
+            ov.classList.remove('active', 'leaving');
+            this.introSkip = null;
+            this._introPlaying = null;
+        })();
+        return this._introPlaying;
+    },
+
+    /** intro: 案内の後に出す時は、後ろを暗いままにして入力の画面だけを浮かび上がらせる */
+    showRegister(intro = false) {
         const ov = document.getElementById('net-register');
         if (!ov) return;
+        ov.classList.toggle('from-intro', !!intro);
         ov.classList.add('active');
         document.getElementById('net-register-error').textContent = '';
         const input = document.getElementById('net-register-name');
@@ -303,7 +420,7 @@ const Online = {
         const r = await this.saveName(name);
         if (r === 'taken') { err.textContent = 'その部屋名はもう使われています。別の名前にしてください'; return; }
         if (r === 'offline') { err.textContent = 'サーバーにつながりません。少し待ってからもう一度お試しください'; return; }
-        document.getElementById('net-register').classList.remove('active');
+        document.getElementById('net-register').classList.remove('active', 'from-intro');
         settings.showToast(`「${this.roomName(name)}」を登録しました`);
     },
 
@@ -345,11 +462,23 @@ const Online = {
         document.getElementById('net-rules').classList.add('active');
     },
 
+    /** 右上に「〇〇部屋」と書く（登録前は出さない） */
+    paintSign() {
+        const sign = document.getElementById('net-sign');
+        if (!sign) return;
+        const name = this.player && this.player.registered ? this.baseName(this.player.name) : '';
+        sign.classList.toggle('show', !!name);
+        if (!name) { sign.textContent = ''; return; }
+        const text = name + '部屋';
+        sign.textContent = text;
+    },
+
     /** 遠征の画面に、部屋名と、公式戦の個人戦・団体戦それぞれのレート・番付（各ボタンの下）を出す */
     paintProfile() {
         const p = this.profile;
         const nameEl = document.getElementById('net-player-name');
         if (nameEl && this.player && nameEl.readOnly) nameEl.value = this.baseName(this.player.name);
+        this.paintSign();
         const editBtn = document.getElementById('net-name-edit');
         if (editBtn) editBtn.style.display = (this.player && this.player.registered) ? '' : 'none';
         // まだ団体戦を一度もしていない（または名簿が古い）時は、始めの値を出す

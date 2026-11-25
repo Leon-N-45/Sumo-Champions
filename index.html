@@ -7,6 +7,12 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <!-- ホーム画面に追加した時の名前・アイコン・全画面横向き（manifest.webmanifest） -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="assets/img/ui/icon_180.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/img/ui/icon_192.png">
+  <meta name="apple-mobile-web-app-title" content="スモチャン">
+  <meta name="theme-color" content="#111111">
   <title>スモチャン -Sumo Champions- Ver.20.0.0</title>
   <script>
     // 遠隔から読み込み直した時は、幕を閉じたまま始める（読み込み中のタイトル画面を見せない）
@@ -14,16 +20,16 @@
   </script>
   <!-- Webフォントはローカル同梱（オフラインでも本来の書体で表示される）
        更新する場合: node tools/build_fonts.js -->
-  <link rel="stylesheet" href="css/webfonts.css">
+  <link rel="stylesheet" href="css/webfonts.css?v=5cfbe90b">
 
-  <link rel="stylesheet" href="css/base.css">
-  <link rel="stylesheet" href="css/ui.css">
-  <link rel="stylesheet" href="css/battle.css">
-  <link rel="stylesheet" href="css/team.css">
-  <link rel="stylesheet" href="css/create.css">
-  <link rel="stylesheet" href="css/online.css">
-  <link rel="stylesheet" href="css/dressing.css">
-  <link rel="stylesheet" href="css/touch.css">
+  <link rel="stylesheet" href="css/base.css?v=22e99689">
+  <link rel="stylesheet" href="css/ui.css?v=0348db10">
+  <link rel="stylesheet" href="css/battle.css?v=17709c06">
+  <link rel="stylesheet" href="css/team.css?v=fcadad94">
+  <link rel="stylesheet" href="css/create.css?v=0822863e">
+  <link rel="stylesheet" href="css/online.css?v=54869eb9">
+  <link rel="stylesheet" href="css/dressing.css?v=00a1afac">
+  <link rel="stylesheet" href="css/touch.css?v=c8eaa6d0">
 </head>
 <body>
     <div id="sumo-frame"></div>
@@ -159,6 +165,7 @@
     <div id="start-content-wrapper" style="width: 1260px; height: 900px; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); transform-origin: center center; display: flex; flex-direction: column; align-items: center; justify-content: center;">
         <button class="back-to-top-btn quit-btn" onclick="quitGame()">ゲーム終了</button>
         <button class="back-to-top-btn title-settings-btn" onclick="settings.openMenu()">設定</button>
+        <button class="back-to-top-btn title-debug-btn" onclick="DebugRoom.open()">デバッグルーム</button>
         <div id="title-pop" class="title-pop"></div>
         <img src="assets/img/ui/title_logo.png" alt="スモチャン" class="title-logo">
         
@@ -185,11 +192,12 @@
       <div class="net-title">遠隔</div>
       <!-- 自分の部屋名（登録した後は「編集」で変えられる） -->
       <div class="net-profile">
+        <!-- 部屋名（名前は js/online.js の paintSign で書く） -->
+        <div id="net-sign" class="net-sign" aria-label="部屋名"></div>
         <label class="net-profile-name">
           <input id="net-player-name" type="text" maxlength="8" autocomplete="off" readonly
                  onkeydown="if (event.key === 'Enter') Online.toggleNameEdit()"><span class="net-heya">部屋</span>
         </label>
-        <button id="net-name-edit" class="net-name-edit" aria-label="部屋名を変える" onclick="Online.toggleNameEdit()"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zm17.71-10.21a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" fill="currentColor"/></svg></button>
       </div>
       <div class="net-menu net-menu-groups">
         <div class="net-group">
@@ -877,28 +885,29 @@
 
   <div id="transition-curtain"></div>
 
-  <script src="js/config.js"></script>
-  <script src="js/data_local.js"></script>
-  <script src="js/data.js"></script>
-  <script src="js/face_parts.js"></script>
-  <script src="js/custom_rikishi.js"></script>
-  <script src="js/dressing.js"></script>
-  <script src="js/settings.js"></script>
-  <script src="js/idle.js"></script>
-  <script src="js/navigation.js"></script>
-  <script src="js/gamepad.js"></script>
-  <script src="js/audio.js"></script>
-  <script src="js/yomi_voice.js"></script>
-  <script src="js/player.js"></script>
-  <script src="js/ai.js"></script>
-  <script src="js/netplay.js"></script>
-  <script src="js/online.js"></script>
-  <script src="js/ui.js"></script>
-  <script src="js/stages.js"></script>
-  <script src="js/game.js"></script>
-  <script src="js/team_ui.js"></script>
-  <script src="js/team_game.js"></script>
-  <script src="js/touch.js"></script>
+  <script src="js/config.js?v=0cb364de"></script>
+  <script src="js/data_local.js?v=207f9599"></script>
+  <script src="js/data.js?v=bd6e2f0f"></script>
+  <script src="js/face_parts.js?v=e1502464"></script>
+  <script src="js/custom_rikishi.js?v=6cb904e5"></script>
+  <script src="js/dressing.js?v=301701af"></script>
+  <script src="js/settings.js?v=d5259640"></script>
+  <script src="js/idle.js?v=da5a5146"></script>
+  <script src="js/navigation.js?v=70a5a210"></script>
+  <script src="js/gamepad.js?v=c0e7a9cc"></script>
+  <script src="js/audio.js?v=be29b214"></script>
+  <script src="js/yomi_voice.js?v=ed8cbbd0"></script>
+  <script src="js/player.js?v=0c95b230"></script>
+  <script src="js/ai.js?v=f2eb36cc"></script>
+  <script src="js/netplay.js?v=ddb7463e"></script>
+  <script src="js/online.js?v=c85fcbef"></script>
+  <script src="js/ui.js?v=8f1409d1"></script>
+  <script src="js/stages.js?v=41138456"></script>
+  <script src="js/game.js?v=c3c1b650"></script>
+  <script src="js/team_ui.js?v=50065ac1"></script>
+  <script src="js/team_game.js?v=ca6c4e12"></script>
+  <script src="js/touch.js?v=1595c7c4"></script>
+  <script src="js/debug.js?v=032ee15a"></script>
   
   <script>
     // タイトル画面の「ゲーム終了」ボタン。アプリ版はウィンドウを閉じて終了する
@@ -944,7 +953,7 @@
             this.close(true);
             // 押したボタンの中心（拡大縮小前の 1260×900 の座標）
             const wr = wrap.getBoundingClientRect();
-            const scale = wr.width / 1260 || 1;
+            const scale = wr.width / (wrap.offsetWidth || 1260) || 1;   // スマホでは枠の横幅が広がる（config.js の touchFit）
             const br = originBtn.getBoundingClientRect();
             const cx = (br.left + br.width / 2 - wr.left) / scale;
             const cy = (br.top + br.height / 2 - wr.top) / scale;
@@ -1013,7 +1022,13 @@
         const baseW = 1260; const baseH = 900; 
         const winW = window.innerWidth - 60; 
         const winH = window.innerHeight - 60; 
-        const scale = Math.min(winW / baseW, winH / baseH);
+        // スマホでは高さいっぱいに拡大し、枠の横幅を画面に合わせて広げる（config.js の touchFit）
+        const tf = touchFit();
+        const scale = tf ? tf.scale : Math.min(winW / baseW, winH / baseH);
+        const width = (tf ? tf.width : baseW) + 'px';
+        ['start-content-wrapper', 'create-scaling-wrapper', 'select-scaling-wrapper', 'team-select-scaling-wrapper', 'team-secret-scaling-wrapper']
+            .forEach(id => { const w = document.getElementById(id); if (w) w.style.width = width; });
+        document.querySelectorAll('.net-scaling-wrapper').forEach(w => { w.style.width = width; });
         
         const startWrapper = document.getElementById('start-content-wrapper');
         if (startWrapper) startWrapper.style.transform = `translate(-50%, -50%) scale(${scale})`;
@@ -1042,6 +1057,7 @@
         }
     }
     initFastScale();
+    window.initFastScale = initFastScale;
     window.addEventListener('resize', initFastScale);
 
     window.addEventListener('load', () => {

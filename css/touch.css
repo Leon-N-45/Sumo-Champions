@@ -6,24 +6,39 @@ body.touch-mode #touch-pad.show {
     display: block; position: fixed; inset: 0; z-index: 9500; pointer-events: none;
 }
 #touch-pad .tp-group {
-    position: absolute; bottom: max(18px, env(safe-area-inset-bottom)); display: flex; gap: 14px; pointer-events: none;
+    position: absolute; bottom: max(16px, env(safe-area-inset-bottom)); display: flex; gap: 14px; pointer-events: none;
 }
-#touch-pad .tp-move { left: max(22px, env(safe-area-inset-left)); }
+#touch-pad .tp-move { left: max(22px, env(safe-area-inset-left)); gap: min(3vh, 18px); }
 #touch-pad .tp-act { right: max(22px, env(safe-area-inset-right)); align-items: flex-end; }
 #touch-pad .tp-btn {
     pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
     width: min(19vh, 120px); height: min(19vh, 120px); border-radius: 50%;
-    border: 4px solid rgba(17, 17, 17, 0.85); background: rgba(255, 250, 240, 0.55);
+    border: 4px solid rgba(17, 17, 17, 0.7); background: rgba(255, 250, 240, 0.4);
     color: #111; font-family: 'M PLUS Rounded 1c', sans-serif; font-weight: 900; font-size: min(5vh, 1.6rem);
     box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
     display: flex; align-items: center; justify-content: center;
 }
 #touch-pad .tp-btn.on { background: rgba(116, 83, 153, 0.85); color: #fff; transform: scale(0.94); }
-/* 溜めは押し続けるので、いなしより大きく下に */
-#touch-pad .tp-charge { width: min(23vh, 140px); height: min(23vh, 140px); }
-#touch-pad .tp-inashi { margin-bottom: min(12vh, 70px); }
+/* 右手：溜め（押し続ける）を角に大きく、必殺はその左、いなしは溜めの上。親指を少し動かすだけで届く並び */
+#touch-pad .tp-act { width: min(50vh, 300px); height: min(46vh, 280px); display: block; }
+#touch-pad .tp-act .tp-btn { position: absolute; }
+#touch-pad .tp-charge { right: 0; bottom: 0; width: min(24vh, 140px); height: min(24vh, 140px); }
+#touch-pad .tp-special { right: min(26vh, 152px); bottom: 0; width: min(21vh, 124px); height: min(21vh, 124px); }
+#touch-pad .tp-inashi { right: min(4vh, 22px); bottom: min(26vh, 152px); width: min(20vh, 116px); height: min(20vh, 116px); }
+/* 必殺：まわりの輪がゲージ。50でぶちかまし（黄）、満タンで掴み投げ（赤）が出せる */
+#touch-pad .tp-special { flex-direction: column; overflow: visible; }
+#touch-pad .tp-special .tp-gauge {
+    position: absolute; inset: -9px; border-radius: 50%; pointer-events: none;
+    background: conic-gradient(rgba(116, 83, 153, 0.9) var(--g, 0%), rgba(17, 17, 17, 0.15) 0);
+    -webkit-mask: radial-gradient(circle, transparent calc(50% - 6px), #000 calc(50% - 5px));
+            mask: radial-gradient(circle, transparent calc(50% - 6px), #000 calc(50% - 5px));
+}
+#touch-pad .tp-special.lv1 .tp-gauge { background: conic-gradient(#e0a400 var(--g), rgba(17, 17, 17, 0.15) 0); }
+#touch-pad .tp-special.lv2 .tp-gauge { background: #d3302a; }
+#touch-pad .tp-special.lv2 { animation: tpReady 0.8s ease-in-out infinite alternate; }
+@keyframes tpReady { from { box-shadow: 0 0 6px 2px rgba(211, 48, 42, 0.4); } to { box-shadow: 0 0 18px 6px rgba(211, 48, 42, 0.8); } }
 #touch-pad .tp-pause {
-    position: absolute; top: max(4px, env(safe-area-inset-top)); left: max(4px, env(safe-area-inset-left));
+    position: absolute; top: max(16px, env(safe-area-inset-top)); left: max(16px, env(safe-area-inset-left));
     pointer-events: auto; width: 54px; height: 40px; border-radius: 10px;
     border: 3px solid #111; background: rgba(255, 250, 240, 0.8); font-weight: 900; font-size: 1.1rem;
 }
@@ -58,3 +73,38 @@ body.touch-mode #controls-info { display: none !important; }
 body.touch-mode #game-wrapper { height: 700px; }
 #touch-pad .tp-btn { white-space: nowrap; }
 #touch-pad .tp-inashi { font-size: min(4.2vh, 1.3rem); }
+
+/* 画面の外枠：スマホでは細くして、中を広く使う（js/config.js の touchFit も 12px で計算） */
+body.touch-mode #sumo-frame { border-width: 8px; }
+body.touch-mode #sumo-frame::after { inset: 2px; border-width: 2px; }
+
+/* 指で押しやすく：画面の隅の小さなボタン（戻る・設定など）と、大きなボタンを拡大する */
+body.touch-mode .back-to-top-btn { zoom: 1.7; }
+body.touch-mode .main-start-btn { zoom: 1.3; }
+
+/* --- 横に広げた枠（js/config.js の touchFit）に合わせて、左右に固定していた物を端へ --- */
+/* 力士選択：2Pのカードと案内を右端へ */
+body.touch-mode #preview-area { width: 100% !important; }
+body.touch-mode #select-guide-p2 { left: auto; right: 190px; transform: translateX(50%); }
+/* カードは枠の内側へ。空いた真ん中は、アイコン（指で押す所）を大きく */
+body.touch-mode .p1-box { left: 24px; }
+body.touch-mode .p2-box, body.touch-mode .dr-parts { right: 24px; }
+body.touch-mode #select-guide-p1 { left: 224px; }
+body.touch-mode #select-guide-p2 { right: 224px; }
+body.touch-mode #icon-grid, body.touch-mode #dress-icon-grid { top: 540px !important; transform: translate(-50%, -50%) scale(1) !important; }
+
+/* 遠隔：下が空いているので、ボタンの段を大きく、右上の部屋名も読める大きさに */
+body.touch-mode #expedition-screen .net-menu.net-menu-groups { top: 270px; transform: scale(1.35); transform-origin: top center; }
+body.touch-mode #expedition-screen .net-profile { zoom: 1.6; top: 12px; right: 12px; }
+/* タイトルの扇のメニュー：真ん中の押したボタンは、押した大きさのまま（幅・高さは index.html で拡大後の大きさを入れる） */
+body.touch-mode #title-pop .pop-origin { zoom: 1; font-size: 2.6rem; }
+body.touch-mode #title-pop .pop-item { zoom: 1; }
+body.touch-mode #title-pop .pop-cap { zoom: 1.4; }
+
+/* 入門：スライダーは、つまみの上下も指で触れるように当たりを広く */
+body.touch-mode .create-range { height: 30px; }
+
+/* 設定・中断などの箱：js/ui.js の resize で横幅に合わせて拡大している（--box-scale）。
+   拡大した後の見た目で、下のボタンまで画面の高さに収まるように */
+body.touch-mode .settings-box { max-height: calc((100vh - 110px) / var(--box-scale, 1)) !important; max-width: none !important; width: 1000px !important; }
+body.touch-mode .settings-scale-wrapper { height: auto !important; }
