@@ -39,7 +39,12 @@
       },
       {
         "from": "../assets",
-        "to": "game/assets"
+        "to": "game/assets",
+        "filter": [
+          "**/*",
+          "!**/*.psd",
+          "!voice/compressed/**"
+        ]
       }
     ],
     "win": {
