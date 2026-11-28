@@ -202,9 +202,11 @@ const Stages = {
     rotate(step) {
         if (!step) return;
         const dir = Math.sign(step);
+        if (this.viewOnly) return;   // 入った側は見るだけ（部屋を作った側の動きに合わせる）
         const one = () => {
             this.vcenter += dir;
             this.layoutCards();
+            this.notifyView(true);
             // コントローラ・キーの選択の色も、新しい真ん中のカードへ
             if (typeof MenuNav !== 'undefined' && MenuNav.paintButtons) MenuNav.paintButtons(MenuNav.buttonsOf('stagePick'));
         };
@@ -305,6 +307,31 @@ const Stages = {
         this.vcenter = at >= 0 ? at : 0;
         // 力士選択の画面の上に、土俵選択の画面を重ねて出す（幕で切り替える）
         this.swapScreen(() => { el.classList.add('active'); this.layoutCards(true); this.placePicker(); });
+        this.notifyView(true);
+    },
+
+    // --- 友人戦：部屋を作った側の土俵選択を、入った側にも見せる ---
+    viewOnly: false,
+    /** 部屋を作った側：開いた・回した・閉じたを入った側へ知らせる */
+    notifyView(open) {
+        if (this.viewOnly || typeof Online === 'undefined' || !Online.netFriend() || !Online.isHost) return;
+        Online.link.send({ t: 'stageView', open, v: this.vcenter });
+    },
+    /** 入った側：部屋を作った側の土俵選択を、見るだけで出す（open が false なら閉じる） */
+    showView(open, v) {
+        const el = document.getElementById('stage-pick');
+        if (!el) return;
+        if (!open) {
+            if (this.viewOnly && el.classList.contains('active')) el.classList.remove('active');
+            this.viewOnly = false; el.classList.remove('view-only');
+            return;
+        }
+        if (typeof v === 'number') this.vcenter = v;
+        if (!el.classList.contains('active')) {
+            this.viewOnly = true; this.pickDone = null;
+            el.classList.add('view-only');
+            this.swapScreen(() => { el.classList.add('active'); this.layoutCards(true); this.placePicker(); });
+        } else this.layoutCards();
     },
 
     /** 画面の切り替え（幕があれば幕を通す） */
@@ -319,6 +346,8 @@ const Stages = {
     closePicker() {
         const el = document.getElementById('stage-pick');
         this.pickDone = null;
+        if (this.viewOnly) return;
+        this.notifyView(false);
         if (el && el.classList.contains('active')) this.swapScreen(() => el.classList.remove('active'));
     },
 
@@ -332,6 +361,7 @@ const Stages = {
         // 選んだらそのまま取組へ（取組の画面への切り替えは取組の側が行う）
         this.pickDone = null;
         document.getElementById('stage-pick')?.classList.remove('active');
+        this.notifyView(false);
         done();
     },
 

@@ -531,7 +531,7 @@ const Online = {
     //   公式戦は先に二勝した方の勝ち（三番勝負）。終わるとレートと番付が動く。
     // ---------------------------------------------------------------
     BEST_OF: 3,   // 公式戦の取組数（過半数＝2勝で決着）
-    NET_VERSION: 6,   // 遠征のやり取りの版。相手と違う時は対戦しない（古い版どうしだと途中で止まるため）
+    NET_VERSION: 7,   // 遠征のやり取りの版。相手と違う時は対戦しない（古い版どうしだと途中で止まるため）
     START_TIMEOUT_MS: 25000,   // 相手が見つかってから、これだけ待っても取組が始まらなければ取りやめる
     RANDOM_RULES: { matches: 2, deuce: true },   // ランダムマッチ：二番勝負・優勝決定戦あり（固定）
 
@@ -905,7 +905,8 @@ const Online = {
             document.getElementById('start-screen').classList.remove('active');
             document.getElementById('expedition-screen').classList.add('active');
             if (typeof initFastScale === 'function') initFastScale();
-            Curtain.reveal();
+            // 続けて次の相手を探す時は、幕を閉じたまま選ぶ画面へ進み、そこで一度だけ開ける
+            if (!(again && again.mode)) Curtain.reveal();
             this.useExpeditionBgm();
             this.playExpeditionBgm();
             this.paintSeason();
@@ -917,12 +918,12 @@ const Online = {
 
     /** 取組の後：前と同じ形式の選ぶ画面に、前と同じ力士を選んだ状態で戻る（取組開始を押せば相手を探す） */
     resumeAgain(again, tries = 0) {
-        if ((again.mode === 'official' || again.mode === 'official-team') && !(this.player && this.player.registered)) return;
+        if ((again.mode === 'official' || again.mode === 'official-team') && !(this.player && this.player.registered)) { Curtain.reveal(); return; }
         // 読み込み直した直後は、ゲームの準備（ネットワーク巡業中…）が終わるのを待ってから進む
         const group = document.getElementById('start-btn-group');
         if (group && group.style.display === 'none' && tries < 60) { setTimeout(() => this.resumeAgain(again, tries + 1), 250); return; }
         const opened = this.startRandom(again.mode);
-        if (!opened) return;
+        if (!opened) { Curtain.reveal(); return; }
         const has = id => id !== null && id !== undefined && (id === RANDOM_CHAR_ID || RIKISHI_DATA.some(d => d.id === id));
         opened.then(() => {
             if (again.mode === 'official-team') {
@@ -1452,8 +1453,18 @@ const Online = {
             case 'who':             // 相手の部屋名（公式戦はレートも）
                 this.onWho(msg);
                 return;
-            case 'bgm':             // 相手が選んだ曲（部屋を作った側が、どちらの曲を流すか決める）
+            case 'bgm': {           // 相手が選んだ曲（部屋を作った側が、どちらの曲を流すか決める）
                 this.theirBgm = msg.file || 'random';
+                return;
+            }
+            case 'mirror':          // 友人戦：部屋を作った側の相撲形式の窓・選曲の画面を、そのまま映す
+                if (!this.isHost) this.applyMirror(msg);
+                return;
+            case 'fmt':             // 友人戦：部屋を作った側の相撲形式（入った側は見るだけ）
+                if (!this.isHost) this.applyFormat(msg);
+                return;
+            case 'stageView':       // 友人戦：部屋を作った側の土俵選択の画面（入った側は見るだけ）
+                if (!this.isHost) Stages.showView(!!msg.open, msg.v);
                 return;
             case 'rulesReq':        // 部屋を作った側：数値が届いていないと言われたら送り直す
                 if (this.isHost) this.link.send(this.rulesMessage());
@@ -1543,8 +1554,116 @@ const Online = {
     },
 
     /** 自分の選んだ曲を相手に知らせる（つながった時・選び直した時） */
-    sendBgmChoice() {
-        if (this.link && this.connected) this.link.send({ t: 'bgm', file: this.myBgmChoice() });
+    sendBgmChoice(changed = false) {
+        if (this.link && this.connected) this.link.send({ t: 'bgm', file: this.myBgmChoice(), changed });
+    },
+
+    /** 曲のファイル名 → 曲名（ランダムは「ランダム」） */
+    bgmTitle(file) {
+        if (!file || file === 'random') return 'ランダム';
+        const b = (typeof BGM_DATA !== 'undefined' ? BGM_DATA : []).find(x => x.file === file);
+        return b ? b.name : file;
+    },
+
+    /** 部屋を作った人の呼び名（入った側の画面に出す） */
+    hostLabel() { return this.roomName(this.opponent ? this.opponent.name : '') || '部屋を作った人'; },
+
+
+    // ---------------------------------------------------------------
+    // 友人戦：相撲形式は部屋を作った人が決める。入った側には同じ値を見せる（変えられない）
+    // ---------------------------------------------------------------
+    FMT_IDS: ['match-count-select', 'deuce-check', 'adjust-check', 'onehit-check', 'skill-check', 'random-stage-check', 'variety-stage-check',
+        'team-cost-limit-select', 'team-rule-select', 'team-dup-select', 'team-adjust-check', 'team-onehit-check', 'team-skill-check',
+        'team-random-stage-check', 'team-variety-stage-check'],
+
+    formatValues() {
+        const vals = {};
+        this.FMT_IDS.forEach(id => {
+            const el = document.getElementById(id);
+            if (el) vals[id] = el.type === 'checkbox' ? el.checked : el.value;
+        });
+        return vals;
+    },
+
+    /** 部屋を作った側：相撲形式の今の値を送る（changed：変えた欄。つながった時は無し） */
+    sendFormat(changed = null) {
+        if (!this.link || !this.connected || !this.isHost || this.mode !== 'friend') return;
+        this.link.send({ t: 'fmt', vals: this.formatValues(), changed });
+    },
+
+    /** 入った側：届いた相撲形式を欄に入れる。変わった欄があれば知らせる */
+    applyFormat(msg) {
+        const vals = msg.vals || {};
+        this._applyingFmt = true;
+        try {
+            Object.entries(vals).forEach(([id, v]) => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                const now = el.type === 'checkbox' ? el.checked : el.value;
+                if (now === v) return;
+                if (el.type === 'checkbox') el.checked = !!v; else el.value = v;
+                el.dispatchEvent(new Event('change'));   // 画面の表示（コストの上限など）も合わせる
+            });
+        } finally { this._applyingFmt = false; }
+        this.lockFormat();
+    },
+
+    // ---------------------------------------------------------------
+    // 友人戦：部屋を作った側の画面（相撲形式の窓・選曲の画面）を、入った側にそのまま映す
+    // ---------------------------------------------------------------
+    /** 今の画面の様子（開いている窓・選曲の画面のどこを見ているか・選んでいる曲） */
+    mirrorState() {
+        const u = game.ui;
+        const on = id => !!document.getElementById(id)?.classList.contains('active');
+        const bgm = on('bgm-modal') && !u.playerMode;
+        return {
+            fmt: on('format-popover'), tfmt: on('team-format-popover'), bgm,
+            view: document.getElementById('track-view')?.style.display === 'block' ? 'track' : 'album',
+            album: u.currentAlbumId || null, temp: u.tempSelectedFile || 'random', tname: u.tempSelectedName || ''
+        };
+    },
+
+    /** 部屋を作った側：窓や画面が変わるたびに、様子を送る（同じなら送らない） */
+    watchMirror() {
+        if (this._mirrorObs) return;
+        const send = () => {
+            if (!this.netFriend() || !this.isHost) return;
+            const st = this.mirrorState();
+            const key = JSON.stringify(st);
+            if (key === this._mirrorKey) return;
+            this._mirrorKey = key;
+            this.link.send(Object.assign({ t: 'mirror' }, st));
+        };
+        this._mirrorObs = new MutationObserver(() => { clearTimeout(this._mirrorT); this._mirrorT = setTimeout(send, 30); });
+        ['format-popover', 'team-format-popover', 'bgm-modal'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) this._mirrorObs.observe(el, { attributes: true, attributeFilter: ['class', 'style'], subtree: true, childList: true });
+        });
+        this.sendMirrorNow = () => { this._mirrorKey = null; send(); };
+    },
+
+    /** 入った側：届いた様子のとおりに、窓・選曲の画面を開け閉めする（見るだけ） */
+    applyMirror(st) {
+        const set = (id, open) => document.getElementById(id)?.classList.toggle('active', !!open);
+        set('format-popover', st.fmt);
+        set('team-format-popover', st.tfmt);
+        const modal = document.getElementById('bgm-modal');
+        const u = game.ui;
+        if (!modal) return;
+        if (!st.bgm) { modal.classList.remove('active', 'view-only'); return; }
+        modal.classList.add('active', 'view-only');
+        u.tempSelectedFile = st.temp; u.tempSelectedName = st.tname;
+        if (st.view === 'track' && st.album) u.renderTracks(st.album);
+        else { u.showAlbumView(); if (u.renderAlbums) u.renderAlbums(); }
+    },
+
+    /** 入った側は、相撲形式の欄を見るだけにする（部屋を作った側・友人戦以外では元に戻す） */
+    lockFormat() {
+        const lock = this.active && this.connected && this.mode === 'friend' && !this.isHost;
+        this.FMT_IDS.forEach(id => { const el = document.getElementById(id); if (el) el.disabled = lock; });
+        // 見るだけで映していた選曲の画面は、友人戦を抜けたら閉じる
+        const modal = document.getElementById('bgm-modal');
+        if (!lock && modal && modal.classList.contains('view-only')) modal.classList.remove('active', 'view-only');
     },
 
     /** 部屋を作った側：二人の選んだ曲から1曲を決める（「ランダム」なら、ここで曲を引いて二人で同じ曲にする） */
@@ -1688,6 +1807,8 @@ const Online = {
         if (this.isHost) this.rulesReceived = true;
         // 部屋を作った側：ゲームの数値（設定・力士の能力）を相手に送ってそろえ、通信の速さを測り始める
         if (this.isHost) this.link.send(this.rulesMessage());
+        if (this.isHost) this.sendFormat();   // 友人戦：相撲形式の今の値を、入った側にも見せる
+        if (this.isHost) { this.watchMirror(); this.sendMirrorNow(); }   // 相撲形式の窓・選曲の画面も映す
         this.startPing();          // 往復時間は両方で測る（入力の遅らせ方は部屋を作った側が決める）
         this.startStats();
         this.theirDelayPref = null;
@@ -1883,6 +2004,7 @@ const Online = {
     },
 
     applyTeamStart(msg) {
+        if (typeof Stages !== 'undefined') Stages.showView(false);   // 見ていた土俵選択の画面を閉じる
         if (this.started) return;
         this.started = true;
         this.setMatchBgm(msg.bgm);
@@ -2006,6 +2128,7 @@ const Online = {
     },
 
     applyStart(msg) {
+        if (typeof Stages !== 'undefined') Stages.showView(false);   // 見ていた土俵選択の画面を閉じる
         this.setMatchBgm(msg.bgm);   // 部屋を作った側が決めた曲（二人のどちらかが選んだ曲）
         if (this.started) return;
         // ランダムマッチ・公式戦：届いた両者の力士で、そのまま取組へ
@@ -2080,6 +2203,8 @@ const Online = {
             const id = e.target && e.target.id;
             if (!id || !this.netFriend()) return;
             if (id === `cpu-toggle-${this.side}` || id === `cpu-level-${this.side}`) this.onCpuChanged();
+            // 部屋を作った側が相撲形式を変えたら、入った側にも同じ値を見せる
+            if (this.isHost && this.FMT_IDS.includes(id) && !this._applyingFmt) this.sendFormat(id);
         });
     },
 
@@ -2098,6 +2223,7 @@ const Online = {
         b.toggle('net-side-p2', conn && this.side === 'p2');
         b.toggle('net-guest', conn && !this.isHost);
         b.toggle('net-friend', conn && this.mode === 'friend');
+        this.lockFormat();
     }
 };
 

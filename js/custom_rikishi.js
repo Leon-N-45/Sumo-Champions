@@ -71,8 +71,22 @@ const CustomRikishi = {
             costume: '',
             bgImage: '',
             bgColor: CustomRikishi.BG_COLORS.includes(r.bgColor) ? r.bgColor : '',   // カード背景の単色（空ならタイプ別の模様）
-            'コスト': costFromStrength(total)
+            'コスト': costFromStrength(total),
+            ...this.inheritedSkill(r.skillFrom)
         };
+    },
+
+    /** ギノウ継承できる力士（現役で、スプシの力士。技能が「なし」の力士は除く） */
+    skillSources() {
+        return (typeof RIKISHI_DATA !== 'undefined' ? RIKISHI_DATA : [])
+            .filter(d => !d.custom && !d.remoteCustom && !d.draft && d.category === '現役'
+                && !!(typeof Skills !== 'undefined' ? Skills.name(d) : (d.skillName && d.skillName !== 'なし')));
+    },
+
+    /** 受け継いだ技能（技能名・説明・ルビ）。受け継いでいない・元の力士がいない時は技能なし */
+    inheritedSkill(fromId) {
+        const src = fromId === null || fromId === undefined ? null : this.skillSources().find(d => d.id === fromId);
+        return { skillFrom: src ? src.id : null, skillName: src ? src.skillName || '' : '', skillDesc: src ? src.skillDesc || '' : '', skillRuby: src ? src.skillRuby || '' : '' };
     },
 
     /** 保存されている新弟子を RIKISHI_DATA に入れ直す */
@@ -221,6 +235,12 @@ const CreateScreen = {
             el.oninput = () => { this.form[k] = parseInt(el.value, 10); this.markDirty(); this.refresh(); };
         });
         this.buildChoice('create-ai', CustomRikishi.AI_TYPES, v => { this.form.aiType = v; this.markDirty(); this.refresh(); });
+        // ギノウ継承
+        const skillPop = document.getElementById('create-skill-pop');
+        document.getElementById('create-skill').onclick = () => this.openSkillPick();
+        document.getElementById('create-skill-close').onclick = () => skillPop.classList.remove('active');
+        document.getElementById('create-skill-none').onclick = () => this.setSkillFrom(null);
+        skillPop.onclick = (e) => { if (e.target === skillPop) skillPop.classList.remove('active'); };
 
         document.getElementById('create-name').addEventListener('input', (e) => {
             this.form.name = e.target.value;
@@ -798,9 +818,40 @@ const CreateScreen = {
         svg.addEventListener('pointercancel', stop);
     },
 
+    /** ギノウ継承の窓を開く：現役の力士の顔を並べ、押した力士の技能を受け継ぐ */
+    openSkillPick() {
+        const grid = document.getElementById('create-skill-grid');
+        const esc = s => String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        grid.innerHTML = '';
+        const lens = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="#fff" stroke-width="2.6"/><line x1="15" y1="15" x2="21" y2="21" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>';
+        CustomRikishi.skillSources().forEach(d => {
+            const b = document.createElement('div');
+            b.className = 'create-skill-icon' + (this.form.skillFrom === d.id ? ' active' : '');
+            const skill = (typeof Skills !== 'undefined' && Skills.name(d)) || '';
+            // 説明の <br> は改行として出す
+            const desc = esc(d.skillDesc && d.skillDesc !== 'なし' ? d.skillDesc : '').replace(/&lt;br\s*\/?&gt;/gi, '<br>');
+            b.innerHTML = `<span class="csk-face" style="background-image:${charBgCss(d) ? charBgCss(d) + ', ' : ''}none"><span class="csk-head" style="background-image:url('${faceImagePath(d.img)}')"></span></span>`
+                + `<span class="csk-name">${esc(d.name)}</span><span class="csk-skill">${esc(skill)}</span>`
+                + `<span class="csk-desc"><span class="csk-desc-name">「${esc(skill)}」</span>${desc}</span>`
+                + `<button type="button" class="csk-lens" aria-label="ギノウの説明">${lens}</button>`;
+            // 押すとその力士の技能を受け継ぐ。右下の虫眼鏡は、技能の説明を出す・しまう（受け継がない）
+            b.onclick = () => this.setSkillFrom(d.id);
+            b.querySelector('.csk-lens').onclick = (e) => { e.stopPropagation(); b.classList.toggle('show-desc'); };
+            grid.appendChild(b);
+        });
+        document.getElementById('create-skill-pop').classList.add('active');
+    },
+
+    setSkillFrom(id) {
+        this.form.skillFrom = id;
+        document.getElementById('create-skill-pop').classList.remove('active');
+        this.markDirty();
+        this.refresh();
+    },
+
     newRikishi() {
         this.editingId = null;
-        this.form = { name: '', yomi: '', accent: [], power: 3, tech: 3, speed: 3, stamina: 3, spirit: 3, reversal: 3, height: 3, weight: 3, aiType: '素直', bgColor: '' };
+        this.form = { name: '', yomi: '', accent: [], power: 3, tech: 3, speed: 3, stamina: 3, spirit: 3, reversal: 3, height: 3, weight: 3, aiType: '素直', bgColor: '', skillFrom: null };
         document.getElementById('create-name').value = '';
         document.getElementById('create-yomi').value = '';
         this.loadFace(null);
@@ -825,7 +876,8 @@ const CreateScreen = {
             accent: Array.isArray(r.accent) ? r.accent.slice() : [],
             height: clampInt(r.height, 1, 5, 3), weight: clampInt(r.weight, 1, 5, 3),
             aiType: CustomRikishi.AI_TYPES.includes(r.aiType) ? r.aiType : '素直',
-            bgColor: CustomRikishi.BG_COLORS.includes(r.bgColor) ? r.bgColor : ''
+            bgColor: CustomRikishi.BG_COLORS.includes(r.bgColor) ? r.bgColor : '',
+            skillFrom: typeof r.skillFrom === 'number' ? r.skillFrom : null
         };
         STAT_KEYS.forEach(k => { this.form[k] = clampInt(r[k], 1, 10, 3); });
         document.getElementById('create-name').value = this.form.name;
@@ -924,6 +976,16 @@ const CreateScreen = {
             document.getElementById(`create-${k}-val`).textContent = f[k];
         });
         paint('create-ai', f.aiType);
+        // ギノウ継承：受け継いだ技能の名前
+        const sk = CustomRikishi.inheritedSkill(f.skillFrom);
+        const cur = document.getElementById('create-skill-cur');
+        if (cur) {
+            const esc = s => String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+            // 技能名の上にカタカナのルビ（カードと同じ）
+            cur.innerHTML = sk.skillName && sk.skillName !== 'なし'
+                ? (sk.skillRuby ? `「<ruby>${esc(sk.skillName)}<rt>${esc(sk.skillRuby)}</rt></ruby>」` : `「${esc(sk.skillName)}」`)
+                : 'なし';
+        }
         document.querySelectorAll('.create-bg-swatch')
             .forEach(b => b.classList.toggle('active', b.dataset.color === f.bgColor));
 
@@ -1081,6 +1143,7 @@ const CreateScreen = {
             height: this.form.height, weight: this.form.weight,
             aiType: this.form.aiType,
             bgColor: this.form.bgColor || '',
+            skillFrom: CustomRikishi.inheritedSkill(this.form.skillFrom).skillFrom,   // ギノウ継承（元の力士の番号）
             // パーツで作った時のレシピ（あとでパーツのまま直せるように）。描き足したかどうかも残す
             parts: this.parts || null,
             drawnOver: this.faceMode === 'draw' && this.drawnOver,

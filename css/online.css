@@ -299,8 +299,15 @@ body.online-mode .net-stats.show { display: block; }
 .net-stats .bad { color: #ff8a8a; }
 .net-stats .ok { color: #9be79b; }
 
-/* --- 友人戦：相撲形式と曲は部屋を作った人だけが決める --- */
-body.net-friend.net-guest #sumo-format-container { display: none !important; }
+/* --- 友人戦：相撲形式と曲は部屋を作った人だけが決める。入った人は、ボタンは薄く・中身は見るだけ --- */
+body.net-friend.net-guest #sumo-format-container .format-btn { opacity: 0.6; pointer-events: none; }
+/* 部屋を作った人の窓・選曲の画面が映っている間は、さわれない（見るだけ） */
+body.net-friend.net-guest :is(#format-popover, #team-format-popover) { pointer-events: none; }
+#bgm-modal.view-only, #bgm-modal.view-only .modal-window { pointer-events: none; }   /* 映っている間も、下の力士選択はさわれる */
+body.net-friend.net-guest :is(#format-popover, #team-format-popover) .pop-ctl { opacity: 0.7; }
+/* 部屋を作った人の土俵選択を見ている時：押したり回したりはできない */
+#stage-pick.view-only .stage-card, #stage-pick.view-only .stage-pick-back { pointer-events: none; }
+#stage-pick.view-only .stage-pick-back { display: none; }
 
 
 /* --- 友人戦：CPU も使える（自分の側だけ切り替えられる。相手の側は見るだけ） --- */
@@ -458,6 +465,7 @@ body.net-friend.net-side-p1 #team-select-screen .p2-team-panel .empty-dock-face,
     position: absolute; left: 50%; transform: translateX(-50%); z-index: 30; pointer-events: none;
     background: rgba(0, 0, 0, 0.6); color: #fff; font-weight: bold; font-size: 0.95rem;
     padding: 1px 10px; border-radius: 3px; white-space: nowrap;
+    font-family: 'M PLUS Rounded 1c', sans-serif !important;
 }
 .rikishi.is-defeated .net-plate { display: none; }
 

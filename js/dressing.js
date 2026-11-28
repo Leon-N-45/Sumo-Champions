@@ -97,6 +97,7 @@ const Dressing = {
             acc: e.acc && this.acc(e.acc) && this.isOwned(e.acc) ? e.acc : null,
             pos: e.pos && typeof e.pos.x === 'number' ? { x: e.pos.x, y: e.pos.y } : { x: 0, y: 0 },
             size: typeof e.size === 'number' ? e.size : 1,
+            rot: typeof e.rot === 'number' ? e.rot : 0,   // 装飾の傾き（度。右回りが＋）
             maw: e.maw && this.maw(e.maw) && this.isOwned(e.maw) && e.maw !== 'maw_purple' ? e.maw : null,
             skin: !!e.skin && this.isOwned('skin_special')
         };
@@ -106,7 +107,7 @@ const Dressing = {
     setEquip(charId, part) {
         const key = String(charId);
         const e = { ...(this.state().equip[key] || {}), ...part };
-        if (!e.acc) { delete e.pos; delete e.size; }
+        if (!e.acc) { delete e.pos; delete e.size; delete e.rot; }
         if (!e.acc && !e.maw && !e.skin) delete this.state().equip[key];
         else this.state().equip[key] = e;
         this.save();
@@ -114,7 +115,7 @@ const Dressing = {
 
     /** 画面に出す時の身支度。遠隔では相手の側の力士にはつけない（side: 'p1' | 'p2'） */
     equipFor(charId, side) {
-        const none = { acc: null, pos: { x: 0, y: 0 }, size: 1, maw: null, skin: false };
+        const none = { acc: null, pos: { x: 0, y: 0 }, size: 1, rot: 0, maw: null, skin: false };
         if (charId === null || charId === undefined) return none;
         if (this.onlineOther(side)) return none;
         return this.equipOf(charId);
@@ -142,10 +143,10 @@ const Dressing = {
     // ---------------------------------------------------------------
     // 顔に重ねる（装飾）
     // ---------------------------------------------------------------
-    /** 装飾の置き方（動かした分と、絵の真ん中を中心にした大きさ） */
-    accTransform(a, p, size) {
-        const [ax, ay] = a.anchor, s = size || 1;
-        return `translate(${(p.x + ax).toFixed(1)} ${(p.y + ay).toFixed(1)}) scale(${s.toFixed(2)}) translate(${-ax} ${-ay})`;
+    /** 装飾の置き方（動かした分と、絵の真ん中を中心にした傾き・大きさ） */
+    accTransform(a, p, size, rot) {
+        const [ax, ay] = a.anchor, s = size || 1, r = rot || 0;
+        return `translate(${(p.x + ax).toFixed(1)} ${(p.y + ay).toFixed(1)}) rotate(${r}) scale(${s.toFixed(2)}) translate(${-ax} ${-ay})`;
     },
 
     accSvg(eq, cls = 'dress-acc') {
@@ -153,7 +154,7 @@ const Dressing = {
         if (!a) return '';
         const p = eq.pos || { x: 0, y: 0 };
         return `<svg class="${cls}" viewBox="0 0 100 100" overflow="visible" aria-hidden="true">`
-            + `<g class="acc-g" transform="${this.accTransform(a, p, eq.size)}">${a.svg}</g></svg>`;
+            + `<g class="acc-g" transform="${this.accTransform(a, p, eq.size, eq.rot)}">${a.svg}</g></svg>`;
     },
 
     /** 力士アイコン（選ぶ画面の顔のマス）に重ねる装飾 */
@@ -472,6 +473,15 @@ const Dressing = {
                     z.addEventListener('click', () => this.resizeAcc(dir));
                     tools.appendChild(z);
                 });
+                // ⟲ ⟳ で装飾を10度ずつ回す（左回り・右回り）
+                [['⟲', -1, '左に回す'], ['⟳', 1, '右に回す']].forEach(([label, dir, name]) => {
+                    const r = document.createElement('button');
+                    r.className = 'create-tool-btn dr-reset dr-zoom dr-rot';
+                    r.textContent = label;
+                    r.title = name; r.setAttribute('aria-label', name);
+                    r.addEventListener('click', () => this.rotateAcc(dir));
+                    tools.appendChild(r);
+                });
                 const off = document.createElement('button');
                 off.className = 'create-tool-btn dr-reset';
                 off.textContent = '外す';
@@ -557,10 +567,22 @@ const Dressing = {
         this.afterChange();
     },
 
+    /** 装飾を10度ずつ回す（dir：-1 左回り／1 右回り）。-180〜180 度におさめる */
+    ROT_STEP: 10,
+    rotateAcc(dir) {
+        const eq = this.equipOf(this.current);
+        if (!eq.acc) return;
+        let rot = (eq.rot || 0) + dir * this.ROT_STEP;
+        if (rot > 180) rot -= 360;
+        if (rot <= -180) rot += 360;
+        this.setEquip(this.current, { rot });
+        this.afterChange();
+    },
+
     equipAcc(id) {
         const cur = this.equipOf(this.current);
         // 別の装飾に替えた時は、置いた場所も元に戻す（つけられるのは1つだけ）
-        this.setEquip(this.current, { acc: id, pos: id && id === cur.acc ? cur.pos : { x: 0, y: 0 }, size: id && id === cur.acc ? cur.size : 1 });
+        this.setEquip(this.current, { acc: id, pos: id && id === cur.acc ? cur.pos : { x: 0, y: 0 }, size: id && id === cur.acc ? cur.size : 1, rot: id && id === cur.acc ? cur.rot : 0 });
         this.afterChange();
     },
 
@@ -610,7 +632,7 @@ const Dressing = {
         g.classList.add('dragging');
         const move = ev => {
             const p = { x: start.pos.x + (ev.clientX - start.x) / h.unit, y: start.pos.y + (ev.clientY - start.y) / h.unit };
-            const tf = this.accTransform(a, p, eq.size);
+            const tf = this.accTransform(a, p, eq.size, eq.rot);
             g.setAttribute('transform', tf);
             document.querySelectorAll(`#dress-icon-grid .char-select-icon[data-id="${this.current}"] .acc-g, #preview-dress .acc-g, #preview-dressbig .acc-g`)
                 .forEach(n => { if (n !== g) n.setAttribute('transform', tf); });
@@ -668,7 +690,7 @@ const Dressing = {
             const inCard = ev.clientX >= card.left && ev.clientX <= card.right && ev.clientY >= card.top && ev.clientY <= card.bottom;
             const h = this.toHead(ev.clientX, ev.clientY);
             if (inCard && h) {
-                this.setEquip(this.current, { acc: accId, pos: this.clampPos({ x: h.x - a.anchor[0], y: h.y - a.anchor[1] }), size: 1 });
+                this.setEquip(this.current, { acc: accId, pos: this.clampPos({ x: h.x - a.anchor[0], y: h.y - a.anchor[1] }), size: 1, rot: 0 });
                 this.afterChange();
             }
             setTimeout(() => { this._skipClick = false; }, 0);

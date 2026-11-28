@@ -1687,6 +1687,8 @@ class UIManager {
             html += `
             <div class="preview-info">
                 ${radarHtml}
+                <div class="preview-ai-label preview-type-label">タイプ：</div>
+                <div class="preview-ai-label">シコウ：</div>
                 <div class="preview-badge-control">${controlText}</div>
             </div>`;
         }
@@ -1743,6 +1745,8 @@ class UIManager {
     // BGMモーダル (無音維持 & フェードイン復帰 対応版)
 
     openBgmModal() {
+        // 友人戦の入った側は、部屋を作った人の画面が映るだけ（自分では開かない）
+        if (typeof Online !== 'undefined' && Online.netFriend() && !Online.isHost) return;
         const modal = document.getElementById('bgm-modal');
         if (modal) {
             modal.classList.add('active');
@@ -1821,6 +1825,9 @@ class UIManager {
 
         if (SoundFX.openingAudio) doFade(SoundFX.openingAudio);
         if (SoundFX.charSelectAudio) doFade(SoundFX.charSelectAudio);
+        // 遠隔の曲など（上の2つと同じ物でなければ）
+        const b = SoundFX.bgmAudio;
+        if (b && b !== SoundFX.openingAudio && b !== SoundFX.charSelectAudio) doFade(b);
     }
     showAlbumView() {
         const albumView = document.getElementById('album-view');
@@ -2093,15 +2100,7 @@ class UIManager {
             this.renderTracks(this.currentAlbumId);
             return;
         }
-        // 別の曲を選んだ時は視聴を止めるが、メインテーマの復帰は行わない
-        if (this.tempSelectedFile !== file && this.isPreviewing) {
-            if (this.previewAudio) {
-                this.previewAudio.pause();
-                this.previewAudio = null;
-            }
-            this.isPreviewing = false;
-        }
-
+        // 曲名を押しただけでは、視聴中の曲は止めない（替わるのは「▶ 視聴」を押した時だけ）
         this.tempSelectedFile = file;
         this.tempSelectedName = name;
         this.renderTracks(this.currentAlbumId);
@@ -2159,8 +2158,10 @@ class UIManager {
         }
 
         const isRandom = this.tempSelectedFile === 'random';
-        const previewText = this.isPreviewing ? '■ 停止' : '▶ 視聴';
-        const previewClass = this.isPreviewing ? 'is-playing' : '';
+        // 選んでいる曲を視聴している時だけ「停止」。別の曲を選んでいる時は「視聴」（押すとその曲に替わる）
+        const playingThis = this.isPreviewing && this.previewFile === this.tempSelectedFile;
+        const previewText = playingThis ? '■ 停止' : '▶ 視聴';
+        const previewClass = playingThis ? 'is-playing' : '';
         const displayName = this.tempSelectedName ? this.tempSelectedName.replace(' (試合ごとにランダム再生)', '') : '未設定';
 
         // ランダムが選ばれている時は、視聴ボタンのHTML自体を出力しない
@@ -2178,20 +2179,27 @@ class UIManager {
     togglePreview() {
         if (this.tempSelectedFile === 'random') return;
 
-        if (this.isPreviewing) {
-            // ■ 停止処理（視聴を止めるだけで、メインテーマの音量は0のまま）
-            if (this.previewAudio) {
-                this.previewAudio.pause();
-                this.previewAudio = null;
-            }
+        // 視聴中の曲を止める（メインテーマの音量は0のまま）
+        const stop = () => {
+            if (this.previewAudio) { this.previewAudio.pause(); this.previewAudio = null; }
             this.isPreviewing = false;
+            this.previewFile = null;
+        };
+        if (this.isPreviewing && this.previewFile === this.tempSelectedFile) {
+            // ■ 停止：選んでいる曲を視聴している時
+            stop();
         } else {
+            // ▶ 視聴：別の曲を視聴していれば、選んでいる曲に替える
+            if (this.isPreviewing) stop();
             // ▶ 視聴開始処理
             if (typeof SoundFX !== 'undefined') {
                 if (SoundFX.openingAudio) SoundFX.openingAudio.volume = 0;
                 if (SoundFX.charSelectAudio) SoundFX.charSelectAudio.volume = 0;
+                // 遠隔の曲など、ほかに流れている曲も消す（視聴の曲と二重に鳴らないように）
+                if (SoundFX.bgmAudio) SoundFX.bgmAudio.volume = 0;
                 this.isMutedForPreview = true; // ミュートフラグをONにする
 
+                this.previewFile = this.tempSelectedFile;
                 this.previewAudio = new Audio(`assets/bgm/${this.tempSelectedFile}`);
                 this.previewAudio.volume = SoundFX.bgmVolume * 0.66;
                 this.previewAudio.loop = true;
@@ -2215,7 +2223,7 @@ class UIManager {
 
         this.showBGMToast(`${this.tempSelectedName.replace(' (試合ごとにランダム再生)', '')} をセットしました`);
         // 遠征：選んだ曲を相手にも知らせる（二人の選んだ曲のどちらかが流れる）
-        if (typeof Online !== 'undefined' && Online.connected) Online.sendBgmChoice();
+        if (typeof Online !== 'undefined' && Online.connected) Online.sendBgmChoice(true);
 
         this.closeBgmModal();
         this.renderAlbums();
@@ -2232,6 +2240,13 @@ const Curtain = {
     run(swap) {
         const el = document.getElementById('transition-curtain');
         if (!el) { if (swap) swap(); return Promise.resolve(); }
+        // 読み込み直した直後で幕がまだ閉じている時（遠隔の試合の後）は、閉じ直さずにその場で替えて開けるだけ
+        // （閉じる→開く→また閉じる…と、何度も幕が動いて見えないように）
+        if (document.documentElement.classList.contains('net-resume')) {
+            if (swap) swap();
+            Curtain.reveal();
+            return new Promise(r => setTimeout(r, 900));
+        }
         // 前の幕がまだ動いていても、最初から動かし直す
         el.classList.remove('active');
         void el.offsetWidth;

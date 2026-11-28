@@ -270,3 +270,46 @@
 .create-accent-graph .acc-dot { fill: #745399; stroke: #fff; stroke-width: 3; }
 .create-accent-graph .acc-dot.rest { fill: #bbb; }
 .create-accent-graph .acc-kana { font-family: 'Yuji Syuku', serif; font-weight: bold; font-size: 20px; text-anchor: middle; fill: #111; }
+
+/* --- ギノウ継承：ボタンと、現役の力士を並べる窓（js/custom_rikishi.js の openSkillPick） --- */
+.create-skill-btn { font-size: 1rem; padding: 6px 14px; }
+.create-skill-cur { font-family: 'M PLUS Rounded 1c', sans-serif; font-weight: 700; font-size: 1.05rem; }
+.create-skill-box { max-width: 760px; }
+.create-skill-grid {
+    display: grid; grid-template-columns: repeat(5, 120px); gap: 10px; justify-content: center;
+    max-height: 460px; overflow-y: auto; margin: 10px 0 18px; padding: 4px;
+}
+.create-skill-icon {
+    display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px;
+    background: #fff; border: 3px solid #111; border-radius: 6px; cursor: pointer; font-family: 'M PLUS Rounded 1c', sans-serif;
+}
+.create-skill-icon:hover { transform: translateY(-2px); }
+.create-skill-icon.active { border-color: #745399; box-shadow: 0 0 0 3px #745399; }
+.csk-face { position: relative; width: 84px; height: 84px; border: 2px solid #111; background-size: cover; background-position: center; overflow: hidden; }
+.csk-head { position: absolute; inset: 6px; background-size: contain; background-position: center bottom; background-repeat: no-repeat; }
+.csk-name { font-size: 0.85rem; font-weight: 700; color: #111; white-space: nowrap; }
+.csk-skill { font-size: 0.75rem; font-weight: 500; color: #555; white-space: nowrap; }
+
+/* ギノウ継承の窓：右下の虫眼鏡で、技能の説明を顔の上に出す */
+.create-skill-icon { position: relative; }
+.csk-lens {
+    position: absolute; right: 4px; bottom: 4px; width: 26px; height: 26px; padding: 4px;
+    border: none; border-radius: 4px; background: rgba(0, 0, 0, 0.72); cursor: pointer; z-index: 2;
+}
+.csk-lens svg { display: block; width: 100%; height: 100%; }
+.csk-desc {
+    position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    padding: 6px 6px 30px; border-radius: 3px; background: rgba(0, 0, 0, 0.82); color: #fff;
+    font-size: 0.72rem; font-weight: 500; line-height: 1.4; text-align: center;
+}
+.csk-desc-name { font-weight: 700; font-size: 0.8rem; }
+.create-skill-icon.show-desc .csk-desc { display: flex; }
+
+/* 虫眼鏡は小さく */
+.csk-lens { width: 18px; height: 18px; padding: 3px; right: 3px; bottom: 3px; }
+/* 受け継いだ技能名のルビ（技能名の真上。ルビが長くても技能名の字の間は空けない） */
+.create-skill-cur ruby { position: relative; display: inline-block; }
+.create-skill-cur rt {
+    position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); white-space: nowrap; display: block;
+    font-size: 0.55em; font-weight: 500; line-height: 1.2; color: #333;
+}

@@ -705,6 +705,7 @@ class TeamGameManager {
                 countdown('力士選択へ', () => this.goToTeamSelect('random'));
             };
             const audio = new Audio('assets/se/appare.mp3');
+            if (typeof SoundFX !== 'undefined') audio.volume = SoundFX.voiceVolume;   // 設定の「ボイス」の音量
             audio.play().then(() => { audio.onended = reveal; }).catch(() => reveal());
         }, 2000);
     }

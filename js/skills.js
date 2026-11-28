@@ -52,6 +52,8 @@ const Skills = {
     STAT_BADGE: ['闇の顔', '心の会話'],
     /** 当たっても外れてもバッジは紫・顔も変えない（相手に分からないように） */
     HIDDEN: ['暴走列車'],
+    /** 能力を上下させる技能（働かなかった時はバッジを出さない）。明鏡止水は打ち消した時だけ出す */
+    STAT_SKILLS: ['弱肉強食', '大物喰い', '硝子の心', '巨漢の圧', '鬼の形相', '後の先', '今日の顔色', '明鏡止水'],
 
     /**
      * 取組の始め（仕切りの前）に、その取組で決まる能力の上下・抽選をする。
@@ -167,7 +169,10 @@ const Skills = {
             if (name && !statFx.length) {
                 // 技能名のバッジ：その技能が自分に与えた上下で色を決める
                 const tone = this.HIDDEN.includes(name) ? 'neutral' : this.toneOf(p, e => e.src === p);
-                this.show(game, p, name, tone);
+                // 能力が上下する技能は、条件に当たらず働かなかった（打ち消された）時は出さない（暴走列車は当たり外れを隠すので出す）
+                const idle = this.STAT_SKILLS.includes(name) && tone === 'neutral'
+                    && !(name === '明鏡止水' && this._bout && this._bout.cancelled[p === game.p1 ? 0 : 1]);
+                if (!idle) this.show(game, p, name, tone);
             }
             // 上下した能力のバッジ（闇の顔・心の会話）：上下した力士の側に出す
             statFx.forEach(e => this.show(game, e.tgt, label(e.stat) + (e.d > 0 ? '↑' : '↓'), e.d > 0 ? 'up' : 'down'));
@@ -215,12 +220,16 @@ const Skills = {
      *   first : この衝突がこの取組で最初のダメージか（takeFirst の結果）
      */
     clashDamage(game, atk, dmg, first) {
+        this.hits[atk.id] = 1;
         if (dmg <= 0) return dmg;
         let mul = 1;
-        if (this.has(atk, '高速張り手') && this.rand(atk.id === 'p1' ? 41 : 42) < 0.5) { mul *= 2; this.show(game, atk, '高速張り手'); }
+        if (this.has(atk, '高速張り手') && this.rand(atk.id === 'p1' ? 41 : 42) < 0.5) { mul *= 2; this.hits[atk.id] = 2; this.show(game, atk, '高速張り手'); }
         if (first && this.has(atk, '王の先制')) { mul *= 2; this.show(game, atk, '王の先制'); }
         return dmg * mul;
     },
+
+    /** 直前の張り合いで、その力士の張り手が何回分当たったか（高速張り手は2。ダメージの数字を分けて出すのに使う） */
+    hits: { p1: 1, p2: 1 },
 
     /** ぶちかまし・掴み投げに要る溜めの量（変幻自在は、掴み投げも 50 で出せる。ぶちかましはいつもどおり） */
     buchiNeed(p) {

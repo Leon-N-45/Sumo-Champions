@@ -837,6 +837,7 @@ class GameManager {
     async playRoundVoice(file, waitTime) {
         // 再生するAudioを変数に保持する
         this.currentRoundAudio = new Audio(`assets/se/${file}`);
+        if (typeof SoundFX !== 'undefined') this.currentRoundAudio.volume = SoundFX.voiceVolume;   // 設定の「ボイス」の音量
         try {
             await new Promise((resolve) => {
                     this.currentRoundAudio.onended = resolve;
@@ -1394,8 +1395,9 @@ class GameManager {
                     this.p2.recoveryDelay = recoveryWait;
                 }
 
-                if (p1Dmg > 0) this.ui.showDamage(this.p1, p1Dmg);
-                if (p2Dmg > 0) this.ui.showDamage(this.p2, p2Dmg);
+                // 高速張り手で2回分当たった時は、数字を2つに分けて出す
+                if (p1Dmg > 0) this.showHits(this.p1, p1Dmg, Skills.hits.p2);
+                if (p2Dmg > 0) this.showHits(this.p2, p2Dmg, Skills.hits.p1);
 
                 this.p1.cooldown = Math.round(cfg('ACTION.COOLDOWN_TIME', 10) * Skills.stunMul(this, this.p1));
                 this.p2.cooldown = Math.round(cfg('ACTION.COOLDOWN_TIME', 10) * Skills.stunMul(this, this.p2));
@@ -1479,6 +1481,14 @@ class GameManager {
                 this.checkWin();
             }
         }
+    }
+
+    /** ダメージの数字を出す。hits が2なら、半分ずつの数字を少しずらして2つ出す（見た目だけ） */
+    showHits(p, dmg, hits = 1) {
+        if (hits <= 1) { this.ui.showDamage(p, dmg); return; }
+        const one = dmg / hits;
+        this.ui.showDamage(p, one);
+        setTimeout(() => this.ui.showDamage(p, one), 140);
     }
 
     triggerInashiSuccess(p, opp) {
@@ -2435,7 +2445,7 @@ class GameManager {
 
             setTimeout(() => {
                     if (this.state.aborted) return;
-                    const audio = new Audio('assets/se/appare.mp3'); audio.play().then(() => { audio.onended = () => {
+                    const audio = new Audio('assets/se/appare.mp3'); if (typeof SoundFX !== 'undefined') audio.volume = SoundFX.voiceVolume; audio.play().then(() => { audio.onended = () => {
                                 if (this.state.aborted) return;
                                 const container = document.getElementById('final-btn-container'); if(container) container.style.display = 'flex';
                                 const autoBtn = document.getElementById('auto-top-btn');

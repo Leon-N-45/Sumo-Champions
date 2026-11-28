@@ -26,8 +26,8 @@
   <link rel="stylesheet" href="css/ui.css?v=7bf32343">
   <link rel="stylesheet" href="css/battle.css?v=d63227b1">
   <link rel="stylesheet" href="css/team.css?v=fcadad94">
-  <link rel="stylesheet" href="css/create.css?v=0822863e">
-  <link rel="stylesheet" href="css/online.css?v=54869eb9">
+  <link rel="stylesheet" href="css/create.css?v=3bb795d5">
+  <link rel="stylesheet" href="css/online.css?v=daa4459b">
   <link rel="stylesheet" href="css/dressing.css?v=00a1afac">
   <link rel="stylesheet" href="css/touch.css?v=274f4534">
 </head>
@@ -540,6 +540,8 @@
               <span id="create-weight-val" class="create-range-val">3</span>
             </div>
             <div class="create-field"><span class="create-label">思考</span><div id="create-ai" class="create-choices"></div></div>
+            <!-- ギノウ継承：現役の力士の技能を、同じように使えるようにする（js/custom_rikishi.js） -->
+            <div class="create-field"><button id="create-skill" class="btn create-skill-btn">ギノウ継承</button><span id="create-skill-cur" class="create-skill-cur">なし</span></div>
           </div>
         </div>
         <div class="create-actions">
@@ -559,6 +561,18 @@
         <div class="create-confirm-btns">
           <button id="create-accent-play" class="btn">試す</button>
           <button id="create-accent-close" class="btn">決定</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ギノウ継承：押した力士の技能を受け継ぐ（現役の力士だけ） -->
+    <div id="create-skill-pop" class="create-confirm">
+      <div class="create-confirm-box create-skill-box">
+        <div class="create-accent-title">ギノウ継承</div>
+        <div id="create-skill-grid" class="create-skill-grid"></div>
+        <div class="create-confirm-btns">
+          <button id="create-skill-none" class="btn">継承しない</button>
+          <button id="create-skill-close" class="btn">閉じる</button>
         </div>
       </div>
     </div>
@@ -906,24 +920,24 @@
   <script src="js/data_local.js?v=19478be5"></script>
   <script src="js/data.js?v=e543e7a0"></script>
   <script src="js/face_parts.js?v=e1502464"></script>
-  <script src="js/custom_rikishi.js?v=6cb904e5"></script>
-  <script src="js/dressing.js?v=301701af"></script>
+  <script src="js/custom_rikishi.js?v=3c0d2c69"></script>
+  <script src="js/dressing.js?v=483a8bb5"></script>
   <script src="js/settings.js?v=d5259640"></script>
   <script src="js/idle.js?v=da5a5146"></script>
   <script src="js/navigation.js?v=70a5a210"></script>
   <script src="js/gamepad.js?v=c0e7a9cc"></script>
   <script src="js/audio.js?v=be29b214"></script>
   <script src="js/yomi_voice.js?v=ed8cbbd0"></script>
-  <script src="js/skills.js?v=dc2aa6b7"></script>
+  <script src="js/skills.js?v=4415051b"></script>
   <script src="js/player.js?v=cb648415"></script>
   <script src="js/ai.js?v=fb84ee20"></script>
   <script src="js/netplay.js?v=ddb7463e"></script>
-  <script src="js/online.js?v=6ef91c06"></script>
-  <script src="js/ui.js?v=8a4b3c5d"></script>
-  <script src="js/stages.js?v=19491e24"></script>
-  <script src="js/game.js?v=f71c1237"></script>
+  <script src="js/online.js?v=4ddc2dc5"></script>
+  <script src="js/ui.js?v=7457f7a0"></script>
+  <script src="js/stages.js?v=26a98fc9"></script>
+  <script src="js/game.js?v=536c7e91"></script>
   <script src="js/team_ui.js?v=50065ac1"></script>
-  <script src="js/team_game.js?v=ca6c4e12"></script>
+  <script src="js/team_game.js?v=71ab8dfd"></script>
   <script src="js/touch.js?v=890ddf12"></script>
   <script src="js/debug.js?v=032ee15a"></script>
   
@@ -1047,7 +1061,8 @@
         const scale = tf ? tf.scale : Math.min(winW / baseW, winH / baseH);
         const width = (tf ? tf.width : baseW) + 'px';
         // スマホでは外枠の真ん中に置く（カメラの切り欠きで外枠が左右にずれる時のため）
-        const place = w => { w.style.width = width; w.style.left = tf ? tf.cx + 'px' : ''; w.style.top = tf ? tf.cy + 'px' : ''; };
+        // PC では真ん中（50%）に戻す（空にすると、HTML に書いた 50% まで消えて団体戦の画面が左上にずれる）
+        const place = w => { w.style.width = width; w.style.left = tf ? tf.cx + 'px' : '50%'; w.style.top = tf ? tf.cy + 'px' : '50%'; };
         ['start-content-wrapper', 'create-scaling-wrapper', 'select-scaling-wrapper', 'team-select-scaling-wrapper', 'team-secret-scaling-wrapper']
             .forEach(id => { const w = document.getElementById(id); if (w) place(w); });
         document.querySelectorAll('.net-scaling-wrapper').forEach(place);
