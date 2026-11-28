@@ -121,7 +121,7 @@ const TouchPad = {
             this.combo = combo;
             if (combo === 'buchi' && !fresh) want.add(fwdIsRight ? c.r : c.l);
             // 掴み投げはゲージ満タンの時だけ（足りない時は、いなしにならないよう溜めるだけ）
-            if (combo === 'nage' && !fresh && me && me.charge >= 100) want.add(c.u);
+            if (combo === 'nage' && !fresh && me && me.charge >= (me.nageNeed ? me.nageNeed() : 100)) want.add(c.u);
         } else {
             this.combo = null;
             if (left) want.add(c.l);

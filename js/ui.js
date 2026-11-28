@@ -544,7 +544,6 @@ class UIManager {
                 }
                 const bodyImg = p.el.querySelector('.body-img');
                 if (bodyImg) bodyImg.style.transform = '';
-                if (p.elHead) p.elHead.style.top = '-45px';
                 if (p.initDOM) p.initDOM();
                 if (p.updateSize) p.updateSize();
             });
@@ -552,6 +551,7 @@ class UIManager {
         this.setGyojiImage('hakkeyoi');
         this.els.gyoji.classList.remove('flipped', 'gyoji-confused');
         this.els.gyoji.style.transform = 'scaleX(1)';
+        this.resetGyojiPos();
         this.els.call.style.display = 'none';
         this.els.grappleInd.style.display = 'none';
         void this.els.stage.offsetWidth;
@@ -567,6 +567,7 @@ class UIManager {
         this.updateBar(p2, 'p2');
         this.updateRikishi(p1);
         this.updateRikishi(p2);
+        this.followGyoji(p1, p2);
         this.setHudName('p1', p1);
         this.setHudName('p2', p2);
 
@@ -675,18 +676,16 @@ class UIManager {
         if (b) {
             b.style.transform = `scale(${s.x}, ${s.y})`;
             b.style.transformOrigin = 'bottom center';
+            // 体の絵は箱（130×160）の上下まん中に置かれ、絵の下に 13.5 の余白がある。余白は縦の倍率で伸び縮みするので、
+            // 背の高さで足の高さがずれる。その分だけ力士ごと下げて、足の裏が誰でも同じ高さ（土俵の下から 47）に乗るように
+            p.el.style.bottom = `${(47 - 13.5 * s.y).toFixed(1)}px`;
         }
         if (h) {
             h.style.transform = `translateX(-50%)`;
             h.style.transformOrigin = 'center center';
 
             // 修正: 試合画面もプレビューと全く同じ数値を直接指定する
-            let headTop = -30;
-            if (hVal === 1) headTop = -5;   // 首が詰まりすぎたので上に（マイナス寄りに）逃がす
-            if (hVal === 2) headTop = -25;
-            if (hVal === 3) headTop = -35;  // 平均身長
-            if (hVal === 4) headTop = -60;
-            if (hVal === 5) headTop = -75;  // 先ほど良い感じだった高身長の位置
+            const headTop = p.headTop ? p.headTop() : -35;   // 身長ごとの顔の高さ（js/player.js の headTop）
 
             h.style.top = `${headTop}px`;
             // 遠隔：頭の上の部屋名
@@ -969,6 +968,90 @@ class UIManager {
         if (instant) { fx.remove(); return; }
         fx.classList.remove('on');
         setTimeout(() => fx.remove(), 600);
+    }
+
+    // ---------------------------------------------------------------
+    // 行司の立ち位置（見た目だけ。勝敗・判定には関わらない）
+    //   取組中：取組ごとに決めた一人を、ほんの少しだけ追いかける
+    //   勝負あり：力士と重なっていたら、力士のいない方へ動きながら「勝負あり」
+    // ---------------------------------------------------------------
+    GYOJI_FOLLOW = 0.12;     // 追いかける強さ（力士が真ん中からずれた分の何割だけ寄るか）
+    GYOJI_FOLLOW_MAX = 60;   // 真ん中から寄る一番遠い所
+    GYOJI_HALF = 96;         // 行司の絵の横幅の半分＋少しの余白（重なりの判定用）。「勝負あり」の絵は軍配の腕が絵の端（片側 90）まで伸びている
+
+    /** 取組の始まり：行司を真ん中に戻し、今度の取組で追いかける力士を決める */
+    resetGyojiPos() {
+        const box = document.getElementById('gyoji-container');
+        this.gyojiX = 0;
+        this.gyojiHold = false;
+        this.gyojiFollowId = Math.random() < 0.5 ? 'p1' : 'p2';
+        if (box) { box.style.transition = 'none'; box.style.translate = ''; }
+    }
+
+    /** 取組中：追いかける力士の方へ、ほんの少しだけ寄る（ゆっくり近づける） */
+    followGyoji(p1, p2) {
+        const box = document.getElementById('gyoji-container');
+        if (!box || this.gyojiHold || typeof game === 'undefined') return;
+        if (!game.state.active || game.state.tachiai) return;
+        const p = this.gyojiFollowId === 'p2' ? p2 : p1;
+        const target = Math.max(-this.GYOJI_FOLLOW_MAX, Math.min(this.GYOJI_FOLLOW_MAX, (p.x + 65 - 600) * this.GYOJI_FOLLOW));
+        this.gyojiX = (this.gyojiX || 0) + (target - (this.gyojiX || 0)) * 0.04;
+        box.style.transition = 'none';
+        box.style.translate = `${this.gyojiX.toFixed(1)}px 0`;
+    }
+
+    /**
+     * 勝負あり：行司が力士と重なっていたら、力士のいない方へ動く。
+     *   力士が「中央と右」「右と右」→ 左へ ／「中央と左」「左と左」→ 右へ ／「左と右」→ 真ん中のまま
+     *   「中央と中央」→ 勝った力士と反対の方へ
+     * 力士の位置は、技の演出で絵が動いている途中でもずれないよう、計算上の位置（x）と体格で見る。
+     * 倒れた力士は、倒れた向きへ体が伸びている分も含める。
+     */
+    clearGyoji(winner, loser) {
+        const box = document.getElementById('gyoji-container');
+        if (!box || typeof game === 'undefined') return;
+        this.gyojiHold = true;
+        const span = p => {
+            const c = p.x + 65;
+            const half = 65 * ((p.getPhysiqueScale && p.getPhysiqueScale().x) || 1);   // 腕の先まで
+            if (p.isDefeated && p.fallDir === 'left') return [c - 175, c + half * 0.5];
+            if (p.isDefeated && p.fallDir === 'right') return [c - half * 0.5, c + 175];
+            return [c - half, c + half];
+        };
+        const ps = [game.p1, game.p2];
+        const spans = ps.map(span);
+        const H = this.GYOJI_HALF;
+        const cur = 600 + (this.gyojiX || 0);
+        const overlaps = x => spans.some(([l, r]) => x + H > l && x - H < r);
+        if (!overlaps(cur)) return;
+        const zone = p => { const c = p.x + 65; return c < 520 ? 'L' : c > 680 ? 'R' : 'C'; };
+        const zs = ps.map(zone);
+        // 動ける所：二人の左の外・右の外（土俵の上に収まる所だけ）、二人の間（すき間が足りる時だけ）
+        const MIN = 170, MAX = 1030, GAP = 8;
+        const sorted = spans.slice().sort((p, q) => p[0] - q[0]);
+        const leftX = sorted[0][0] - H - GAP, rightX = Math.max(sorted[0][1], sorted[1][1]) + H + GAP;
+        const okLeft = leftX >= MIN, okRight = rightX <= MAX;
+        const midL = sorted[0][1] + H + GAP, midR = sorted[1][0] - H - GAP;
+        const okMid = midL <= midR;
+        let x = null;
+        if (zs.includes('R') && !zs.includes('L') && okLeft) x = leftX;            // 中央と右・右と右 → 左へ
+        else if (zs.includes('L') && !zs.includes('R') && okRight) x = rightX;     // 中央と左・左と左 → 右へ
+        else if (!zs.includes('L') && !zs.includes('R')) {                          // 中央と中央 → 勝った力士と反対へ
+            const toRight = winner && (winner.x + 65) < 600;
+            if (toRight && okRight) x = rightX; else if (!toRight && okLeft) x = leftX;
+        }
+        if (x === null) {
+            // 左と右（またはルールの方へ行けない時）：二人の間に入れれば間へ。入れなければ、外側の近い方へ
+            if (okMid) x = Math.max(midL, Math.min(midR, cur));
+            else if (okLeft && okRight) x = Math.abs(leftX - cur) <= Math.abs(rightX - cur) ? leftX : rightX;
+            else if (okLeft) x = leftX;
+            else if (okRight) x = rightX;
+            else x = Math.max(MIN, Math.min(MAX, (leftX - MIN) > (MAX - rightX) ? leftX : rightX));
+        }
+        x = Math.max(MIN, Math.min(MAX, x));
+        this.gyojiX = x - 600;
+        box.style.transition = 'translate 0.6s cubic-bezier(0.3, 0.7, 0.4, 1)';
+        box.style.translate = `${this.gyojiX.toFixed(1)}px 0`;
     }
 
     /** とどめのズームを元に戻す */
@@ -1374,7 +1457,7 @@ class UIManager {
         const container = document.getElementById(`preview-${playerId}`);
         if (!container) return;
 
-        container.classList.remove('cat-legend', 'cat-dream');
+        container.classList.remove('cat-legend', 'cat-dream', 'show-skill');
 
         let isCPU = false;
         let cpuLevel = 3;
@@ -1437,6 +1520,8 @@ class UIManager {
             <div class="preview-info">
                 ${radarGuideHtml}
                 <div class="preview-name">ランダム</div>
+                <div class="preview-ai-label preview-type-label">タイプ：</div>
+                <div class="preview-ai-label">シコウ：</div>
                 <div class="preview-badge-type">ランダム</div>
                 <div class="preview-badge-ai">ランダム</div>
                 <div class="preview-stat-grid">
@@ -1572,13 +1657,17 @@ class UIManager {
                 return `<span>${v}</span>`;
             };
             const typeName = d.desc.replace('タイプ', '');
-            const aiName = d.aiType || '素直';
+            // 思考はカタカナで出す（中の値は漢字のまま）
+            const AI_KANA = { '変則': 'ヘンソク', '力押し': 'チカラオシ', '技狙い': 'ワザネライ', '素直': 'スナオ' };
+            const aiName = AI_KANA[d.aiType || '素直'] || d.aiType;
 
             html += `
             <div class="preview-info">
                 ${radarHtml} 
                 <div class="preview-name">${d.name}${d.nickname ? `<span class="preview-nickname">${d.nickname}</span>` : ''}</div>
                 <div class="preview-badge-type">${typeName}</div>
+                <div class="preview-ai-label preview-type-label">タイプ：</div>
+                <div class="preview-ai-label">シコウ：</div>
                 <div class="preview-badge-ai">${aiName}</div>
                 <div class="preview-stat-grid">
                     <div class="stat-row"><span></span>${colorVal(d.power)}</div>
@@ -1592,7 +1681,8 @@ class UIManager {
                 <div class="dosukoi-power-container">
                     <span class="dosukoi-value">${d.total || 0}</span>
                 </div>
-            </div>`;
+            </div>
+            ${this.skillCardHtml(d)}`;
         } else {
             html += `
             <div class="preview-info">
@@ -1601,6 +1691,32 @@ class UIManager {
             </div>`;
         }
         container.innerHTML = html;
+    }
+
+    /**
+     * カードの絵の下に重ねる「技能」の帯と、虫眼鏡で開く説明。
+     * 技能が無い力士は「なし」、説明は空欄。
+     */
+    skillCardHtml(d) {
+        const esc = s => String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const name = (typeof Skills !== 'undefined' && Skills.name(d)) || 'なし';
+        // 説明の <br> は改行として出す（それ以外の文字はそのまま）
+        const desc = name === 'なし' ? '' : (d.skillDesc && d.skillDesc !== 'なし' ? esc(d.skillDesc).replace(/&lt;br\s*\/?&gt;/gi, '<br>') : '');
+        // 技能名の上にカタカナのルビ（スプシの「ルビ」。技能なしの時は出さない）
+        const ruby = name === 'なし' ? '' : (d.skillRuby || '');
+        const nameHtml = ruby ? `「<ruby>${esc(name)}<rt>${esc(ruby)}</rt></ruby>」` : `「${esc(name)}」`;
+        const lens = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="#fff" stroke-width="2.6"/><line x1="15" y1="15" x2="21" y2="21" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>';
+        return `
+            <div class="skill-bar">
+                <span class="skill-label">ギノウ</span>
+                <span class="skill-name">${nameHtml}</span>
+                <button type="button" class="skill-zoom" aria-label="技能の説明" onclick="event.stopPropagation(); this.closest('.preview-box').classList.toggle('show-skill')">${lens}</button>
+            </div>
+            <div class="skill-detail" onclick="event.stopPropagation(); this.closest('.preview-box').classList.remove('show-skill')">
+                <span class="skill-label">ギノウ</span>
+                <div class="skill-detail-name">${nameHtml}</div>
+                <div class="skill-detail-desc">${desc}</div>
+            </div>`;
     }
 
     _getHexPoints(center, r) {

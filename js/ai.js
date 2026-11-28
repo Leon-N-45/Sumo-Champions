@@ -107,7 +107,7 @@ class AIController {
     observe(me, opp, grapple) {
         const now = {
             inashi: opp.inashiTimer > 0,
-            buchi: opp.charge >= 50 && !!opp.holdingCharge && opp.isPushing,
+            buchi: opp.charge >= opp.buchiNeed() && !!opp.holdingCharge && opp.isPushing,
             dash: opp.isPushing && !opp.holdingCharge,
             chargeStill: opp.isCharging && !opp.isPushing,
             grapple: !!grapple.active,
@@ -216,8 +216,7 @@ class AIController {
         const ringR = cfg('GAME_RULES.RING_EDGE_RIGHT', 1085);
         // 土俵を割るまでの残り距離（game.isOutOfRing と同じ：体の中心±足幅）
         const room = (p, side) => {
-            const sc = p.getPhysiqueScale ? p.getPhysiqueScale() : { x: 1 };
-            const cx = p.x + 65, foot = 40 * (sc.x || 1);
+            const cx = p.x + 65, foot = p.toeReach ? p.toeReach() : 54.4;
             return side < 0 ? (cx - foot) - ringL : ringR - (cx + foot);
         };
         const facingRight = me.x < opp.x;
@@ -268,7 +267,7 @@ class AIController {
             // いなしが空振りで終わった直後＝相手はスタミナを失っている。溜めがあれば一気に攻める
             this._afterInashiWait = false;
             // 近ければ溜めたままぶちかまし、遠ければ溜めずに素早く詰める（溜め歩きは遅く、またいなされる）
-            if (me.charge >= 50 && g.dist < g.hitDist + 50) this.startPlan('attack', 40);
+            if (me.charge >= me.buchiNeed() && g.dist < g.hitDist + 50) this.startPlan('attack', 40);
             else this.startPlan('dash', Math.ceil(Math.max(0, g.dist - g.hitDist) / this.walkSpeed(me, false)) + 4);
         }
 
@@ -279,7 +278,7 @@ class AIController {
             this.plan = null; this.tacticState = null;
             this.aiKeys.clear();
             // 溜めずに素早く詰める（溜めながらだと遅い）。触れる瞬間だけ、溜めが十分ならぶちかましで追い打ち
-            if (g.dist <= g.hitDist + 4 && me.charge >= 50 && me.chargeLock === 0) this.aiKeys.add(k.d);
+            if (g.dist <= g.hitDist + 4 && me.charge >= me.buchiNeed() && me.chargeLock === 0) this.aiKeys.add(k.d);
             this.aiKeys.add(g.keyFwd);
             return true;
         }
@@ -393,8 +392,8 @@ class AIController {
         const k = p.controls;
         const fwd = () => (p.x < other.x ? k.r : k.l);
         return {
-            throwAim: () => p.charge >= 100 ? new Set([k.d, k.u]) : new Set([k.d]),               // 100まで溜めて投げ
-            pushAim: () => p.charge >= 100 ? new Set([k.d, k.u]) : p.charge >= 50 ? new Set([k.d, fwd()]) : new Set([k.d]), // 50で押し返し
+            throwAim: () => p.charge >= p.nageNeed() ? new Set([k.d, k.u]) : new Set([k.d]),               // 100まで溜めて投げ
+            pushAim: () => p.charge >= p.nageNeed() ? new Set([k.d, k.u]) : p.charge >= p.buchiNeed() ? new Set([k.d, fwd()]) : new Set([k.d]), // 50で押し返し
             walk: () => new Set([fwd()]),                                                         // 溜めずに寄る
             hold: () => new Set()
         };
@@ -618,7 +617,7 @@ class AIController {
         if (gap > 20) { wAttack *= lerp(1.3); wDash *= lerp(1.3); wHold *= lerp(0.5); }
         else if (gap < -20) { wBuild *= lerp(1.4); wStep *= lerp(1.3); wDash *= lerp(0.8); }
         // 相手がもう溜めている（ぶちかましの準備）→ 正面から歩いて入らない
-        if (opp.charge >= 50 && opp.holdingCharge) { wDash *= lerp(0.4); wBuild *= lerp(1.3); wStep *= lerp(1.4); wRetreat *= lerp(1.3); }
+        if (opp.charge >= opp.buchiNeed() && opp.holdingCharge) { wDash *= lerp(0.4); wBuild *= lerp(1.3); wStep *= lerp(1.4); wRetreat *= lerp(1.3); }
         // 自分に溜めが残っている → 使いに行く
         if (me.charge >= 55) { wAttack *= lerp(1.8); }
 
@@ -719,7 +718,7 @@ class AIController {
         if (me.stamina < 6) return;
 
         // 投げられる → 必ず投げる
-        if (me.charge >= 100) { this.aiKeys.add(k.u); return; }
+        if (me.charge >= me.nageNeed()) { this.aiKeys.add(k.u); return; }
 
         // 投げ狙いでも、相手が先に50（押し返し）に届きそうなら、こちらも50で押し返す作戦に切り替える
         if (sees && plan.goal === 'throw' && !plan.checked) {
@@ -729,12 +728,12 @@ class AIController {
         // 相手の投げが先に来そう → 50あるなら先に押し返す（間に合わないなら寄って出す）
         const oppThreat = sees && opp.charge >= 60 && oppTo100 < myTo100;
         if (oppThreat && Math.random() < 0.35 + A * 0.65) {
-            if (me.charge >= 50 && !oppInashi) { this.aiKeys.add(g.keyFwd); return; }
+            if (me.charge >= me.buchiNeed() && !oppInashi) { this.aiKeys.add(g.keyFwd); return; }
             if (isMaster) { this.aiKeys.delete(k.d); this.aiKeys.add(g.keyFwd); return; }
         }
 
         if (plan.goal === 'push') {
-            if (me.charge >= 50 && !oppInashi) this.aiKeys.add(g.keyFwd);
+            if (me.charge >= me.buchiNeed() && !oppInashi) this.aiKeys.add(g.keyFwd);
             return;
         }
         if (plan.goal === 'yori') {

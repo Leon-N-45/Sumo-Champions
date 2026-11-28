@@ -621,6 +621,8 @@ class GameManager {
             });
 
         this.ui.resetVisuals(this.p1, this.p2);
+        // 技能：この取組での能力の上下・抽選を決める（resetState の体力の計算にも入るので先に）
+        if (typeof Skills !== 'undefined') { Skills.resetShown(); Skills.setupBout(this); }
         this.p1.resetState(); this.p2.resetState();
         // 仕切りの間は画面を描き直さないので、HP のゲージ（特殊演出の光り方を含む）をここで新しくしておく
         this.ui.updateBar(this.p1, 'p1'); this.ui.updateBar(this.p2, 'p2');
@@ -639,10 +641,10 @@ class GameManager {
             }
         }
 
+        // 立ち合いの位置：体格によらず、前の足先がちょうど仕切り線に乗る所（Player.updateSize で決めた initialX）
         const centerX = cfg('SYSTEM.CENTER_X', 600);
         const offset = cfg('SYSTEM.START_OFFSET', 250);
-        this.p1.x = centerX - offset;
-        this.p2.x = centerX + (offset - 130);
+        [this.p1, this.p2].forEach(p => { p.baseX = p === this.p1 ? centerX - offset : centerX + (offset - 130); p.updateSize(); p.x = p.initialX; });
 
         this.p1.reversalActive = false;
         this.p2.reversalActive = false;
@@ -690,6 +692,7 @@ class GameManager {
         this.ui.setGyojiImage('hakkeyoi');
         this.ui.els.gyoji.classList.remove('flipped');
         this.ui.els.gyoji.style.transform = 'scaleX(1)';
+        if (this.ui.resetGyojiPos) this.ui.resetGyojiPos();
 
         const roundName = this.getRoundName();
         const isKachinuki = (this.state.isTeamMode && typeof window.teamGame !== 'undefined' && window.teamGame.state.rule === 'kachinuki');
@@ -763,6 +766,7 @@ class GameManager {
             this.ui.showBGMToast(SoundFX.currentTrackName);
         }
         this.ui.els.call.innerHTML = selectedCall.text;
+        if (typeof Skills !== 'undefined') Skills.announce(this);   // 技能のバッジ（「手を着いて」の時から取組の間ずっと出す）
         this.keys.clear(); this.tapped.clear();
         await SoundFX.playVoice(selectedCall.id);
 
@@ -938,6 +942,10 @@ class GameManager {
      */
     simStep() {
         this.tickActionTypes();
+        // 技能「一つ上の次元」：二人とも体力が減らない（毎刻み、満タンに戻す）
+        if (typeof Skills !== 'undefined' && Skills.immortal(this)) {
+            [this.p1, this.p2].forEach(p => { p.maxStamina = p.initialMaxStamina; p.stamina = p.initialMaxStamina; });
+        }
         if (this.state.tachiai) {
             let p1Ready = [...this.frameKeys].some(k => Object.values(this.p1.controls).includes(k));
             if(this.p1.isCPU) p1Ready = true;
@@ -1158,7 +1166,10 @@ class GameManager {
         // --- プレイヤーのいなし入力 (スタミナ不足ならミス) ---
         // 上キー入力があり、かつ動ける状態なら
 
-        if (triggerU && p.cooldown <= 0 && !p.isPushing && !p.isCharging) {
+        // 技能「走り幅跳び」：いなしの代わりにジャンプ。いなしの受付・空振りの自傷ダメージは無し
+        const longJumper = Skills.has(p, '走り幅跳び');
+        if (triggerU && longJumper) this.handleInashi(p, opp);
+        if (triggerU && !longJumper && p.cooldown <= 0 && !p.isPushing && !p.isCharging) {
             // ミスになるスタミナ閾値（設定値またはデフォルト15）
             const missThresh = 15;
 
@@ -1259,16 +1270,18 @@ class GameManager {
 
         if (d <= hitDist) {
             // 追加: 立ち合いでの「ぶちかまし」判定
-            const buchiThresh = cfg('CHARGE.THRESHOLDS.SUPER_PUSH', 50);
+            // 要る溜めの量は力士ごと（技能「変幻自在」は 100）
+            const p1Need = this.p1.buchiNeed(), p2Need = this.p2.buchiNeed();
 
             // チャージ量に加え、溜めボタンを押しながら相手方向へ移動している場合のみ発動
-            const p1Buchi = this.p1.charge >= buchiThresh && this.p1.holdingCharge && this.p1.isPushing && this.p1.cooldown <= 0 && this.p1.stun <= 0;
-            const p2Buchi = this.p2.charge >= buchiThresh && this.p2.holdingCharge && this.p2.isPushing && this.p2.cooldown <= 0 && this.p2.stun <= 0;
+            const p1Buchi = this.p1.charge >= p1Need && this.p1.holdingCharge && this.p1.isPushing && this.p1.cooldown <= 0 && this.p1.stun <= 0;
+            const p2Buchi = this.p2.charge >= p2Need && this.p2.holdingCharge && this.p2.isPushing && this.p2.cooldown <= 0 && this.p2.stun <= 0;
 
             if (p1Buchi && p2Buchi) {
                 // ■ パターン1: 両者とも条件達成 -> 相打ち（大激突）
-                this.p1.charge -= buchiThresh;
-                this.p2.charge -= buchiThresh;
+                this.p1.charge -= p1Need;
+                this.p2.charge -= p2Need;
+                Skills.takeFirst(this);   // 最初のダメージが張り合いでない（王の先制は不発）
 
                 this.ui.fx(this.p1, this.p2, 'super'); // ド派手なエフェクト
                 SoundFX.playHit(true);
@@ -1294,12 +1307,12 @@ class GameManager {
 
                 // 強烈なリバウンド（相打ちなので両方弾き飛ぶ）
                 const rbVel = 20; // 通常の衝突より強い
-                this.p1.rebound = -1 * rbVel; // P1は左へ
-                this.p2.rebound = 1 * rbVel;  // P2は右へ
+                this.p1.rebound = -1 * rbVel * Skills.knockMul(this, this.p1); // P1は左へ（低重心は少なく）
+                this.p2.rebound = 1 * rbVel * Skills.knockMul(this, this.p2);  // P2は右へ
                 // 相打ちのダウンタイムも各力士のハヤサに応じて変動（基準フレームは通常より長い）
                 const clashBase = cfg('ACTION.BUCHI_CLASH_DOWNTIME_BASE', 40);
-                this.p1.cooldown = this.getBuchiDowntime(s1.speed, clashBase);
-                this.p2.cooldown = this.getBuchiDowntime(s2.speed, clashBase);
+                this.p1.cooldown = Math.round(this.getBuchiDowntime(s1.speed, clashBase) * Skills.stunMul(this, this.p1));
+                this.p2.cooldown = Math.round(this.getBuchiDowntime(s2.speed, clashBase) * Skills.stunMul(this, this.p2));
 
                 this.checkWin();
                 return;
@@ -1320,11 +1333,11 @@ class GameManager {
             // 【最優先】相手がスタン中なら、接触した瞬間に「寄り（Grapple）」に移行する
             // ※自分のクールタイムだけチェックし、相手のクールタイム(被弾硬直など)は無視して掴む
             if (this.p2.stun > 0 && this.p1.isPushing && this.p1.cooldown <= 0) {
-                this.startGrapple(this.p1, this.p2);
+                this.grappleOrBounce(this.p1, this.p2);
                 return;
             }
             if (this.p1.stun > 0 && this.p2.isPushing && this.p2.cooldown <= 0) {
-                this.startGrapple(this.p2, this.p1);
+                this.grappleOrBounce(this.p2, this.p1);
                 return;
             }
 
@@ -1338,8 +1351,8 @@ class GameManager {
                 const rbVel = cfg('ACTION.REBOUND_VELOCITY', 8);
                 const dir = (this.p1.x < this.p2.x) ? 1 : -1;
 
-                this.p1.rebound = -dir * ((s2.power + k) / (s1.power + k)) * rbVel;
-                this.p2.rebound =  dir * ((s1.power + k) / (s2.power + k)) * rbVel;
+                this.p1.rebound = -dir * ((s2.power + k) / (s1.power + k)) * rbVel * Skills.knockMul(this, this.p1);
+                this.p2.rebound =  dir * ((s1.power + k) / (s2.power + k)) * rbVel * Skills.knockMul(this, this.p2);
 
                 // スプシから倍率を取得（設定がない場合はデフォルト0.5）
                 const rate = cfg('DAMAGE.CLASH_POWER_RATE', 0.5);
@@ -1350,6 +1363,10 @@ class GameManager {
                 if (this.p1.stamina <= 1 && this.p2.stamina <= 1) {
                     p1Dmg = 0; p2Dmg = 0;
                 }
+                // 技能：高速張り手（50%で2回分）・王の先制（この取組の最初のダメージなら2倍）
+                const firstHit = (p1Dmg > 0 || p2Dmg > 0) && Skills.takeFirst(this);
+                p2Dmg = Skills.clashDamage(this, this.p1, p2Dmg, firstHit);
+                p1Dmg = Skills.clashDamage(this, this.p2, p1Dmg, firstHit);
 
                 if (p1Dmg > 0) {
                     this.p1.stamina -= p1Dmg;
@@ -1365,8 +1382,8 @@ class GameManager {
                 if (p1Dmg > 0) this.ui.showDamage(this.p1, p1Dmg);
                 if (p2Dmg > 0) this.ui.showDamage(this.p2, p2Dmg);
 
-                this.p1.cooldown = cfg('ACTION.COOLDOWN_TIME', 10);
-                this.p2.cooldown = cfg('ACTION.COOLDOWN_TIME', 10);
+                this.p1.cooldown = Math.round(cfg('ACTION.COOLDOWN_TIME', 10) * Skills.stunMul(this, this.p1));
+                this.p2.cooldown = Math.round(cfg('ACTION.COOLDOWN_TIME', 10) * Skills.stunMul(this, this.p2));
 
                 this.ui.fx(this.p1, this.p2, 'col');
                 SoundFX.playHit(false);
@@ -1374,10 +1391,10 @@ class GameManager {
             }
 
             if (this.p1.isPushing && !this.p2.isPushing && this.p1.cooldown <= 0 && this.p2.cooldown <= 0) {
-                this.startGrapple(this.p1, this.p2);
+                this.grappleOrBounce(this.p1, this.p2);
                 return;
             } else if (this.p2.isPushing && !this.p1.isPushing && this.p1.cooldown <= 0 && this.p2.cooldown <= 0) {
-                this.startGrapple(this.p2, this.p1);
+                this.grappleOrBounce(this.p2, this.p1);
                 return;
             }
 
@@ -1392,6 +1409,9 @@ class GameManager {
             let moveForce = (s1.power - s2.power) * pushBase * distConv;
             if (moveForce > 0 && this.p2.isCharging) moveForce /= (ST.PUSH_VS_CHARGE || 1.5);
             else if (moveForce < 0 && this.p1.isCharging) moveForce /= (ST.PUSH_VS_CHARGE || 1.5);
+            // 技能：押す側の重戦車（押しの力150%）・押される側の低重心（動かされる量75%）
+            if (moveForce > 0) moveForce *= (this.p1.isPushing ? Skills.pushMul(this, this.p1) : 1) * Skills.knockMul(this, this.p2);
+            else if (moveForce < 0) moveForce *= (this.p2.isPushing ? Skills.pushMul(this, this.p2) : 1) * Skills.knockMul(this, this.p1);
 
             this.p1.x += moveForce;
             this.p2.x += moveForce;
@@ -1415,6 +1435,7 @@ class GameManager {
                 if (!this.p1.isPushing) finalDmg = 0;
 
                 if (finalDmg > 0) {
+                    Skills.takeFirst(this);
                     this.p2.stamina -= finalDmg;
                     this.p2.recoveryDelay = recoveryWait;
                     this.showPushDamage(this.p2, finalDmg);
@@ -1434,6 +1455,7 @@ class GameManager {
                 if (!this.p2.isPushing) finalDmg = 0;
 
                 if (finalDmg > 0) {
+                    Skills.takeFirst(this);
                     this.p1.stamina -= finalDmg;
                     this.p1.recoveryDelay = recoveryWait;
                     this.showPushDamage(this.p1, finalDmg);
@@ -1463,6 +1485,7 @@ class GameManager {
         const oppStats = opp.getStats(p);
         const rate = (CONFIG.DAMAGE && CONFIG.DAMAGE.INASHI_RATE !== undefined) ? CONFIG.DAMAGE.INASHI_RATE : 1.0;
         const inashiDamage = oppStats.power * rate;
+        if (inashiDamage > 0) Skills.takeFirst(this);
 
         opp.maxStamina = Math.max(0, opp.maxStamina - inashiDamage);
         opp.stamina = Math.min(opp.stamina, opp.maxStamina);
@@ -1567,10 +1590,10 @@ class GameManager {
             });
 
         if (m.isCPU && mInput.wantsTech) {
-            if (m.charge >= 100 && mInput.wantsCharge) { this.handleGrappleCounter(m, s, 'throw'); return; }
+            if (m.charge >= m.nageNeed() && mInput.wantsCharge) { this.handleGrappleCounter(m, s, 'throw'); return; }
         }
         // CPUが組んだ側でも、プレイヤーと同じく「溜め＋前（50%以上）」で押し返し（ぶちかまし）を出せる
-        else if (m.isCPU && mInput.wantsFwd && mInput.wantsCharge && m.charge >= 50) {
+        else if (m.isCPU && mInput.wantsFwd && mInput.wantsCharge && m.charge >= m.buchiNeed()) {
             this.handleGrappleCounter(m, s, 'push'); return;
         }
 
@@ -1582,6 +1605,8 @@ class GameManager {
             let pushSpeed = baseSpeed * Math.max(0.2, (1 + (mStats.power - 5) * 0.6));
 
             if (s.isCharging) { pushSpeed *= 0.5; }
+            // 技能：重戦車（押す側）・低重心（押される側）
+            pushSpeed *= Skills.pushMul(this, m) * Skills.knockMul(this, s);
 
             if (m.maxStamina <= 20 && !m.isCharging && s.maxStamina <= 20 && !s.isCharging) {
                 pushSpeed *= 3.0;
@@ -1599,14 +1624,14 @@ class GameManager {
             // 必殺技は、溜めボタンを押している時だけ出る
             const holding = sInput.wantsCharge;
             if (k.has(s.controls.u)) {
-                if(s.charge >= 100 && holding) {
+                if(s.charge >= s.nageNeed() && holding) {
                     this.handleGrappleCounter(s, m, 'throw');
                 }
                 // いなし(else)は削除済みなので、100%未満で上キーを押しても何も起きない
             }
             // ■ 溜め＋前キーで「ぶちかまし (50%)」
             else if (s.x < m.x ? k.has(s.controls.r) : k.has(s.controls.l)) {
-                if (s.charge >= 50 && holding) this.handleGrappleCounter(s, m, 'push');
+                if (s.charge >= s.buchiNeed() && holding) this.handleGrappleCounter(s, m, 'push');
             }
         }
     }
@@ -1615,15 +1640,15 @@ class GameManager {
         // 必殺技は、溜めボタンを押している時だけ出る（ゲージは放しても残るため）
         const holding = (p) => this.frameKeys.has(p.controls.d);
         if(!m.isCPU) {
-            if (this.isPlayerControl(m, code, 'u')) { if (m.charge >= 100 && holding(m)) this.handleGrappleCounter(m, s, 'throw'); }
-            if (this.isPlayerControl(m, code, 'fwd')) { if (m.charge >= 50 && holding(m)) this.handleGrappleCounter(m, s, 'push'); }
+            if (this.isPlayerControl(m, code, 'u')) { if (m.charge >= m.nageNeed() && holding(m)) this.handleGrappleCounter(m, s, 'throw'); }
+            if (this.isPlayerControl(m, code, 'fwd')) { if (m.charge >= m.buchiNeed() && holding(m)) this.handleGrappleCounter(m, s, 'push'); }
         }
         if (s && !s.isCPU) {
             if (this.isPlayerControl(s, code, 'u')) {
-                if (s.charge >= 100 && holding(s)) this.handleGrappleCounter(s, m, 'throw');
+                if (s.charge >= s.nageNeed() && holding(s)) this.handleGrappleCounter(s, m, 'throw');
                 else this.handleInashi(s, m);
             }
-            if (this.isPlayerControl(s, code, 'fwd')) { if (s.charge >= 50 && holding(s)) this.handleGrappleCounter(s, m, 'push'); }
+            if (this.isPlayerControl(s, code, 'fwd')) { if (s.charge >= s.buchiNeed() && holding(s)) this.handleGrappleCounter(s, m, 'push'); }
         }
     }
 
@@ -1636,7 +1661,7 @@ class GameManager {
             p.pendingStun = 120; // いなし終了後に120フレーム（約2秒）動けなくする
         }
 
-        const superSwapThresh = cfg('CHARGE.THRESHOLDS.SUPER_SWAP', 100);
+        const superSwapThresh = p.nageNeed();   // 技能「変幻自在」は 50
 
         // 掴み投げは、ゲージが満タンで溜めボタンを押しながら、いなしを入れた時だけ出る
         if(p.charge >= superSwapThresh && p.holdingCharge) {
@@ -1669,6 +1694,12 @@ class GameManager {
                 p.cooldown = 40;
             }
 
+            return;
+        }
+
+        // 技能「走り幅跳び」：いなしの代わりにジャンプ（地上にいる時だけ。跳び方はトランポリンと同じ。js/stages.js）
+        if (Skills.has(p, '走り幅跳び')) {
+            if ((p.jz || 0) <= 0 && !this.grapple.active && p.cooldown <= 0 && p.stun <= 0) { p.jumpReq = true; Skills.show(this, p, '走り幅跳び'); }
             return;
         }
 
@@ -1740,12 +1771,14 @@ class GameManager {
         const rateDist = cfg('STATUS.SP_PUSH_RATE', 20);
         const backRate = cfg('STATUS.SP_SELF_BACK_RATE', 0.2);
         const dist = baseDist + (aStats.power * rateDist);
+        const defDist = dist * Skills.knockMul(this, def);   // 技能：低重心は飛ばされる量が75%
+        Skills.takeFirst(this);
 
         const defFromX = def.x;
-        def.x += dist * dir; atk.x += (dist * backRate) * dir;
+        def.x += defDist * dir; atk.x += (dist * backRate) * dir;
 
         const cost = cfg('STAMINA.SUPER_PUSH_COST', 5);
-        const thresh = cfg('CHARGE.THRESHOLDS.SUPER_PUSH', 50);
+        const thresh = atk.buchiNeed();
         atk.stamina = Math.max(1, atk.stamina - cost);
         atk.charge -= thresh;
 
@@ -1768,7 +1801,7 @@ class GameManager {
 
         this.ui.showDamage(def, damage, 'crit');
         def.stamina = Math.min(def.stamina, def.maxStamina);
-        def.stun = cfg('ACTION.STUN_TIME_PUSH', 100);
+        def.stun = Math.round(cfg('ACTION.STUN_TIME_PUSH', 100) * Skills.stunMul(this, def));
         atk.chargeLock = def.stun;
 
         // 見た目だけ、元の場所から左右に回りながら飛ばされる様子を見せる（位置・判定はここで確定済み）
@@ -1795,7 +1828,9 @@ class GameManager {
 
         const baseDist = cfg('ACTION.SWAP_DIST_SUPER', 220);
         const distRate = cfg('ACTION.THROW_DIST_RATE', 4.0);
-        const dist = baseDist + (tStats.power * distRate);
+        const dist = (baseDist + (tStats.power * distRate)) * Skills.knockMul(this, victim);   // 技能：低重心は75%
+        Skills.takeFirst(this);
+        Skills.noteSpecial(this, thrower, 'throw');   // 技能：変幻自在（半分の溜めで掴み投げ）
 
         const victimFromX = victim.x;
         // 投げる側は、相手と反対側へのけぞる（バックドロップの形）
@@ -1821,7 +1856,7 @@ class GameManager {
 
         this.ui.showDamage(victim, damage, 'crit');
         victim.stamina = Math.min(victim.stamina, victim.maxStamina);
-        victim.stun = cfg('ACTION.STUN_TIME_THROW', 150);
+        victim.stun = Math.round(cfg('ACTION.STUN_TIME_THROW', 150) * Skills.stunMul(this, victim));
         thrower.chargeLock = victim.stun;
 
         // 見た目だけ、一回転しながら背後へ飛ばされる様子を見せる（位置・判定はここで確定済み）
@@ -1884,6 +1919,39 @@ class GameManager {
                 setTimeout(() => p.el.classList.remove(finishClass), 350);
             }, cfg('UI.SPECIAL_POSE_MS', 600) * slow);
     }
+    /**
+     * 寄り（組み）に入る。技能「逃げ足」の力士がいる時は組まずに、押した側が一発押して相手をはじく
+     * （結婚式版の「押し込み」と同じ動き）
+     */
+    grappleOrBounce(master, slave) {
+        if (Skills.canGrapple(this, master, slave)) this.startGrapple(master, slave);
+        else this.pushOpponent(master, slave);
+    }
+
+    /**
+     * 組まずに押し込む（結婚式版から）。一発ごとに相手をはっきり弾き飛ばす。
+     * 相手がいなしを構えていれば、押した側が返される。
+     */
+    pushOpponent(atk, def) {
+        if (def.inashiTimer > 0) {
+            this.triggerInashiSuccess(def, atk);
+            return;
+        }
+        const dir = (atk.x < def.x) ? 1 : -1;
+        Skills.takeFirst(this);   // 押しのダメージ（王の先制は不発）
+        this.normalPush(atk, def, dir);
+        // rebound は cooldown 中しか働かないため、受け側にも必ず cooldown を入れる
+        const aStats = atk.getStats(def);
+        const rbVel = cfg('ACTION.PUSH_REBOUND_VELOCITY', 11);
+        const pwrRate = cfg('ACTION.PUSH_REBOUND_PWR_RATE', 0.06);
+        def.rebound = dir * rbVel * (1 + (aStats.power - 5) * pwrRate) * Skills.knockMul(this, def);
+        def.cooldown = Math.round(cfg('ACTION.PUSH_DEF_COOLDOWN', 18) * Skills.stunMul(this, def));
+        // 押した側も間を置く（連打で一方的にならないように）
+        atk.cooldown = cfg('ACTION.PUSH_COOLDOWN', 26);
+        SoundFX.playHit(false);
+        this.ui.fx(atk, def, 'col');
+    }
+
     startGrapple(master, slave) {
         this.grapple.active = true; this.grapple.master = master; this.grapple.slave = slave;
         this.ui.els.grappleInd.style.display = 'block'; SoundFX.playHit(false);
@@ -1982,8 +2050,7 @@ class GameManager {
     edgeRoom(p, dir) {
         const leftLimit = cfg('GAME_RULES.RING_EDGE_LEFT', 115);
         const rightLimit = cfg('GAME_RULES.RING_EDGE_RIGHT', 1085);
-        const scaleObj = p.getPhysiqueScale ? p.getPhysiqueScale() : {x: 1.0, y: 1.0};
-        const centerX = p.x + 65, footSpread = 40 * scaleObj.x;
+        const centerX = p.x + 65, footSpread = p.toeReach ? p.toeReach() : 54.4;
         return dir < 0 ? (centerX - footSpread) - leftLimit : rightLimit - (centerX + footSpread);
     }
 
@@ -1993,10 +2060,9 @@ class GameManager {
         if (Stages.airborne(this, p)) return false;
         const leftLimit = cfg('GAME_RULES.RING_EDGE_LEFT', 115);
         const rightLimit = cfg('GAME_RULES.RING_EDGE_RIGHT', 1085);
-        const scaleObj = p.getPhysiqueScale ? p.getPhysiqueScale() : {x: 1.0, y: 1.0};
         const centerX = p.x + 65;
-        // 足元の広さ（当たり判定）は「横幅（体重: scaleObj.x）」を使う
-        const footSpread = 40 * scaleObj.x;
+        // 見た目の足先（体重で決まる横幅：Player.toeReach）が俵の外側の端を越えたら、土俵を割った
+        const footSpread = p.toeReach ? p.toeReach() : 54.4;
         return (centerX - footSpread < leftLimit || centerX + footSpread > rightLimit);
     }
 
@@ -2293,8 +2359,13 @@ class GameManager {
         }
         this.ui.draw(this.p1, this.p2);
         this.ui.setGyojiImage('syoubuari');
+        // 行司が力士と重なっていたら、力士のいない方へ動きながら「勝負あり」
+        this.ui.clearGyoji(wId === 'p1' ? this.p1 : this.p2, loser);
 
-        if(wId === 'p1') {
+        // 軍配は勝った力士の方へ（行司が動いて勝った力士の向こう側に回った時も、ちゃんとそちらを指す）
+        const winnerP = wId === 'p1' ? this.p1 : this.p2;
+        const winnerLeft = (winnerP.x + 65) < 600 + (this.ui.gyojiX || 0);
+        if (winnerLeft) {
             this.ui.els.gyoji.style.transform = 'scaleX(-1)';
             this.ui.els.gyoji.classList.add('flipped');
         } else {

@@ -360,11 +360,10 @@ const Stages = {
     kind(game) { return game.stageFx ? game.stageFx.kind : 'normal'; },
 
     /** 宙に浮いているか（トランポリン）。浮いている間は土俵の外に出ても、まだ負けではない */
-    airborne(game, p) { return this.kind(game) === 'trampoline' && (p.jz || 0) > 0; },
+    airborne(game, p) { return (p.jz || 0) > 0; },   // トランポリンのほか、技能「走り幅跳び」でも跳ぶ
 
     /** 二人の高さが大きく違えば、ぶつからずに飛び越える（トランポリン） */
     noContact(game) {
-        if (this.kind(game) !== 'trampoline') return false;
         // 寄りのまま二人で跳んでいる時は、ふだんどおり（組んだまま）
         if (game.grapple.active) return false;
         return (game.p1.jz || 0) > 0 || (game.p2.jz || 0) > 0;
@@ -390,10 +389,15 @@ const Stages = {
      */
     step(game, x0) {
         const fx = game.stageFx;
-        if (!fx || fx.kind === 'normal' || game.state.processingEnd) return;
-        fx.t++;
+        if (!fx || game.state.processingEnd) return;
         const players = [game.p1, game.p2];
         const footX = p => p.x + 65;
+        // 技能「走り幅跳び」の力士がいれば、どの土俵でも空中の計算をする（トランポリンは下でまとめて）
+        const jumper = typeof Skills !== 'undefined' && players.some(p => Skills.has(p, '走り幅跳び'));
+        if (fx.kind !== 'trampoline' && jumper) this.airStep(game, x0, fx, false);
+        players.forEach(p => { if (fx.kind !== 'trampoline') p.jumpReq = false; });
+        if (fx.kind === 'normal') return;
+        fx.t++;
 
         if (fx.kind === 'ice') {
             players.forEach((p, i) => {
@@ -426,10 +430,39 @@ const Stages = {
         }
 
         else if (fx.kind === 'trampoline') {
-            const onPad = p => fx.pads.some(s => Math.abs(footX(p) - s.x) < s.w / 2);
+            this.airStep(game, x0, fx, true);
+        }
+
+        else if (fx.kind === 'seesaw') {
+            const c = cfg('SYSTEM.CENTER_X', 600);
+            let torque = 0;
+            players.forEach(p => {
+                const w = p.getPhysiqueScale ? p.getPhysiqueScale().x : 1;
+                torque += w * (footX(p) - c) / 485;
+            });
+            // ゆらゆら揺れる（Math.sin はブラウザで答えがわずかに違うことがあるので、足し算・掛け算だけの波にする）
+            const ph = (fx.t % 360) / 90;                       // 0〜4
+            const tri = ph < 1 ? ph : ph < 3 ? 2 - ph : ph - 4; // -1〜1 の三角の波
+            const sway = this.SEESAW_SWAY * tri * (2 - Math.abs(tri));   // 角を丸める
+            const target = Math.max(-this.SEESAW_MAX, Math.min(this.SEESAW_MAX, torque * this.SEESAW_GAIN + sway));
+            fx.tilt += (target - fx.tilt) * 0.03;
+            const slide = fx.tilt * this.SEESAW_SLIDE;
+            players.forEach(p => { p.x += slide; });
+        }
+    },
+
+    /**
+     * 空中の計算（トランポリンの台・技能「走り幅跳び」）。跳ぶ・落ちる・着地で踏みつける・空中でぶつかる
+     *   usePads : トランポリンの台を踏んだら跳ぶ（トランポリンの土俵の時だけ）
+     */
+    airStep(game, x0, fx, usePads) {
+        const players = [game.p1, game.p2];
+        const footX = p => p.x + 65;
+        {
+            const onPad = p => usePads && fx.pads.some(s => Math.abs(footX(p) - s.x) < s.w / 2);
             // ハヤサが高いほど高く跳ぶ（ハヤサ5で基準の高さ、10で1.5倍）。高さは速さの2乗に比例するので平方根をとる
             const jumpPower = spd => this.JUMP_POWER * Math.sqrt(Math.max(0.5, 1 + (spd - 5) * this.JUMP_SPEED_RATE));
-            const speedOf = p => (p.baseStats && p.baseStats.speed) || 5;
+            const speedOf = p => ((p.baseStats && p.baseStats.speed) || 5) + (p.sk_speed || 0);
             const launch = (p, dx, power) => {
                 // 踏み切った時の動きが、そのまま空中を進む勢いになる
                 p.jvx = Math.max(-this.JUMP_CARRY_MAX, Math.min(this.JUMP_CARRY_MAX, dx));
@@ -453,9 +486,10 @@ const Stages = {
                         p.jv -= this.JUMP_GRAVITY;
                         p.jz += p.jv;
                         if (p.jz <= 0) { p.jz = 0; p.jv = 0; p.jvx = 0; landed.push(i); }
-                    } else if (!game.grapple.active && onPad(p)) {
+                    } else if (!game.grapple.active && (onPad(p) || p.jumpReq)) {
                         launch(p, dx, jumpPower(speedOf(p)));
                     }
+                    p.jumpReq = false;
                 });
             }
             // 着地した所に相手がいれば踏みつける（組み合っている相手は踏まない）
@@ -468,24 +502,8 @@ const Stages = {
             players.forEach(p => { if ((p.bumpCd || 0) > 0) p.bumpCd--; });
             if (!stomped && !game.grapple.active) this.bump(game);
         }
-
-        else if (fx.kind === 'seesaw') {
-            const c = cfg('SYSTEM.CENTER_X', 600);
-            let torque = 0;
-            players.forEach(p => {
-                const w = p.getPhysiqueScale ? p.getPhysiqueScale().x : 1;
-                torque += w * (footX(p) - c) / 485;
-            });
-            // ゆらゆら揺れる（Math.sin はブラウザで答えがわずかに違うことがあるので、足し算・掛け算だけの波にする）
-            const ph = (fx.t % 360) / 90;                       // 0〜4
-            const tri = ph < 1 ? ph : ph < 3 ? 2 - ph : ph - 4; // -1〜1 の三角の波
-            const sway = this.SEESAW_SWAY * tri * (2 - Math.abs(tri));   // 角を丸める
-            const target = Math.max(-this.SEESAW_MAX, Math.min(this.SEESAW_MAX, torque * this.SEESAW_GAIN + sway));
-            fx.tilt += (target - fx.tilt) * 0.03;
-            const slide = fx.tilt * this.SEESAW_SLIDE;
-            players.forEach(p => { p.x += slide; });
-        }
     },
+
 
     /**
      * トランポリン：どちらかが宙にいて、横も高さも近ければ、ぶつかって互いにはじかれる。
@@ -606,6 +624,11 @@ const Stages = {
         if (!stage) return null;
         if (this.els && this.els.stage === stage) return this.els;
         const ground = stage.querySelector('.ground-area');
+        // 俵の輪の絵を、土俵を割る位置（シートの RING_EDGE_LEFT / RIGHT）に合わせる（css/battle.css）
+        if (ground) {
+            ground.style.setProperty('--ring-l', cfg('GAME_RULES.RING_EDGE_LEFT', 115) + 'px');
+            ground.style.setProperty('--ring-r', cfg('GAME_RULES.RING_EDGE_RIGHT', 1085) + 'px');
+        }
         const pivot = document.createElement('div'); pivot.className = 'seesaw-pivot';
         stage.appendChild(pivot);
         this.els = { stage, ground, pivot, zabuton: new Map(), pads: [] };
@@ -659,7 +682,8 @@ const Stages = {
         const c = cfg('SYSTEM.CENTER_X', 600);
         const tan = Math.tan(tilt * Math.PI / 180);
         // トランポリン：跳んでいる高さだけ上に描く。勝負がついた時に空中にいたら、そこから落ちていく（見た目だけ）
-        const tramp = fx.kind === 'trampoline';
+        // 技能「走り幅跳び」の力士がいれば、どの土俵でも跳んだ高さを描く
+        const tramp = fx.kind === 'trampoline' || (typeof Skills !== 'undefined' && [game.p1, game.p2].some(p => Skills.has(p, '走り幅跳び')));
         [game.p1, game.p2].forEach(p => {
             if (!p.el) return;
             let h = 0;

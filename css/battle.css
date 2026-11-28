@@ -81,8 +81,9 @@
     transition: transform 1.5s cubic-bezier(0.2, 0.8, 0.4, 1.0) !important;
     filter: grayscale(0.8) brightness(0.5) !important;
 }
-.rikishi.is-defeated.fall-left .rikishi-body { transform: rotate(-90deg) translateY(30px) !important; }
-.rikishi.is-defeated.fall-right .rikishi-body { transform: rotate(90deg) translateY(30px) !important; }
+/* 足元を軸に90度回すと、体の厚みの半分が土俵の面より下に出る。その分（--lie：js/player.js で体格から計算）持ち上げて、面の上に横たわるように */
+.rikishi.is-defeated.fall-left .rikishi-body { transform: translateY(calc(-1 * var(--lie, 65px))) rotate(-90deg) !important; }
+.rikishi.is-defeated.fall-right .rikishi-body { transform: translateY(calc(-1 * var(--lie, 65px))) rotate(90deg) !important; }
 
 /* 行司 */
 #gyoji-container { position: absolute; bottom: 50px; left: 50%; transform: translateX(-50%); width: 180px; height: auto; z-index: 5; pointer-events: none; text-align: center; }
@@ -457,11 +458,76 @@
 }
 .sc-desc {
     left: 14.8%; top: 76.5%; width: 70.7%; height: 17.5%; padding: 2% 2.5%; box-sizing: border-box;
-    font-family: "M PLUS Rounded 1c", sans-serif; font-weight: 800; color: #111; font-size: 3.6cqw; line-height: 1.35; text-align: left;
+    font-family: "M PLUS Rounded 1c", sans-serif; font-weight: 700; color: #fff; -webkit-text-stroke: 0.13em #111; paint-order: stroke fill; text-shadow: 0.07em 0.1em 0 #9e6c3b;   /* 白い字＋黒の太い縁＋茶色の影 */ font-size: 4.1cqw; line-height: 1.35; text-align: left;
 }
 
-/* 土俵の境目を分かりやすく：俵（縄）より外の土俵を少し暗くする */
-.ground-area::after {
-    content: ''; position: absolute; inset: 0; pointer-events: none;
-    background: linear-gradient(90deg, rgba(0, 0, 0, 0.32) 0 115px, transparent 115px 1085px, rgba(0, 0, 0, 0.32) 1085px);
+/* ===== 土俵：横から見た、台形の盛り土 =====
+   上の面（奥行きのある砂の面。俵の輪を楕円で描く）と、手前の斜めの側面（土の壁）。
+   高さ 76px のうち、上の 52px が面、下の 24px が側面。力士の足（下から 35px）は面の手前寄りに乗る。
+   力士より奥に描く（z-index 5）。色は変数にして、氷の土俵などで差し替える */
+.ground-area {
+    height: 76px; background: none; border-top: none; z-index: 5;
+    --dh-top1: #9e8868; --dh-top2: #cbb594; --dh-edge: #e0d2b3; --dh-face1: #8a7257; --dh-face2: #594735;
+    --dh-ring: #e2d4b0; --dh-ring2: #b9a47a;
 }
+.ground-area::before {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    clip-path: polygon(70px 0, calc(100% - 70px) 0, calc(100% - 22px) 52px, 100% 100%, 0 100%, 22px 52px);
+    background:
+        /* 細い黒の縁取り（力士の体の絵の輪郭と同じくらい。外側の半分は切り抜きで隠れるので 2.4 で 1.2 ほど見える） */
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='76' viewBox='0 0 1200 76'%3E%3Cpath d='M70 0L1130 0L1178 52L1200 76L0 76L22 52Z' fill='none' stroke='%231a1a1a' stroke-width='2.4' stroke-linejoin='round'/%3E%3Cpath d='M22 52L1178 52' stroke='%231a1a1a' stroke-width='1.2'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat,
+        /* 土俵を割る所（x が境目より外）は少し暗く */
+        linear-gradient(90deg, rgba(30, 20, 10, 0.3) 0 var(--ring-l, 115px), transparent var(--ring-l, 115px) var(--ring-r, 1085px), rgba(30, 20, 10, 0.3) var(--ring-r, 1085px)) 0 0 / 100% 52px no-repeat,
+        /* 側面の土のむら（縦のひび） */
+        repeating-linear-gradient(90deg, transparent 0 41px, rgba(0, 0, 0, 0.08) 41px 43px, transparent 43px 97px, rgba(255, 255, 255, 0.05) 97px 99px, transparent 99px 151px) 0 54px / 100% 22px no-repeat,
+        /* 上の面の砂のざらつき */
+        repeating-linear-gradient(0deg, rgba(60, 40, 20, 0.05) 0 1px, transparent 1px 4px) 0 0 / 100% 52px no-repeat,
+        /* 上の面（奥ほど暗い）→ 面のふちの明るい線 → 側面（下ほど暗い） */
+        linear-gradient(180deg, var(--dh-top1) 0, var(--dh-top2) 50px, var(--dh-edge) 50px, var(--dh-edge) 53px,
+                        var(--dh-face1) 53px, var(--dh-face2) 100%);
+}
+/* 俵の輪：上から見ると円、横からは平たい楕円。外側の左右の端が土俵の境目（--ring-l / --ring-r：js/stages.js でシートの値を入れる） */
+.ground-area::after {
+    content: ''; position: absolute; left: var(--ring-l, 115px); right: calc(1200px - var(--ring-r, 1085px)); top: 6px; height: 42px; pointer-events: none;
+    /* 縄の太さ：平たい楕円の左右の端は細く見えるので、左右だけ太く */
+    border: 6px solid var(--dh-ring); border-left-width: 14px; border-right-width: 14px; border-radius: 50%; box-sizing: border-box;
+    background: rgba(255, 245, 225, 0.08);
+    box-shadow: 0 0 0 1px rgba(26, 26, 26, 0.85), inset 0 0 0 1px rgba(26, 26, 26, 0.85), 0 3px 0 rgba(60, 40, 20, 0.35), inset 0 3px 0 var(--dh-ring2), inset 0 6px 6px rgba(60, 40, 20, 0.18);
+}
+/* 俵は輪で描くので、縄の絵の線は使わない（シーソーだけは板の上の目印に残す） */
+.boundary-line { display: none; }
+/* 仕切り線：俵の輪の手前の線（下から 28〜34px）に重ならないよう、輪の内側に短く */
+.shikiri-line { bottom: 41px; height: 15px; width: 7px; background: #faf6ec; box-shadow: 0 0 0 1px rgba(26, 26, 26, 0.85); }
+/* トランポリンの台は、土俵の上の面に置く */
+.tramp-pad { top: 12px; }
+
+/* 氷：上の面を青白く、側面も氷の色に */
+#stage.stage-ice .ground-area {
+    background: none; box-shadow: none;
+    --dh-top1: #a9d8ee; --dh-top2: #e6f7fe; --dh-edge: #ffffff; --dh-face1: #8fcbe6; --dh-face2: #4f93b8; --dh-ring: #ffffff; --dh-ring2: #cfeaf6;
+}
+/* シーソー：土俵は1枚の板（台形の盛り土にはしない） */
+#stage.stage-seesaw .ground-area { background: var(--ground); border-top: 4px solid rgba(0, 0, 0, 0.3); z-index: 20; }
+#stage.stage-seesaw .ground-area::before, #stage.stage-seesaw .ground-area::after { display: none; }
+#stage.stage-seesaw .boundary-line { display: block; }
+#stage.stage-seesaw .tramp-pad { top: -14px; }
+
+/* 技能が働いた時に、力士の近くに出す技能名（行司の「のこった」と同じ書体・大きさ。js/skills.js の show） */
+.skill-call {
+    position: absolute; top: -125px; left: 50%; transform: translateX(-50%);
+    font-family: 'tamanegi', serif; font-weight: 900; color: #a1a1a1; text-shadow: 2px 2px 0 #000;
+    white-space: nowrap; pointer-events: none; z-index: 55;
+    animation: skillCall 1.4s forwards;
+}
+@keyframes skillCall { 0% { opacity: 0; transform: translate(-50%, 10px); } 15% { opacity: 1; transform: translate(-50%, 0); } 80% { opacity: 1; transform: translate(-50%, -6px); } 100% { opacity: 0; transform: translate(-50%, -12px); } }
+
+/* 真ん中のカードは明るさの filter を外す（filter があると、カードを一度絵にしてから拡大するので字がぼやける） */
+.stage-pick-grid .stage-card.is-center { filter: none; }
+/* 説明の縁と影は、半端な太さだと字の輪郭がにじむので、きっちりした px で */
+.sc-desc { -webkit-text-stroke: 2px #111; text-shadow: 1px 2px 0 #9e6c3b; }
+/* 説明：黒い地に、技能の説明と同じ文字（M PLUS Rounded 1c・500・白い字に黒い縁 1px） */
+.sc-desc {
+    background: #111; font-weight: 500; color: #fff;
+    -webkit-text-stroke: 1px #000; paint-order: stroke fill; text-shadow: none;
+}
+.sc-desc { -webkit-text-stroke: 0; paint-order: normal; }   /* 縁なし */

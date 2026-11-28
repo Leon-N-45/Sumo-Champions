@@ -172,6 +172,10 @@ async function loadExternalData() {
                             voice: row['音声ファイル'] || "",
                             slot: parseInt(row['Slot'] || row['配置']),
                             total: parseInt(row['どすこいパワー'] || 0),
+                            // 技能（「なし」・空欄は技能なし。中身は js/skills.js）
+                            skillName: (row['技能名'] || '').trim(),
+                            skillDesc: (row['技能説明'] || '').trim(),
+                            skillRuby: (row['ルビ'] || '').trim(),   // 技能名のカタカナのルビ
                             height: toScore(row['身長スコア'], '身長スコア', row['名前']),
                             weight: toScore(row['体重スコア'], '体重スコア', row['名前']),
                             category: row['カテゴリ'] || "現役",

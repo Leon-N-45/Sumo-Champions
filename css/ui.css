@@ -2059,3 +2059,112 @@ body::before {
     filter: drop-shadow(0 0 20px rgba(234, 96, 158, 0.8))
     drop-shadow(0 0 40px rgba(136, 72, 152, 0.4)) !important;
 }
+
+/* --- 力士カード：技能（絵の下の帯と、虫眼鏡で開く説明）。js/ui.js の skillCardHtml --- */
+/* 絵の窓（左 56・上 137・幅 288・高さ 299。.random-card-fill と同じ）に合わせて置く */
+.preview-box .skill-bar {
+    position: absolute; left: 56px; top: 400px; width: 288px; height: 36px; box-sizing: border-box;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(0, 0, 0, 0.72); color: #fff; z-index: 101; pointer-events: none;
+    font-family: "M PLUS Rounded 1c", sans-serif;
+}
+.preview-box .skill-label {
+    position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+    font-size: 0.95rem; font-weight: 700; color: #fff; letter-spacing: 0.05em;
+}
+.preview-box .skill-name { font-size: 1.02rem; font-weight: 500; letter-spacing: 0.02em; white-space: nowrap; }
+.preview-box .skill-zoom {
+    position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+    width: 30px; height: 30px; padding: 4px; border: none; background: none; cursor: pointer; pointer-events: auto;
+}
+.preview-box .skill-zoom svg { display: block; width: 100%; height: 100%; }
+.preview-box .skill-zoom:hover { transform: translateY(-50%) scale(1.12); }
+/* 説明：絵の窓いっぱいに暗い幕をかけて、真ん中に説明 */
+.preview-box .skill-detail {
+    position: absolute; left: 56px; top: 137px; width: 288px; height: 299px; box-sizing: border-box;
+    background: rgba(0, 0, 0, 0.55); color: #fff; z-index: 101; cursor: pointer;
+    font-family: "M PLUS Rounded 1c", sans-serif;
+    display: none; pointer-events: auto;
+}
+.preview-box.show-skill .skill-detail { display: block; }
+.preview-box.show-skill .skill-bar { display: none; }
+.preview-box .skill-detail .skill-label { top: 22px; transform: none; }
+.preview-box .skill-detail-name { position: absolute; left: 0; right: 0; top: 48px; text-align: center; font-size: 1.15rem; font-weight: 500; }
+.preview-box .skill-detail-desc {
+    position: absolute; left: 14px; right: 14px; top: 50%; transform: translateY(-50%);
+    text-align: center; font-size: 1.15rem; font-weight: 500; line-height: 1.5;
+}
+/* 技能の文字は、すべて黒い縁（2px）。縁は文字の外側に（paint-order で字の太りを防ぐ） */
+.preview-box .skill-label, .preview-box .skill-name,
+.preview-box .skill-detail-name, .preview-box .skill-detail-desc {
+    -webkit-text-stroke: 1px #000; paint-order: stroke fill;
+}
+/* 「技能」も技能名も、説明と同じ大きさ・太さ（1.15rem・500）にそろえる */
+.preview-box .skill-label { font-size: 1.15rem; font-weight: 500; }
+
+/* --- 取組の画面：技能が働いた時のバッジ（下の操作説明の欄の「〇〇 操作」の横。js/skills.js の show） --- */
+.control-title.has-skill-badges { display: flex; align-items: center; gap: 6px; }
+.p2-skill-badges { margin-right: auto; }
+.p1-skill-badges { margin-left: auto; }
+.control-title.has-skill-badges:has(#p2-skill-badges) { justify-content: flex-end; }
+.skill-badges { display: inline-flex; gap: 6px; align-items: center; }
+.skill-badge {
+    display: inline-block; padding: 2px 12px 3px; border-radius: 0;
+    font-family: 'M PLUS Rounded 1c', sans-serif !important; font-weight: 500; font-size: 0.9rem; line-height: 1.3; letter-spacing: 0.06em;
+    color: #fff; -webkit-text-stroke: 2px #000;   /* 縁は文字の外側の 1px 分だけ見える。太字・太い縁は画数の多い字がつぶれる */ paint-order: stroke fill;
+    background: #745399; border: 2px solid #111; white-space: nowrap;   /* 紫：行動が変わる技能など */
+    position: relative; top: -4px;   /* 「〇〇 操作」の文字の高さに合わせる（下の線に寄りすぎないよう） */
+}
+.skill-badge.pop { animation: skillBadgePop 0.35s ease-out; }
+@keyframes skillBadgePop { 0% { transform: scale(0.6); opacity: 0; } 70% { transform: scale(1.12); opacity: 1; } 100% { transform: scale(1); } }
+
+/* 技能で能力が上下している間の、操作説明の欄の顔アイコン（js/skills.js の announce）。
+   上がっている時：一回り大きく、赤く燃えるように光る／下がっている時：小さく、色が抜けて青ざめてうなだれる */
+.control-face-icon.sk-up {
+    animation: faceUp 0.9s ease-in-out infinite alternate;
+}
+@keyframes faceUp {
+    from { filter: saturate(1.4) contrast(1.1) drop-shadow(0 0 4px rgba(255, 80, 0, 0.9)) drop-shadow(0 0 2px rgba(255, 210, 0, 0.9)); }
+    to   { filter: saturate(1.6) contrast(1.15) drop-shadow(0 0 12px rgba(255, 60, 0, 1)) drop-shadow(0 0 5px rgba(255, 220, 0, 1)); }
+}
+.control-face-icon.sk-down {
+    filter: grayscale(0.7) brightness(0.85) sepia(0.2) hue-rotate(170deg) drop-shadow(2px 2px 2px rgba(0, 0, 0, 0.3));
+}
+.skill-badge.tone-up { background: #5cc8f0; }     /* 能力が上がっている：水色 */
+.skill-badge.tone-down { background: #d8332f; }   /* 能力が下がっている：赤 */
+
+/* 技能名のルビ（黒い帯の大きさはそのまま、技能名を少し小さくして、上に空いた所へ） */
+.preview-box .skill-bar .skill-label { font-size: 1.02rem; }
+.preview-box .skill-name { line-height: 1; position: relative; top: 5px; }
+.preview-box ruby { ruby-position: over; ruby-align: center; }
+.preview-box rt {
+    font-size: 0.5em; font-weight: 500; letter-spacing: 0.04em; line-height: 1.15;
+    -webkit-text-stroke: 0; paint-order: normal; text-shadow: 0 0 2px #000, 0 0 1px #000;
+}
+.preview-box .skill-detail-name rt { font-size: 0.55em; }
+.preview-box .skill-detail-name { line-height: 1.6; }
+
+/* 思考の見出し：カードの絵の「思考：」の上に重ねて「シコウ：」（地の色で元の字を隠す） */
+.preview-ai-label {
+    position: absolute; z-index: 51; top: 102px; left: 236px; width: 44px; height: 16px;
+    background: rgb(158, 108, 59); color: #fff; text-align: right;
+    font-family: "M PLUS Rounded 1c", sans-serif !important; font-weight: 800; font-size: 0.6rem; line-height: 16px;
+}
+/* ルビが技能名より長くても、技能名の字の間が空かないように（ルビは技能名の真上に、はみ出して置く） */
+.preview-box ruby { position: relative; display: inline-block; }
+.preview-box rt { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); white-space: nowrap; display: block; text-align: center; }
+.preview-box .skill-detail-name rt { bottom: 92%; }
+/* ルビを大きめに。帯の「ギノウ」はルビと同じ行の左端に、ルビと同じ大きさで */
+.preview-box rt { font-size: 0.62em; }
+.preview-box .skill-detail-name rt { font-size: 0.62em; }
+.preview-box .skill-bar .skill-label { top: 2px; transform: none; font-size: calc(1.02rem * 0.62); line-height: 1.15; -webkit-text-stroke: 0; paint-order: normal; text-shadow: 0 0 2px #000, 0 0 1px #000; }
+/* 「シコウ：」は、横の思考の値（.preview-badge-ai 0.74rem）と同じ大きさに */
+.preview-ai-label { top: 101px; left: 220px; width: 57px; height: 20px; line-height: 20px; font-size: 0.74rem; }
+.preview-box .skill-bar .skill-label { top: 3.2px; }
+.preview-box .skill-detail-name { top: 58px; }   /* ルビが「ギノウ」の行とぶつからないよう少し下へ */
+/* 「シコウ：」：元の絵の「思考：」の右端（の字のにじみ）まで地の色で隠し、太さは思考の値と同じ 500 */
+.preview-ai-label { left: 221px; width: 60px; padding-right: 3px; box-sizing: border-box; font-weight: 500; }
+/* 説明画面の「ギノウ」も小さく（ルビと同じくらい） */
+.preview-box .skill-detail .skill-label { font-size: calc(1.15rem * 0.62); top: 16px; -webkit-text-stroke: 0; paint-order: normal; text-shadow: 0 0 2px #000, 0 0 1px #000; }
+/* 「タイプ：」も絵の字の上に文字で重ねて、「シコウ：」と同じ大きさ・太さ・右端にそろえる（色は横のタイプ名と同じ黄色） */
+.preview-ai-label.preview-type-label { top: 46px; color: rgb(255, 225, 0); }

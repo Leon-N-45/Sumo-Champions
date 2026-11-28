@@ -5,6 +5,7 @@
 class Player {
     constructor(id, x, keys) {
         this.id = id;
+        this.baseX = x;        // 一番大きい体格（横幅 1.2 倍）の時の立ち位置。体格に合わせて initialX を決める（updateSize）
         this.initialX = x;
         this.controls = keys;
         this.x = x;
@@ -101,8 +102,21 @@ class Player {
         this.updateSize();
     }
 
+    /**
+     * 体の中心から足先までの横の長さ（見た目どおり）。
+     * 体の絵（横幅 130 を体重で拡大）の足先は、横幅の約 84%（片側 65 のうち 54.4）まで届いている。
+     * 土俵を割る判定・立ち合いの立ち位置に使う
+     */
+    toeReach() {
+        const s = this.getPhysiqueScale();
+        return 54.4 * (s.x || 1);
+    }
+
     updateSize() {
         const scale = this.getPhysiqueScale();
+        // 立ち合いの立ち位置：体格によらず、前の足先がちょうど仕切り線に乗るように（一番大きい体格の位置が基準）
+        const shift = 54.4 * 1.2 - this.toeReach();
+        this.initialX = this.id === 'p1' ? this.baseX + shift : this.baseX - shift;
         let scaleY = 1.0;
         if (scale <= 0.75) scaleY = 0.8;
         else if (scale <= 0.88) scaleY = 0.85;
@@ -112,18 +126,21 @@ class Player {
 
         this.imgBody.style.transform = `scale(${scale}, ${scaleY})`;
         this.imgBody.style.transformOrigin = "bottom center";
+        // 倒れた時に横たわる体の厚み（体の絵の横幅の半分）。この分だけ持ち上げて、土俵にめり込まないように（css/battle.css）
+        if (this.el) this.el.style.setProperty('--lie', (65 * (scale.x || 1)).toFixed(1) + 'px');
 
-        const baseHeight = 160;
-        const baseTop = -45;
-        const gap = baseHeight * (1 - scaleY);
-        this.elHead.style.top = (baseTop + gap) + 'px';
+        // 顔の高さ：取組の画面（js/ui.js の updateRikishi）と同じ表を使う。
+        // 別の値にしていると、画面を描き直すまでの間（仕切りの前など）だけ顔がずれて見える
+        this.elHead.style.top = this.headTop() + 'px';
     }
 
     // 現在の状況補正（キモチ・ギャクテン）を反映したステータスを返す
     getStats(opponent) {
-        let pwr = this.baseStats.power || 5;
-        let tech = this.baseStats.tech || 5;
-        let spd = this.baseStats.speed || 5;
+        // 技能による能力の上下（js/skills.js の setupBout で取組の始めに決まる）
+        const sk = k => this["sk_" + k] || 0;
+        let pwr = (this.baseStats.power || 5) + sk("power");
+        let tech = (this.baseStats.tech || 5) + sk("tech");
+        let spd = (this.baseStats.speed || 5) + sk("speed");
 
         // --- 1. キモチ (Spirit) の修正 ---
         // 条件: 回復不可HP(maxStamina)が半分以下
@@ -131,7 +148,7 @@ class Player {
 
         if (maxHpRate <= 0.33) {
             this.spiritActive = true;
-            const spirit = this.baseStats.spirit || 5;
+            const spirit = (this.baseStats.spirit || 5) + sk("spirit");
             const spiritDiff = spirit - 5; // 5より高いほどプラス、低いほどマイナス
 
             const rate = cfg('STATUS.SPIRIT_BUFF_RATE', 1.0);
@@ -165,7 +182,7 @@ class Player {
 
         if (isPinch) {
             this.reversalActive = true;
-            const rev = this.baseStats.reversal || 5;
+            const rev = (this.baseStats.reversal || 5) + sk("reversal");
             const revDiff = rev - 5;
 
             // レートのデフォルトも 1.0 に合わせておきます
@@ -186,6 +203,16 @@ class Player {
 
         return { power: pwr, tech: tech, speed: spd };
     }
+    /** ぶちかまし・掴み投げに要る溜めの量（技能「変幻自在」は逆になる） */
+    buchiNeed() { return typeof Skills !== 'undefined' ? Skills.buchiNeed(this) : 50; }
+    nageNeed() { return typeof Skills !== 'undefined' ? Skills.nageNeed(this) : 100; }
+
+    /** 体の上の顔の高さ（身長 1〜5 ごと。カードの絵と同じ） */
+    headTop() {
+        const h = (this.baseStats && this.baseStats.height) || 3;
+        return { 1: -5, 2: -25, 3: -35, 4: -60, 5: -75 }[h] ?? -30;
+    }
+
     getPhysiqueScale() {
         const h = this.baseStats.height || 3;
         const w = this.baseStats.weight || 3;
@@ -202,7 +229,7 @@ class Player {
         this.x = this.initialX;
 
         // スタミナ計算: 基準100 + (ステータス差分 * 係数)
-        const baseS = this.baseStats.stamina || 5;
+        const baseS = (this.baseStats.stamina || 5) + (this.sk_stamina || 0);   // 技能の上下も入れる
         const bonus = (baseS - 5) * CONFIG.STATUS.HP_PER_STAMINA;
         this.maxStamina = CONFIG.STAMINA.INIT + bonus;
 
