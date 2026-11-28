@@ -87,6 +87,14 @@
                             <span class="pop-ctl"><input type="checkbox" id="team-adjust-check" onchange="window.teamGame && window.teamGame.ui.onAdjustChanged()"></span>
                         </div>
                         <div class="popover-row">
+                            <label>ワンヒットマッチ</label>
+                            <span class="pop-ctl"><input type="checkbox" id="team-onehit-check"></span>
+                        </div>
+                        <div class="popover-row">
+                            <label>ギノウ</label>
+                            <span class="pop-ctl"><input type="checkbox" id="team-skill-check" checked></span>
+                        </div>
+                        <div class="popover-row">
                             <label>ランダムステージ</label>
                             <span class="pop-ctl"><input type="checkbox" id="team-random-stage-check"></span>
                         </div>
@@ -738,6 +746,15 @@
                         <label>パワーバランス調整</label>
                         <span class="pop-ctl"><input type="checkbox" id="adjust-check" onchange="game.onAdjustChanged()"></span>
                     </div>
+                    <!-- ワンヒットマッチ：お互いの体力を1にする。ギノウ：切ると技能が働かない -->
+                    <div class="popover-row">
+                        <label>ワンヒットマッチ</label>
+                        <span class="pop-ctl"><input type="checkbox" id="onehit-check"></span>
+                    </div>
+                    <div class="popover-row">
+                        <label>ギノウ</label>
+                        <span class="pop-ctl"><input type="checkbox" id="skill-check" checked></span>
+                    </div>
                     <!-- ランダムステージ：入れると土俵選択を出さずにランダム。バラエティステージ：切るとマジメな土俵だけ -->
                     <div class="popover-row">
                         <label>ランダムステージ</label>
@@ -833,7 +850,7 @@
       <div class="control-box" style="flex-direction: row; align-items: center; justify-content: flex-start; gap: 20px;">
         <div id="p1-control-face" class="control-face-icon"></div>
         <div style="flex: 1; display:flex; flex-direction:column;">
-            <div class="control-title" style="color:var(--p1-color);"><span id="p1-control-name">P1</span> <span class="control-label">操作</span> <span id="p1-cpu-badge" style="background:#000; color:#fff; font-size:0.6rem; padding:1px 5px; border-radius:4px; display:none;">CPU</span></div>
+            <div class="control-title" style="color:var(--p1-color);"><span id="p1-control-name">P1</span> <span id="p1-cpu-badge" style="background:#000; color:#fff; font-size:0.6rem; padding:1px 5px; border-radius:4px; display:none;">CPU</span></div>
             <div id="p1-controls" style="display:flex; flex-direction:column; gap:5px;">
                 <div class="control-row"><span class="key">A</span> <span class="key">D</span> &nbsp; 移動</div>
                 <div class="control-row"><span class="key">W</span> &nbsp; いなし</div>
@@ -846,7 +863,7 @@
       
       <div class="control-box" style="flex-direction: row; align-items: center; justify-content: flex-end; gap: 20px; text-align:right;">
         <div style="flex: 1; display:flex; flex-direction:column; align-items:flex-end;">
-            <div class="control-title" style="color:var(--p2-color); width:100%;"><span id="p2-control-name">P2</span> <span class="control-label">操作</span> <span id="p2-cpu-badge" style="background:#000; color:#fff; font-size:0.6rem; padding:1px 5px; border-radius:4px; display:none;">CPU</span></div>
+            <div class="control-title" style="color:var(--p2-color); width:100%;"><span id="p2-control-name">P2</span> <span id="p2-cpu-badge" style="background:#000; color:#fff; font-size:0.6rem; padding:1px 5px; border-radius:4px; display:none;">CPU</span></div>
             <div id="p2-controls" style="display:flex; flex-direction:column; align-items:flex-end; gap:5px;">
                 <div class="control-row">移動 &nbsp; <span class="key">←</span> <span class="key">→</span></div>
                 <div class="control-row">いなし &nbsp; <span class="key">↑</span></div>
@@ -897,14 +914,14 @@
   <script src="js/gamepad.js?v=c0e7a9cc"></script>
   <script src="js/audio.js?v=be29b214"></script>
   <script src="js/yomi_voice.js?v=ed8cbbd0"></script>
-  <script src="js/skills.js?v=097698fb"></script>
+  <script src="js/skills.js?v=dc2aa6b7"></script>
   <script src="js/player.js?v=cb648415"></script>
   <script src="js/ai.js?v=fb84ee20"></script>
   <script src="js/netplay.js?v=ddb7463e"></script>
-  <script src="js/online.js?v=7bbd014e"></script>
+  <script src="js/online.js?v=6ef91c06"></script>
   <script src="js/ui.js?v=8a4b3c5d"></script>
-  <script src="js/stages.js?v=e01e801a"></script>
-  <script src="js/game.js?v=5313f25f"></script>
+  <script src="js/stages.js?v=19491e24"></script>
+  <script src="js/game.js?v=f71c1237"></script>
   <script src="js/team_ui.js?v=50065ac1"></script>
   <script src="js/team_game.js?v=ca6c4e12"></script>
   <script src="js/touch.js?v=890ddf12"></script>

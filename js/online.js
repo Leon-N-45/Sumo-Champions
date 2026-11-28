@@ -531,7 +531,7 @@ const Online = {
     //   公式戦は先に二勝した方の勝ち（三番勝負）。終わるとレートと番付が動く。
     // ---------------------------------------------------------------
     BEST_OF: 3,   // 公式戦の取組数（過半数＝2勝で決着）
-    NET_VERSION: 5,   // 遠征のやり取りの版。相手と違う時は対戦しない（古い版どうしだと途中で止まるため）
+    NET_VERSION: 6,   // 遠征のやり取りの版。相手と違う時は対戦しない（古い版どうしだと途中で止まるため）
     START_TIMEOUT_MS: 25000,   // 相手が見つかってから、これだけ待っても取組が始まらなければ取りやめる
     RANDOM_RULES: { matches: 2, deuce: true },   // ランダムマッチ：二番勝負・優勝決定戦あり（固定）
 
@@ -586,6 +586,7 @@ const Online = {
         set('team-dup-select', r.dup);
         const adj = document.getElementById('team-adjust-check');
         if (adj) adj.checked = false;   // 公式戦はパワーバランス調整なし
+        this.setChecks({ 'team-onehit-check': false, 'team-skill-check': true });   // ワンヒットマッチなし・ギノウあり
         if (window.teamGame && window.teamGame.ui) {
             window.teamGame.ui.updateTeamDisplay();
             window.teamGame.ui.checkStartCondition();
@@ -869,8 +870,14 @@ const Online = {
         if (deuce) deuce.checked = rules.deuce;
         const adjust = document.getElementById('adjust-check');
         if (adjust) adjust.checked = false;   // ランダムマッチ・公式戦は能力調整なし
+        this.setChecks({ 'onehit-check': false, 'skill-check': true });   // ワンヒットマッチなし・ギノウあり
         document.getElementById('char-select-screen').classList.remove('active');
         game.startGame();
+    },
+
+    /** チェックボックスをまとめてそろえる（相撲形式の設定を、部屋を作った側・公式戦のルールに合わせる） */
+    setChecks(map) {
+        Object.entries(map).forEach(([id, v]) => { const el = document.getElementById(id); if (el) el.checked = v; });
     },
 
     /** 対戦を取りやめて遠征の画面へ */
@@ -1868,6 +1875,8 @@ const Online = {
         ['p1', 'p2'].forEach(p => before[p].forEach((id, i) => { if (id === RANDOM_CHAR_ID) rand[p][i] = teams[p][i]; }));
         this.link.send({ t: 'tstart', rule: val('team-rule-select'), cost: val('team-cost-limit-select'), dup: val('team-dup-select'), bgm: this.chooseMatchBgm(),
             adjust: !!document.getElementById('team-adjust-check')?.checked,
+            onehit: !!document.getElementById('team-onehit-check')?.checked,
+            skills: document.getElementById('team-skill-check')?.checked !== false,
             stage: Stages.valid(game.state.stagePick),
             slotCPU: tst.slotCPU, slotLevel: tst.slotLevel, rand });
         tg.startTeamMatch(teams);
@@ -1883,6 +1892,7 @@ const Online = {
         set('team-dup-select', msg.dup);
         const adj = document.getElementById('team-adjust-check');
         if (adj) adj.checked = !!msg.adjust;
+        this.setChecks({ 'team-onehit-check': !!msg.onehit, 'team-skill-check': msg.skills !== false });
         game.state.stagePick = Stages.valid(msg.stage);   // 土俵も部屋を作った側の選んだものにそろえる
         // CPU の枠は部屋を作った側の記録にそろえる（途中の知らせが前後して届いても同じになるように）
         const tst = window.teamGame.state;
@@ -1989,7 +1999,9 @@ const Online = {
         const rand = {};
         ['p1', 'p2'].forEach(p => { if (st[p] === RANDOM_CHAR_ID) { rand[p] = pickRandomCharId(); st[p] = rand[p]; } });
         const stage = Stages.valid(game.state.stagePick);
-        this.link.send({ t: 'start', matches, deuce, adjust, stage, bgm: this.chooseMatchBgm(), cpu: this.cpuState(), rand });
+        const onehit = !!document.getElementById('onehit-check')?.checked;
+        const skills = document.getElementById('skill-check')?.checked !== false;
+        this.link.send({ t: 'start', matches, deuce, adjust, onehit, skills, stage, bgm: this.chooseMatchBgm(), cpu: this.cpuState(), rand });
         game.startGame();
     },
 
@@ -2020,6 +2032,7 @@ const Online = {
         if (deuce) deuce.checked = !!msg.deuce;
         const adjust = document.getElementById('adjust-check');
         if (adjust) adjust.checked = !!msg.adjust;   // 能力調整も部屋を作った側の設定にそろえる
+        this.setChecks({ 'onehit-check': !!msg.onehit, 'skill-check': msg.skills !== false });   // ワンヒットマッチ・ギノウも
         game.state.stagePick = Stages.valid(msg.stage);   // 土俵も部屋を作った側の選んだものにそろえる
         if (msg.cpu) ['p1', 'p2'].forEach(p => msg.cpu[p] && this.setCpu(p, msg.cpu[p].on, msg.cpu[p].level));
         if (msg.rand) ['p1', 'p2'].forEach(p => { if (msg.rand[p] !== undefined && msg.rand[p] !== null) game.state.chars[p] = msg.rand[p]; });

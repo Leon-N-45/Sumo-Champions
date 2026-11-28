@@ -378,6 +378,16 @@ class GameManager {
         return !!document.getElementById('adjust-check')?.checked;
     }
 
+    /** 相撲形式の「ワンヒットマッチ」（お互いの体力を1にする） */
+    oneHitOn() {
+        return !!document.getElementById(this.state.isTeamMode ? 'team-onehit-check' : 'onehit-check')?.checked;
+    }
+    /** 相撲形式の「ギノウ」（切ると技能が働かない） */
+    skillsOn() {
+        const el = document.getElementById(this.state.isTeamMode ? 'team-skill-check' : 'skill-check');
+        return el ? el.checked : true;
+    }
+
     /** 能力調整をかけた力士データ（元のデータは変えない） */
     adjustedChar(d) {
         if (!d || !this.statAdjustOn()) return d;
@@ -640,6 +650,9 @@ class GameManager {
                 p.stamina = s;
             }
         }
+
+        // ワンヒットマッチ：お互いの体力を1に（勝ち抜きの引き継ぎより後で）
+        if (this.oneHitOn()) [this.p1, this.p2].forEach(p => { p.stamina = 1; p.maxStamina = 1; p.initialMaxStamina = 1; });
 
         // 立ち合いの位置：体格によらず、前の足先がちょうど仕切り線に乗る所（Player.updateSize で決めた initialX）
         const centerX = cfg('SYSTEM.CENTER_X', 600);
@@ -1078,7 +1091,8 @@ class GameManager {
 
         const stats = p.getStats(opp);
         const hitDist = cfg('GAME_RULES.HIT_DIST', 100);
-        const isTouching = Math.abs(p.x - opp.x) <= hitDist;
+        // 跳んでいて高さが大きく違う時は触れていない（トランポリン・走り幅跳びで相手を飛び越えられるように）
+        const isTouching = Math.abs(p.x - opp.x) <= hitDist && !Stages.heightApart(p, opp);
         const facingRight = p.x < opp.x;
         const dir = facingRight ? 1 : -1;
 
@@ -1178,7 +1192,8 @@ class GameManager {
                 const missPenalty = cfg('STAMINA.MISS_PENALTY', 20);
 
                 p.miss = 60; // 長期間の操作不能（灰色になる）
-                p.stamina = Math.max(0, p.stamina - 10); // スタミナも少し減る
+                // 体力は1にする（0にすると、いなしただけで負けてしまうため）
+                p.stamina = Math.min(p.stamina, 1);
 
                 // いなし音を「即座に停止(true)」し、ミス音を鳴らす
                 SoundFX.updateInashi(p.id, false, true);

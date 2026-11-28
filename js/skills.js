@@ -21,7 +21,10 @@ const Skills = {
         const n = d && d.skillName ? String(d.skillName).trim() : '';
         return n && n !== 'なし' ? n : '';
     },
-    has(p, n) { return this.name(p) === n; },
+    has(p, n) { return this.on && this.name(p) === n; },
+
+    /** 相撲形式の「ギノウ」。切ると技能が働かない（取組の始めに game.startMatch で入れる。カードの表示は変えない） */
+    on: true,
 
     /** 取組の中で使う乱数（遠隔では二人で同じ値） */
     rand(salt) {
@@ -59,6 +62,12 @@ const Skills = {
      */
     setupBout(game) {
         const ps = [game.p1, game.p2];
+        this.on = game.skillsOn ? game.skillsOn() : true;
+        if (!this.on) {
+            ps.forEach(p => { p.skFirst = false; p.jumpReq = false; this.STATS.forEach(([k]) => { p['sk_' + k] = 0; }); });
+            this._bout = { fx: [], cancelled: [false, false], ps };
+            return;
+        }
         const fx = [];
         const add = (src, tgt, stat, d) => fx.push({ src, tgt, stat, d });
         ps.forEach(p => { p.skFirst = false; p.jumpReq = false; });
@@ -146,6 +155,10 @@ const Skills = {
      */
     announce(game) {
         if (game && game.sandbox) return;
+        if (!this.on) {
+            document.querySelectorAll('.control-face-icon').forEach(f => f.classList.remove('sk-up', 'sk-down'));
+            return;
+        }
         const list = (this._bout && this._bout.fx) || [];
         const label = k => (this.STATS.find(s => s[0] === k) || [k, k])[1];
         [game.p1, game.p2].forEach(p => {
