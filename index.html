@@ -24,11 +24,11 @@
 
   <link rel="stylesheet" href="css/base.css?v=22e99689">
   <link rel="stylesheet" href="css/ui.css?v=7bf32343">
-  <link rel="stylesheet" href="css/battle.css?v=d63227b1">
+  <link rel="stylesheet" href="css/battle.css?v=2b6a3e00">
   <link rel="stylesheet" href="css/team.css?v=fcadad94">
   <link rel="stylesheet" href="css/create.css?v=3bb795d5">
-  <link rel="stylesheet" href="css/online.css?v=daa4459b">
-  <link rel="stylesheet" href="css/dressing.css?v=00a1afac">
+  <link rel="stylesheet" href="css/online.css?v=ac57f229">
+  <link rel="stylesheet" href="css/dressing.css?v=3fce51ae">
   <link rel="stylesheet" href="css/touch.css?v=274f4534">
 </head>
 <body>
@@ -921,7 +921,7 @@
   <script src="js/data.js?v=e543e7a0"></script>
   <script src="js/face_parts.js?v=e1502464"></script>
   <script src="js/custom_rikishi.js?v=3c0d2c69"></script>
-  <script src="js/dressing.js?v=483a8bb5"></script>
+  <script src="js/dressing.js?v=d4a725f7"></script>
   <script src="js/settings.js?v=d5259640"></script>
   <script src="js/idle.js?v=da5a5146"></script>
   <script src="js/navigation.js?v=70a5a210"></script>
@@ -932,10 +932,10 @@
   <script src="js/player.js?v=cb648415"></script>
   <script src="js/ai.js?v=fb84ee20"></script>
   <script src="js/netplay.js?v=ddb7463e"></script>
-  <script src="js/online.js?v=4ddc2dc5"></script>
+  <script src="js/online.js?v=790bc3d0"></script>
   <script src="js/ui.js?v=7457f7a0"></script>
   <script src="js/stages.js?v=26a98fc9"></script>
-  <script src="js/game.js?v=536c7e91"></script>
+  <script src="js/game.js?v=a5736369"></script>
   <script src="js/team_ui.js?v=50065ac1"></script>
   <script src="js/team_game.js?v=71ab8dfd"></script>
   <script src="js/touch.js?v=890ddf12"></script>
@@ -1105,6 +1105,8 @@
 
     // 相撲形式ポップオーバー：モーダル外（開閉ボタン以外）をクリックしたら閉じる
     document.addEventListener('click', (e) => {
+        // 友人戦の入った側は、部屋を作った人の窓が映っているだけなので、外を押しても閉じない
+        if (typeof Online !== 'undefined' && Online.netFriend() && !Online.isHost) return;
         ['format-popover', 'team-format-popover'].forEach((id) => {
             const pop = document.getElementById(id);
             if (!pop || !pop.classList.contains('active')) return;

@@ -1486,9 +1486,10 @@ class GameManager {
     /** ダメージの数字を出す。hits が2なら、半分ずつの数字を少しずらして2つ出す（見た目だけ） */
     showHits(p, dmg, hits = 1) {
         if (hits <= 1) { this.ui.showDamage(p, dmg); return; }
+        // 2つ目は少しずらした所に出す（時間差にすると、遠隔の計算し直しのたびに2つ目だけ出てしまうため、同時に出す）
         const one = dmg / hits;
         this.ui.showDamage(p, one);
-        setTimeout(() => this.ui.showDamage(p, one), 140);
+        this.ui.showDamage(p, one, 'normal hit2');
     }
 
     triggerInashiSuccess(p, opp) {
@@ -2001,6 +2002,8 @@ class GameManager {
      */
     showPushDamage(p, dmg) {
         if (this.sandbox) return;
+        // 遠隔の計算し直し（巻き戻し）の間は数えない。数えると、同じ押しの分が何度も足されて数字が続けて出る
+        if (typeof NetSim !== 'undefined' && NetSim.online && NetSim.resim) return;
         const now = performance.now();
         p._pushDmg = (p._pushDmg || 0) + dmg;
         if (!p._pushDmgAt || now - p._pushDmgAt >= 300) {

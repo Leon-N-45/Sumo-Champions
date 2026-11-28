@@ -531,3 +531,6 @@
     -webkit-text-stroke: 1px #000; paint-order: stroke fill; text-shadow: none;
 }
 .sc-desc { -webkit-text-stroke: 0; paint-order: normal; }   /* 縁なし */
+
+/* 高速張り手の2つ目の数字：少し右上にずらし、少し遅れて出す */
+.damage-popup.hit2 { margin-left: 26px; margin-top: -22px; animation-delay: 0.12s; }

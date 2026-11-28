@@ -117,8 +117,34 @@ const Dressing = {
     equipFor(charId, side) {
         const none = { acc: null, pos: { x: 0, y: 0 }, size: 1, rot: 0, maw: null, skin: false };
         if (charId === null || charId === undefined) return none;
-        if (this.onlineOther(side)) return none;
+        // 遠隔の相手の側：相手が力士を選んだ時に送ってきた身支度（無ければ何もつけない）
+        if (this.onlineOther(side)) return this.remoteEquip.get(charId) || none;
         return this.equipOf(charId);
+    },
+
+    // --- 遠隔：相手の身支度（相手の力士の番号 → 身支度）。自分の持ち物かどうかは問わない ---
+    remoteEquip: new Map(),
+
+    /** 相手に送る身支度（その力士の今の身支度） */
+    shareEquip(charId) {
+        const e = this.equipOf(charId);
+        return { acc: e.acc, pos: e.pos, size: e.size, rot: e.rot, maw: e.maw, skin: e.skin };
+    },
+
+    /** 相手から届いた身支度を、確かめてから覚える（知らない装飾・まわしは付けない） */
+    setRemoteEquip(charId, e) {
+        if (charId === null || charId === undefined) return;
+        if (!e || typeof e !== 'object') { this.remoteEquip.delete(charId); return; }
+        const num = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
+        const acc = e.acc && this.acc(e.acc) ? e.acc : null;
+        const pos = e.pos && typeof e.pos === 'object' ? this.clampPos({ x: num(e.pos.x, 0), y: num(e.pos.y, 0) }) : { x: 0, y: 0 };
+        this.remoteEquip.set(charId, {
+            acc, pos: acc ? pos : { x: 0, y: 0 },
+            size: Math.max(this.SIZE_MIN, Math.min(this.SIZE_MAX, num(e.size, 1))),
+            rot: Math.max(-180, Math.min(180, num(e.rot, 0))),
+            maw: e.maw && this.maw(e.maw) && e.maw !== 'maw_purple' ? e.maw : null,
+            skin: !!e.skin
+        });
     },
 
     onlineOther(side) {
@@ -637,6 +663,8 @@ const Dressing = {
             document.querySelectorAll(`#dress-icon-grid .char-select-icon[data-id="${this.current}"] .acc-g, #preview-dress .acc-g, #preview-dressbig .acc-g`)
                 .forEach(n => { if (n !== g) n.setAttribute('transform', tf); });
             start.last = p; start.lastX = ev.clientX; start.lastY = ev.clientY;
+            // 顔から離れすぎた所では薄くして、離すと外れることを見せる
+            g.classList.toggle('will-remove', this.farFromFace(a, p));
         };
         const up = () => {
             window.removeEventListener('pointermove', move);
@@ -649,7 +677,8 @@ const Dressing = {
                 const r = (cardEl || document.getElementById('preview-dress')).getBoundingClientRect();
                 const out = start.lastX < r.left || start.lastX > r.right || start.lastY < r.top || start.lastY > r.bottom;
                 // カードの外へ持っていって離したら外す
-                if (out) this.setEquip(this.current, { acc: null });
+                // 顔から離れすぎた所で離しても外す
+                if (out || this.farFromFace(a, start.last)) this.setEquip(this.current, { acc: null });
                 else this.setEquip(this.current, { pos: this.clampPos(start.last) });
                 this.afterChange();
                 // 大きく出したカードも描き直す
@@ -721,6 +750,17 @@ const Dressing = {
     },
 
     /** 置ける範囲（顔の箱から大きく離れて見えなくならないように） */
+    /**
+     * 装飾が顔から離れすぎているか（離すと外す）。
+     * 装飾の真ん中が、顔の箱（0〜100）から顔の3割より外に出ていたら離れすぎ
+     */
+    FAR_MARGIN: 30,
+    farFromFace(a, p) {
+        if (!a || !p) return false;
+        const cx = a.anchor[0] + p.x, cy = a.anchor[1] + p.y, m = this.FAR_MARGIN;
+        return cx < -m || cx > 100 + m || cy < -m || cy > 100 + m;
+    },
+
     clampPos(p) {
         const c = v => Math.max(-90, Math.min(160, Math.round(v * 10) / 10));
         return { x: c(p.x), y: c(p.y) };

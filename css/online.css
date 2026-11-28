@@ -303,7 +303,7 @@ body.online-mode .net-stats.show { display: block; }
 body.net-friend.net-guest #sumo-format-container .format-btn { opacity: 0.6; pointer-events: none; }
 /* 部屋を作った人の窓・選曲の画面が映っている間は、さわれない（見るだけ） */
 body.net-friend.net-guest :is(#format-popover, #team-format-popover) { pointer-events: none; }
-#bgm-modal.view-only, #bgm-modal.view-only .modal-window { pointer-events: none; }   /* 映っている間も、下の力士選択はさわれる */
+#bgm-modal.view-only .modal-window { pointer-events: none; }   /* 映っている間は、窓の中も下の画面もさわれない（暗い幕が押すのを受け止める） */
 body.net-friend.net-guest :is(#format-popover, #team-format-popover) .pop-ctl { opacity: 0.7; }
 /* 部屋を作った人の土俵選択を見ている時：押したり回したりはできない */
 #stage-pick.view-only .stage-card, #stage-pick.view-only .stage-pick-back { pointer-events: none; }

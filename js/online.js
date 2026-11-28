@@ -781,8 +781,14 @@ const Online = {
         return d.id;
     },
 
+    /** 選んだ力士の身支度（装飾・まわし・スキン）。相手の画面でも同じ姿に見せるため */
+    equipOfPick(charId) {
+        if (charId === null || charId === undefined || charId === RANDOM_CHAR_ID || typeof Dressing === 'undefined') return null;
+        return Dressing.shareEquip(charId);
+    },
+
     pickMessage(id) {
-        const msg = { t: 'pick', id };
+        const msg = { t: 'pick', id, equip: this.equipOfPick(id) };
         const d = RIKISHI_DATA.find(x => x.id === id);
         if (d && d.custom) {
             const rec = CustomRikishi.load().find(r => r.id === id);
@@ -799,6 +805,7 @@ const Online = {
         const id = p.custom ? this.adoptCustom(p.custom) : p.id;
         const d = RIKISHI_DATA.find(x => x.id === id);
         if (!d) return null;
+        if (typeof Dressing !== 'undefined') Dressing.setRemoteEquip(id, p.equip);   // 相手の身支度
         if (this.mode === 'official' && !this.officialOk(d)) return null;   // 公式戦・個人戦は強さの上限あり
         return id;
     },
@@ -1951,7 +1958,7 @@ const Online = {
     sendTeamSelect(index, charId) {
         if (this.prepick) setTimeout(() => this.paintBanzuke(), 0);
         if (!this.connected) return;
-        const msg = { t: 'tsel', index, id: charId };
+        const msg = { t: 'tsel', index, id: charId, equip: this.equipOfPick(charId) };
         const d = (charId !== null) ? RIKISHI_DATA.find(x => x.id === charId) : null;
         if (d && d.custom) {
             const rec = CustomRikishi.load().find(r => r.id === charId);
@@ -2059,7 +2066,7 @@ const Online = {
     sendSelect(charId, silent = false) {
         if (this.prepick) { this.updateSelectGuide(); return; }   // 相手を探す前の選択は送らない
         if (!this.connected) return;
-        const msg = { t: 'sel', id: charId, silent: !!silent };
+        const msg = { t: 'sel', id: charId, silent: !!silent, equip: this.equipOfPick(charId) };
         const d = (charId !== null) ? RIKISHI_DATA.find(x => x.id === charId) : null;
         // 自作の力士は相手の端末に無いので、中身ごと送る
         if (d && d.custom) {
@@ -2073,6 +2080,7 @@ const Online = {
     applyRemoteSelect(msg) {
         const otherSide = this.side === 'p1' ? 'p2' : 'p1';
         let id = msg.custom ? this.adoptCustom(msg.custom) : msg.id;
+        if (typeof Dressing !== 'undefined') Dressing.setRemoteEquip(id, msg.equip);   // 相手の身支度
         // 公式戦：相手の力士がルール（強さ50以下）に合うか、こちらでも計算して確かめる
         if (this.official && id !== null && !this.officialOk(RIKISHI_DATA.find(x => x.id === id))) {
             settings.showToast('相手の力士が公式戦のルールに合わないため、選び直しを待っています');

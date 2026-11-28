@@ -89,3 +89,6 @@
 #preview-dress.nav-focus { box-shadow: 0 0 0 6px #745399; }
 #preview-dress.acc-moving { box-shadow: 0 0 0 6px #f59e0b, 0 0 24px 6px rgba(245, 158, 11, 0.6); }
 .dr-tabs .parts-cat.nav-focus, .dr-part.nav-focus, .dr-reset.nav-focus { background: #745399 !important; color: #fff !important; }
+
+/* 装飾を顔から離しすぎた時（離すと外れる）は薄く見せる */
+.acc-g.will-remove { opacity: 0.35; }
