@@ -679,3 +679,23 @@
 /* 「画面を押して戻る」は景品のカードから少し離す（1枚の時は拡大しているので、さらに下へ） */
 .gc-tap { margin-top: 22px; }
 .gc-result-in.one .gc-card { margin-bottom: 110px; }
+
+/* --- 景品の間の背景：白一色にならないよう、白さを少し引いて、雲のかたまりがゆっくり流れ・ふくらむ --- */
+.gc-drifts { opacity: 0; transition: opacity 1s; }
+.gc-drift { transform-box: fill-box; transform-origin: center; }
+.gc-fog.hold .gc-drifts { opacity: 1; }
+.gc-fog.hold .gc-drift { animation: gcDrift var(--dur) ease-in-out infinite alternate; animation-delay: calc(var(--i) * -1.3s); }
+@keyframes gcDrift {
+    0% { transform: translate(0, 0) scale(0.9); }
+    50% { transform: translate(calc(var(--dx) * 0.5), calc(var(--dy) * -0.6)) scale(1.12); }
+    100% { transform: translate(var(--dx), var(--dy)) scale(0.96); }
+}
+/* 一面の白は少し薄く（下の色が少し見え、雲の明るい所・影の所が分かるように）。大きくふくらんだ最初の湯気も薄く */
+.gc-fog.hold::before { animation: none; opacity: 0.72; transition: opacity 1.2s; }
+.gc-fog.hold .gc-cloud { animation: gcCloudHold 1.2s ease-out forwards; }
+@keyframes gcCloudHold { from { opacity: 1; transform: scale(14); } to { opacity: 0.25; transform: scale(14); } }
+/* 雲の影の色（鍋の格の色を少し濃く） */
+.gc-fog .gc-drift { filter: drop-shadow(0 10px 18px rgba(120, 130, 150, 0.25)); }
+.gc-fog.tier-jo .gc-drift { filter: drop-shadow(0 10px 18px rgba(80, 140, 220, 0.3)); }
+.gc-fog.tier-tokujo .gc-drift { filter: drop-shadow(0 10px 18px rgba(150, 90, 220, 0.3)); }
+.gc-fog.tier-kiwami .gc-drift { filter: drop-shadow(0 10px 18px rgba(220, 170, 40, 0.35)); }

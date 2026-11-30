@@ -30,7 +30,7 @@
   <link rel="stylesheet" href="css/online.css?v=22e1e1c7">
   <link rel="stylesheet" href="css/dressing.css?v=3fce51ae">
   <link rel="stylesheet" href="css/touch.css?v=52839e4a">
-  <link rel="stylesheet" href="css/gachanko.css?v=97601d51">
+  <link rel="stylesheet" href="css/gachanko.css?v=e7edbb77">
 </head>
 <body>
     <div id="sumo-frame"></div>
@@ -533,6 +533,13 @@
               <feDisplacementMap in="SourceGraphic" in2="n" scale="150" xChannelSelector="R" yChannelSelector="G"/>
               <feGaussianBlur stdDeviation="7"/>
             </filter>
+            <filter id="gcCloud2" x="-50%" y="-50%" width="200%" height="200%">
+              <feTurbulence type="fractalNoise" baseFrequency="0.006" numOctaves="4" seed="21" result="n">
+                <animate attributeName="baseFrequency" dur="9s" values="0.006;0.009;0.006" repeatCount="indefinite"/>
+              </feTurbulence>
+              <feDisplacementMap in="SourceGraphic" in2="n" scale="180" xChannelSelector="R" yChannelSelector="G"/>
+              <feGaussianBlur stdDeviation="10"/>
+            </filter>
             <radialGradient id="gcPuffG">
               <stop offset="0" class="fs1" stop-color="#ffffff"/><stop offset=".55" class="fs2" stop-color="#fbfbfd"/>
               <stop offset=".8" class="fs3" stop-color="#e9ecf1"/><stop offset="1" class="fs4" stop-color="#ffffff" stop-opacity="0"/>
@@ -546,6 +553,23 @@
             <circle class="gc-cloud" style="--d:0.13s; --i:4" cx="540" cy="510" r="95" fill="url(#gcPuffG)"/>
             <circle class="gc-cloud" style="--d:0.15s; --i:5" cx="720" cy="520" r="105" fill="url(#gcPuffG)"/>
             <circle class="gc-cloud" style="--d:0.18s; --i:6" cx="630" cy="540" r="115" fill="url(#gcPuffG)"/>
+          </g>
+          <!-- 景品の間：後ろをゆっくり流れ、ふくらんだりしぼんだりする雲 -->
+          <g class="gc-drifts" filter="url(#gcCloud2)">
+            <ellipse class="gc-drift" style="--i:0; --dur:9s; --dx:-60px; --dy:-35px" cx="-420" cy="120" rx="260" ry="187" fill="url(#gcPuffG)"/>
+            <ellipse class="gc-drift" style="--i:1; --dur:16s; --dx:97px; --dy:18px" cx="-160" cy="620" rx="300" ry="216" fill="url(#gcPuffG)"/>
+            <ellipse class="gc-drift" style="--i:2; --dur:15s; --dx:-134px; --dy:1px" cx="80" cy="260" rx="240" ry="173" fill="url(#gcPuffG)"/>
+            <ellipse class="gc-drift" style="--i:3; --dur:14s; --dx:81px; --dy:-16px" cx="300" cy="760" rx="280" ry="202" fill="url(#gcPuffG)"/>
+            <ellipse class="gc-drift" style="--i:4; --dur:13s; --dx:-118px; --dy:-33px" cx="520" cy="80" rx="250" ry="180" fill="url(#gcPuffG)"/>
+            <ellipse class="gc-drift" style="--i:5; --dur:12s; --dx:65px; --dy:20px" cx="640" cy="520" rx="330" ry="238" fill="url(#gcPuffG)"/>
+            <ellipse class="gc-drift" style="--i:6; --dur:11s; --dx:-102px; --dy:3px" cx="820" cy="840" rx="260" ry="187" fill="url(#gcPuffG)"/>
+            <ellipse class="gc-drift" style="--i:7; --dur:10s; --dx:139px; --dy:-14px" cx="1000" cy="260" rx="280" ry="202" fill="url(#gcPuffG)"/>
+            <ellipse class="gc-drift" style="--i:8; --dur:9s; --dx:-86px; --dy:-31px" cx="1240" cy="640" rx="300" ry="216" fill="url(#gcPuffG)"/>
+            <ellipse class="gc-drift" style="--i:9; --dur:16s; --dx:123px; --dy:22px" cx="1480" cy="140" rx="260" ry="187" fill="url(#gcPuffG)"/>
+            <ellipse class="gc-drift" style="--i:10; --dur:15s; --dx:-70px; --dy:5px" cx="1660" cy="560" rx="300" ry="216" fill="url(#gcPuffG)"/>
+            <ellipse class="gc-drift" style="--i:11; --dur:14s; --dx:107px; --dy:-12px" cx="-300" cy="860" rx="240" ry="173" fill="url(#gcPuffG)"/>
+            <ellipse class="gc-drift" style="--i:12; --dur:13s; --dx:-144px; --dy:-29px" cx="1300" cy="960" rx="260" ry="187" fill="url(#gcPuffG)"/>
+            <ellipse class="gc-drift" style="--i:13; --dur:12s; --dx:91px; --dy:24px" cx="420" cy="-80" rx="240" ry="173" fill="url(#gcPuffG)"/>
           </g>
         </svg>
       </div>
@@ -1081,7 +1105,7 @@
   <script src="js/room/face_parts.js?v=855ea4e1"></script>
   <script src="js/room/custom_rikishi.js?v=f95ab765"></script>
   <script src="js/room/dressing.js?v=0f14fd65"></script>
-  <script src="js/room/gachanko.js?v=f34dab79"></script>
+  <script src="js/room/gachanko.js?v=60149d25"></script>
   <script src="js/core/settings.js?v=d5259640"></script>
   <script src="js/core/coin.js?v=02ad9e14"></script>
   <script src="js/ui/idle.js?v=da5a5146"></script>

@@ -493,6 +493,7 @@ const Gachanko = {
 
         // 4. 結果：鍋の色の湯気をそのまま背景にして、景品を出す（湯気は景品を閉じた時に晴れる）
         this.showResult(results, best);
+        fog.classList.add('hold');   // 白一色にせず、後ろで雲がもわもわ動く
         this.busy = false;
         scr.classList.remove('gc-busy');
     },
