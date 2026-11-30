@@ -1,21 +1,21 @@
 /**
  * tools/build_data.js
  *
- * スプレッドシートの5シートを取得し、js/data_local.js へ焼き込む。
+ * スプレッドシートの5シートを取得し、js/core/data_local.js へ焼き込む。
  * 生成後はネット接続なしでゲームが起動できるようになる。
  *
  *   実行:  node tools/build_data.js
  *
  * スプシの内容を変更したら、このスクリプトを再実行して焼き直すこと。
- * 参照先IDは js/config.js の SHEET_ID / SHEET_GID をそのまま読み取る。
+ * 参照先IDは js/core/config.js の SHEET_ID / SHEET_GID をそのまま読み取る。
  */
 
 const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
-const CONFIG_JS = path.join(ROOT, 'js', 'config.js');
-const OUT = path.join(ROOT, 'js', 'data_local.js');
+const CONFIG_JS = path.join(ROOT, 'js', 'core', 'config.js');
+const OUT = path.join(ROOT, 'js', 'core', 'data_local.js');
 
 const TIMEOUT_MS = 20000;
 
@@ -24,10 +24,10 @@ function readSheetSettings() {
     const src = fs.readFileSync(CONFIG_JS, 'utf8');
 
     const idMatch = src.match(/const\s+SHEET_ID\s*=\s*'([^']+)'/);
-    if (!idMatch) throw new Error('js/config.js から SHEET_ID を読み取れませんでした。');
+    if (!idMatch) throw new Error('js/core/config.js から SHEET_ID を読み取れませんでした。');
 
     const gidBlock = src.match(/const\s+SHEET_GID\s*=\s*\{([\s\S]*?)\}/);
-    if (!gidBlock) throw new Error('js/config.js から SHEET_GID を読み取れませんでした。');
+    if (!gidBlock) throw new Error('js/core/config.js から SHEET_GID を読み取れませんでした。');
 
     const gids = {};
     for (const m of gidBlock[1].matchAll(/(\w+)\s*:\s*'(\d+)'/g)) gids[m[1]] = m[2];
@@ -111,7 +111,7 @@ const LOCAL_CSV = ${JSON.stringify(data, null, 2)};
 
     fs.writeFileSync(OUT, body, 'utf8');
     const kb = (fs.statSync(OUT).size / 1024).toFixed(1);
-    console.log(`\n生成しました: js/data_local.js (${kb} KB)`);
+    console.log(`\n生成しました: js/core/data_local.js (${kb} KB)`);
 })().catch(err => {
     console.error('\n失敗:', err.message);
     process.exit(1);

@@ -5,7 +5,7 @@
  *   1. ゲームを開き、ブラウザの開発者ツールのコンソールで次を実行して読み込む
  *        const s = document.createElement('script'); s.src = 'tools/ai_trainer.js'; document.head.appendChild(s);
  *   2. AITrainer.run({ generations: 15 }) で学習を始める（数分〜十数分）
- *   3. 終わると「AIController.LEARNED に貼る値」がコンソールに出るので、js/ai.js に貼る
+ *   3. 終わると「AIController.LEARNED に貼る値」がコンソールに出るので、js/game/ai.js に貼る
  *   ※ 学習中はゲームの表示・音・勝負ありの処理を止めるので、終わったらページを読み込み直すこと
  *
  * 学習の仕組み（進化戦略＝遺伝的アルゴリズムの仲間）:

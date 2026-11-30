@@ -1,5 +1,5 @@
 /* =========================================================
-   入門（キャラクリエイト）  js/custom_rikishi.js
+   入門（キャラクリエイト）  js/room/custom_rikishi.js
    1260×900 の基準枠の中に配置し、index.html の initFastScale で拡縮する
    ========================================================= */
 #create-screen { padding-top: 0; }
@@ -271,7 +271,7 @@
 .create-accent-graph .acc-dot.rest { fill: #bbb; }
 .create-accent-graph .acc-kana { font-family: 'Yuji Syuku', serif; font-weight: bold; font-size: 20px; text-anchor: middle; fill: #111; }
 
-/* --- ギノウ継承：ボタンと、現役の力士を並べる窓（js/custom_rikishi.js の openSkillPick） --- */
+/* --- ギノウ継承：ボタンと、現役の力士を並べる窓（js/room/custom_rikishi.js の openSkillPick） --- */
 .create-skill-btn { font-size: 1rem; padding: 6px 14px; }
 .create-skill-cur { font-family: 'M PLUS Rounded 1c', sans-serif; font-weight: 700; font-size: 1.05rem; }
 .create-skill-box { max-width: 760px; }
@@ -313,3 +313,9 @@
     position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); white-space: nowrap; display: block;
     font-size: 0.55em; font-weight: 500; line-height: 1.2; color: #333;
 }
+
+/* 新弟子の、まだ開いていない枠（ドスコインで開ける） */
+.create-list-locked { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: #e9e4d6; border-style: dashed; opacity: 0.6; cursor: pointer; }
+.create-list-locked.next { opacity: 1; background: #fff6d8; }
+.create-lock { font-size: 1.3rem; line-height: 1; }
+.create-lock-cost { font-family: 'M PLUS Rounded 1c', sans-serif; font-weight: 800; font-size: 0.8rem; color: #8a6200; }

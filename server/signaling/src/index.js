@@ -30,6 +30,14 @@ export default {
         const url = new URL(request.url);
         const isWs = request.headers.get('Upgrade') === 'websocket';
 
+        // 今の時刻（ゲームのログインボーナスの日付に使う。端末の時計を進めても受け取れないように）
+        if (url.pathname === '/time') {
+            if (request.method === 'OPTIONS') return new Response(null, { headers: CORS });
+            return new Response(JSON.stringify({ now: Date.now() }), {
+                headers: { ...CORS, 'content-type': 'application/json', 'cache-control': 'no-store' }
+            });
+        }
+
         // 公式戦のレート・番付（Ranking）
         if (url.pathname.startsWith('/rank/')) {
             if (request.method === 'OPTIONS') return new Response(null, { headers: CORS });

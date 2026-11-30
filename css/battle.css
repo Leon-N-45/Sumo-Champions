@@ -81,7 +81,7 @@
     transition: transform 1.5s cubic-bezier(0.2, 0.8, 0.4, 1.0) !important;
     filter: grayscale(0.8) brightness(0.5) !important;
 }
-/* 足元を軸に90度回すと、体の厚みの半分が土俵の面より下に出る。その分（--lie：js/player.js で体格から計算）持ち上げて、面の上に横たわるように */
+/* 足元を軸に90度回すと、体の厚みの半分が土俵の面より下に出る。その分（--lie：js/game/player.js で体格から計算）持ち上げて、面の上に横たわるように */
 .rikishi.is-defeated.fall-left .rikishi-body { transform: translateY(calc(-1 * var(--lie, 65px))) rotate(-90deg) !important; }
 .rikishi.is-defeated.fall-right .rikishi-body { transform: translateY(calc(-1 * var(--lie, 65px))) rotate(90deg) !important; }
 
@@ -407,7 +407,7 @@
     font-weight: 900;
     src: url('../assets/fonts/google/mplus1p_black_riku.woff2') format('woff2');
 }
-/* 手札：カードは全部同じ場所に重ね、扇の上の位置へ動かす（js/stages.js の layoutCards） */
+/* 手札：カードは全部同じ場所に重ね、扇の上の位置へ動かす（js/game/stages.js の layoutCards） */
 .stage-pick-grid {
     position: absolute; left: 50%; top: 150px; width: 400px; height: 600px;
     transform: translateX(-50%);
@@ -486,7 +486,7 @@
         linear-gradient(180deg, var(--dh-top1) 0, var(--dh-top2) 50px, var(--dh-edge) 50px, var(--dh-edge) 53px,
                         var(--dh-face1) 53px, var(--dh-face2) 100%);
 }
-/* 俵の輪：上から見ると円、横からは平たい楕円。外側の左右の端が土俵の境目（--ring-l / --ring-r：js/stages.js でシートの値を入れる） */
+/* 俵の輪：上から見ると円、横からは平たい楕円。外側の左右の端が土俵の境目（--ring-l / --ring-r：js/game/stages.js でシートの値を入れる） */
 .ground-area::after {
     content: ''; position: absolute; left: var(--ring-l, 115px); right: calc(1200px - var(--ring-r, 1085px)); top: 6px; height: 42px; pointer-events: none;
     /* 縄の太さ：平たい楕円の左右の端は細く見えるので、左右だけ太く */
@@ -512,7 +512,7 @@
 #stage.stage-seesaw .boundary-line { display: block; }
 #stage.stage-seesaw .tramp-pad { top: -14px; }
 
-/* 技能が働いた時に、力士の近くに出す技能名（行司の「のこった」と同じ書体・大きさ。js/skills.js の show） */
+/* 技能が働いた時に、力士の近くに出す技能名（行司の「のこった」と同じ書体・大きさ。js/game/skills.js の show） */
 .skill-call {
     position: absolute; top: -125px; left: 50%; transform: translateX(-50%);
     font-family: 'tamanegi', serif; font-weight: 900; color: #a1a1a1; text-shadow: 2px 2px 0 #000;

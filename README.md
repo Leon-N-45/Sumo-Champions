@@ -31,21 +31,21 @@ cd Sumo-Champions
 - 溜めキーを**握り続ける**ことでチャージが溜まり、ぶちかまし（前進突進）や組み合いからの投げが発動します。キーを離すとチャージは0に戻ります。
 - 相手の攻撃に合わせて「いなし」を使うと、攻めを受け流して体勢を崩せます。
 - タイトル画面で取消ボタンを長押しすると「ゲーム終了」、力士選択画面で長押しするとタイトルへ戻ります。
-- タイトル以外の画面で3分間操作がないと、自動でタイトルへ戻ります（`js/config.js` の `IDLE_RETURN_SECONDS`）。
+- タイトル以外の画面で3分間操作がないと、自動でタイトルへ戻ります（`js/core/config.js` の `IDLE_RETURN_SECONDS`）。
 
 ## データの更新
 
-力士・BGMなどのデータはスプレッドシートから読み込みます。参照先は [`js/config.js`](js/config.js) の `SHEET_ID` です。
+力士・BGMなどのデータはスプレッドシートから読み込みます。参照先は [`js/core/config.js`](js/core/config.js) の `SHEET_ID` です。
 
-通信できない時に使う同梱データ（`js/data_local.js`）は、スプレッドシートを更新したら次のどちらかで作り直してください。
+通信できない時に使う同梱データ（`js/core/data_local.js`）は、スプレッドシートを更新したら次のどちらかで作り直してください。
 
 ```bash
 node tools/build_data.js
 ```
 
-Windows では `update-data.bat` をダブルクリックしても同じです。
+Windows では `tools/update_data.bat` をダブルクリックしても同じです。
 
-`js/config.js` の `OFFLINE_MODE` を `true` にすると、通信せずに同梱データだけで動きます。
+`js/core/config.js` の `OFFLINE_MODE` を `true` にすると、通信せずに同梱データだけで動きます。
 
 ## アプリ版（Windows・Mac）
 
@@ -63,38 +63,78 @@ npm run build
 
 ```
 .
-├── index.html        # エントリーポイント（ゲーム本体）
-├── manual.html       # 操作・遊び方マニュアル
-├── update-data.bat   # 同梱データの作り直し（Windows）
-├── css/              # スタイル
-│   ├── base.css      #   ベース
-│   ├── ui.css        #   UI
-│   ├── battle.css    #   取組画面
-│   ├── team.css      #   団体戦画面
-│   └── webfonts.css  #   同梱のWebフォント
-├── js/               # ロジック
-│   ├── config.js     #   設定値・定数・参照URL
-│   ├── data.js       #   外部CSVの読み込み・適用
-│   ├── data_local.js #   通信できない時に使う同梱データ
-│   ├── settings.js   #   各種設定
-│   ├── idle.js       #   無操作時のタイトル復帰
-│   ├── navigation.js #   方向キー・決定ボタンでの画面操作
-│   ├── gamepad.js    #   コントローラ入力
-│   ├── audio.js      #   BGM・SE・ボイス再生／音量管理
-│   ├── player.js     #   力士のステータス・状態管理
-│   ├── ai.js         #   CPUの思考ロジック
-│   ├── game.js       #   個人戦の進行・物理演算・入力管理
-│   ├── ui.js         #   個人戦の画面表示・演出
-│   ├── team_game.js  #   団体戦の進行管理（編成・勝ち抜き）
-│   └── team_ui.js    #   団体戦の画面表示
-├── tools/            # データ・フォントの取り込みスクリプト
-├── desktop-app/      # Windows・Mac用アプリ（Electron）
-└── assets/           # 画像・フォント・BGM・効果音
-    ├── img/
-    ├── fonts/
-    ├── bgm/
-    └── se/
+├── index.html            # ゲーム本体（入口）
+├── manual.html           # 座学（遊び方の説明）
+├── manifest.webmanifest  # ホーム画面に追加（PWA）の設定
+├── css/                  # 見た目（画面ごと）
+│   ├── base.css          #   全体の土台
+│   ├── ui.css            #   タイトル・力士選択・カードなど
+│   ├── battle.css        #   取組の画面・土俵・土俵選択
+│   ├── team.css          #   団体戦の画面
+│   ├── create.css        #   入門（新弟子づくり）
+│   ├── dressing.css      #   身支度
+│   ├── gachanko.css      #   ガチャんこ
+│   ├── online.css        #   遠隔（オンライン対戦）
+│   ├── touch.css         #   スマホ・タブレット
+│   └── webfonts.css      #   同梱のWebフォント
+├── js/                   # 動き（はたらきごとにフォルダを分ける）
+│   ├── core/             #   土台：設定値・データ・音・保存
+│   │   ├── config.js     #     設定値・定数・参照URL
+│   │   ├── data.js       #     スプレッドシートの読み込み
+│   │   ├── data_local.js #     同梱データ（tools/build_data.js で作る）
+│   │   ├── settings.js   #     設定画面・保存
+│   │   ├── audio.js      #     BGM・効果音・ボイス／音量
+│   │   └── coin.js       #     ドスコイン（稼ぎ方・ログインボーナス）
+│   ├── game/             #   取組：計算・CPU・技能・土俵
+│   │   ├── player.js     #     力士の能力・状態
+│   │   ├── ai.js         #     CPUの思考
+│   │   ├── skills.js     #     技能（ギノウ）
+│   │   ├── stages.js     #     土俵（ステージ）の仕掛け・土俵選択
+│   │   ├── game.js       #     個人戦の進行・物理演算・入力
+│   │   └── team_game.js  #     団体戦の進行
+│   ├── ui/               #   画面：表示・操作
+│   │   ├── ui.js         #     個人戦の画面・演出・カード
+│   │   ├── team_ui.js    #     団体戦の画面
+│   │   ├── navigation.js #     方向キー・決定ボタンでの画面操作
+│   │   ├── gamepad.js    #     コントローラ入力
+│   │   ├── touch.js      #     スマホの操作ボタン
+│   │   └── idle.js       #     無操作でタイトルへ戻る
+│   ├── room/             #   部屋：入門・身支度・読み上げ
+│   │   ├── custom_rikishi.js # 入門（新弟子づくり・ギノウ継承）
+│   │   ├── face_parts.js #     顔パーツ
+│   │   ├── dressing.js   #     身支度（装飾・まわし・スキン）
+│   │   ├── gachanko.js   #     ガチャんこ（装飾のガチャ・交換所）
+│   │   └── yomi_voice.js #     新弟子の名前の読み上げ
+│   ├── online/           #   遠隔（オンライン対戦）
+│   │   ├── netplay.js    #     取組の同期（巻き戻し）
+│   │   └── online.js     #     部屋・対戦相手・画面のやり取り
+│   └── dev/              #   開発用
+│       └── debug.js      #     デバッグルーム
+├── assets/               # 画像・フォント・曲・音
+│   ├── img/              #   画像（albums・battle・body・card・faces・ui）
+│   ├── fonts/            #   フォント
+│   ├── bgm/              #   曲
+│   ├── se/               #   効果音・掛け声・力士の呼び上げ
+│   └── voice/            #   新弟子の読み上げの声の素
+├── tools/                # 開発用の道具（ゲーム本体では読み込まない）
+│   ├── build_data.js     #   同梱データを作る
+│   ├── update_data.bat   #   同上（Windows でダブルクリック）
+│   ├── stamp_version.js  #   公開前に js・css へ版の印を付ける
+│   ├── build_fonts.js    #   Webフォントを取り込む
+│   ├── build_voice.js    #   読み上げの声の素を作る
+│   ├── try_voice.js      #   読み上げを試す（tools/voice_samples/ に出す）
+│   ├── ai_trainer.js     #   CPUの自動対戦での学習
+│   └── online_test.html  #   1台で遠隔を試す（左右に2つ開く）
+├── desktop-app/          # Windows・Mac用アプリ（Electron）
+├── server/               # 遠隔の仲介サーバ（Cloudflare）
+├── docs/                 # 資料（仕様書・スクリーンショット）
+└── design/               # デザインの元ファイル（psd）
 ```
+
+### 名前の付け方
+
+- フォルダ・ファイルの名前は、英小文字と `_`（例：`team_game.js`・`update_data.bat`）
+- 画像・曲・音のうち、スプレッドシートにファイル名が書いてある物（力士の顔・声、曲、アルバム、土俵の絵）は、スプレッドシートと同じ名前のままにする
 
 ## 技術スタック
 

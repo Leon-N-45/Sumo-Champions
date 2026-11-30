@@ -1,5 +1,5 @@
 /* =========================================================
-   遠征（オンライン対戦）  js/online.js
+   遠征（オンライン対戦）  js/online/online.js
    1260×900 の基準枠の中に配置し、index.html の initFastScale で拡縮する
    ========================================================= */
 #expedition-screen, #friend-screen, #friendmode-screen { padding-top: 0; }
@@ -215,7 +215,7 @@ body.prepick-mode #team-format-popover { display: none !important; }
 #expedition-screen .net-back { z-index: 600; }
 .net-register-overlay.from-intro.active .net-register-box { animation: netIntroIn 0.9s ease both; }
 
-/* はじめて遠隔に入った時の案内：暗い画面に文が浮かび上がって消える（js/online.js の playIntro） */
+/* はじめて遠隔に入った時の案内：暗い画面に文が浮かび上がって消える（js/online/online.js の playIntro） */
 #net-intro {
     display: none; position: absolute; inset: -4000px; z-index: 550;
     background: rgba(0, 0, 0, 0.94); align-items: center; justify-content: center; cursor: pointer;
@@ -527,7 +527,7 @@ input[type="range"].nav-focus { accent-color: #f59e0b; filter: drop-shadow(0 0 3
 /* --- タイトル：デバッグルームは上の真ん中 --- */
 #start-screen .title-debug-btn { top: 10px; left: 50%; right: auto; width: 180px; margin-left: -90px; padding-left: 0; padding-right: 0; }
 
-/* --- デバッグルーム（js/debug.js） --- */
+/* --- デバッグルーム（js/dev/debug.js） --- */
 .debug-room {
     display: none; position: fixed; inset: 0; z-index: 9200;
     background: rgba(0, 0, 0, 0.6); align-items: center; justify-content: center;

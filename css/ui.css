@@ -162,7 +162,7 @@
 /* --- アイコングリッド --- */
 #icon-grid, #dress-icon-grid {
     display: grid;
-    grid-template-columns: repeat(5, 1fr);   /* js/config.js の CHAR_GRID.COLS と揃える */
+    grid-template-columns: repeat(5, 1fr);   /* js/core/config.js の CHAR_GRID.COLS と揃える */
     gap: 10px;
     position: absolute;
     top: 570px !important; /* 位置をpxで固定 */
@@ -2060,7 +2060,7 @@ body::before {
     drop-shadow(0 0 40px rgba(136, 72, 152, 0.4)) !important;
 }
 
-/* --- 力士カード：技能（絵の下の帯と、虫眼鏡で開く説明）。js/ui.js の skillCardHtml --- */
+/* --- 力士カード：技能（絵の下の帯と、虫眼鏡で開く説明）。js/ui/ui.js の skillCardHtml --- */
 /* 絵の窓（左 56・上 137・幅 288・高さ 299。.random-card-fill と同じ）に合わせて置く */
 .preview-box .skill-bar {
     position: absolute; left: 56px; top: 400px; width: 288px; height: 36px; box-sizing: border-box;
@@ -2102,7 +2102,7 @@ body::before {
 /* 「技能」も技能名も、説明と同じ大きさ・太さ（1.15rem・500）にそろえる */
 .preview-box .skill-label { font-size: 1.15rem; font-weight: 500; }
 
-/* --- 取組の画面：技能が働いた時のバッジ（下の操作説明の欄の「〇〇 操作」の横。js/skills.js の show） --- */
+/* --- 取組の画面：技能が働いた時のバッジ（下の操作説明の欄の「〇〇 操作」の横。js/game/skills.js の show） --- */
 .control-title.has-skill-badges { display: flex; align-items: center; gap: 6px; }
 .p2-skill-badges { margin-right: auto; }
 .p1-skill-badges { margin-left: auto; }
@@ -2118,7 +2118,7 @@ body::before {
 .skill-badge.pop { animation: skillBadgePop 0.35s ease-out; }
 @keyframes skillBadgePop { 0% { transform: scale(0.6); opacity: 0; } 70% { transform: scale(1.12); opacity: 1; } 100% { transform: scale(1); } }
 
-/* 技能で能力が上下している間の、操作説明の欄の顔アイコン（js/skills.js の announce）。
+/* 技能で能力が上下している間の、操作説明の欄の顔アイコン（js/game/skills.js の announce）。
    上がっている時：一回り大きく、赤く燃えるように光る／下がっている時：小さく、色が抜けて青ざめてうなだれる */
 .control-face-icon.sk-up {
     animation: faceUp 0.9s ease-in-out infinite alternate;
@@ -2168,3 +2168,47 @@ body::before {
 .preview-box .skill-detail .skill-label { font-size: calc(1.15rem * 0.62); top: 16px; -webkit-text-stroke: 0; paint-order: normal; text-shadow: 0 0 2px #000, 0 0 1px #000; }
 /* 「タイプ：」も絵の字の上に文字で重ねて、「シコウ：」と同じ大きさ・太さ・右端にそろえる（色は横のタイプ名と同じ黄色） */
 .preview-ai-label.preview-type-label { top: 46px; color: rgb(255, 225, 0); }
+
+/* --- ドスコイン（js/core/coin.js） --- */
+.dc-balance {
+    display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px 3px 4px;
+    background: #fffaf0; border: 3px solid #111; border-radius: 999px;
+    font-family: 'M PLUS Rounded 1c', sans-serif !important; font-weight: 800; font-size: 1.05rem; color: #111;
+}
+.dc-mark {
+    display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #ffe680, #e0a800 70%); border: 2px solid #8a6200;
+    font-size: 0.62rem; font-weight: 900; color: #5a3d00; letter-spacing: -0.03em;
+}
+#start-screen .title-dc { position: absolute; top: 64px; right: 12px; z-index: 5; }
+.create-dc { margin-left: 10px; font-size: 0.9rem; vertical-align: middle; }
+.create-dc .dc-mark { width: 22px; height: 22px; font-size: 0.55rem; }
+/* 増えた時の「+1 DC」 */
+.dc-gain {
+    position: fixed; top: 18px; right: 18px; z-index: 100000; pointer-events: none;
+    padding: 6px 16px; border-radius: 999px; background: rgba(0, 0, 0, 0.78); color: #ffe680;
+    font-family: 'M PLUS Rounded 1c', sans-serif; font-weight: 800; font-size: 1.1rem;
+    animation: dcGain 2.2s ease-out forwards;
+}
+@keyframes dcGain { 0% { opacity: 0; transform: translateY(-10px); } 12% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-8px); } }
+/* ログインボーナスの窓 */
+#dc-login { position: fixed; inset: 0; z-index: 100001; display: none; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.5); }
+#dc-login.active { display: flex; }
+.dc-login-box {
+    background: #fdfbf5; border: 4px solid #111; border-radius: 10px; padding: 26px 34px; text-align: center;
+    box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.3); font-family: 'M PLUS Rounded 1c', sans-serif; min-width: 520px;
+}
+.dc-login-title { font-family: 'tamanegi', serif; font-size: 2.2rem; }
+.dc-login-streak { font-weight: 800; font-size: 1.1rem; margin: 4px 0 14px; color: #745399; }
+.dc-days { display: flex; gap: 8px; justify-content: center; }
+.dc-day { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 84px; padding: 8px 0; border: 3px solid #111; border-radius: 8px; background: #fff; }
+.dc-day.done { opacity: 0.45; }
+.dc-day.today { background: #ffe680; transform: scale(1.08); box-shadow: 0 0 0 3px #745399; }
+.dc-day-n { font-size: 0.8rem; font-weight: 700; }
+.dc-day-v { font-size: 1.3rem; font-weight: 900; }
+.dc-day-v::after { content: 'DC'; font-size: 0.7rem; margin-left: 2px; }
+.dc-login-get { font-size: 2.4rem; font-weight: 900; color: #b8860b; margin: 16px 0 4px; -webkit-text-stroke: 1px #5a3d00; paint-order: stroke fill; }
+.dc-login-note { font-size: 0.85rem; color: #555; margin-bottom: 14px; }
+.dc-login-ok { font-size: 1.2rem; padding: 8px 30px; }
+/* タイトルの扇のメニュー：長い名前（ガチャんこ）は字を小さくして、ボタンに収める */
+.pop-item.pop-long { font-size: 2rem; padding-left: 28px; padding-right: 28px; white-space: nowrap; letter-spacing: -0.02em; }

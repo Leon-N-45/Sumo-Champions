@@ -1,0 +1,327 @@
+/**
+ * skills.js
+ * 技能（力士ごとのスキル）。スプシ Characters の「技能名」「技能説明」「技能ロジック」から。
+ *
+ *   技能の中身（どう効くか）は、技能名ごとにここへ書く（スプシの「技能ロジック」を元にした）。
+ *   技能名が「なし」・空欄の力士は、技能なし。
+ *
+ *   取組の始めに決まるもの（能力の上下・抽選）は setupBout で力士に入れておく：
+ *     p.sk_power … sk_reversal … 能力ごとに足す値（setupBout で、技能の効果を足し合わせて入れる）
+ *     p.jumpReq … 走り幅跳び：この刻みに跳ぶ（js/game/stages.js の空中の計算で跳ぶ）
+ *     p.skFirst … この取組で、最初のダメージが出たか（王の先制）
+ *   力士の数値の項目なので、遠隔（オンライン対戦）の巻き戻しでも一緒に保存・復元される。
+ *   抽選は遠隔では二人の端末で同じ結果になる乱数（NetSim.detRandom）を使う。
+ *
+ *   技能が働いた時は、力士の近くに技能名を出す（show）。
+ */
+const Skills = {
+    /** 技能名（無ければ ''） */
+    name(p) {
+        const d = p && (p.baseStats || p);
+        const n = d && d.skillName ? String(d.skillName).trim() : '';
+        return n && n !== 'なし' ? n : '';
+    },
+    has(p, n) { return this.on && this.name(p) === n; },
+
+    /** 相撲形式の「ギノウ」。切ると技能が働かない（取組の始めに game.startMatch で入れる。カードの表示は変えない） */
+    on: true,
+
+    /** 取組の中で使う乱数（遠隔では二人で同じ値） */
+    rand(salt) {
+        if (typeof NetSim !== 'undefined' && NetSim.online) return NetSim.detRandom(salt);
+        return Math.random();
+    },
+
+    /** 強さ（カードの「つよさ」） */
+    strength(p) { return (p.baseStats && p.baseStats.total) || 0; },
+
+    /** 負けているか（鬼の形相）：個人戦は勝ち星、団体戦はチームの勝ち星（勝ち抜きは倒した人数）で比べる */
+    isBehind(game, p) {
+        const me = p.id, opp = me === 'p1' ? 'p2' : 'p1';
+        if (game.state.isTeamMode && typeof window.teamGame !== 'undefined' && window.teamGame.state && window.teamGame.state.teamWins) {
+            const tw = window.teamGame.state.teamWins;
+            return (tw[opp] || 0) > (tw[me] || 0);
+        }
+        const w = game.state.wins || {};
+        return (w[opp] || 0) > (w[me] || 0);
+    },
+
+    /** 能力（中の名前と、画面に出す名前） */
+    STATS: [['power', 'チカラ'], ['tech', 'ギジュツ'], ['speed', 'ハヤサ'], ['stamina', 'タイリョク'], ['spirit', 'キモチ'], ['reversal', 'ギャクテン']],
+    /** バッジに技能名ではなく、上下した能力（例：ハヤサ↑）を両者に出す技能 */
+    STAT_BADGE: ['闇の顔', '心の会話'],
+    /** 当たっても外れてもバッジは紫・顔も変えない（相手に分からないように） */
+    HIDDEN: ['暴走列車'],
+    /** 能力を上下させる技能（働かなかった時はバッジを出さない）。明鏡止水は打ち消した時だけ出す */
+    STAT_SKILLS: ['弱肉強食', '大物喰い', '硝子の心', '巨漢の圧', '鬼の形相', '後の先', '今日の顔色', '明鏡止水'],
+
+    /**
+     * 取組の始め（仕切りの前）に、その取組で決まる能力の上下・抽選をする。
+     * 能力の上下は「効果」の一覧にしてから、力士ごと・能力ごとに足し合わせて
+     *   p.sk_power / sk_tech / sk_speed / sk_stamina / sk_spirit / sk_reversal
+     * に入れる（Player.getStats・resetState が使う。数値の項目なので遠隔の巻き戻しでも保存される）。
+     *   効果 = { src: 技能の持ち主, tgt: 上下する力士, stat: 能力 or 'all'（全能力）, d: 上下の量 }
+     */
+    setupBout(game) {
+        const ps = [game.p1, game.p2];
+        this.on = game.skillsOn ? game.skillsOn() : true;
+        if (!this.on) {
+            ps.forEach(p => { p.skFirst = false; p.jumpReq = false; this.STATS.forEach(([k]) => { p['sk_' + k] = 0; }); });
+            this._bout = { fx: [], cancelled: [false, false], ps };
+            return;
+        }
+        const fx = [];
+        const add = (src, tgt, stat, d) => fx.push({ src, tgt, stat, d });
+        ps.forEach(p => { p.skFirst = false; p.jumpReq = false; });
+
+        // 1. 自分と相手だけで決まるもの
+        ps.forEach((p, i) => {
+            const o = ps[1 - i];
+            const myS = this.strength(p), opS = this.strength(o);
+            const salt = 31 + i;   // 抽選は力士ごとに別の値
+            switch (this.name(p)) {
+                case '暴走列車':   // 33%でハヤサ＋5
+                    if (this.rand(salt) < 1 / 3) add(p, p, 'speed', 5);
+                    break;
+                case '今日の顔色': // 50%で全能力＋1、50%で−1
+                    add(p, p, 'all', this.rand(salt) < 0.5 ? 1 : -1);
+                    break;
+                case '弱肉強食':   // 相手の強さが自分未満なら＋1、超えていれば−1
+                    if (opS < myS) add(p, p, 'all', 1); else if (opS > myS) add(p, p, 'all', -1);
+                    break;
+                case '大物喰い':   // 相手の強さが自分＋4以上なら＋1、自分±3の範囲なら−1
+                    if (opS >= myS + 4) add(p, p, 'all', 1); else if (Math.abs(opS - myS) <= 3) add(p, p, 'all', -1);
+                    break;
+                case '硝子の心':   // 接戦（相手の強さが自分±3の範囲）で−1、それ以外で＋1
+                    add(p, p, 'all', Math.abs(opS - myS) <= 3 ? -1 : 1);
+                    break;
+                case '巨漢の圧':   // 体重スコアが自分より2以上小さい相手に＋1
+                    if ((o.baseStats.weight || 3) <= (p.baseStats.weight || 3) - 2) add(p, p, 'all', 1);
+                    break;
+                case '鬼の形相':   // 負けている時に＋1
+                    if (this.isBehind(game, p)) add(p, p, 'all', 1);
+                    break;
+                case '闇の顔': {   // 相手の一番高い能力を−5して、自分のその能力に＋5（同じ高さなら表の順で先の能力）
+                    // 一番高い能力が複数あれば、取組ごとにその中から抽選
+                    const top = Math.max(...this.STATS.map(([k]) => o.baseStats[k] || 5));
+                    const ties = this.STATS.map(s => s[0]).filter(k => (o.baseStats[k] || 5) === top);
+                    const best = ties[Math.min(ties.length - 1, Math.floor(this.rand(61 + i) * ties.length))];
+                    add(p, o, best, -5); add(p, p, best, 5);
+                    break;
+                }
+                case '心の会話': { // 取組毎に抽選：自分と相手、それぞれの能力のどれか一つが＋5
+                    const pick = n => this.STATS[Math.min(5, Math.floor(this.rand(n) * 6))][0];
+                    add(p, p, pick(51 + i * 2), 5); add(p, o, pick(52 + i * 2), 5);
+                    break;
+                }
+            }
+        });
+
+        // 2. 後の先：相手が技能で能力を上げている時に、全能力＋1
+        const upOf = q => fx.some(e => e.tgt === q && e.d > 0);
+        const up = ps.map(upOf);
+        ps.forEach((p, i) => { if (this.has(p, '後の先') && up[1 - i]) add(p, p, 'all', 1); });
+
+        // 3. 明鏡止水：相手の技能による能力の上下を、すべて打ち消す
+        let list = fx;
+        const cancelled = [false, false];
+        ps.forEach((p, i) => {
+            const o = ps[1 - i];
+            if (!this.has(p, '明鏡止水')) return;
+            const before = list.length;
+            list = list.filter(e => e.src !== o);
+            if (list.length < before) cancelled[i] = true;
+        });
+
+        // 力士ごと・能力ごとに足し合わせる
+        ps.forEach(p => this.STATS.forEach(([k]) => {
+            p['sk_' + k] = list.filter(e => e.tgt === p && (e.stat === k || e.stat === 'all')).reduce((t, e) => t + e.d, 0);
+        }));
+        this._bout = { fx: list, cancelled, ps };
+    },
+
+    /** この力士の能力が技能で上下しているか（全部の合計の向き。隠す技能の分は数えない） */
+    toneOf(p, filter) {
+        const list = (this._bout && this._bout.fx) || [];
+        const v = list.filter(e => e.tgt === p && !this.HIDDEN.includes(this.name(e.src)) && (!filter || filter(e)))
+            .reduce((t, e) => t + e.d * (e.stat === 'all' ? 6 : 1), 0);
+        return v > 0 ? 'up' : v < 0 ? 'down' : 'neutral';
+    },
+
+    /**
+     * 仕切り（手を着いて）の時に、技能のバッジを出す（取組の間ずっと）。
+     *   能力が上がっている：水色／下がっている：赤／それ以外（行動が変わる技能・条件に当たらない時）：紫
+     *   闇の顔・心の会話は、技能名の代わりに上下した能力（例：ハヤサ↑）を両者に出す。
+     *   暴走列車は、当たっても外れても紫のまま（顔も変えない）。
+     * 能力が上下している間は、下の欄の顔アイコンも変える（上：赤く燃える／下：青ざめる）
+     */
+    announce(game) {
+        if (game && game.sandbox) return;
+        if (!this.on) {
+            document.querySelectorAll('.control-face-icon').forEach(f => f.classList.remove('sk-up', 'sk-down'));
+            return;
+        }
+        const list = (this._bout && this._bout.fx) || [];
+        const label = k => (this.STATS.find(s => s[0] === k) || [k, k])[1];
+        [game.p1, game.p2].forEach(p => {
+            const name = this.name(p);
+            const statFx = list.filter(e => e.src === p && this.STAT_BADGE.includes(name));
+            if (name && !statFx.length) {
+                // 技能名のバッジ：その技能が自分に与えた上下で色を決める
+                const tone = this.HIDDEN.includes(name) ? 'neutral' : this.toneOf(p, e => e.src === p);
+                // 能力が上下する技能は、条件に当たらず働かなかった（打ち消された）時は出さない（暴走列車は当たり外れを隠すので出す）
+                const idle = this.STAT_SKILLS.includes(name) && tone === 'neutral'
+                    && !(name === '明鏡止水' && this._bout && this._bout.cancelled[p === game.p1 ? 0 : 1]);
+                if (!idle) this.show(game, p, name, tone);
+            }
+            // 上下した能力のバッジ（闇の顔・心の会話）：上下した力士の側に出す
+            statFx.forEach(e => this.show(game, e.tgt, label(e.stat) + (e.d > 0 ? '↑' : '↓'), e.d > 0 ? 'up' : 'down'));
+        });
+        [game.p1, game.p2].forEach(p => {
+            const v = this.toneOf(p);
+            const face = document.getElementById(p.id + '-control-face');
+            if (face) { face.classList.toggle('sk-up', v === 'up'); face.classList.toggle('sk-down', v === 'down'); }
+        });
+    },
+
+    /** 一つ上の次元：どちらかが持っていれば、二人とも体力が減らない */
+    immortal(game) { return this.has(game.p1, '一つ上の次元') || this.has(game.p2, '一つ上の次元'); },
+
+    // ---- 取組の中で働く技能 ----
+
+    /** 押し出しの力の倍率（重戦車） */
+    pushMul(game, p) {
+        if (!this.has(p, '重戦車')) return 1;
+        this.show(game, p, '重戦車');
+        return 1.5;
+    },
+    /** 衝突・押し出し・必殺で動かされる量の倍率（低重心） */
+    knockMul(game, p) {
+        if (!this.has(p, '低重心')) return 1;
+        this.show(game, p, '低重心');
+        return 0.75;
+    },
+    /** 衝突・押し出し・必殺を受けた時の怯み（スタン・硬直）の倍率（疾風迅雷） */
+    stunMul(game, p) {
+        if (!this.has(p, '疾風迅雷')) return 1;
+        this.show(game, p, '疾風迅雷');
+        return 0.75;
+    },
+
+    /** この取組で最初のダメージか（王の先制）。呼ぶと「最初のダメージは出た」になる */
+    takeFirst(game) {
+        const first = !game.p1.skFirst && !game.p2.skFirst;
+        game.p1.skFirst = true; game.p2.skFirst = true;
+        return first;
+    },
+
+    /**
+     * 張り合い（衝突）で atk が def に与えるダメージを、技能で直す。
+     *   first : この衝突がこの取組で最初のダメージか（takeFirst の結果）
+     */
+    clashDamage(game, atk, dmg, first) {
+        this.hits[atk.id] = 1;
+        if (dmg <= 0) return dmg;
+        let mul = 1;
+        if (this.has(atk, '高速張り手') && this.rand(atk.id === 'p1' ? 41 : 42) < 0.5) { mul *= 2; this.hits[atk.id] = 2; this.show(game, atk, '高速張り手'); }
+        if (first && this.has(atk, '王の先制')) { mul *= 2; this.show(game, atk, '王の先制'); }
+        return dmg * mul;
+    },
+
+    /** 直前の張り合いで、その力士の張り手が何回分当たったか（高速張り手は2。ダメージの数字を分けて出すのに使う） */
+    hits: { p1: 1, p2: 1 },
+
+    /** ぶちかまし・掴み投げに要る溜めの量（変幻自在は、掴み投げも 50 で出せる。ぶちかましはいつもどおり） */
+    buchiNeed(p) {
+        return cfg('CHARGE.THRESHOLDS.SUPER_PUSH', 50);
+    },
+    nageNeed(p) {
+        const v = cfg('CHARGE.THRESHOLDS.SUPER_SWAP', 100);
+        return this.has(p, '変幻自在') ? cfg('CHARGE.THRESHOLDS.SUPER_PUSH', 50) : v;
+    },
+    /** 変幻自在で、いつもなら出せない量で必殺技を出した時に名前を出す */
+    noteSpecial(game, p, kind) {
+        if (!this.has(p, '変幻自在')) return;
+        if (kind === 'throw' && p.charge < cfg('CHARGE.THRESHOLDS.SUPER_SWAP', 100)) this.show(game, p, '変幻自在');
+    },
+
+    /** 寄り（組み）に入れるか（逃げ足：お互いに寄りができない） */
+    canGrapple(game, a, b) {
+        const who = this.has(a, '逃げ足') ? a : this.has(b, '逃げ足') ? b : null;
+        if (!who) return true;
+        this.show(game, who, '逃げ足');
+        return false;
+    },
+
+    // ---- 表示 ----
+    // 技能が働いた時は、取組の画面の下の操作説明の欄（力士名「〇〇 操作」の横の余白）にバッジで出す。
+    //   取組の始めに決まる能力の上下（announce）は、その取組の間ずっと出しておく。
+    //   取組の中で働く技能は、しばらく出して消す。
+    // 指で触る画面（操作説明の欄が無い）では、力士の近くに名前を出す。
+    _last: {},   // 力士ごと・技能ごとに、最後に出した時刻（続けて働く技能を何度も出さないため）
+    SHOW_GAP_MS: 2500,
+    BADGE_MS: 1800,
+
+    /** 「〇〇 操作」の行に、バッジを並べる入れ物を用意する */
+    badgeBox(side) {
+        let box = document.getElementById(side + '-skill-badges');
+        if (box) return box;
+        const title = document.getElementById(side + '-control-name');
+        if (!title || !title.parentElement) return null;
+        box = document.createElement('span');
+        box.id = side + '-skill-badges';
+        box.className = 'skill-badges ' + side + '-skill-badges';
+        const row = title.parentElement;
+        row.classList.add('has-skill-badges');
+        if (side === 'p2') row.insertBefore(box, row.firstChild); else row.appendChild(box);
+        return box;
+    },
+
+    /**
+     * 技能名を出す。
+     *   tone を渡した時（announce）：その色のバッジを取組の間ずっと出しておく
+     *   渡さない時（取組の中で働いた時）：出ているバッジを光らせる（無ければ紫のバッジを少しの間だけ）
+     */
+    show(game, p, name, tone = null) {
+        if (!p || !p.el || !name) return;
+        if (game && game.sandbox) return;
+        if (typeof NetSim !== 'undefined' && NetSim.online && NetSim.resim) return;
+        const key = p.id + ':' + name;
+        const now = performance.now();
+        if (!tone && this._last[key] && now - this._last[key] < this.SHOW_GAP_MS) return;
+        this._last[key] = now;
+
+        const touch = document.body.classList.contains('touch-mode');
+        const box = touch ? null : this.badgeBox(p.id);
+        if (!box) {
+            // 操作説明の欄が無い時（スマホ）：働いた時だけ、力士の近くに名前
+            if (tone && (tone === 'neutral' || this.HIDDEN.includes(name))) return;
+            p.el.querySelectorAll('.skill-call').forEach(el => el.remove());
+            const el = document.createElement('div');
+            el.className = 'skill-call';
+            el.textContent = name;
+            p.el.appendChild(el);
+            setTimeout(() => el.remove(), 1400);
+            return;
+        }
+        let badge = [...box.children].find(el => el.dataset.name === name);
+        if (!badge) {
+            badge = document.createElement('span');
+            badge.className = 'skill-badge tone-' + (tone || 'neutral');
+            badge.dataset.name = name;
+            badge.textContent = name;
+            box.appendChild(badge);
+            if (!tone) { badge._t = setTimeout(() => badge.remove(), this.BADGE_MS); }
+        } else if (tone) {
+            badge.className = 'skill-badge tone-' + tone;
+        }
+        badge.classList.remove('pop'); void badge.offsetWidth; badge.classList.add('pop');
+    },
+
+    /** 次の取組の前に、出ているバッジと表示の間隔の記録を消す */
+    resetShown() {
+        this._last = {};
+        document.querySelectorAll('.skill-badges').forEach(b => { b.innerHTML = ''; });
+        document.querySelectorAll('.control-face-icon').forEach(f => f.classList.remove('sk-up', 'sk-down'));
+    }
+};

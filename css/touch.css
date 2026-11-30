@@ -5,7 +5,7 @@
 body.touch-mode #touch-pad.show {
     display: block; position: fixed; inset: 0; z-index: 9500; pointer-events: none;
 }
-/* ボタンは外枠の内側に置く（--fi-l/r/t/b：外枠の内側の線の位置。js/config.js の touchFit で入れる） */
+/* ボタンは外枠の内側に置く（--fi-l/r/t/b：外枠の内側の線の位置。js/core/config.js の touchFit で入れる） */
 #touch-pad .tp-group {
     position: absolute; bottom: calc(var(--fi-b, 22px) + 10px); display: flex; gap: 14px; pointer-events: none;
 }
@@ -20,7 +20,7 @@ body.touch-mode #touch-pad.show {
 }
 #touch-pad .tp-btn.on { background: rgba(116, 83, 153, 0.85); color: #fff; transform: scale(0.94); }
 /* 右手：掴み投げ・ぶちかまし・いなし・溜め を1列に（溜めは親指の一番近い右の端）。
-   ボタンは土俵の下の帯の中に並べて、指で土俵が隠れないようにする（大きさ --tp-size は js/ui.js の resize で入れる） */
+   ボタンは土俵の下の帯の中に並べて、指で土俵が隠れないようにする（大きさ --tp-size は js/ui/ui.js の resize で入れる） */
 #touch-pad .tp-act { right: calc(var(--fi-r, 22px) + 8px); display: flex; align-items: flex-end; gap: min(2.4vw, 14px); }
 #touch-pad .tp-group .tp-btn { width: var(--tp-size, 70px); height: var(--tp-size, 70px); font-size: calc(var(--tp-size, 70px) * 0.26); }
 #touch-pad .tp-buchi, #touch-pad .tp-nage { font-size: calc(var(--tp-size, 70px) * 0.19) !important; letter-spacing: -0.03em; }
@@ -56,13 +56,13 @@ body.touch-mode #stage-pick { touch-action: none; }
 body.touch-mode { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
 body.touch-mode input, body.touch-mode textarea { -webkit-user-select: text; user-select: text; }
 
-/* 取組の画面：キーの操作説明は指では使わないので出さず、その分だけ取組の画面を大きく（js/ui.js の resize も 700 で計算） */
+/* 取組の画面：キーの操作説明は指では使わないので出さず、その分だけ取組の画面を大きく（js/ui/ui.js の resize も 700 で計算） */
 body.touch-mode #controls-info { display: none !important; }
-body.touch-mode #game-wrapper { height: 816px; padding: 8px; flex-shrink: 0; }   /* 横に広げた幅（js/ui.js の resize）を、画面の幅に合わせて縮めない */
+body.touch-mode #game-wrapper { height: 816px; padding: 8px; flex-shrink: 0; }   /* 横に広げた幅（js/ui/ui.js の resize）を、画面の幅に合わせて縮めない */
 #touch-pad .tp-btn { white-space: nowrap; }
 
 /* 画面の外枠：スマホの丸い角・カメラの切り欠きに切られないよう、少し内側に置いて角を丸める。
-   外側は黒く塗る。中身はこの内側に収める（js/config.js の touchFit が外枠の位置を計る） */
+   外側は黒く塗る。中身はこの内側に収める（js/core/config.js の touchFit が外枠の位置を計る） */
 body.touch-mode #sumo-frame {
     inset: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)) !important;
     border-width: 6px !important; border-radius: 26px; box-shadow: 0 0 0 200px #111;   /* css/team.css が !important で 0・16px にしているため */
@@ -73,7 +73,7 @@ body.touch-mode #sumo-frame::after { inset: 2px; border-width: 2px; border-radiu
 body.touch-mode .back-to-top-btn { zoom: 1.7; }
 body.touch-mode .main-start-btn { zoom: 1.3; }
 
-/* --- 横に広げた枠（js/config.js の touchFit）に合わせて、左右に固定していた物を端へ --- */
+/* --- 横に広げた枠（js/core/config.js の touchFit）に合わせて、左右に固定していた物を端へ --- */
 /* 力士選択：2Pのカードと案内を右端へ */
 body.touch-mode #preview-area { width: 100% !important; }
 /* カードは枠の内側へ。空いた真ん中は、アイコン（指で押す所）を大きく */
@@ -101,12 +101,12 @@ body.touch-mode #start-btn-group .main-start-btn { zoom: 1.65; }
 /* 入門：スライダーは、つまみの上下も指で触れるように当たりを広く */
 body.touch-mode .create-range { height: 30px; }
 
-/* 設定・中断などの箱：js/ui.js の resize で横幅に合わせて拡大している（--box-scale）。
+/* 設定・中断などの箱：js/ui/ui.js の resize で横幅に合わせて拡大している（--box-scale）。
    拡大した後の見た目で、下のボタンまで画面の高さに収まるように */
 body.touch-mode .settings-box { max-height: calc((100vh - 110px) / var(--box-scale, 1)) !important; max-width: none !important; width: 1000px !important; }
 body.touch-mode .settings-scale-wrapper { height: auto !important; }
 
-/* --- 取組の画面：横いっぱいに広げる（js/ui.js の resize が枠の幅と --stage-side を入れる） --- */
+/* --- 取組の画面：横いっぱいに広げる（js/ui/ui.js の resize が枠の幅と --stage-side を入れる） --- */
 /* 土俵（力士が動く 1200 幅）は真ん中のまま。左右には同じ国技館の背景を続けて、土俵と一緒にズームする */
 /* 土俵（600）の下に、ボタンを置く帯（200）。帯は土俵の外の床の色 */
 body.touch-mode #stage-container { width: 100%; height: 800px; flex-shrink: 0; background: linear-gradient(#5b4636, #3e2f24); }

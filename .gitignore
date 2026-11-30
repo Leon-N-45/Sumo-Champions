@@ -21,3 +21,6 @@ desktop.ini
 # 開発用サーバ設定（各自の環境依存のため共有しない）
 .claude/launch.json
 .claude/devserver.js
+
+# 読み上げを試した音（tools/try_voice.js が作る）
+tools/voice_samples/

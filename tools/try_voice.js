@@ -1,6 +1,6 @@
 /**
  * tools/try_voice.js
- * 新弟子の読み上げ（js/yomi_voice.js）を、ゲームと同じ処理で WAV に書き出して試し聞きする。
+ * 新弟子の読み上げ（js/room/yomi_voice.js）を、ゲームと同じ処理で WAV に書き出して試し聞きする。
  *   使い方: node tools/try_voice.js ひのくに あおにしき:0,1,1,0,-1 …（: の後はアクセント。省くと平板）
  *   出力:   tools/voice_samples/<よみ>.wav
  * ブラウザの音の仕組み（Web Audio）のうち、読み上げで使う所だけをまねて、音を混ぜ合わせる。
@@ -71,7 +71,7 @@ const sandbox = {
     }
 };
 vm.createContext(sandbox);
-vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/yomi_voice.js'), 'utf8'), sandbox);
+vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/room/yomi_voice.js'), 'utf8'), sandbox);
 const YomiVoice = sandbox.window.YomiVoice;
 
 function wav(buf) {

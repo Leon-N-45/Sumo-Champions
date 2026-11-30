@@ -23,13 +23,14 @@
   <link rel="stylesheet" href="css/webfonts.css?v=5cfbe90b">
 
   <link rel="stylesheet" href="css/base.css?v=22e99689">
-  <link rel="stylesheet" href="css/ui.css?v=7bf32343">
-  <link rel="stylesheet" href="css/battle.css?v=2b6a3e00">
+  <link rel="stylesheet" href="css/ui.css?v=60aa1145">
+  <link rel="stylesheet" href="css/battle.css?v=869ca2bd">
   <link rel="stylesheet" href="css/team.css?v=fcadad94">
-  <link rel="stylesheet" href="css/create.css?v=3bb795d5">
-  <link rel="stylesheet" href="css/online.css?v=ac57f229">
+  <link rel="stylesheet" href="css/create.css?v=8f8a14e3">
+  <link rel="stylesheet" href="css/online.css?v=22e1e1c7">
   <link rel="stylesheet" href="css/dressing.css?v=3fce51ae">
-  <link rel="stylesheet" href="css/touch.css?v=274f4534">
+  <link rel="stylesheet" href="css/touch.css?v=52839e4a">
+  <link rel="stylesheet" href="css/gachanko.css?v=07d3588f">
 </head>
 <body>
     <div id="sumo-frame"></div>
@@ -174,6 +175,8 @@
         <button class="back-to-top-btn quit-btn" onclick="quitGame()">ゲーム終了</button>
         <button class="back-to-top-btn title-settings-btn" onclick="settings.openMenu()">設定</button>
         <button class="back-to-top-btn title-debug-btn" onclick="DebugRoom.open()">デバッグルーム</button>
+        <!-- ドスコインの残高（js/core/coin.js） -->
+        <div class="dc-balance title-dc"><span class="dc-mark">DC</span><span class="dc-balance-val">0</span></div>
         <div id="title-pop" class="title-pop"></div>
         <img src="assets/img/ui/title_logo.png" alt="スモチャン" class="title-logo">
         
@@ -193,14 +196,14 @@
     <div class="version-info">© 2026 Okami-chan All Rights Reserved. Ver.20.0.0</div>
   </div>
 
-  <!-- 遠隔（オンライン対戦）の入口。中身の動きは js/online.js -->
+  <!-- 遠隔（オンライン対戦）の入口。中身の動きは js/online/online.js -->
   <div id="expedition-screen" class="screen">
     <div class="net-scaling-wrapper">
       <button class="back-to-top-btn net-back" onclick="Online.backToTitle()">戻る</button>
       <div class="net-title">遠隔</div>
       <!-- 自分の部屋名（登録した後は「編集」で変えられる） -->
       <div class="net-profile">
-        <!-- 部屋名（名前は js/online.js の paintSign で書く） -->
+        <!-- 部屋名（名前は js/online/online.js の paintSign で書く） -->
         <div id="net-sign" class="net-sign" aria-label="部屋名"></div>
         <label class="net-profile-name">
           <input id="net-player-name" type="text" maxlength="8" autocomplete="off" readonly
@@ -318,7 +321,7 @@
       </div>
     </div>
 
-  <!-- 身支度：既存の力士に飾りをつけたり、顔の肌を変えたりする（js/dressing.js） -->
+  <!-- 身支度：既存の力士に飾りをつけたり、顔の肌を変えたりする（js/room/dressing.js） -->
   <div id="dressing-screen" class="screen">
     <div class="net-scaling-wrapper">
       <button class="back-to-top-btn net-back dr-back">戻る</button>
@@ -343,7 +346,7 @@
     <div class="net-scaling-wrapper">
       <button class="back-to-top-btn net-back stage-pick-back">戻る</button>
       <div class="stage-pick-title">土俵選択</div>
-      <!-- 土俵カード（js/stages.js が Stages シートの内容で作る） -->
+      <!-- 土俵カード（js/game/stages.js が Stages シートの内容で作る） -->
       <div class="stage-pick-grid"></div>
     </div>
   </div>
@@ -417,7 +420,163 @@
   <!-- 遠征中の通信の状態（往復時間・遅らせ幅・巻き戻し・つながり方）。押すと隠せる -->
   <div id="net-stats" class="net-stats" onclick="this.classList.toggle('hidden')"></div>
 
-  <!-- 新力士入門（キャラクリエイト）。中身の動きは js/custom_rikishi.js -->
+  <!-- 新力士入門（キャラクリエイト）。中身の動きは js/room/custom_rikishi.js -->
+  <!-- ガチャんこ（js/room/gachanko.js・css/gachanko.css） -->
+  <div id="gacha-screen" class="screen">
+    <div class="net-scaling-wrapper gc-wrap">
+      <div class="gc-room">
+        <!-- 相撲部屋のちゃんこ場：白いタイルの壁・換気扇のフード・木の台 -->
+        <div class="gc-tiles"></div>
+        <div class="gc-hood"><span class="gc-hood-light"></span></div>
+        <div class="gc-counter"></div>
+      </div>
+      <button class="back-to-top-btn gc-back">戻る</button>
+      <div class="gc-title">ガチャんこ</div>
+      <div class="gc-wallet">
+        <div class="dc-balance gc-dc"><span class="dc-mark">DC</span><span class="dc-balance-val">0</span></div>
+        <div class="gc-moto"><span class="gc-moto-icon"></span>ちゃんこの素<b class="gc-moto-val">0</b></div>
+      </div>
+      <div id="gc-stage" class="gc-stage">
+        <div class="gc-glow"></div>
+        <div id="gc-steam" class="gc-steam"></div>
+        <svg class="gc-pot" viewBox="0 0 600 520" aria-hidden="true">
+<defs>
+  <linearGradient id="gcPotBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a4429"/><stop offset=".55" stop-color="#4b2414"/><stop offset="1" stop-color="#2a1209"/></linearGradient>
+  <radialGradient id="gcPotShine" cx=".32" cy=".25" r=".5"><stop offset="0" stop-color="#ffd9b0" stop-opacity=".45"/><stop offset="1" stop-color="#ffd9b0" stop-opacity="0"/></radialGradient>
+  <linearGradient id="gcLid" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a5130"/><stop offset=".7" stop-color="#4a2314"/><stop offset="1" stop-color="#2b130a"/></linearGradient>
+  <radialGradient id="gcBroth" cx=".5" cy=".45" r=".6"><stop offset="0" stop-color="#ffd879"/><stop offset=".6" stop-color="#e9a23a"/><stop offset="1" stop-color="#b9671c"/></radialGradient>
+  <linearGradient id="gcFlame" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#2f6bff"/><stop offset=".25" stop-color="#7fb2ff"/><stop offset=".45" stop-color="#ffe9a0"/><stop offset=".8" stop-color="#ff8a1f"/><stop offset="1" stop-color="#ff3d00" stop-opacity="0"/></linearGradient>
+  <linearGradient id="gcBrass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe59a"/><stop offset=".5" stop-color="#d4a32a"/><stop offset="1" stop-color="#8a6410"/></linearGradient>
+  <linearGradient id="gcMetal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#47474f"/><stop offset=".3" stop-color="#24242a"/><stop offset="1" stop-color="#0c0c10"/></linearGradient>
+  <pattern id="gcSpeck" width="14" height="10" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.4" fill="#f4e2c4" opacity=".55"/><circle cx="10" cy="7" r="1" fill="#f4e2c4" opacity=".4"/></pattern>
+</defs>
+<!-- コンロ：天板・バーナー（真ちゅう）・火・五徳（鍋を乗せる4本の爪） -->
+<g class="gc-stove">
+  <rect x="116" y="450" width="368" height="58" rx="10" fill="url(#gcMetal)" stroke="#000" stroke-width="3"/>
+  <rect x="140" y="462" width="44" height="30" rx="6" fill="#111" stroke="#555" stroke-width="2"/><circle cx="162" cy="477" r="9" fill="#c9c9cf" stroke="#333" stroke-width="2"/><path d="M162 469 L162 477" stroke="#333" stroke-width="3" stroke-linecap="round"/>
+  <rect x="416" y="462" width="44" height="30" rx="6" fill="#111" stroke="#555" stroke-width="2"/><circle cx="438" cy="477" r="5" class="gc-lamp"/>
+  <path d="M116 452 L484 452 L458 418 L142 418 Z" fill="#1d1d22" stroke="#000" stroke-width="3" stroke-linejoin="round"/>
+  <ellipse cx="300" cy="433" rx="104" ry="13" fill="#2c2c33" stroke="#5a5a64" stroke-width="2"/>
+  <ellipse cx="300" cy="432" rx="70" ry="9" fill="#9da0a8" stroke="#55575e" stroke-width="2"/>
+  <ellipse cx="300" cy="429" rx="54" ry="7.5" fill="url(#gcBrass)" stroke="#7a5a10" stroke-width="2"/>
+  <ellipse cx="300" cy="428" rx="22" ry="3.5" fill="#6e5108" opacity=".8"/>
+  <g fill="#7a5a10"><circle cx="256" cy="431" r="1.6"/><circle cx="270" cy="430" r="1.6"/><circle cx="285" cy="430" r="1.6"/><circle cx="300" cy="429" r="1.6"/><circle cx="315" cy="430" r="1.6"/><circle cx="330" cy="430" r="1.6"/><circle cx="344" cy="431" r="1.6"/></g>
+</g>
+<g class="gc-flames-wrap"><g class="gc-flames"><path class="gc-flame" style="--i:0" d="M252 430 C246 422 249 414 252 406 C255 414 258 422 252 430 Z"/><path class="gc-flame" style="--i:1" d="M264 430 C258 422 261 414 264 406 C267 414 270 422 264 430 Z"/><path class="gc-flame" style="--i:2" d="M276 429 C270 421 273 413 276 405 C279 413 282 421 276 429 Z"/><path class="gc-flame" style="--i:3" d="M288 429 C282 421 285 413 288 405 C291 413 294 421 288 429 Z"/><path class="gc-flame" style="--i:4" d="M300 428 C294 420 297 412 300 404 C303 412 306 420 300 428 Z"/><path class="gc-flame" style="--i:5" d="M312 429 C306 421 309 413 312 405 C315 413 318 421 312 429 Z"/><path class="gc-flame" style="--i:6" d="M324 429 C318 421 321 413 324 405 C327 413 330 421 324 429 Z"/><path class="gc-flame" style="--i:7" d="M336 430 C330 422 333 414 336 406 C339 414 342 422 336 430 Z"/><path class="gc-flame" style="--i:8" d="M348 430 C342 422 345 414 348 406 C351 414 354 422 348 430 Z"/></g></g>
+<g class="gc-gotoku" fill="#141418" stroke="#000" stroke-width="2" stroke-linejoin="round">
+  <!-- 奥の2本（鍋の後ろ）：立ち上がって、内側へ真横に -->
+  <path d="M170 424 L196 386 L246 386 L246 395 L201 395 L180 426 Z"/>
+  <path d="M430 424 L404 386 L354 386 L354 395 L399 395 L420 426 Z"/>
+  <!-- 手前の2本：天板の角から立ち上がり、上で曲がって真横へ。鍋はこの横の部分に乗る -->
+  <path d="M122 450 L176 386 L246 386 L246 396 L182 396 L140 452 Z"/>
+  <path d="M478 450 L424 386 L354 386 L354 396 L418 396 L460 452 Z"/>
+  <g fill="none" stroke="#5a5a64" stroke-width="1.6" opacity=".8"><path d="M130 448 L178 390 L244 390"/><path d="M470 448 L422 390 L356 390"/></g>
+</g>
+<g class="gc-potlift" transform="translate(0 -46)">
+<!-- 鍋 -->
+<g class="gc-potbody">
+  <path d="M108 270 C88 266 72 274 72 288 C72 302 88 308 108 304 Z" fill="#3a1a0c" stroke="#1a0b05" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M492 270 C512 266 528 274 528 288 C528 302 512 308 492 304 Z" fill="#3a1a0c" stroke="#1a0b05" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M104 276 C88 274 80 280 80 287" fill="none" stroke="#8a5130" stroke-width="2.4" stroke-linecap="round" opacity=".8"/>
+  <path d="M496 276 C512 274 520 280 520 287" fill="none" stroke="#8a5130" stroke-width="2.4" stroke-linecap="round" opacity=".8"/>
+  <path d="M206 418 L394 418 L386 434 L214 434 Z" fill="#2a1209" stroke="#120703" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M104 256 C102 320 112 376 152 402 Q176 416 214 420 L386 420 Q424 416 448 402 C488 376 498 320 496 256 Z" fill="url(#gcPotBody)" stroke="#1a0b05" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M104 256 C102 320 112 376 152 402 Q176 416 214 420 L386 420 Q424 416 448 402 C488 376 498 320 496 256 Z" fill="url(#gcPotShine)"/>
+  <path d="M112 268 Q300 318 488 268 L486 300 Q300 350 114 300 Z" fill="url(#gcSpeck)"/>
+  <path d="M114 300 Q300 350 486 300" fill="none" stroke="#e8c79c" stroke-width="3" opacity=".7"/>
+  <ellipse cx="300" cy="256" rx="194" ry="38" fill="#2a140b" stroke="#120703" stroke-width="3"/>
+  <ellipse cx="300" cy="256" rx="194" ry="38" fill="none" stroke="#8a5130" stroke-width="2" opacity=".6"/>
+</g>
+<!-- だし・具（ふたが開くと見える） -->
+<g class="gc-broth">
+  <ellipse cx="300" cy="258" rx="178" ry="29" fill="url(#gcBroth)"/>
+  <path d="M150 256 C170 236 214 238 226 254 C210 268 168 270 150 256 Z" fill="#f4f8e6" stroke="#a9c38a" stroke-width="2"/>
+  <path d="M152 256 C180 250 205 251 224 254" stroke="#cfe3b4" stroke-width="2" fill="none"/>
+  <rect x="258" y="238" width="30" height="22" rx="3" fill="#fffdf4" stroke="#d9d2bb" stroke-width="2" transform="rotate(-8 273 249)"/>
+  <rect x="330" y="252" width="26" height="20" rx="3" fill="#fffdf4" stroke="#d9d2bb" stroke-width="2" transform="rotate(10 343 262)"/>
+  <circle cx="380" cy="246" r="13" fill="#9b6a43" stroke="#6b4527" stroke-width="2"/><circle cx="376" cy="242" r="4" fill="#c79a6f" opacity=".7"/>
+  <circle cx="236" cy="268" r="11" fill="#9b6a43" stroke="#6b4527" stroke-width="2"/>
+  <g transform="translate(424 258)"><ellipse rx="22" ry="12" fill="#6b3f22" stroke="#3e2313" stroke-width="2"/><path d="M-10 -5 L10 5 M-10 5 L10 -5" stroke="#f1e4cf" stroke-width="3" stroke-linecap="round"/></g>
+  <g fill="none" stroke="#3f9b3a" stroke-width="3"><circle cx="300" cy="270" r="6"/><circle cx="316" cy="244" r="5"/><circle cx="200" cy="244" r="5"/><circle cx="408" cy="272" r="5"/></g>
+  <path d="M460 246 l6 -8 l6 8 l9 1 l-6 7 l2 9 l-11 -4 l-11 4 l2 -9 l-6 -7 Z" fill="#ff8a3d" stroke="#c4541a" stroke-width="1.6" transform="translate(-20 4) scale(.9)"/>
+  <g class="gc-bubs" fill="#fff6dd" fill-opacity=".85" stroke="#e2a849" stroke-width="1.5"><circle class="gc-bub" style="--i:0" cx="170" cy="246" r="5"/><circle class="gc-bub" style="--i:1" cx="207" cy="252" r="7"/><circle class="gc-bub" style="--i:2" cx="244" cy="258" r="9"/><circle class="gc-bub" style="--i:3" cx="281" cy="246" r="5"/><circle class="gc-bub" style="--i:4" cx="318" cy="252" r="7"/><circle class="gc-bub" style="--i:5" cx="355" cy="258" r="9"/><circle class="gc-bub" style="--i:6" cx="392" cy="246" r="5"/><circle class="gc-bub" style="--i:7" cx="429" cy="252" r="7"/><circle class="gc-bub" style="--i:8" cx="206" cy="258" r="9"/></g>
+</g>
+<!-- ふた -->
+<g id="gc-lid" class="gc-lid">
+  <path d="M104 258 Q112 168 300 156 Q488 168 496 258 Q300 296 104 258 Z" fill="url(#gcLid)" stroke="#1a0b05" stroke-width="4"/>
+  <path d="M104 258 Q300 296 496 258" fill="none" stroke="#a8683f" stroke-width="3" opacity=".8"/>
+  <path d="M160 214 Q230 180 300 176" fill="none" stroke="#ffd9b0" stroke-width="7" stroke-linecap="round" opacity=".28"/>
+  <path d="M140 236 Q300 270 460 236" fill="none" stroke="url(#gcSpeck)" stroke-width="18" opacity=".8"/>
+  <circle cx="404" cy="200" r="5" fill="#1a0b05"/>
+  <path d="M270 160 Q268 134 300 132 Q332 134 330 160 Z" fill="#5a2c18" stroke="#1a0b05" stroke-width="3"/>
+  <ellipse cx="300" cy="134" rx="34" ry="11" fill="#8a5130" stroke="#1a0b05" stroke-width="3"/>
+  <ellipse cx="292" cy="131" rx="12" ry="3" fill="#ffd9b0" opacity=".35"/>
+</g>
+</g>
+</svg>
+        <div id="gc-coins" class="gc-coins"></div>
+        <div id="gc-fx" class="gc-fx"></div>
+      </div>
+      <!-- 流れるちゃんこ（引く時。押すとだんだんゆっくりになって止まる） -->
+      <div id="gc-reel" class="gc-reel">
+        <div class="gc-reel-mark"></div>
+        <div class="gc-reel-track"></div>
+      </div>
+      <div id="gc-thunder" class="gc-thunder"></div>
+      <div id="gc-fog" class="gc-fog">
+        <svg class="gc-fog-svg" viewBox="0 0 1260 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <defs>
+            <filter id="gcCloud" x="-60%" y="-60%" width="220%" height="220%">
+              <feTurbulence type="fractalNoise" baseFrequency="0.009" numOctaves="4" seed="7" result="n">
+                <animate attributeName="baseFrequency" dur="5s" values="0.009;0.013;0.009" repeatCount="indefinite"/>
+              </feTurbulence>
+              <feDisplacementMap in="SourceGraphic" in2="n" scale="150" xChannelSelector="R" yChannelSelector="G"/>
+              <feGaussianBlur stdDeviation="7"/>
+            </filter>
+            <radialGradient id="gcPuffG">
+              <stop offset="0" class="fs1" stop-color="#ffffff"/><stop offset=".55" class="fs2" stop-color="#fbfbfd"/>
+              <stop offset=".8" class="fs3" stop-color="#e9ecf1"/><stop offset="1" class="fs4" stop-color="#ffffff" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <g filter="url(#gcCloud)">
+            <circle class="gc-cloud" style="--d:0s; --i:0" cx="630" cy="470" r="150" fill="url(#gcPuffG)"/>
+            <circle class="gc-cloud" style="--d:0.05s; --i:1" cx="560" cy="440" r="110" fill="url(#gcPuffG)"/>
+            <circle class="gc-cloud" style="--d:0.08s; --i:2" cx="705" cy="455" r="120" fill="url(#gcPuffG)"/>
+            <circle class="gc-cloud" style="--d:0.1s; --i:3" cx="620" cy="395" r="100" fill="url(#gcPuffG)"/>
+            <circle class="gc-cloud" style="--d:0.13s; --i:4" cx="540" cy="510" r="95" fill="url(#gcPuffG)"/>
+            <circle class="gc-cloud" style="--d:0.15s; --i:5" cx="720" cy="520" r="105" fill="url(#gcPuffG)"/>
+            <circle class="gc-cloud" style="--d:0.18s; --i:6" cx="630" cy="540" r="115" fill="url(#gcPuffG)"/>
+          </g>
+        </svg>
+      </div>
+      <div class="gc-controls">
+        <button type="button" class="gc-sub gc-rate-btn">確率</button>
+        <button type="button" class="gc-pull gc-pull-1"><span class="gc-pull-main">1回引く</span><span class="gc-pull-cost"><span class="dc-mark">DC</span>100</span></button>
+        <button type="button" class="gc-pull gc-pull-10"><span class="gc-pull-main">10回引く</span><span class="gc-pull-cost"><span class="dc-mark">DC</span>1000</span></button>
+        <button type="button" class="gc-sub gc-trade-btn">交換所</button>
+      </div>
+      <div id="gc-say" class="gc-say"></div>
+      <div id="gc-result" class="gc-result"></div>
+      <div id="gc-trade" class="gc-panel">
+        <div class="gc-panel-box">
+          <div class="gc-panel-title">交換所</div>
+          <div class="gc-collect-box gc-trade-collect">集めた数 <b id="gc-collect">0 / 0</b></div>
+          <div class="gc-panel-sub">ちゃんこの素 <b id="gc-trade-moto">0</b> 個</div>
+          <div id="gc-trade-list" class="gc-trade-list"></div>
+          <button type="button" class="btn gc-panel-close">閉じる</button>
+        </div>
+      </div>
+      <div id="gc-confirm" class="gc-confirm"></div>
+      <div id="gc-rates" class="gc-panel">
+        <div class="gc-panel-box">
+          <div class="gc-panel-title">出る物と確率</div>
+          <div id="gc-rate-list" class="gc-rate-list"></div>
+          <button type="button" class="btn gc-panel-close">閉じる</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="create-screen" class="screen">
     <div id="create-scaling-wrapper" style="width: 1260px; height: 900px; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); transform-origin: center center;">
       <button id="create-back" class="back-to-top-btn">戻る</button>
@@ -427,7 +586,7 @@
         <!-- 左：作った力士の一覧（小さい箱）と、作りかけの力士カード -->
         <div class="create-left">
           <div class="create-panel create-list-panel">
-            <div class="create-heading">新弟子一覧 <span id="create-count" class="create-count"></span></div>
+            <div class="create-heading">新弟子一覧 <span id="create-count" class="create-count"></span><div class="dc-balance create-dc"><span class="dc-mark">DC</span><span class="dc-balance-val">0</span></div></div>
             <div id="create-list" class="create-list"></div>
           </div>
           <div id="create-card-wrap" class="create-card-wrap">
@@ -540,7 +699,7 @@
               <span id="create-weight-val" class="create-range-val">3</span>
             </div>
             <div class="create-field"><span class="create-label">思考</span><div id="create-ai" class="create-choices"></div></div>
-            <!-- ギノウ継承：現役の力士の技能を、同じように使えるようにする（js/custom_rikishi.js） -->
+            <!-- ギノウ継承：現役の力士の技能を、同じように使えるようにする（js/room/custom_rikishi.js） -->
             <div class="create-field"><button id="create-skill" class="btn create-skill-btn">ギノウ継承</button><span id="create-skill-cur" class="create-skill-cur">なし</span></div>
           </div>
         </div>
@@ -916,30 +1075,32 @@
 
   <div id="transition-curtain"></div>
 
-  <script src="js/config.js?v=837e1752"></script>
-  <script src="js/data_local.js?v=19478be5"></script>
-  <script src="js/data.js?v=e543e7a0"></script>
-  <script src="js/face_parts.js?v=e1502464"></script>
-  <script src="js/custom_rikishi.js?v=3c0d2c69"></script>
-  <script src="js/dressing.js?v=d4a725f7"></script>
-  <script src="js/settings.js?v=d5259640"></script>
-  <script src="js/idle.js?v=da5a5146"></script>
-  <script src="js/navigation.js?v=70a5a210"></script>
-  <script src="js/gamepad.js?v=c0e7a9cc"></script>
-  <script src="js/audio.js?v=be29b214"></script>
-  <script src="js/yomi_voice.js?v=ed8cbbd0"></script>
-  <script src="js/skills.js?v=4415051b"></script>
-  <script src="js/player.js?v=cb648415"></script>
-  <script src="js/ai.js?v=fb84ee20"></script>
-  <script src="js/netplay.js?v=ddb7463e"></script>
-  <script src="js/online.js?v=790bc3d0"></script>
-  <script src="js/ui.js?v=7457f7a0"></script>
-  <script src="js/stages.js?v=26a98fc9"></script>
-  <script src="js/game.js?v=a5736369"></script>
-  <script src="js/team_ui.js?v=50065ac1"></script>
-  <script src="js/team_game.js?v=71ab8dfd"></script>
-  <script src="js/touch.js?v=890ddf12"></script>
-  <script src="js/debug.js?v=032ee15a"></script>
+  <script src="js/core/config.js?v=1e79a13a"></script>
+  <script src="js/core/data_local.js?v=19478be5"></script>
+  <script src="js/core/data.js?v=bce90fa7"></script>
+  <script src="js/room/face_parts.js?v=855ea4e1"></script>
+  <script src="js/room/custom_rikishi.js?v=f95ab765"></script>
+  <script src="js/room/dressing.js?v=0f14fd65"></script>
+  <script src="js/room/gachanko.js?v=f34dab79"></script>
+  <script src="js/core/settings.js?v=d5259640"></script>
+  <script src="js/core/coin.js?v=02ad9e14"></script>
+  <script src="js/ui/idle.js?v=da5a5146"></script>
+  <script src="js/ui/navigation.js?v=70a5a210"></script>
+  <script src="js/ui/gamepad.js?v=c0e7a9cc"></script>
+  <script src="js/core/audio.js?v=be29b214"></script>
+  <script src="js/room/yomi_voice.js?v=ed8cbbd0"></script>
+  <script src="js/game/skills.js?v=63c8a57a"></script>
+  <script src="js/game/player.js?v=692a10dd"></script>
+  <script src="js/game/ai.js?v=fb84ee20"></script>
+  <script src="js/online/netplay.js?v=2a791e2b"></script>
+  <script src="js/online/online.js?v=b7b8679b"></script>
+  <script src="js/ui/ui.js?v=38d54655"></script>
+  <script src="js/game/stages.js?v=7a5c13bb"></script>
+  <script src="js/game/game.js?v=cd0d3deb"></script>
+  <script src="js/ui/team_ui.js?v=50065ac1"></script>
+  <script src="js/game/team_game.js?v=71ab8dfd"></script>
+  <script src="js/ui/touch.js?v=890ddf12"></script>
+  <script src="js/dev/debug.js?v=8395a76e"></script>
   
   <script>
     // タイトル画面の「ゲーム終了」ボタン。アプリ版はウィンドウを閉じて終了する
@@ -966,7 +1127,8 @@
                 { label: '座学', cap: '遊び方', run: () => window.open('manual.html', '_blank') },
                 { label: '入門', cap: 'オリジナル力士を作成', run: () => CreateScreen.open() },
                 { label: '身支度', cap: 'おしゃれをする', run: () => Dressing.open() },
-                { label: '音楽', cap: '曲を聴く', run: () => game.ui.openMusicPlayer() }
+                { label: '音楽', cap: '曲を聴く', run: () => game.ui.openMusicPlayer() },
+                { label: 'ガチャんこ', cap: '装飾を引く', run: () => Gachanko.open() }
             ]
         },
         kind: null,
@@ -992,19 +1154,24 @@
             const items = this.MENUS[kind];
             // 押したボタンの上に、弧の形で並べる（2つなら左上・右上、3つなら左・上・右、4つなら扇に4つ）
             // 4つの時は、押したボタンを中心にした円の上へ等しい間隔で（下のボタンに重ならない高さから）
-            const angles = items.length === 2 ? [-145, -35] : items.length === 3 ? [-150, -90, -30] : [-153, -111, -69, -27];
+            const angles = items.length === 2 ? [-145, -35] : items.length === 3 ? [-150, -90, -30]
+                : items.length === 5 ? [-160, -128, -96, -64, -32] : [-153, -111, -69, -27];
             // スマホではボタンを大きくする分（css/touch.css の .pop-item）、円も大きく
             const K = document.body.classList.contains('touch-mode') ? 1.4 : 1;
-            const R = (items.length === 2 ? 200 : items.length === 3 ? 240 : 250) * K;
-            // 4つの時は横長の円（横に広げて、上の2つが重ならないように）
-            const RX = items.length === 4 ? 330 * K : R;
+            const R = (items.length === 2 ? 200 : items.length === 3 ? 240 : items.length === 5 ? 300 : 250) * K;
+            // 4つ・5つの時は横長の円（横に広げて、上のボタンどうしが重ならないように）
+            const RX = items.length === 4 ? 330 * K : items.length === 5 ? 290 * K : R;
             let html = '<div class="title-pop-dim"></div>';
             html += `<div class="pop-item-wrap pop-origin-wrap" style="left:${cx}px; top:${cy}px;">`
                 + `<button class="btn main-start-btn pop-origin" style="width:${br.width / scale}px; height:${br.height / scale}px;">${originBtn.textContent}</button></div>`;
+            // 5つの時は、押したボタンを中心に左右対称に（外側2つは低く、内側2つは中くらい、真ん中は一番上）
+            const FIVE = [[-277, -118], [-205, -262], [0, -362], [205, -262], [277, -118]];
             items.forEach((it, i) => {
                 const rad = angles[i] * Math.PI / 180;
-                html += `<div class="pop-item-wrap pop-item-fly" style="left:${cx}px; top:${cy}px; --dx:${Math.cos(rad) * RX}px; --dy:${Math.sin(rad) * R}px; transition-delay:${i * 55}ms;">`
-                    + `<button class="btn main-start-btn pop-item" data-i="${i}">${it.label}</button>`
+                const dx = items.length === 5 ? FIVE[i][0] * K : Math.cos(rad) * RX;
+                const dy = items.length === 5 ? FIVE[i][1] * K : Math.sin(rad) * R;
+                html += `<div class="pop-item-wrap pop-item-fly" style="left:${cx}px; top:${cy}px; --dx:${dx}px; --dy:${dy}px; transition-delay:${i * 55}ms;">`
+                    + `<button class="btn main-start-btn pop-item${it.label.length > 4 ? ' pop-long' : ''}" data-i="${i}">${it.label}</button>`
                     + (it.cap ? `<div class="pop-cap">${it.cap}</div>` : '') + '</div>';
             });
             pop.innerHTML = html;
