@@ -667,3 +667,15 @@
 /* 「集めた数」は交換所の窓の右上にバッジで */
 .gc-panel-box { position: relative; }
 .gc-trade-collect { position: absolute; top: 18px; right: 22px; }
+
+/* --- 画面の端まで：流れる鍋の帯・湯気・雷・景品・窓の暗い幕も、基準の枠（1260×900）の外までのばす ---
+   中身の位置（鍋の流れる高さ・景品・窓の真ん中）は枠の中と同じ所のまま */
+.gc-reel { left: -2000px; right: -2000px; }
+.gc-reel-track { left: 2000px; }
+.gc-fog, .gc-thunder, .gc-result, .gc-panel, .gc-confirm { inset: -1000px -2000px; }
+.gc-fog-svg { inset: auto; left: 2000px; top: 1000px; width: 1260px; height: 900px; overflow: visible; }
+.gc-thunder svg { position: absolute; left: 2000px; top: 1000px; width: 1260px; height: 900px; }
+@keyframes gcCloud { 0% { transform: scale(0.1); opacity: 0.4; } 20% { opacity: 1; } 100% { transform: scale(14); opacity: 1; } }
+/* 「画面を押して戻る」は景品のカードから少し離す（1枚の時は拡大しているので、さらに下へ） */
+.gc-tap { margin-top: 22px; }
+.gc-result-in.one .gc-card { margin-bottom: 110px; }
