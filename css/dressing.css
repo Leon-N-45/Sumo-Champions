@@ -73,8 +73,12 @@
 /* 力士アイコン（選ぶ画面の顔のマス）に重ねる装飾。顔は余白の内側に「はみ出さない大きさ」で置いてある */
 .char-select-icon .icon-acc {
     position: absolute; left: 4px; top: 4px; width: calc(100% - 8px); height: calc(100% - 8px);
-    overflow: visible; pointer-events: none; z-index: 1;
+    overflow: visible; pointer-events: none; z-index: 3;   /* 枠線（内側の細い線 ::after は z-index 2）より手前 */
+    /* 枠線の外へは少しだけ（外側の黒い枠から 12px まで）はみ出してよい。それより外は切る */
+    clip-path: inset(-21px);
 }
+/* ドラッグしている顔（薄く出る顔）は枠が無いので切らない */
+#drag-ghost .icon-acc { clip-path: none; }
 .dr-zoom { min-width: 44px; font-size: 1.2rem !important; font-weight: 900; }
 
 /* ドラッグしている顔（薄く出る顔）にも装飾 */
@@ -92,3 +96,6 @@
 
 /* 装飾を顔から離しすぎた時（離すと外れる）は薄く見せる */
 .acc-g.will-remove { opacity: 0.35; }
+
+/* 装飾を2つつけている時、大きさ・傾き・外すの対象（カードの上で押して選んだ方）に印 */
+#preview-dress .acc-g.acc-sel, #preview-dressbig .acc-g.acc-sel { filter: drop-shadow(0 0 1.5px #f59e0b) drop-shadow(0 0 1.5px #f59e0b); }

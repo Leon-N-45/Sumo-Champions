@@ -1728,9 +1728,12 @@ class GameManager {
             return;
         }
 
-        // 技能「走り幅跳び」：いなしの代わりにジャンプ（地上にいる時だけ。跳び方はトランポリンと同じ。js/game/stages.js）
+        // 技能「走り幅跳び」：いなしの代わりにジャンプ（跳び方はトランポリンと同じ。js/game/stages.js）
+        // 地上で跳べるほか、トランポリンの土俵では宙にいる間に1回だけ重ねて跳べる
         if (Skills.has(p, '走り幅跳び')) {
-            if ((p.jz || 0) <= 0 && !this.grapple.active && p.cooldown <= 0 && p.stun <= 0) { p.jumpReq = true; Skills.show(this, p, '走り幅跳び'); }
+            const inAir = (p.jz || 0) > 0;
+            const airOk = inAir && this.stageFx && this.stageFx.kind === 'trampoline' && !p.airJumped;
+            if ((!inAir || airOk) && !this.grapple.active && p.cooldown <= 0 && p.stun <= 0) { p.jumpReq = true; Skills.show(this, p, '走り幅跳び'); }
             return;
         }
 

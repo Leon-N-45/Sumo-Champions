@@ -435,7 +435,10 @@ const Stages = {
         if (fx.kind === 'ice') {
             players.forEach((p, i) => {
                 if (game.grapple.active) { p.iceV = (p.iceV || 0) * 0.9; return; }
-                const dx = p.x - x0[i];
+                // 弾かれて動いた分は滑りに乗せない（乗せると、チカラの差が大きい時に一発で土俵の外まで滑るため）。
+                // 滑るのは自分で歩いた分だけ。弾かれた時の滑りやすさは ICE_FRICTION だけで出す
+                const knocked = p.cooldown > 0 || p.rebound !== 0;
+                const dx = knocked ? 0 : p.x - x0[i];
                 p.iceV = (p.iceV || 0) * this.ICE_CARRY + dx * this.ICE_GAIN;
                 p.x += p.iceV * this.ICE_SLIDE;
             });
@@ -518,7 +521,13 @@ const Stages = {
                         p.x += p.jvx;
                         p.jv -= this.JUMP_GRAVITY;
                         p.jz += p.jv;
-                        if (p.jz <= 0) { p.jz = 0; p.jv = 0; p.jvx = 0; landed.push(i); }
+                        // トランポリンで宙にいる時の走り幅跳び：今の上向きの勢いに、ジャンプの勢いを重ねる（宙では1回だけ）
+                        if (p.jumpReq && usePads && !p.airJumped && !game.grapple.active) {
+                            p.jv = Math.max(p.jv, 0) + jumpPower(speedOf(p));
+                            p.jvx = Math.max(-this.JUMP_CARRY_MAX, Math.min(this.JUMP_CARRY_MAX, p.jvx + dx));
+                            p.airJumped = true;
+                        }
+                        if (p.jz <= 0) { p.jz = 0; p.jv = 0; p.jvx = 0; p.airJumped = false; landed.push(i); }
                     } else if (!game.grapple.active && (onPad(p) || p.jumpReq)) {
                         launch(p, dx, jumpPower(speedOf(p)));
                     }

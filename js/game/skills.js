@@ -72,7 +72,7 @@ const Skills = {
         }
         const fx = [];
         const add = (src, tgt, stat, d) => fx.push({ src, tgt, stat, d });
-        ps.forEach(p => { p.skFirst = false; p.jumpReq = false; p.skTick = 0; });
+        ps.forEach(p => { p.skFirst = false; p.jumpReq = false; p.airJumped = false; p.skTick = 0; });
 
         // 1. 自分と相手だけで決まるもの
         ps.forEach((p, i) => {
@@ -217,7 +217,7 @@ const Skills = {
     stunMul(game, p) {
         if (!this.has(p, '疾風迅雷')) return 1;
         this.show(game, p, '疾風迅雷');
-        return 0.8;
+        return 0.9;
     },
 
     /**

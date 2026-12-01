@@ -708,3 +708,6 @@
 .gc-fog.hold::before { opacity: 0.9; }
 .gc-fog.hold .gc-cloud { animation: gcCloudHold2 1.2s ease-out forwards; }
 @keyframes gcCloudHold2 { from { opacity: 1; transform: scale(14); } to { opacity: 0.12; transform: scale(14); } }
+
+/* 景品を閉じた後：湯気のむら（.gc-drifts）がふわっと消える動きで、トップへ戻った瞬間に煙が見えないように */
+.gc-fog:not(.hold) .gc-drifts { transition: none; }

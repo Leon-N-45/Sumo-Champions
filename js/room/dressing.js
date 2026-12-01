@@ -1,7 +1,7 @@
 /**
  * dressing.js
  * 身支度：既存の力士の見た目を変える。
- *   装飾   … 飾りを1つだけつけられる。カードの力士の上でドラッグして好きな所に置ける
+ *   装飾   … 飾りを2つまでつけられる。カードの力士の上でドラッグして好きな所に置ける
  *   まわし … 色を選ぶ（場所は動かせない）。体の画像の紫のまわしを、選んだ色に塗り替える
  *   スキン … スプシ（Characters の「特殊スキンファイル」）に顔画像がある力士だけ、通常と特殊を選べる
  *
@@ -176,32 +176,51 @@ const Dressing = {
         return true;
     },
 
-    /** その力士の身支度 { acc, pos:{x,y}, maw, skin }（つけていない物は null / false） */
+    /** 装飾は2つまでつけられる */
+    MAX_ACC: 2,
+
+    /** 保存してある装飾の並び（前の版の「1つだけ」の保存 acc / pos / size / rot も読む） */
+    rawAccs(e) {
+        if (!e) return [];
+        const num = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
+        const one = x => x && typeof x === 'object' && x.id && this.acc(x.id) ? {
+            id: x.id,
+            pos: x.pos && typeof x.pos.x === 'number' ? this.clampPos({ x: num(x.pos.x, 0), y: num(x.pos.y, 0) }) : { x: 0, y: 0 },
+            size: Math.max(this.SIZE_MIN, Math.min(this.SIZE_MAX, num(x.size, 1))),
+            rot: Math.max(-180, Math.min(180, num(x.rot, 0)))   // 装飾の傾き（度。右回りが＋）
+        } : null;
+        let list = Array.isArray(e.accs) ? e.accs.map(one) : (e.acc ? [one({ id: e.acc, pos: e.pos, size: e.size, rot: e.rot })] : []);
+        list = list.filter(Boolean);
+        // 同じ装飾は1つだけ
+        return list.filter((x, i) => list.findIndex(y => y.id === x.id) === i).slice(0, this.MAX_ACC);
+    },
+
+    /** その力士の身支度 { accs:[{id,pos,size,rot}], maw, skin }（つけていない物は [] / null / false） */
     equipOf(charId) {
         const e = this.state().equip[String(charId)] || {};
         return {
-            acc: e.acc && this.acc(e.acc) && this.isOwned(e.acc) ? e.acc : null,
-            pos: e.pos && typeof e.pos.x === 'number' ? { x: e.pos.x, y: e.pos.y } : { x: 0, y: 0 },
-            size: typeof e.size === 'number' ? e.size : 1,
-            rot: typeof e.rot === 'number' ? e.rot : 0,   // 装飾の傾き（度。右回りが＋）
+            accs: this.rawAccs(e).filter(x => this.isOwned(x.id)),
             maw: e.maw && this.maw(e.maw) && this.isOwned(e.maw) && e.maw !== 'maw_purple' ? e.maw : null,
             skin: !!e.skin && this.skinOwned(charId)
         };
     },
 
-    /** 身支度を書きかえる（part の項目だけ） */
+    /** 身支度を書きかえる（part の項目だけ。装飾は accs でまとめて） */
     setEquip(charId, part) {
         const key = String(charId);
-        const e = { ...(this.state().equip[key] || {}), ...part };
-        if (!e.acc) { delete e.pos; delete e.size; delete e.rot; }
-        if (!e.acc && !e.maw && !e.skin) delete this.state().equip[key];
+        const old = this.state().equip[key] || {};
+        const e = { ...old, ...part };
+        if (!('accs' in part)) e.accs = this.rawAccs(old);
+        delete e.acc; delete e.pos; delete e.size; delete e.rot;   // 前の版の書き方は消す
+        if (!e.accs || !e.accs.length) delete e.accs;
+        if (!e.accs && !e.maw && !e.skin) delete this.state().equip[key];
         else this.state().equip[key] = e;
         this.save();
     },
 
     /** 画面に出す時の身支度。遠隔では相手の側の力士にはつけない（side: 'p1' | 'p2'） */
     equipFor(charId, side) {
-        const none = { acc: null, pos: { x: 0, y: 0 }, size: 1, rot: 0, maw: null, skin: false };
+        const none = { accs: [], maw: null, skin: false };
         if (charId === null || charId === undefined) return none;
         // 遠隔の相手の側：相手が力士を選んだ時に送ってきた身支度（無ければ何もつけない）
         if (this.onlineOther(side)) return this.remoteEquip.get(charId) || none;
@@ -214,20 +233,15 @@ const Dressing = {
     /** 相手に送る身支度（その力士の今の身支度） */
     shareEquip(charId) {
         const e = this.equipOf(charId);
-        return { acc: e.acc, pos: e.pos, size: e.size, rot: e.rot, maw: e.maw, skin: e.skin };
+        return { accs: e.accs, maw: e.maw, skin: e.skin };
     },
 
     /** 相手から届いた身支度を、確かめてから覚える（知らない装飾・まわしは付けない） */
     setRemoteEquip(charId, e) {
         if (charId === null || charId === undefined) return;
         if (!e || typeof e !== 'object') { this.remoteEquip.delete(charId); return; }
-        const num = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
-        const acc = e.acc && this.acc(e.acc) ? e.acc : null;
-        const pos = e.pos && typeof e.pos === 'object' ? this.clampPos({ x: num(e.pos.x, 0), y: num(e.pos.y, 0) }) : { x: 0, y: 0 };
         this.remoteEquip.set(charId, {
-            acc, pos: acc ? pos : { x: 0, y: 0 },
-            size: Math.max(this.SIZE_MIN, Math.min(this.SIZE_MAX, num(e.size, 1))),
-            rot: Math.max(-180, Math.min(180, num(e.rot, 0))),
+            accs: this.rawAccs(e),
             maw: e.maw && this.maw(e.maw) && e.maw !== 'maw_purple' ? e.maw : null,
             skin: !!e.skin
         });
@@ -261,17 +275,30 @@ const Dressing = {
         return `translate(${(p.x + ax).toFixed(1)} ${(p.y + ay).toFixed(1)}) rotate(${r}) scale(${s.toFixed(2)}) translate(${-ax} ${-ay})`;
     },
 
+    /** 装飾の絵（つけている数だけ重ねる。後につけた物が手前） */
     accSvg(eq, cls = 'dress-acc') {
-        const a = eq.acc && this.acc(eq.acc);
-        if (!a) return '';
-        const p = eq.pos || { x: 0, y: 0 };
-        return `<svg class="${cls}" viewBox="0 0 100 100" overflow="visible" aria-hidden="true">`
-            + `<g class="acc-g" transform="${this.accTransform(a, p, eq.size, eq.rot)}">${a.svg}</g></svg>`;
+        const gs = (eq.accs || []).map((x, i) => {
+            const a = this.acc(x.id);
+            return a ? `<g class="acc-g" data-i="${i}" transform="${this.accTransform(a, x.pos || { x: 0, y: 0 }, x.size, x.rot)}">${a.svg}</g>` : '';
+        }).join('');
+        if (!gs) return '';
+        return `<svg class="${cls}" viewBox="0 0 100 100" overflow="visible" aria-hidden="true">${gs}</svg>`;
     },
 
-    /** 力士アイコン（選ぶ画面の顔のマス）に重ねる装飾 */
+    /**
+     * 力士アイコン（選ぶ画面の顔のマス）に重ねる装飾。
+     * 真ん中がアイコンの外へ出すぎている装飾は、アイコンには出さない（カード・取組では出る）。
+     * 少しはみ出すのはよい（はみ出せる幅は css/dressing.css の .icon-acc の clip-path）
+     */
+    ICON_OUT: 12,   // 装飾の真ん中が、顔の箱（0〜100）からこれより外なら出さない
     iconAccHtml(charId) {
-        return this.accSvg(this.equipOf(charId), 'icon-acc');
+        const eq = this.equipOf(charId), m = this.ICON_OUT;
+        const accs = eq.accs.filter(x => {
+            const a = this.acc(x.id);
+            const cx = a.anchor[0] + x.pos.x, cy = a.anchor[1] + x.pos.y;
+            return cx >= -m && cx <= 100 + m && cy >= -m && cy <= 100 + m;
+        });
+        return this.accSvg({ ...eq, accs }, 'icon-acc');
     },
 
     /** 顔（.head）の中に入れる HTML（装飾） */
@@ -430,6 +457,7 @@ const Dressing = {
         ov.innerHTML = '<div class="char-detail-card"><div class="preview-box" id="preview-dressbig"></div></div>';
         document.body.appendChild(ov);
         if (game && game.ui && game.ui.updatePreview) game.ui.updatePreview('dressbig', this.current);
+        this.markSel();
         // 背景を押すと閉じる（大きなカードの上の装飾を動かした後の「押した」では閉じない）
         ov.addEventListener('click', e => { if (e.target === ov && !this._skipClick) ov.remove(); });
         ov.addEventListener('pointerdown', e => {
@@ -491,6 +519,7 @@ const Dressing = {
             if (data && data.voice && typeof SoundFX !== 'undefined') SoundFX.playVoice(data.voice);
         }
         this.current = id;
+        this.sel = 0;
         this.renderGrid();
         this.renderCard();
         this.renderParts();
@@ -500,6 +529,15 @@ const Dressing = {
     /** 左：力士カード（個人戦の 1P のカードと同じもの） */
     renderCard() {
         if (game && game.ui && game.ui.updatePreview) game.ui.updatePreview('dress', this.current);
+        this.markSel();
+    },
+
+    /** 2つつけている時、カードの上の「選んでいる方」の装飾に印をつける */
+    markSel() {
+        const eq = this.equipOf(this.current), i = this.selIndex(eq);
+        document.querySelectorAll('#preview-dress .acc-g, #preview-dressbig .acc-g').forEach(g => {
+            g.classList.toggle('acc-sel', eq.accs.length > 1 && parseInt(g.dataset.i) === i);
+        });
     },
 
     /** カードの力士だけを描き直す（カード全体を作り直すと登場の動きがやり直しになるため） */
@@ -523,6 +561,7 @@ const Dressing = {
             head.insertAdjacentHTML('beforeend', this.headInner(d.id, face));
         }
         if (body) body.src = this.bodySrc(bodyImageFile('dress', false, d), d.id);
+        this.markSel();
     },
 
     /** 右：部品（装飾・まわし・スキン） */
@@ -545,7 +584,6 @@ const Dressing = {
         tools.innerHTML = '';
         note.textContent = '';
         if (!d) return;
-        const face = faceImagePath(d.img);
         const add = (on, owned, inner, label, onClick) => {
             const b = document.createElement('button');
             b.className = 'parts-type dr-part' + (on ? ' active' : '') + (owned ? '' : ' locked');
@@ -564,7 +602,7 @@ const Dressing = {
                 // ほかの力士がつけている装飾は使えない（その力士から外すと、また使える）
                 // つけている装飾は（今の力士がつけている物も）使用中。外すとまた使える
                 const user = this.usedBy(a.id, null);
-                const b = add(eq.acc === a.id, this.isOwned(a.id),
+                const b = add(eq.accs.some(x => x.id === a.id), this.isOwned(a.id),
                     `<svg class="dr-acc-icon" viewBox="0 0 100 100" overflow="visible" aria-hidden="true">${a.svg}</svg>`, a.name, () => {});
                 b.classList.add('dr-acc-part');
                 b.dataset.acc = a.id;
@@ -577,9 +615,11 @@ const Dressing = {
                 if (this.isOwned(a.id)) b.addEventListener('pointerdown', e => this.startDragFromList(e, a.id));
             });
             this.fitAccIcons(list);
-            note.textContent = ownedAcc.length ? '好きな装飾をドラッグして力士に装着してください。' : '装飾をまだ持っていません。';
-            if (eq.acc) {
-                // ＋ − で装飾の大きさを変える
+            note.textContent = !ownedAcc.length ? '装飾をまだ持っていません。'
+                : eq.accs.length >= this.MAX_ACC ? '装飾は2つまでです。ドラッグして置くと、選んでいる装飾と入れ替わります。'
+                : '好きな装飾をドラッグして力士に装着してください（2つまで）。';
+            if (eq.accs.length) {
+                // ＋ − で装飾の大きさを変える（2つつけている時は、カードで選んだ方）
                 [['－', -1], ['＋', 1]].forEach(([label, dir]) => {
                     const z = document.createElement('button');
                     z.className = 'create-tool-btn dr-reset dr-zoom';
@@ -627,6 +667,47 @@ const Dressing = {
     },
 
     // ---------------------------------------------------------------
+    // 2つの装飾のうち、大きさ・傾き・外す・方向キーで動かすのは「選んでいる方」（カードの上で押すと選べる）
+    // ---------------------------------------------------------------
+    sel: 0,
+    selIndex(eq) { return Math.max(0, Math.min(this.sel, (eq || this.equipOf(this.current)).accs.length - 1)); },
+
+    /** 選んでいる装飾の値を書きかえる */
+    patchSel(patch) {
+        const eq = this.equipOf(this.current);
+        if (!eq.accs.length) return false;
+        const i = this.selIndex(eq);
+        const accs = eq.accs.map((x, k) => (k === i ? { ...x, ...patch } : x));
+        this.setEquip(this.current, { accs });
+        return true;
+    },
+
+    /** 装飾をつける。2つつけている時は、選んでいる方と入れ替える（at：置く場所。無ければ元の場所） */
+    putAcc(id, at = null) {
+        const eq = this.equipOf(this.current);
+        const accs = eq.accs.slice();
+        const have = accs.findIndex(x => x.id === id);
+        if (have >= 0) {   // もうつけている：その装飾を動かすだけ
+            if (at) accs[have] = { ...accs[have], pos: at };
+            this.sel = have;
+        } else {
+            const item = { id, pos: at || { x: 0, y: 0 }, size: 1, rot: 0 };
+            if (accs.length < this.MAX_ACC) { accs.push(item); this.sel = accs.length - 1; }
+            else { const i = this.selIndex(eq); accs[i] = item; this.sel = i; }
+        }
+        this.setEquip(this.current, { accs });
+    },
+
+    /** 装飾を外す（i：何番目。無ければ選んでいる方） */
+    removeAcc(i = null) {
+        const eq = this.equipOf(this.current);
+        if (!eq.accs.length) return;
+        const k = i === null ? this.selIndex(eq) : i;
+        this.setEquip(this.current, { accs: eq.accs.filter((x, n) => n !== k) });
+        this.sel = 0;
+    },
+
+    // ---------------------------------------------------------------
     // コントローラ・キーボード（ドラッグの代わり）
     // ---------------------------------------------------------------
     moveMode: false,
@@ -634,16 +715,23 @@ const Dressing = {
 
     /** 身支度の画面での決定・方向（navigation.js から）。処理したら true */
     navHandle(action) {
-        // 装飾を動かしている間：方向キーで動かし、決定・取消で終わる
+        // 装飾を動かしている間：方向キーで動かし、決定で次の装飾へ（最後の装飾なら終わる）、取消で終わる
         if (this.moveMode) {
             const d = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[action];
             if (d) {
                 const eq = this.equipOf(this.current);
-                this.setEquip(this.current, { pos: this.clampPos({ x: eq.pos.x + d[0] * this.MOVE_STEP, y: eq.pos.y + d[1] * this.MOVE_STEP }) });
+                const x = eq.accs[this.selIndex(eq)];
+                if (x) this.patchSel({ pos: this.clampPos({ x: x.pos.x + d[0] * this.MOVE_STEP, y: x.pos.y + d[1] * this.MOVE_STEP }) });
                 this.refreshCardChar();
                 return true;
             }
-            if (action === 'confirm' || action === 'cancel') { this.setMoveMode(false); return true; }
+            if (action === 'confirm') {
+                const eq = this.equipOf(this.current);
+                if (this.selIndex(eq) < eq.accs.length - 1) { this.sel = this.selIndex(eq) + 1; this.refreshCardChar(); }
+                else this.setMoveMode(false);
+                return true;
+            }
+            if (action === 'cancel') { this.setMoveMode(false); return true; }
             return true;
         }
         if (action !== 'confirm' || typeof MenuNav === 'undefined' || !MenuNav.showsButtonFocus()) return false;
@@ -656,9 +744,9 @@ const Dressing = {
             if (!el.classList.contains('in-use') && this.isOwned(el.dataset.acc)) this.equipAcc(el.dataset.acc);
             return true;
         }
-        // カード：装飾をつけていれば方向キーで動かす。つけていなければカードを大きく見せる
+        // カード：装飾をつけていれば方向キーで動かす（1つ目から）。つけていなければカードを大きく見せる
         if (el.id === 'preview-dress') {
-            if (this.equipOf(this.current).acc) this.setMoveMode(true);
+            if (this.equipOf(this.current).accs.length) { this.sel = 0; this.setMoveMode(true); this.refreshCardChar(); }
             else this.showBigCard();
             return true;
         }
@@ -673,31 +761,32 @@ const Dressing = {
 
     SIZE_STEP: 0.1, SIZE_MIN: 0.5, SIZE_MAX: 2.0,
 
-    /** 装飾の大きさを1段変える */
+    /** 選んでいる装飾の大きさを1段変える */
     resizeAcc(dir) {
         const eq = this.equipOf(this.current);
-        if (!eq.acc) return;
-        const size = Math.round(Math.max(this.SIZE_MIN, Math.min(this.SIZE_MAX, (eq.size || 1) + dir * this.SIZE_STEP)) * 100) / 100;
-        this.setEquip(this.current, { size });
+        const x = eq.accs[this.selIndex(eq)];
+        if (!x) return;
+        const size = Math.round(Math.max(this.SIZE_MIN, Math.min(this.SIZE_MAX, (x.size || 1) + dir * this.SIZE_STEP)) * 100) / 100;
+        this.patchSel({ size });
         this.afterChange();
     },
 
-    /** 装飾を10度ずつ回す（dir：-1 左回り／1 右回り）。-180〜180 度におさめる */
+    /** 選んでいる装飾を10度ずつ回す（dir：-1 左回り／1 右回り）。-180〜180 度におさめる */
     ROT_STEP: 10,
     rotateAcc(dir) {
         const eq = this.equipOf(this.current);
-        if (!eq.acc) return;
-        let rot = (eq.rot || 0) + dir * this.ROT_STEP;
+        const x = eq.accs[this.selIndex(eq)];
+        if (!x) return;
+        let rot = (x.rot || 0) + dir * this.ROT_STEP;
         if (rot > 180) rot -= 360;
         if (rot <= -180) rot += 360;
-        this.setEquip(this.current, { rot });
+        this.patchSel({ rot });
         this.afterChange();
     },
 
+    /** 装飾をつける（id）・選んでいる装飾を外す（null） */
     equipAcc(id) {
-        const cur = this.equipOf(this.current);
-        // 別の装飾に替えた時は、置いた場所も元に戻す（つけられるのは1つだけ）
-        this.setEquip(this.current, { acc: id, pos: id && id === cur.acc ? cur.pos : { x: 0, y: 0 }, size: id && id === cur.acc ? cur.size : 1, rot: id && id === cur.acc ? cur.rot : 0 });
+        if (id) this.putAcc(id); else this.removeAcc();
         this.afterChange();
     },
 
@@ -732,24 +821,32 @@ const Dressing = {
         return { x: (clientX - r.left) / r.width * 100, y: (clientY - r.top) / r.height * 100, unit: r.width / 100 };
     },
 
-    /** カードの上の装飾をドラッグして動かす */
+    /** カードの上の装飾をドラッグして動かす（押した装飾が「選んでいる方」になる） */
     startMove(e, g) {
         e.preventDefault();
+        const i = parseInt(g.dataset.i) || 0;
         const eq = this.equipOf(this.current);
-        const a = this.acc(eq.acc);
+        const x = eq.accs[i];
+        const a = x && this.acc(x.id);
         if (!a) return;
+        // 押しただけでもカードが大きくならないように（装飾を選んだだけ）
+        this._skipClick = true;
+        setTimeout(() => { this._skipClick = false; }, 0);
+        const selChanged = this.sel !== i;
+        this.sel = i;
         // どちらのカード（小さいカード・大きく出したカード）の上の装飾か
         const cardEl = g.closest('.preview-box');
         const cardId = cardEl ? cardEl.id : 'preview-dress';
-        const start = { x: e.clientX, y: e.clientY, pos: { ...eq.pos } };
+        const start = { x: e.clientX, y: e.clientY, pos: { ...x.pos } };
         const h = this.toHead(e.clientX, e.clientY, cardId);
         if (!h) return;
         g.classList.add('dragging');
+        const sameG = `[data-i="${i}"]`;
         const move = ev => {
             const p = { x: start.pos.x + (ev.clientX - start.x) / h.unit, y: start.pos.y + (ev.clientY - start.y) / h.unit };
-            const tf = this.accTransform(a, p, eq.size, eq.rot);
+            const tf = this.accTransform(a, p, x.size, x.rot);
             g.setAttribute('transform', tf);
-            document.querySelectorAll(`#dress-icon-grid .char-select-icon[data-id="${this.current}"] .acc-g, #preview-dress .acc-g, #preview-dressbig .acc-g`)
+            document.querySelectorAll(`#dress-icon-grid .char-select-icon[data-id="${this.current}"] .acc-g${sameG}, #preview-dress .acc-g${sameG}, #preview-dressbig .acc-g${sameG}`)
                 .forEach(n => { if (n !== g) n.setAttribute('transform', tf); });
             start.last = p; start.lastX = ev.clientX; start.lastY = ev.clientY;
             // 顔から離れすぎた所では薄くして、離すと外れることを見せる
@@ -765,14 +862,11 @@ const Dressing = {
                 setTimeout(() => { this._skipClick = false; }, 0);
                 const r = (cardEl || document.getElementById('preview-dress')).getBoundingClientRect();
                 const out = start.lastX < r.left || start.lastX > r.right || start.lastY < r.top || start.lastY > r.bottom;
-                // カードの外へ持っていって離したら外す
-                // 顔から離れすぎた所で離しても外す
-                if (out || this.farFromFace(a, start.last)) this.setEquip(this.current, { acc: null });
-                else this.setEquip(this.current, { pos: this.clampPos(start.last) });
+                // カードの外へ持っていって離したら外す。顔から離れすぎた所で離しても外す
+                if (out || this.farFromFace(a, start.last)) this.removeAcc(i);
+                else this.patchSel({ pos: this.clampPos(start.last) });
                 this.afterChange();
-                // 大きく出したカードも描き直す
-                // 大きく出したカードも afterChange でその場で描き直す（登場の動きはやり直さない）
-            }
+            } else if (selChanged) this.afterChange();   // 選んだ方の印を描き直す
         };
         window.addEventListener('pointermove', move);
         window.addEventListener('pointerup', up);
@@ -808,7 +902,7 @@ const Dressing = {
             const inCard = ev.clientX >= card.left && ev.clientX <= card.right && ev.clientY >= card.top && ev.clientY <= card.bottom;
             const h = this.toHead(ev.clientX, ev.clientY);
             if (inCard && h) {
-                this.setEquip(this.current, { acc: accId, pos: this.clampPos({ x: h.x - a.anchor[0], y: h.y - a.anchor[1] }), size: 1, rot: 0 });
+                this.putAcc(accId, this.clampPos({ x: h.x - a.anchor[0], y: h.y - a.anchor[1] }));
                 this.afterChange();
             }
             setTimeout(() => { this._skipClick = false; }, 0);
@@ -821,7 +915,7 @@ const Dressing = {
     usedBy(accId, exceptId) {
         const eqs = this.state().equip;
         for (const k of Object.keys(eqs)) {
-            if (String(k) !== String(exceptId) && eqs[k] && eqs[k].acc === accId) return this.charById(isNaN(+k) ? k : +k) || { name: '' };
+            if (String(k) !== String(exceptId) && this.rawAccs(eqs[k]).some(x => x.id === accId)) return this.charById(isNaN(+k) ? k : +k) || { name: '' };
         }
         return null;
     },

@@ -392,10 +392,10 @@ const Gachanko = {
         const stage = this.el('gc-stage');
         const scr = this.el('gacha-screen');
         scr.classList.add('gc-busy', 'gc-focus');   // ボタンを消し、後ろをぼかす（景品を閉じるまで）
-        // 当たりの見せ方：はずれ色で止まってから、ぬるりと隣の当たりへ（特上・極は高め、上はときどき）
-        const fake = (best === 'kiwami' && Math.random() < 0.6) || (best === 'tokujo' && Math.random() < 0.45) || (best === 'jo' && Math.random() < 0.2);
+        // 当たりの見せ方：はずれ色で止まってから、ぬるりと隣の当たりへ（金色の極の時だけ）
+        const fake = best === 'kiwami' && Math.random() < 0.6;
         const hot = best === 'kiwami' || (best === 'tokujo' && Math.random() < 0.6);   // 押した音がいつもと違う
-        const thunder = best === 'kiwami' ? Math.random() < 0.8 : best === 'tokujo' ? Math.random() < 0.25 : false;
+        const thunder = best === 'kiwami' && Math.random() < 0.8;   // 雷も金色の極の時だけ
 
         // 1. 鍋の列を出して流す
         const reel = this.el('gc-reel'), track = reel.querySelector('.gc-reel-track');
