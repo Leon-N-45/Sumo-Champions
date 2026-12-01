@@ -137,7 +137,9 @@ class Player {
     // 現在の状況補正（キモチ・ギャクテン）を反映したステータスを返す
     getStats(opponent) {
         // 技能による能力の上下（js/game/skills.js の setupBout で取組の始めに決まる）
-        const sk = k => this["sk_" + k] || 0;
+        // 押しの専門家：寄りの間は −2、それ以外は ＋1（js/game/skills.js の dynMod）
+        const dyn = typeof Skills !== 'undefined' ? Skills.dynMod(this, opponent) : 0;
+        const sk = k => (this["sk_" + k] || 0) + dyn;
         let pwr = (this.baseStats.power || 5) + sk("power");
         let tech = (this.baseStats.tech || 5) + sk("tech");
         let spd = (this.baseStats.speed || 5) + sk("speed");

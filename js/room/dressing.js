@@ -558,7 +558,9 @@ const Dressing = {
         const faceBox = (src, accHtml = '') => `<div class="head dr-face" style="background-image:url('${src}')">${accHtml}</div>`;
 
         if (this.tab === 'acc') {
-            this.ACCESSORIES.forEach(a => {
+            // まだ持っていない装飾は並べない（ガチャんこ・交換所で手に入れると出てくる）
+            const ownedAcc = this.ACCESSORIES.filter(a => this.isOwned(a.id));
+            ownedAcc.forEach(a => {
                 // ほかの力士がつけている装飾は使えない（その力士から外すと、また使える）
                 // つけている装飾は（今の力士がつけている物も）使用中。外すとまた使える
                 const user = this.usedBy(a.id, null);
@@ -575,7 +577,7 @@ const Dressing = {
                 if (this.isOwned(a.id)) b.addEventListener('pointerdown', e => this.startDragFromList(e, a.id));
             });
             this.fitAccIcons(list);
-            note.textContent = '好きな装飾をドラッグして力士に装着してください。';
+            note.textContent = ownedAcc.length ? '好きな装飾をドラッグして力士に装着してください。' : '装飾をまだ持っていません。';
             if (eq.acc) {
                 // ＋ − で装飾の大きさを変える
                 [['－', -1], ['＋', 1]].forEach(([label, dir]) => {
@@ -602,7 +604,7 @@ const Dressing = {
             }
         } else if (this.tab === 'maw') {
             const file = bodyImageFile('dress', false, d);
-            this.MAWASHI.forEach(m => {
+            this.MAWASHI.filter(m => this.isOwned(m.id)).forEach(m => {   // まだ持っていないまわしは並べない
                 const on = (eq.maw || 'maw_purple') === m.id;
                 const key = file + '|' + m.id;
                 const src = !m.color ? `assets/img/${file}` : (this._bodies.get(key) || `assets/img/${file}`);
@@ -618,7 +620,8 @@ const Dressing = {
                 add(true, true, faceBox(faceImagePath(d.img)), '通常', () => {});
             } else {
                 add(!eq.skin, true, faceBox(`assets/img/faces/${d.img}`), '通常', () => { this.setEquip(this.current, { skin: false }); this.afterChange(true); });
-                add(eq.skin, this.skinOwned(d.id), faceBox(`assets/img/faces/${d.skin}`), '特殊', () => { this.setEquip(this.current, { skin: true }); this.afterChange(true); });
+                // 特殊スキンは、持っている時だけ並べる
+                if (this.skinOwned(d.id)) add(eq.skin, true, faceBox(`assets/img/faces/${d.skin}`), '特殊', () => { this.setEquip(this.current, { skin: true }); this.afterChange(true); });
             }
         }
     },

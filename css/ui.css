@@ -2132,6 +2132,7 @@ body::before {
 }
 .skill-badge.tone-up { background: #5cc8f0; }     /* 能力が上がっている：水色 */
 .skill-badge.tone-down { background: #d8332f; }   /* 能力が下がっている：赤 */
+.skill-badge.tone-sealed { background: #8a8a8a; color: #d6d6d6; opacity: 0.75; }   /* 相手の明鏡止水に封じられた：グレー */
 
 /* 技能名のルビ（黒い帯の大きさはそのまま、技能名を少し小さくして、上に空いた所へ） */
 .preview-box .skill-bar .skill-label { font-size: 1.02rem; }

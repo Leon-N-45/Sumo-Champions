@@ -1031,6 +1031,7 @@ class GameManager {
         }
         // ステージの仕掛け（氷の滑り・座布団・トランポリン・シーソー）
         Stages.step(this, x0);
+        if (typeof Skills !== 'undefined' && this.state.active && !this.state.processingEnd) Skills.tick(this);   // 至福の時間
 
         this.checkStaminaEvents();
         this.checkWin();
@@ -1398,6 +1399,9 @@ class GameManager {
                 // 高速張り手で2回分当たった時は、数字を2つに分けて出す
                 if (p1Dmg > 0) this.showHits(this.p1, p1Dmg, Skills.hits.p2);
                 if (p2Dmg > 0) this.showHits(this.p2, p2Dmg, Skills.hits.p1);
+                // 不屈の闘志（ぶつかり合いのとどめ）
+                if (p1Dmg > 0) Skills.endure(this, this.p1);
+                if (p2Dmg > 0) Skills.endure(this, this.p2);
 
                 this.p1.cooldown = Math.round(cfg('ACTION.COOLDOWN_TIME', 10) * Skills.stunMul(this, this.p1));
                 this.p2.cooldown = Math.round(cfg('ACTION.COOLDOWN_TIME', 10) * Skills.stunMul(this, this.p2));
@@ -1515,6 +1519,7 @@ class GameManager {
 
         opp.maxStamina = Math.max(0, opp.maxStamina - inashiDamage);
         opp.stamina = Math.min(opp.stamina, opp.maxStamina);
+        Skills.endure(this, opp);   // 不屈の闘志
 
         const recoveryWait = cfg('STAMINA.RECOVERY_DELAY', 200);
         opp.recoveryDelay = recoveryWait;
@@ -1775,6 +1780,7 @@ class GameManager {
         this.ui.showDamage(def, damage);
         def.stamina = Math.min(def.stamina, def.maxStamina);
         this.lastHit = 'push';
+        Skills.endure(this, def);   // 不屈の闘志
         if(def.stamina<=0) { this.resolveMatch(atk, def, 'ko_push'); }
     }
 
@@ -1830,6 +1836,9 @@ class GameManager {
         def.stun = Math.round(cfg('ACTION.STUN_TIME_PUSH', 100) * Skills.stunMul(this, def));
         atk.chargeLock = def.stun;
 
+        // 不屈の闘志：とどめの演出（スロー・勝負あり待ち）を始める前に、耐えたかを決める
+        Skills.endure(this, def);
+
         // 見た目だけ、元の場所から左右に回りながら飛ばされる様子を見せる（位置・判定はここで確定済み）
         this.presentSpecialMove(atk, def, 'thrust', defFromX,
             (dir === 1) ? 'thrust-attack-right' : 'thrust-attack-left', 'thrust-finish-motion');
@@ -1884,6 +1893,9 @@ class GameManager {
         victim.stamina = Math.min(victim.stamina, victim.maxStamina);
         victim.stun = Math.round(cfg('ACTION.STUN_TIME_THROW', 150) * Skills.stunMul(this, victim));
         thrower.chargeLock = victim.stun;
+
+        // 不屈の闘志：とどめの演出（スロー・勝負あり待ち）を始める前に、耐えたかを決める
+        Skills.endure(this, victim);
 
         // 見た目だけ、一回転しながら背後へ飛ばされる様子を見せる（位置・判定はここで確定済み）
         this.presentSpecialMove(thrower, victim, 'throw', victimFromX, throwPose, 'throw-finish-motion');
@@ -1980,6 +1992,7 @@ class GameManager {
 
     startGrapple(master, slave) {
         this.grapple.active = true; this.grapple.master = master; this.grapple.slave = slave;
+        if (typeof Skills !== 'undefined') Skills.onGrapple(this);   // 押しの専門家のバッジ
         this.ui.els.grappleInd.style.display = 'block'; SoundFX.playHit(false);
 
         // 組み止められた側はチャージが半分に減る（0にすると強すぎるため）
@@ -1992,7 +2005,9 @@ class GameManager {
         master.x = mid - (hitDist/2 * dir); slave.x = mid + (hitDist/2 * dir);
     }
     endGrapple() {
+        const was = this.grapple.active;
         this.grapple.active = false; this.grapple.master = null; this.grapple.slave = null;
+        if (was && typeof Skills !== 'undefined') Skills.onGrapple(this);   // 押しの専門家のバッジ
         this.ui.els.grappleInd.style.display = 'none';
     }
 

@@ -11,12 +11,30 @@ let STAGE_DATA = [];   // 土俵（ステージ）のカード：スプシの St
 // ユーティリティ: 待機関数
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
+// CSVを行・列に分ける。"…" で囲まれた欄の中のカンマ・改行・""（"そのもの）もそのまま読む
+// （例：技能の説明「相手のチカラが8,9,10の時…」がカンマで分かれて列がずれないように）
+function splitCSV(text) {
+    const rows = []; let row = [], cell = '', q = false;
+    const s = text.replace(/\r\n?/g, '\n').trim();
+    for (let i = 0; i < s.length; i++) {
+        const c = s[i];
+        if (q) {
+            if (c === '"') { if (s[i + 1] === '"') { cell += '"'; i++; } else q = false; }
+            else cell += c;
+        } else if (c === '"') q = true;
+        else if (c === ',') { row.push(cell); cell = ''; }
+        else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+        else cell += c;
+    }
+    row.push(cell); rows.push(row);
+    return rows;
+}
+
 // CSVパース関数
 function parseCSV(text) {
-    const lines = text.trim().split('\n');
-    const headers = lines[0].split(',').map(h => h.trim());
-    return lines.slice(1).map(line => {
-            const values = line.split(',');
+    const lines = splitCSV(text);
+    const headers = lines[0].map(h => h.trim());
+    return lines.slice(1).map(values => {
             return headers.reduce((obj, header, index) => {
                     obj[header] = values[index] ? values[index].trim() : "";
                     return obj;
@@ -119,9 +137,7 @@ async function loadExternalData() {
             const text = await getSheetCsv('CONFIG');
             if (text) {
                 // ヘッダーなし、D列(idx 3)がKey, G列(idx 6)がValue
-                const lines = text.trim().split('\n');
-                lines.forEach(line => {
-                        const cols = line.split(',');
+                splitCSV(text).forEach(cols => {
                         if (cols.length >= 6) {
                             applyConfigValue(cols[3]?.trim(), cols[6]?.trim());
                         }

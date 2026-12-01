@@ -845,12 +845,23 @@ const CreateScreen = {
                 + `<span class="csk-name">${esc(d.name)}</span><span class="csk-skill">${esc(skill)}</span>`
                 + `<span class="csk-desc"><span class="csk-desc-name">「${esc(skill)}」</span>${desc}</span>`
                 + `<button type="button" class="csk-lens" aria-label="ギノウの説明">${lens}</button>`;
-            // 押すとその力士の技能を受け継ぐ。右下の虫眼鏡は、技能の説明を出す・しまう（受け継がない）
+            // 押すとその力士の技能を受け継ぐ。右下の虫眼鏡は、技能の説明を出す（出せるのは一度に1つ）
             b.onclick = () => this.setSkillFrom(d.id);
-            b.querySelector('.csk-lens').onclick = (e) => { e.stopPropagation(); b.classList.toggle('show-desc'); };
+            b.querySelector('.csk-lens').onclick = (e) => { e.stopPropagation(); b.classList.add('show-desc'); };
             grid.appendChild(b);
         });
-        document.getElementById('create-skill-pop').classList.add('active');
+        const pop = document.getElementById('create-skill-pop');
+        // 説明が出ている間は、どこを押しても説明を閉じるだけ（力士を選んだり、ほかの説明を開いたりしない）
+        if (!pop._descCloser) {
+            pop._descCloser = true;
+            document.addEventListener('click', (e) => {
+                const open = pop.querySelectorAll('.create-skill-icon.show-desc');
+                if (!open.length) return;
+                open.forEach(el => el.classList.remove('show-desc'));
+                e.stopPropagation(); e.preventDefault();
+            }, true);
+        }
+        pop.classList.add('active');
     },
 
     setSkillFrom(id) {
@@ -1238,9 +1249,10 @@ const CreateScreen = {
         const open = CustomRikishi.slotCount();
         if (n !== open + 1) { await this.notice(`先に${open + 1}枠目を開けてください`); return; }
         const cost = CustomRikishi.slotCost(n), have = DosuCoin.balance();
-        if (have === Infinity) { DosuCoin.spend(cost); DosuCoin.state().slots = n; DosuCoin.save(); this.renderList(); return; }   // デバッグルームの DC無限
         if (have < cost) { await this.notice(`ドスコインが足りません\n\n${n}枠目：${cost}DC（持っている数：${have}DC）`); return; }
-        if (!await this.ask(`${cost}DC で${n}枠目を開けますか？\n（持っている数：${have}DC → ${have - cost}DC）`, '開ける')) return;
+        // 枠を開ける時は、いつも確かめる（デバッグルームの DC無限の時も）
+        const after = have === Infinity ? '（DC無限）' : `（持っている数：${have}DC → ${have - cost}DC）`;
+        if (!await this.ask(`${cost}DC で${n}枠目を開けますか？\n${after}`, '開ける')) return;
         if (!DosuCoin.spend(cost)) return;
         DosuCoin.state().slots = n;
         DosuCoin.save();

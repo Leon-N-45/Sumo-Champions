@@ -44,7 +44,7 @@ const Gachanko = {
 
     /** 特殊スキンの格と名前（名前が決まっていない力士は「〇〇（特殊）」） */
     SKIN_TIER: 'tokujo',
-    SKIN_NAMES: { 'kotozakura2.png': '雑魚ら説く（怒り）' },
+    SKIN_NAMES: { 'kotozakura2.png': '雑魚ら説く（怒り）', 'takayasu2.png': '高安（デフォルメ）' },
     /** 物の種類のバッジ */
     KIND_LABEL: { acc: '装飾', maw: 'まわし', skin: '特殊スキン' },
 
