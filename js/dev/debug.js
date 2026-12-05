@@ -129,7 +129,7 @@ const DebugRoom = {
         if (mode === 'clear') { st.equip = {}; this.toast('身支度を全部外しました'); }
         if (mode === 'all') {
             st.owned = [...Dressing.ACCESSORIES, ...Dressing.MAWASHI].map(i => i.id)
-                .concat(RIKISHI_DATA.filter(c => c.skin && !c.custom).map(c => Dressing.skinId(c.id)));
+                .concat(RIKISHI_DATA.filter(c => Dressing.hasSkin(c)).map(c => Dressing.skinId(c.id)));
             this.toast('所持品を全部持っている状態にしました');
         }
         if (mode === 'none') { st.owned = []; this.toast('所持品を全部なくしました'); }

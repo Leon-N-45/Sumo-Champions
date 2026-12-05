@@ -127,7 +127,7 @@ class Player {
         this.imgBody.style.transform = `scale(${scale}, ${scaleY})`;
         this.imgBody.style.transformOrigin = "bottom center";
         // 倒れた時に横たわる体の厚み（体の絵の横幅の半分）。この分だけ持ち上げて、土俵にめり込まないように（css/battle.css）
-        if (this.el) this.el.style.setProperty('--lie', (65 * (scale.x || 1)).toFixed(1) + 'px');
+        if (this.el) this.el.style.setProperty('--lie', (65 * (this.visualScale().x || 1)).toFixed(1) + 'px');
 
         // 顔の高さ：取組の画面（js/ui/ui.js の updateRikishi）と同じ表を使う。
         // 別の値にしていると、画面を描き直すまでの間（仕切りの前など）だけ顔がずれて見える
@@ -209,10 +209,16 @@ class Player {
     buchiNeed() { return typeof Skills !== 'undefined' ? Skills.buchiNeed(this) : 50; }
     nageNeed() { return typeof Skills !== 'undefined' ? Skills.nageNeed(this) : 100; }
 
-    /** 体の上の顔の高さ（身長 1〜5 ごと。カードの絵と同じ） */
+    /** 体の上の顔の高さ（身長 1〜5 ごと。カードの絵と同じ。縦に大きく見せた分だけ上げる：config.js の bodyHeadLift） */
     headTop() {
         const h = (this.baseStats && this.baseStats.height) || 3;
-        return { 1: -5, 2: -25, 3: -35, 4: -60, 5: -75 }[h] ?? -30;
+        const base = { 1: -8, 2: -25, 3: -38, 4: -60, 5: -75 }[h] ?? -30;
+        return Math.round(base - bodyHeadLift(h, 146.5));
+    }
+
+    /** 見た目の体の大きさ（体重→横幅、身長→縦幅。config.js の bodyScale）。判定には getPhysiqueScale を使う */
+    visualScale() {
+        return bodyScale(this.baseStats.weight || 3, this.baseStats.height || 3);
     }
 
     getPhysiqueScale() {

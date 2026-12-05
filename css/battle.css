@@ -534,3 +534,26 @@
 
 /* 高速張り手の2つ目の数字：少し右上にずらし、少し遅れて出す */
 .damage-popup.hit2 { margin-left: 26px; margin-top: -22px; animation-delay: 0.12s; }
+
+/* 取組中の力士の頭の上の印（P1 青・P2 赤・CPU 灰）。js/ui/ui.js の updateRikishi で置く */
+.player-tag {
+    position: absolute; left: 50%; transform: translateX(-50%); z-index: 31; pointer-events: none;
+    min-width: 34px; padding: 1px 7px; border-radius: 5px; text-align: center;
+    color: #fff; font-weight: 900; font-size: 0.85rem; line-height: 1.35; letter-spacing: 0.04em;
+    font-family: 'M PLUS Rounded 1c', sans-serif !important;
+    border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+.player-tag::after {   /* 下向きの小さな三角 */
+    content: ''; position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%);
+    border: 6px solid transparent; border-top-color: #fff; border-bottom-width: 0;
+}
+.player-tag.tag-p1 { background: #1e50a2; }
+.player-tag.tag-p2 { background: #b94047; }
+.player-tag.tag-cpu { background: #555; }
+.rikishi.is-defeated .player-tag { display: none; }
+/* 取組の始めは、はっきり（3秒ほど）見せてから、半分の濃さにする */
+.player-tag { animation: tagFade 4s ease forwards; }
+@keyframes tagFade { 0%, 70% { opacity: 1; } 100% { opacity: 0.35; } }
+/* 立ち合いが成立したら消す（js/game/game.js） */
+.player-tag.tag-gone { animation: tagOut 0.25s ease forwards; }
+@keyframes tagOut { from { opacity: var(--tag-from, 0.35); } to { opacity: 0; } }

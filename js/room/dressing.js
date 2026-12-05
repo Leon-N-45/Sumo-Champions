@@ -3,10 +3,12 @@
  * 身支度：既存の力士の見た目を変える。
  *   装飾   … 飾りを2つまでつけられる。カードの力士の上でドラッグして好きな所に置ける
  *   まわし … 色を選ぶ（場所は動かせない）。体の画像の紫のまわしを、選んだ色に塗り替える
+ *   装飾・まわしの一覧は、スプシの Goods シート（GOODS_DATA。js/core/data.js）から作る。
+ *   持ち物の名前は 装飾 'acc_<ID>'・まわし 'maw_<ID>'（ID はスプシの ID。ID が空の時は装飾名）
  *   スキン … スプシ（Characters の「特殊スキンファイル」）に顔画像がある力士だけ、通常と特殊を選べる
  *
  *   ・選べるのは「持っている物」だけ。はじめは何も持っていない（まわしの紫だけ）。
- *     ガチャんこ・交換所（js/room/gachanko.js）や大会の報酬で、Dressing.grant('acc_crown') のように渡す。
+ *     ガチャんこ・交換所（js/room/gachanko.js）や大会の報酬で、Dressing.grant('acc_0') のように渡す。
  *   ・何をつけているかは力士ごとに、この端末に保存する（localStorage）。
  *   ・遠隔（オンライン対戦）では、自分の側の力士にだけつける（相手の身支度はまだ送っていない）。
  */
@@ -14,127 +16,102 @@ const Dressing = {
     STORE_KEY: 'sumocham_dressing_v2',
 
     // ---------------------------------------------------------------
-    // 装飾：顔の箱（100×100。顔は下ぞろえ）に重ねる絵（SVG）。anchor は絵の真ん中（ドラッグで置く時の基準）
+    // 装飾：顔の箱（100×100。顔は下ぞろえ）に重ねる絵（assets/img/goods の画像）。
+    //   はじめに置く場所と大きさは ACC_PLACE（スプシの ID ごと）：
+    //     at   … 絵の真ん中（顔の箱の中の位置。ドラッグで置く時の基準）
+    //     size … 絵が収まる四角の一辺（顔の箱の幅を 100 として）。横長の絵は横幅、縦長の絵は高さがこの大きさ
+    //   ID か装飾名で引く。どちらも無ければ、顔の真ん中に 40 の大きさで置く（身支度で動かせる）
     // ---------------------------------------------------------------
-    ACCESSORIES: [
-        { id: 'acc_sunglasses', name: 'サングラス', anchor: [50, 54],
-          svg: '<rect x="29" y="48" width="19" height="12" rx="4" fill="#111"/><rect x="52" y="48" width="19" height="12" rx="4" fill="#111"/>'
-             + '<rect x="47" y="51" width="6" height="2.4" fill="#111"/><path d="M29 51 L17 48 M71 51 L83 48" stroke="#111" stroke-width="2.2"/>'
-             + '<rect x="32" y="50" width="6" height="2.6" rx="1.2" fill="#fff" opacity=".55"/><rect x="55" y="50" width="6" height="2.6" rx="1.2" fill="#fff" opacity=".55"/>' },
-        { id: 'acc_hachimaki', name: 'はちまき', anchor: [50, 41],
-          svg: '<path d="M16 41 Q50 30 84 41 L84 48 Q50 37 16 48 Z" fill="#fff" stroke="#b91c1c" stroke-width="1.2"/>'
-             + '<circle cx="50" cy="39.5" r="3.6" fill="#dc2626"/>'
-             + '<path d="M83 43 L95 35 L96 41 Z M83 46 L96 49 L92 54 Z" fill="#fff" stroke="#b91c1c" stroke-width="1"/>' },
-        { id: 'acc_crown', name: '王冠', anchor: [50, 5],
-          svg: '<path d="M32 15 L35 -3 L43 7 L50 -8 L57 7 L65 -3 L68 15 Z" fill="#facc15" stroke="#92400e" stroke-width="1.4" stroke-linejoin="round"/>'
-             + '<rect x="32" y="12" width="36" height="5" fill="#eab308" stroke="#92400e" stroke-width="1.2"/>'
-             + '<circle cx="50" cy="5" r="2.6" fill="#dc2626"/><circle cx="39" cy="9" r="1.8" fill="#2563eb"/><circle cx="61" cy="9" r="1.8" fill="#16a34a"/>' },
-        { id: 'acc_mustache', name: 'ひげ', anchor: [50, 71],
-          svg: '<path d="M50 70 C44 65 35 67 31 75 C37 72 44 74 50 72 C56 74 63 72 69 75 C65 67 56 65 50 70 Z" fill="#2b1a10"/>' },
-        { id: 'acc_flower', name: '花', anchor: [83, 30],
-          svg: '<g transform="translate(83 30)"><circle cx="0" cy="-6" r="5" fill="#f472b6"/><circle cx="5.7" cy="-1.9" r="5" fill="#f472b6"/>'
-             + '<circle cx="3.5" cy="4.9" r="5" fill="#f472b6"/><circle cx="-3.5" cy="4.9" r="5" fill="#f472b6"/><circle cx="-5.7" cy="-1.9" r="5" fill="#f472b6"/>'
-             + '<circle cx="0" cy="0" r="3.6" fill="#fde047"/></g>' },
-        { id: 'acc_mask', name: 'マスク', anchor: [50, 75],
-          svg: '<path d="M33 66 Q50 62 67 66 L65 82 Q50 88 35 82 Z" fill="#f8fafc" stroke="#94a3b8" stroke-width="1"/>'
-             + '<path d="M36 71 Q50 68 64 71 M36 76 Q50 73 64 76" stroke="#cbd5e1" stroke-width="1" fill="none"/>'
-             + '<path d="M33 67 L18 60 M67 67 L82 60" stroke="#e2e8f0" stroke-width="1.4"/>' },
-        // --- ここから、ガチャんこで出る装飾（js/room/gachanko.js で格を決めている） ---
-        { id: 'acc_bandage', name: '絆創膏', anchor: [70, 63],
-          svg: '<g transform="rotate(-20 70 63)"><rect x="58" y="59" width="24" height="9" rx="4.5" fill="#f2c79b" stroke="#b98552" stroke-width="1"/>'
-             + '<rect x="65" y="59.5" width="10" height="8" fill="#e8b585"/><circle cx="68" cy="62" r=".8" fill="#b98552"/><circle cx="72" cy="62" r=".8" fill="#b98552"/>'
-             + '<circle cx="68" cy="65" r=".8" fill="#b98552"/><circle cx="72" cy="65" r=".8" fill="#b98552"/></g>' },
-        { id: 'acc_blush', name: 'ほっぺ', anchor: [50, 65],
-          svg: '<ellipse cx="31" cy="65" rx="8" ry="4.6" fill="#ff6b8a" opacity=".55"/><ellipse cx="69" cy="65" rx="8" ry="4.6" fill="#ff6b8a" opacity=".55"/>'
-             + '<path d="M27 64 l3 2 M32 63 l3 2 M65 64 l3 2 M70 63 l3 2" stroke="#e63e64" stroke-width="1" opacity=".7"/>' },
-        { id: 'acc_sweat', name: '汗', anchor: [82, 36],
-          svg: '<path d="M82 24 C79 31 76 35 76 39 A6 6 0 0 0 88 39 C88 35 85 31 82 24 Z" fill="#7cc8ff" stroke="#2a7fc4" stroke-width="1.2"/>'
-             + '<ellipse cx="79.8" cy="38" rx="1.6" ry="2.6" fill="#fff" opacity=".8"/>' },
-        { id: 'acc_anger', name: '怒りマーク', anchor: [78, 22],
-          svg: '<g stroke="#e11d2a" stroke-width="3.4" stroke-linecap="round" fill="none"><path d="M70 16 Q74 20 74 24"/><path d="M86 16 Q82 20 82 24"/>'
-             + '<path d="M70 30 Q74 26 74 22"/><path d="M86 30 Q82 26 82 22"/></g>' },
-        { id: 'acc_round_glasses', name: '丸眼鏡', anchor: [50, 52],
-          svg: '<circle cx="38" cy="52" r="9" fill="#fff" fill-opacity=".18" stroke="#3a2a1a" stroke-width="2"/><circle cx="62" cy="52" r="9" fill="#fff" fill-opacity=".18" stroke="#3a2a1a" stroke-width="2"/>'
-             + '<path d="M47 51 Q50 48.5 53 51 M29 50 L17 47 M71 50 L83 47" stroke="#3a2a1a" stroke-width="1.8" fill="none"/>'
-             + '<path d="M33 48 l3 -2 M57 48 l3 -2" stroke="#fff" stroke-width="1.6" opacity=".8"/>' },
-        { id: 'acc_leaf', name: 'はっぱ', anchor: [50, 9],
-          svg: '<path d="M50 18 C40 12 38 2 46 -4 C50 0 58 4 56 12 C55 16 52 18 50 18 Z" fill="#4caf50" stroke="#2e7d32" stroke-width="1.4"/>'
-             + '<path d="M50 18 C49 10 48 4 46 -3" stroke="#2e7d32" stroke-width="1.2" fill="none"/><path d="M50 18 L52 23" stroke="#6d4c2a" stroke-width="2" stroke-linecap="round"/>' },
-        { id: 'acc_tenugui', name: '手ぬぐい', anchor: [50, 12],
-          svg: '<path d="M30 18 Q32 6 50 5 Q68 6 70 18 L66 20 Q50 14 34 20 Z" fill="#2f5fb3" stroke="#1d3d7a" stroke-width="1.2"/>'
-             + '<g fill="#fff"><circle cx="40" cy="12" r="1.6"/><circle cx="50" cy="9.5" r="1.6"/><circle cx="60" cy="12" r="1.6"/><circle cx="45" cy="16" r="1.3"/><circle cx="55" cy="16" r="1.3"/></g>'
-             + '<path d="M68 15 L78 20 L72 24 Z" fill="#2f5fb3" stroke="#1d3d7a" stroke-width="1"/>' },
-        { id: 'acc_nose_glasses', name: '鼻メガネ', anchor: [50, 57],
-          svg: '<circle cx="39" cy="51" r="7.5" fill="none" stroke="#111" stroke-width="2.4"/><circle cx="61" cy="51" r="7.5" fill="none" stroke="#111" stroke-width="2.4"/>'
-             + '<path d="M46.5 50 Q50 47 53.5 50" stroke="#111" stroke-width="2.2" fill="none"/>'
-             + '<path d="M50 52 C45 56 45 63 50 64 C55 63 55 56 50 52 Z" fill="#f4a988" stroke="#a65c3a" stroke-width="1.2"/>'
-             + '<path d="M50 65 C44 62 36 64 33 70 C39 68 45 69 50 67 C55 69 61 68 67 70 C64 64 56 62 50 65 Z" fill="#2b1a10"/>'
-             + '<path d="M31.5 46 Q39 40 46.5 46 M53.5 46 Q61 40 68.5 46" stroke="#2b1a10" stroke-width="3" fill="none" stroke-linecap="round"/>' },
-        { id: 'acc_cat_ears', name: '猫耳', anchor: [50, 10],
-          svg: '<path d="M22 22 L28 -2 L44 14 Z" fill="#3a3a3a" stroke="#111" stroke-width="1.4" stroke-linejoin="round"/><path d="M27 18 L30 4 L39 13 Z" fill="#ff9fb6"/>'
-             + '<path d="M78 22 L72 -2 L56 14 Z" fill="#3a3a3a" stroke="#111" stroke-width="1.4" stroke-linejoin="round"/><path d="M73 18 L70 4 L61 13 Z" fill="#ff9fb6"/>' },
-        { id: 'acc_bunny_ears', name: 'うさ耳', anchor: [50, 0],
-          svg: '<g stroke="#999" stroke-width="1.4"><ellipse cx="38" cy="-6" rx="7" ry="22" transform="rotate(-12 38 -6)" fill="#fff"/><ellipse cx="62" cy="-6" rx="7" ry="22" transform="rotate(12 62 -6)" fill="#fff"/></g>'
-             + '<ellipse cx="38" cy="-4" rx="3.4" ry="15" transform="rotate(-12 38 -4)" fill="#ffb6c8"/><ellipse cx="62" cy="-4" rx="3.4" ry="15" transform="rotate(12 62 -4)" fill="#ffb6c8"/>'
-             + '<rect x="30" y="13" width="40" height="5" rx="2.5" fill="#f9a8d4" stroke="#db2777" stroke-width="1"/>' },
-        { id: 'acc_star', name: '星', anchor: [69, 63],
-          svg: '<path d="M69 54 L71.6 60.4 L78.5 60.9 L73.2 65.3 L74.9 72 L69 68.3 L63.1 72 L64.8 65.3 L59.5 60.9 L66.4 60.4 Z" fill="#ffd400" stroke="#c48a00" stroke-width="1.2" stroke-linejoin="round"/>'
-             + '<path d="M67 60 l2 -2" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/>' },
-        { id: 'acc_monocle', name: '片眼鏡', anchor: [62, 52],
-          svg: '<circle cx="62" cy="52" r="9" fill="#cfe8ff" fill-opacity=".28" stroke="#c9a227" stroke-width="2.6"/>'
-             + '<path d="M56 47 l4 -3" stroke="#fff" stroke-width="1.8" opacity=".8"/><path d="M70 58 Q78 70 72 86" stroke="#c9a227" stroke-width="1.2" fill="none"/>' },
-        { id: 'acc_kumadori', name: '隈取', anchor: [50, 55],
-          svg: '<g fill="none" stroke="#d4142a" stroke-width="3" stroke-linecap="round">'
-             + '<path d="M27 47 Q33 40 44 45"/><path d="M73 47 Q67 40 56 45"/><path d="M30 55 Q36 60 42 56"/><path d="M70 55 Q64 60 58 56"/>'
-             + '<path d="M36 70 Q31 74 26 70"/><path d="M64 70 Q69 74 74 70"/></g><path d="M44 36 L50 28 L56 36" fill="none" stroke="#d4142a" stroke-width="2.6"/>' },
-        { id: 'acc_sushi', name: '寿司', anchor: [50, 6],
-          svg: '<ellipse cx="50" cy="12" rx="16" ry="6" fill="#fffdf6" stroke="#cfc6b0" stroke-width="1.2"/>'
-             + '<path d="M33 9 Q50 -2 67 9 Q50 6 33 9 Z" fill="#e8455a" stroke="#a52033" stroke-width="1.2"/>'
-             + '<path d="M40 5 Q44 3 46 6 M52 4 Q56 2 58 5" stroke="#ff8a98" stroke-width="1.2" fill="none"/>' },
-        { id: 'acc_oni_horns', name: '鬼の角', anchor: [50, 4],
-          svg: '<path d="M32 16 C30 6 32 -4 38 -10 C38 -2 40 8 42 14 Z" fill="#f1e3c0" stroke="#7a5a2a" stroke-width="1.6" stroke-linejoin="round"/>'
-             + '<path d="M68 16 C70 6 68 -4 62 -10 C62 -2 60 8 58 14 Z" fill="#f1e3c0" stroke="#7a5a2a" stroke-width="1.6" stroke-linejoin="round"/>'
-             + '<path d="M33 10 L40 9 M34 4 L39 3.5 M67 10 L60 9 M66 4 L61 3.5" stroke="#c9a56a" stroke-width="1.2"/>' },
-        { id: 'acc_fox_mask', name: '狐面', anchor: [80, 30],
-          svg: '<g transform="rotate(18 80 30)"><path d="M66 22 L64 8 L74 16 L86 16 L96 8 L94 22 Q96 38 80 44 Q64 38 66 22 Z" fill="#fff" stroke="#888" stroke-width="1.2" stroke-linejoin="round"/>'
-             + '<path d="M66 12 L68 20 M94 12 L92 20" stroke="#e11d2a" stroke-width="2"/><path d="M70 26 Q74 23 77 27 M90 26 Q86 23 83 27" stroke="#e11d2a" stroke-width="2.2" fill="none" stroke-linecap="round"/>'
-             + '<circle cx="80" cy="38" r="1.6" fill="#111"/><path d="M78 20 Q80 17 82 20" stroke="#e11d2a" stroke-width="1.6" fill="none"/></g>' },
-        { id: 'acc_silk_hat', name: 'シルクハット', anchor: [50, 0],
-          svg: '<ellipse cx="50" cy="15" rx="26" ry="5" fill="#1b1b1b" stroke="#000" stroke-width="1"/>'
-             + '<path d="M35 14 L37 -16 Q50 -19 63 -16 L65 14 Z" fill="#232323" stroke="#000" stroke-width="1.2"/>'
-             + '<rect x="36" y="5" width="28" height="6" fill="#b3122b"/><path d="M40 -12 L41 8" stroke="#555" stroke-width="2" opacity=".7"/>' },
-        { id: 'acc_heart_eyes', name: 'ハートの目', anchor: [50, 52],
-          svg: '<path d="M38 59 C28 52 28 44 34 43 C37 43 38 45 38 47 C38 45 39 43 42 43 C48 44 48 52 38 59 Z" fill="#ff2d6f" stroke="#b5003a" stroke-width="1.2"/>'
-             + '<path d="M62 59 C52 52 52 44 58 43 C61 43 62 45 62 47 C62 45 63 43 66 43 C72 44 72 52 62 59 Z" fill="#ff2d6f" stroke="#b5003a" stroke-width="1.2"/>'
-             + '<circle cx="35" cy="47" r="1.6" fill="#fff"/><circle cx="59" cy="47" r="1.6" fill="#fff"/>' },
-        { id: 'acc_lightning', name: '稲妻', anchor: [74, 6],
-          svg: '<path d="M78 -14 L66 6 L74 6 L68 24 L86 0 L77 0 L84 -14 Z" fill="#ffe14a" stroke="#c78b00" stroke-width="1.6" stroke-linejoin="round"/>'
-             + '<path d="M60 -6 L56 -2 M90 10 L95 8 M62 16 L57 19" stroke="#ffe14a" stroke-width="2" stroke-linecap="round"/>' },
-        { id: 'acc_halo', name: '天使の輪', anchor: [50, -6],
-          svg: '<ellipse cx="50" cy="-6" rx="20" ry="6" fill="none" stroke="#ffe680" stroke-width="5"/><ellipse cx="50" cy="-6" rx="20" ry="6" fill="none" stroke="#fff6c8" stroke-width="1.6"/>'
-             + '<ellipse cx="50" cy="-6" rx="24" ry="9" fill="none" stroke="#fff3a0" stroke-width="1" opacity=".6"/>' },
-        { id: 'acc_kabuto', name: '兜の前立て', anchor: [50, 2],
-          svg: '<path d="M14 -4 Q20 22 50 22 Q80 22 86 -4 Q76 14 50 14 Q24 14 14 -4 Z" fill="#f3c11b" stroke="#8a6200" stroke-width="1.6" stroke-linejoin="round"/>'
-             + '<path d="M22 4 Q36 15 50 15 Q64 15 78 4" stroke="#fff3b0" stroke-width="1.6" fill="none"/><circle cx="50" cy="20" r="4" fill="#c0392b" stroke="#7a1f14" stroke-width="1.2"/>' },
-        { id: 'acc_rainbow', name: '虹', anchor: [50, 4],
-          svg: '<g fill="none" stroke-width="3.4" stroke-linecap="round"><path d="M18 18 A32 32 0 0 1 82 18" stroke="#ff3b3b"/><path d="M21.5 18 A28.5 28.5 0 0 1 78.5 18" stroke="#ff9b2f"/>'
-             + '<path d="M25 18 A25 25 0 0 1 75 18" stroke="#ffe23b"/><path d="M28.5 18 A21.5 21.5 0 0 1 71.5 18" stroke="#3bd45a"/><path d="M32 18 A18 18 0 0 1 68 18" stroke="#3b8bff"/>'
-             + '<path d="M35.5 18 A14.5 14.5 0 0 1 64.5 18" stroke="#8a4bff"/></g><g fill="#fff"><ellipse cx="18" cy="19" rx="7" ry="4"/><ellipse cx="82" cy="19" rx="7" ry="4"/></g>' }
-    ],
+    ACC_PLACE: {
+        0: { at: [50, 53], size: 62 },   // サングラスA
+        1: { at: [50, 53], size: 60 },   // サングラスB
+        2: { at: [50, 52], size: 68 },   // サイバーグラス
+        3: { at: [50, 68], size: 84 },   // 猫ひげ
+        4: { at: [50, 10], size: 76 },   // 猫耳
+        5: { at: [50, 6], size: 26 },    // 葉っぱ
+        6: { at: [50, 75], size: 52 },   // マスク
+        7: { at: [50, 53], size: 60 },   // 眼鏡A
+        8: { at: [83, 28], size: 28 },   // 椿
+        9: { at: [83, 28], size: 28 },   // 薔薇
+        'シルクハット': { at: [50, 0], size: 52 },
+        '眼帯': { at: [53, 50], size: 50 },     // 絵の右寄りの当て布が、右目（見て右）に来るように
+        'おめめ': { at: [50, 53], size: 58 }
+    },
+    ACC_PLACE_DEFAULT: { at: [50, 50], size: 40 },
+
+    /** 景品の画像の場所（assets/img/goods） */
+    goodsImg(file) { return file ? `assets/img/goods/${file}` : ''; },
+
+    /** 装飾の一覧（Goods シートの「装飾」）。{ id, name, anchor, svg, desc } */
+    get ACCESSORIES() {
+        const rows = (typeof GOODS_DATA !== 'undefined' ? GOODS_DATA : []);
+        if (this._accList && this._accSrc === rows) return this._accList;
+        this._accSrc = rows;
+        this._accList = rows.filter(g => g.kind === 'acc' && g.img).map(g => {
+            const p = this.ACC_PLACE[g.key] || this.ACC_PLACE[g.name] || this.ACC_PLACE_DEFAULT, [x, y] = p.at, s = p.size;
+            return {
+                id: 'acc_' + g.key, name: g.name, desc: g.desc, anchor: [x, y],
+                svg: `<image href="${this.goodsImg(g.img)}" x="${x - s / 2}" y="${y - s / 2}" width="${s}" height="${s}" preserveAspectRatio="xMidYMid meet"/>`
+            };
+        });
+        return this._accList;
+    },
 
     // ---------------------------------------------------------------
-    // まわし：体の画像の紫のまわしを塗り替える色（null は元の紫）
+    // まわし：体の画像の紫のまわしを塗り替える。色は名前（「まわし（赤）」のかっこの中）で決める（MAW_COLORS）
+    //   finish … 'metal' 金・銀のような光沢（明暗を強くして、ななめの光の筋を入れる）／ 'zebra' 白黒のしま
+    //   はじめから持っている紫（maw_purple）は元の絵のまま
     // ---------------------------------------------------------------
-    MAWASHI: [
-        { id: 'maw_purple', name: '紫', color: null },
-        { id: 'maw_black', name: '黒', color: [34, 34, 38] },
-        { id: 'maw_gold', name: '金', color: [222, 172, 30] },
-        { id: 'maw_white', name: '白', color: [240, 240, 236] },
-        { id: 'maw_red', name: '赤', color: [200, 34, 40] },
-        { id: 'maw_green', name: '緑', color: [40, 140, 80] },
-        { id: 'maw_pink', name: '桃', color: [240, 110, 160] },
-        { id: 'maw_navy', name: '紺', color: [36, 52, 120] }
-    ],
+    MAW_COLORS: {
+        '赤': { color: [200, 34, 40] }, '橙': { color: [236, 120, 30] }, '黄': { color: [240, 196, 40] },
+        '緑': { color: [40, 140, 80] }, '水': { color: [86, 178, 228] }, '青': { color: [40, 90, 200] },
+        '紺': { color: [36, 52, 120] }, '桃': { color: [240, 110, 160] }, '黒': { color: [34, 34, 38] },
+        '白': { color: [240, 240, 236] }, '茶': { color: [112, 70, 40] }, '朱': { color: [228, 80, 40] },
+        '藍': { color: [34, 76, 116] }, '若草': { color: [150, 192, 70] }, '山吹': { color: [246, 170, 20] },
+        '灰': { color: [128, 128, 132] },
+        // 光沢
+        '金': { color: [226, 172, 36], finish: 'metal' }, '銀': { color: [150, 160, 176], finish: 'metal' },
+        '銅': { color: [184, 104, 56], finish: 'metal' }, 'プラチナ': { color: [238, 232, 220], finish: 'platinum' },
+        '虹': { color: [240, 120, 160], finish: 'rainbow' },
+        // 柄（mawFinish。下がりの色は MAW_SAGARI）
+        'ゼブラ': { color: [244, 244, 240], finish: 'zebra' }, '市松': { color: [36, 48, 110], finish: 'checker' },
+        '豹': { color: [226, 176, 90], finish: 'leopard' }, '迷彩': { color: [92, 110, 62], finish: 'camo' },
+        '水玉': { color: [30, 62, 140], finish: 'dots' }, '桜': { color: [36, 44, 96], finish: 'sakura' },
+        '青海波': { color: [24, 70, 150], finish: 'seigaiha' }, '炎': { color: [28, 22, 24], finish: 'flame' },
+        '稲妻': { color: [34, 30, 70], finish: 'thunder' }, '唐草': { color: [36, 120, 80], finish: 'karakusa' },
+        '星': { color: [28, 36, 96], finish: 'star' }
+    },
+    /** 柄のまわしの下がりの色（左から順にくり返す）。'rainbow' は1本ずつ虹の色 */
+    MAW_SAGARI: {
+        zebra: [[244, 244, 240], [28, 28, 30]], checker: [[36, 48, 110], [236, 236, 228]],
+        leopard: [[226, 176, 90], [64, 38, 22]], camo: [[92, 110, 62], [56, 72, 42]],
+        dots: [[30, 62, 140], [240, 240, 236]], sakura: [[36, 44, 96], [236, 120, 160]],
+        seigaiha: [[24, 70, 150], [220, 235, 250]], flame: [[28, 22, 24], [245, 140, 30]],
+        thunder: [[34, 30, 70], [255, 214, 40]], karakusa: [[36, 120, 80], [236, 240, 230]],
+        star: [[28, 36, 96], [255, 220, 60]], rainbow: 'rainbow'
+    },
+    /** まわしの景品の絵のファイル名（goods_maw_<これ>.png） */
+    MAW_FILE: { '赤': 'red', '橙': 'orange', '黄': 'yellow', '緑': 'green', '水': 'aqua', '青': 'blue', '紺': 'navy', '桃': 'pink',
+        '黒': 'black', '白': 'white', '金': 'gold', '銀': 'silver', 'ゼブラ': 'zebra',
+        '茶': 'brown', '朱': 'vermilion', '藍': 'indigo', '若草': 'wakakusa', '山吹': 'yamabuki', '灰': 'gray',
+        '銅': 'copper', 'プラチナ': 'platinum', '虹': 'rainbow', '市松': 'checker', '豹': 'leopard', '迷彩': 'camo',
+        '水玉': 'dots', '桜': 'sakura', '青海波': 'seigaiha', '炎': 'flame', '稲妻': 'thunder', '唐草': 'karakusa', '星': 'star' },
+    get MAWASHI() {
+        const rows = (typeof GOODS_DATA !== 'undefined' ? GOODS_DATA : []);
+        if (this._mawList && this._mawSrc === rows) return this._mawList;
+        this._mawSrc = rows;
+        const list = [{ id: 'maw_purple', name: '紫', color: null }];
+        rows.filter(g => g.kind === 'maw').forEach(g => {
+            const m = g.name.match(/[（(]([^）)]+)[）)]/);
+            const short = m ? m[1].trim() : g.name;
+            const c = this.MAW_COLORS[short];
+            if (!c) { console.warn('まわしの色が決まっていません:', g.name); return; }
+            // 景品の絵：スプシの画像ファイル名。空なら作っておいた goods_maw_<色の名前>.png（MAW_FILE）
+            list.push({ id: 'maw_' + g.key, name: short, color: c.color, finish: c.finish || null, desc: g.desc, img: this.goodsImg(g.img || `goods_maw_${this.MAW_FILE[short] || g.key}.png`) });
+        });
+        this._mawList = list;
+        return list;
+    },
     MAWASHI_BASE: [119, 85, 154],   // 体の画像のまわしの紫
 
     // ---------------------------------------------------------------
@@ -161,6 +138,9 @@ const Dressing = {
 
     acc(id) { return this.ACCESSORIES.find(i => i.id === id) || null; },
     maw(id) { return this.MAWASHI.find(i => i.id === id) || null; },
+
+    /** 特殊スキン（スプシの「特殊スキンファイル」）がある力士か */
+    hasSkin(d) { return !!(d && !d.custom && d.skin); },
 
     /** 特殊スキンの持ち物の名前（力士ごと） */
     skinId(charId) { return 'skin_' + charId; },
@@ -320,60 +300,380 @@ const Dressing = {
     },
 
     // ---------------------------------------------------------------
-    // まわし：体の画像を塗り替えたもの（作ったものは取っておく）
+    // まわし・肌の色：体の画像を塗り替えたもの（作ったものは取っておく）
+    //   まわし … 体の画像の紫のまわしを、選んだ色に
+    //   肌     … 体の肌を、スプシの「肌の色」に。空なら顔の絵の肌色に（ふつうの体 body/p1.png・p2.png・cpu.png だけ。衣装の体は変えない）
     // ---------------------------------------------------------------
-    _bodies: new Map(),      // 'body/p1.png|maw_gold' → data URL
+    _bodies: new Map(),      // 'body/p1.png|maw_gold|顔の場所' → 塗り替えた画像の場所（blob URL）
     _making: new Map(),      // 作っている途中（Promise）
+    _waitIds: new Map(),     // 作っている途中の印（画面の img に付けておき、できたら差しかえる）
+    SKIN_FILES: /^body\/(p1|p2|cpu)\.png$/,
 
-    /** 体の画像の場所。まわしの色を変えていれば塗り替えた画像（まだ作れていなければ元の画像） */
-    bodySrc(file, charId, side) {
+    /** その力士の肌の色の元：スプシの「肌の色」（#rrggbb）か、顔の絵の場所（特殊スキンを選んでいればその顔） */
+    faceSrcOf(charId, side) {
+        const c = this.charById(charId);
+        if (c && c.skinColor) return c.skinColor;
+        if (!c || !c.img) return null;
         const eq = this.equipFor(charId, side);
-        if (!eq.maw) return `assets/img/${file}`;
-        const key = file + '|' + eq.maw;
-        if (this._bodies.has(key)) return this._bodies.get(key);
-        this.makeBody(file, eq.maw);
-        return `assets/img/${file}`;
+        return faceImagePath(eq.skin && c.skin ? c.skin : c.img);
     },
 
-    /** まわしを塗り替えた体の画像を作る */
-    makeBody(file, mawId) {
-        const key = file + '|' + mawId;
+    /**
+     * 体の画像の場所。まわしの色・肌の色を変える時は塗り替えた画像。
+     * まだ作れていなければ元の画像を返し（印つき）、できたらその img を差しかえる
+     */
+    bodySrc(file, charId, side) {
+        // CPU の体（body/cpu.png）は、肌はグレー・まわしは濃いグレーの絵のまま（塗り替えない）
+        if (file === 'body/cpu.png') return `assets/img/${file}`;
+        const eq = this.equipFor(charId, side);
+        const face = (charId !== null && charId !== undefined && this.SKIN_FILES.test(file)) ? this.faceSrcOf(charId, side) : null;
+        if (!eq.maw && !face) return `assets/img/${file}`;
+        const key = file + '|' + (eq.maw || '') + '|' + (face || '');
+        if (this._bodies.has(key)) return this._bodies.get(key);
+        if (!this._waitIds.has(key)) this._waitIds.set(key, 'b' + this._waitIds.size);
+        const mark = this._waitIds.get(key);
+        this.makeBody(file, eq.maw, face).then(url => {
+            if (!url) return;
+            document.querySelectorAll('img.body-img').forEach(im => {
+                if ((im.getAttribute('src') || '').endsWith('#' + mark)) im.src = url;
+            });
+        });
+        return `assets/img/${file}#${mark}`;
+    },
+
+    _loadImg(src) {
+        return new Promise(resolve => {
+            const img = new Image();
+            img.onload = () => resolve(img);
+            img.onerror = () => resolve(null);
+            img.src = src;
+        });
+    },
+
+    isMawPx(r, g, b) { return b > g + 35 && r > g + 12 && b >= r; },          // まわしの紫（青が強く、赤が緑より強い）
+    isSkinPx(r, g, b) { return r > b + 25 && r >= g && r + g + b > 180; },   // 肌（赤みがあって、暗すぎない。黒い線・まわしは除く）
+
+    /** 肌の色の真ん中（明るさの順に並べて、真ん中の色）。取れなければ null */
+    midSkin(px, w, x0, y0, x1, y1) {
+        const list = [];
+        for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+            const i = (y * w + x) * 4;
+            if (px[i + 3] < 200) continue;
+            const r = px[i], g = px[i + 1], b = px[i + 2];
+            if (r + g + b > 735 || !this.isSkinPx(r, g, b)) continue;   // 光っている所は除く
+            list.push([r, g, b]);
+        }
+        if (list.length < 30) return null;
+        list.sort((a, b) => (a[0] + a[1] + a[2]) - (b[0] + b[1] + b[2]));
+        return list[Math.floor(list.length / 2)];
+    },
+
+    /** 顔の絵の肌色（ほおからあごのあたり）。取っておく */
+    _faceSkins: new Map(),
+    faceSkin(src) {
+        if (!src) return Promise.resolve(null);
+        // スプシで決めた色（#rrggbb）はそのまま使う
+        if (/^#[0-9a-f]{6}$/.test(src)) return Promise.resolve([1, 3, 5].map(i => parseInt(src.slice(i, i + 2), 16)));
+        if (this._faceSkins.has(src)) return this._faceSkins.get(src);
+        const p = this._loadImg(src).then(img => {
+            if (!img) return null;
+            try {
+                const W = 100, H = Math.max(1, Math.round(100 * img.naturalHeight / img.naturalWidth));
+                const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+                const ctx = cv.getContext('2d'); ctx.drawImage(img, 0, 0, W, H);
+                const px = ctx.getImageData(0, 0, W, H).data;
+                return this.midSkin(px, W, 20, Math.round(H * 0.5), 80, Math.round(H * 0.85));
+            } catch (e) { return null; }
+        });
+        this._faceSkins.set(src, p);
+        return p;
+    },
+
+    /** 体の画像を塗り替える（まわしの色 mawId・肌を顔 faceSrc の色に）。できた画像の場所を返す */
+    makeBody(file, mawId, faceSrc = null) {
+        const key = file + '|' + (mawId || '') + '|' + (faceSrc || '');
         if (this._bodies.has(key)) return Promise.resolve(this._bodies.get(key));
         if (this._making.has(key)) return this._making.get(key);
-        const m = this.maw(mawId);
-        if (!m || !m.color) return Promise.resolve(`assets/img/${file}`);
-        const p = new Promise(resolve => {
-            const img = new Image();
-            img.onload = () => {
-                try {
-                    const cv = document.createElement('canvas');
-                    cv.width = img.naturalWidth; cv.height = img.naturalHeight;
-                    const ctx = cv.getContext('2d');
-                    ctx.drawImage(img, 0, 0);
-                    const d = ctx.getImageData(0, 0, cv.width, cv.height), px = d.data;
-                    const [br, bg, bb] = this.MAWASHI_BASE, baseSum = br + bg + bb;
-                    for (let i = 0; i < px.length; i += 4) {
-                        if (px[i + 3] < 8) continue;
-                        const r = px[i], g = px[i + 1], b = px[i + 2];
-                        // 紫（青が強く、赤が緑より強い）の所だけ。青い体・赤い体・白い字・黒いふちは変えない
-                        if (!(b > g + 35 && r > g + 12 && b >= r)) continue;
-                        const l = (r + g + b) / baseSum;
-                        px[i] = Math.min(255, Math.round(m.color[0] * l));
-                        px[i + 1] = Math.min(255, Math.round(m.color[1] * l));
-                        px[i + 2] = Math.min(255, Math.round(m.color[2] * l));
+        const m = mawId && this.maw(mawId);
+        const mawColor = m && m.color ? m.color : null, finish = m && m.finish;
+        const p = Promise.all([this._loadImg(`assets/img/${file}`), faceSrc ? this.faceSkin(faceSrc) : null]).then(([img, skin]) => new Promise(resolve => {
+            const fallback = `assets/img/${file}`;
+            if (!img || (!mawColor && !skin)) { this._making.delete(key); resolve(fallback); return; }
+            try {
+                const cv = document.createElement('canvas');
+                cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+                const ctx = cv.getContext('2d');
+                ctx.drawImage(img, 0, 0);
+                const d = ctx.getImageData(0, 0, cv.width, cv.height), px = d.data;
+                // 体の肌の色の真ん中（腹のあたり）。顔の肌色との比で、影・つやを残したまま塗る
+                const base = skin ? this.midSkin(px, cv.width, Math.round(cv.width * 0.3), Math.round(cv.height * 0.15), Math.round(cv.width * 0.7), Math.round(cv.height * 0.45)) : null;
+                const k = base ? [skin[0] / base[0], skin[1] / base[1], skin[2] / base[2]] : null;
+                const [br, bg, bb] = this.MAWASHI_BASE, mawSum = br + bg + bb;
+                const W = cv.width, H = cv.height;
+                // 柄のまわし：下がりは1本ずつ MAW_SAGARI の色の交互（柄は帯と前垂れだけ）
+                const sgCols = finish && this.MAW_SAGARI[finish];
+                const sagari = sgCols ? this.sagariMap(px, W, H) : null;
+                let sgN = 0; if (sagari) for (let q = 0; q < sagari.length; q++) if (sagari[q] + 1 > sgN) sgN = sagari[q] + 1;
+                for (let i = 0; i < px.length; i += 4) {
+                    if (px[i + 3] < 8) continue;
+                    const r = px[i], g = px[i + 1], b = px[i + 2];
+                    if (this.isMawPx(r, g, b)) {
+                        if (!mawColor) continue;
+                        const l = (r + g + b) / mawSum;
+                        const sg = sagari ? sagari[i / 4] : -1;
+                        const X = (i / 4) % W, Y = Math.floor(i / 4 / W);
+                        const c = sg >= 0 ? this.sagariColor(sgCols, sg, sgN, l, X / W, Y / H)
+                            : finish ? this.mawFinish(mawColor, finish, l, X / W, Y / H, X, Y) : mawColor.map(v => v * l);
+                        px[i] = Math.min(255, Math.round(c[0]));
+                        px[i + 1] = Math.min(255, Math.round(c[1]));
+                        px[i + 2] = Math.min(255, Math.round(c[2]));
+                    } else if (k && r > b && r >= g) {
+                        // 肌（線のふちのまじった色も、赤みがあれば同じ比で塗る）
+                        px[i] = Math.min(255, Math.round(r * k[0]));
+                        px[i + 1] = Math.min(255, Math.round(g * k[1]));
+                        px[i + 2] = Math.min(255, Math.round(b * k[2]));
                     }
-                    ctx.putImageData(d, 0, 0);
-                    const url = cv.toDataURL('image/png');
+                }
+                ctx.putImageData(d, 0, 0);
+                cv.toBlob(blob => {
+                    const url = blob ? URL.createObjectURL(blob) : fallback;
                     this._bodies.set(key, url);
+                    this._making.delete(key);
                     resolve(url);
-                } catch (e) { resolve(`assets/img/${file}`); }
-                this._making.delete(key);
-            };
-            img.onerror = () => { this._making.delete(key); resolve(`assets/img/${file}`); };
-            img.src = `assets/img/${file}`;
-        });
+                }, 'image/png');
+            } catch (e) { this._making.delete(key); resolve(fallback); }
+        }));
         this._making.set(key, p);
         return p;
+    },
+
+    /**
+     * 下がり（まわしから下がる細いひも）の見分け。
+     * 行ごとに、まわしの色の細い切れ目（幅 SAGARI_W 以下）を拾い、上の行の近い所（4px 以内）につなげて1本ずつ追いかける。
+     * 長さ SAGARI_LEN 行以上つながったものを下がりとし、左から 0・1・2… の番号をつける（それ以外は -1）。
+     * 帯・前垂れのような幅の広い所は下がりにならない
+     */
+    SAGARI_W: 10, SAGARI_LEN: 30, BELT_W: 0.3,
+    sagariMap(px, W, H) {
+        const out = new Int16Array(W * H).fill(-1);
+        const isM = i => px[i * 4 + 3] >= 8 && this.isMawPx(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]);
+        const belt = this.beltMask(px, W, H, isM);
+        const strands = [];   // { x: 最後の行の真ん中, y: 最後の行, runs: [[y, x0, x1]], sx, n }
+        for (let y = 0; y < H; y++) {
+            let x = 0;
+            while (x < W) {
+                if (!isM(y * W + x)) { x++; continue; }
+                const x0 = x; while (x < W && isM(y * W + x)) x++;
+                const x1 = x - 1;
+                if (x1 - x0 + 1 > this.SAGARI_W || belt[y * W + x0] || belt[y * W + x1]) continue;
+                const cx = (x0 + x1) / 2;
+                let best = null, bd = 4.01;
+                for (const s of strands) { if (s.y < y - 2) continue; const d = Math.abs(s.x - cx); if (d < bd) { bd = d; best = s; } }
+                if (!best) { best = { runs: [], sx: 0, n: 0, y0: y }; strands.push(best); }
+                best.x = cx; best.y = y; best.runs.push([y, x0, x1]); best.sx += cx; best.n++;
+            }
+        }
+        // 前垂れに重なって途切れた所でも1本として扱えるように、まっすぐな線に合わせてつなぐ
+        const fit = g => {   // 真ん中の x = a・y + b（最小二乗）と、平均の幅
+            let n = 0, sy = 0, sx = 0, syy = 0, sxy = 0, sw = 0;
+            g.runs.forEach(([y, x0, x1]) => { const cx = (x0 + x1) / 2; n++; sy += y; sx += cx; syy += y * y; sxy += y * cx; sw += x1 - x0 + 1; });
+            const den = n * syy - sy * sy;
+            g.a = den > 1e-6 ? (n * sxy - sy * sx) / den : 0; g.b = (sx - g.a * sy) / n; g.w = sw / n;
+            g.ymin = Math.min(...g.runs.map(r => r[0])); g.ymax = Math.max(...g.runs.map(r => r[0])); g.mx = sx / n;
+        };
+        const pieces = strands.filter(t => t.n >= 4).map(t => ({ runs: t.runs }));
+        pieces.forEach(fit);
+        pieces.sort((p, q) => (q.ymax - q.ymin) - (p.ymax - p.ymin));
+        const groups = [];
+        pieces.forEach(pc => {
+            const my = (pc.ymin + pc.ymax) / 2, cx = pc.a * my + pc.b;
+            const g = groups.find(g => Math.abs(g.a * my + g.b - cx) < 3.5);
+            if (g) { g.runs.push(...pc.runs); fit(g); } else groups.push(pc);
+        });
+        const kept = groups.filter(g => g.ymax - g.ymin + 1 >= this.SAGARI_LEN).sort((p, q) => p.mx - q.mx);
+        // 下がりの上の端（帯のすぐ下）：一番上から始まる下がりにそろえて、ほかの下がりも上へのばす
+        const top = kept.length ? Math.min(...kept.map(g => g.ymin)) : 0;
+        kept.forEach((g, k) => {
+            g.runs.forEach(([y, x0, x1]) => { for (let x = x0; x <= x1; x++) if (!belt[y * W + x]) out[y * W + x] = k; });
+            const hw = g.w / 2;
+            // 途中で途切れた所（前垂れに重なった所）も埋めながら、上へのばす
+            for (let y = g.ymax; y >= top; y--) {
+                const cx = g.a * y + g.b;
+                // 帯に届いたら止める（下がりは帯の裏から下がっているので、帯の上には塗らない）
+                const xc = Math.round(cx);
+                if (xc >= 0 && xc < W && belt[y * W + xc]) { if (y < g.ymin) break; continue; }
+                for (let x = Math.round(cx - hw); x <= Math.round(cx + hw); x++) {
+                    if (x >= 0 && x < W && isM(y * W + x) && !belt[y * W + x] && out[y * W + x] < 0) out[y * W + x] = k;
+                }
+            }
+        });
+        return out;
+    },
+
+    /**
+     * 帯の所（1）。まわしの色が横に長く（絵の幅の BELT_W 以上）続く行を芯にして、
+     * そこから列ごとに、まわしの色が途切れる（帯の下の線）まで下へのばす。
+     * 帯の下の縁は前垂れ・下がりとつながって横に短くなるので、芯だけでは届かない。
+     * 線の細い切れ目から下へもれないよう、左右と真上の3つが帯の所だけのばす
+     */
+    beltMask(px, W, H, isM) {
+        const belt = new Uint8Array(W * H);
+        for (let y = 0; y < H; y++) {
+            let x = 0;
+            while (x < W) {
+                if (!isM(y * W + x)) { x++; continue; }
+                const x0 = x; while (x < W && isM(y * W + x)) x++;
+                if (x - x0 >= W * this.BELT_W) for (let i = x0; i < x; i++) belt[y * W + i] = 1;
+            }
+        }
+        for (let y = 1; y < H; y++) {
+            const add = [];
+            for (let x = 1; x < W - 1; x++) {
+                const i = y * W + x, u = i - W;
+                if (!belt[i] && belt[u - 1] && belt[u] && belt[u + 1] && isM(i - 1) && isM(i) && isM(i + 1)) add.push(i);
+            }
+            add.forEach(i => { belt[i] = 1; });
+        }
+        return belt;
+    },
+
+    /** 下がりの色（k：左から何本目、n：本数）。虹は1本ずつ色を変えて光沢をつける */
+    sagariColor(cols, k, n, l, u, v) {
+        if (cols === 'rainbow') return this.mawFinish(this.hsv(k / Math.max(1, n), 0.7, 0.95), 'metal', l, u, v);
+        return cols[k % cols.length].map(x => x * Math.max(0.5, Math.min(1.1, l)));
+    },
+    hsv(h, s, v) {
+        const f = n => { const k = (n + h * 6) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
+        return [f(5) * 255, f(3) * 255, f(1) * 255];
+    },
+    /** 点（x, y）が入るます目の、決まった乱数（0〜1） */
+    hash2(x, y, k = 0) {
+        const s = Math.sin(x * 127.1 + y * 311.7 + k * 74.7) * 43758.5453;
+        return s - Math.floor(s);
+    },
+
+    /**
+     * 光沢・柄の色（l：元の紫の明るさの比、u・v：絵の中の位置 0〜1、X・Y：絵の中の画素の位置）
+     *   metal   … 暗い所はより暗く・明るい所は白っぽく。ななめの光の筋（金・銀・銅）
+     *   platinum … metal を白く温かくして、真珠のような淡い虹色の照り
+     *   rainbow … 虹色に光沢
+     *   柄       … zebra しま／checker 市松／leopard 豹／camo 迷彩／dots 水玉／sakura 桜／
+     *              seigaiha 青海波／flame 炎／thunder 稲妻／karakusa 唐草／star 星
+     *   柄は元の明るさ（l）をかけて、影・つやを残す
+     */
+    mawFinish(col, finish, l, u, v, X = u * 478, Y = v * 489) {
+        const mix = (a, b, t) => a.map((x, n) => x + (b[n] - x) * t);
+        const smooth = (e0, e1, x) => { const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+        const frac = x => x - Math.floor(x);
+        if (finish === 'metal' || finish === 'rainbow' || finish === 'platinum') {
+            if (finish === 'rainbow') col = this.hsv(frac(u * 2.2 + v * 0.8), 0.65, 0.95);
+            const t = smooth(0.5, 1.25, l);
+            let c = t < 0.55 ? mix(col.map(x => x * 0.3), col, t / 0.55) : mix(col, [255, 255, 250], (t - 0.55) / 0.45 * 0.9);
+            // 映り込み：明るい筋と暗い筋がななめに交互に（金属らしく）
+            const w = Math.sin((u * 1.0 + v * 0.6) * Math.PI * 9.0);
+            c = mix(c, col.map(x => x * 0.45), Math.pow(Math.max(0, -w), 5) * 0.45);
+            c = mix(c, [255, 255, 248], Math.pow(Math.max(0, w), 10) * 0.85 * Math.min(1, l));
+            // プラチナ：銀より白く温かい地に、真珠のような淡い虹色の照り
+            if (finish === 'platinum') c = mix(c, this.hsv(frac(u * 3 + v * 2), 0.35, 1).map(x => x * Math.min(1.1, l)), 0.24);
+            return c;
+        }
+        const L = Math.max(0.5, Math.min(1.1, l));
+        let c = col;
+        switch (finish) {
+            case 'zebra': {
+                const s = Math.sin(u * 70 + 2.2 * Math.sin(v * 22 + u * 6) + 1.2 * Math.sin(v * 47));
+                c = mix(col, [28, 28, 30], smooth(0.15, 0.35, s));
+                break;
+            }
+            case 'checker': {   // 紺と白の市松
+                const S = 22;
+                c = (Math.floor(X / S) + Math.floor(Y / S)) % 2 ? [236, 236, 228] : col;
+                break;
+            }
+            case 'dots': {      // 紺に白の水玉（段ごとに半分ずらす）
+                const S = 20, row = Math.floor(Y / S), ox = (row % 2) * S / 2;
+                const dx = frac((X - ox) / S) - 0.5, dy = frac(Y / S) - 0.5;
+                c = Math.hypot(dx, dy) * S < 5.5 ? [240, 240, 236] : col;
+                break;
+            }
+            case 'leopard': {   // 黄土色の地に、切れ目のある黒い輪と、少し濃い中
+                const S = 28, gx = Math.floor(X / S), gy = Math.floor(Y / S);
+                let best = 1e9, bi = 0, bj = 0, bx = 0, by = 0;
+                for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+                    const cx = (gx + i + 0.2 + 0.6 * this.hash2(gx + i, gy + j)) * S, cy = (gy + j + 0.2 + 0.6 * this.hash2(gx + i, gy + j, 1)) * S;
+                    const d = Math.hypot(X - cx, Y - cy);
+                    if (d < best) { best = d; bi = gx + i; bj = gy + j; bx = cx; by = cy; }
+                }
+                const r = 7 + 3 * this.hash2(bi, bj, 2);
+                const open = Math.sin(Math.atan2(Y - by, X - bx) * 3 + this.hash2(bi, bj, 3) * 6) > -0.4;
+                if (best < r * 0.6) c = [200, 128, 48];
+                else if (best < r && open) c = [64, 38, 22];
+                break;
+            }
+            case 'camo': {      // 4色の迷彩
+                const n = Math.sin(X * 0.05 + 2 * Math.sin(Y * 0.07)) + Math.sin(Y * 0.045 + X * 0.02) + 0.6 * Math.sin((X + Y) * 0.09);
+                c = n > 1.0 ? [146, 134, 92] : n > 0.2 ? col : n > -0.7 ? [56, 72, 42] : [38, 42, 32];
+                break;
+            }
+            case 'sakura': {    // 紺に桜の花（5枚の花びら）
+                const S = 34, row = Math.floor(Y / S), ox = (row % 2) * S / 2, cell = Math.floor((X - ox) / S);
+                const dx = (frac((X - ox) / S) - 0.5) * S, dy = (frac(Y / S) - 0.5) * S;
+                const rot = this.hash2(cell, row) * 6.283, r = Math.hypot(dx, dy), a = Math.atan2(dy, dx) + rot;
+                const R = 11 * (0.6 + 0.4 * Math.abs(Math.cos(2.5 * a)));
+                if (r < 2.6) c = [250, 222, 120];
+                else if (r < R) c = mix([255, 214, 228], [236, 120, 160], r / R);
+                break;
+            }
+            case 'seigaiha': {  // 青海波：重なる半円の波（下の段が手前）
+                const R = 16, H2 = R / 2;
+                let d = -1;
+                for (let j = Math.ceil(Y / H2) + 2; j >= Math.floor(Y / H2) - 1 && d < 0; j--) {
+                    const cy = j * H2, ox = (j % 2 ? R : 0);
+                    const cx = Math.round((X - ox) / (2 * R)) * 2 * R + ox;
+                    const dd = Math.hypot(X - cx, Y - cy);
+                    if (dd < R && cy >= Y - 1) d = dd;
+                }
+                if (d >= 0 && frac(d / (R / 4)) < 0.28) c = [220, 235, 250];
+                break;
+            }
+            case 'flame': {     // 黒地に、下から立ち上がる炎
+                // 段（高さ P）ごとに、幅 Wd の先のとがった炎を並べる。炎はゆらゆら横にゆれ、高さはまちまち
+                const P = 34, Wd = 15, band = Math.floor(Y / P), yy = frac(Y / P);
+                const Xs = X + 3.5 * Math.sin(Y * 0.32 + band) + (band % 2) * Wd / 2, cell = Math.floor(Xs / Wd);
+                const xx = Math.abs(frac(Xs / Wd) - 0.5) * 2;               // 炎の真ん中 0 〜 端 1
+                const h = 0.55 + 0.4 * this.hash2(cell, band);              // 炎の高さ（段の何割）
+                const up = 1 - yy;                                          // 段の下から 0 〜 上 1
+                const edge = h * Math.pow(Math.max(0, 1 - xx), 0.8);        // その横の位置での炎の上の端
+                if (up < edge) {
+                    const t = up / Math.max(0.01, edge);                    // 炎の中の高さ 0 〜 1
+                    c = t < 0.55 ? mix([200, 30, 16], [246, 130, 28], t / 0.55) : mix([246, 130, 28], [255, 228, 100], (t - 0.55) / 0.45);
+                }
+                break;
+            }
+            case 'thunder': {   // 濃い紫に、黄色のギザギザの稲妻
+                const P = 40, tri = Math.abs(frac(X / 24) * 2 - 1);
+                const cy = Math.floor(Y / P) * P + P / 2 + (tri - 0.5) * 14, d = Math.abs(Y - cy);
+                if (d < 3) c = [255, 214, 40]; else if (d < 4.5) c = [240, 140, 30];
+                break;
+            }
+            case 'karakusa': {  // 緑に白のうず巻き
+                const T = 44, dx = (frac(X / T) - 0.5) * T, dy = (frac(Y / T) - 0.5) * T;
+                const r = Math.hypot(dx, dy), a = Math.atan2(dy, dx), A = 3.4;
+                const f = frac((r / A - a) / 6.283);
+                if (r < 20 && r > 1.5 && f < 0.2) c = [236, 240, 230];
+                else if (Math.abs(dy - 7 * Math.sin(X * 6.283 / T)) < 1.4 && Math.abs(dx) > 14) c = [236, 240, 230];
+                break;
+            }
+            case 'star': {      // 紺に黄色の星
+                const S = 26, row = Math.floor(Y / S), ox = (row % 2) * S / 2, cell = Math.floor((X - ox) / S);
+                const dx = (frac((X - ox) / S) - 0.5) * S, dy = (frac(Y / S) - 0.5) * S;
+                const a = Math.atan2(dy, dx) + this.hash2(cell, row) * 6.283;
+                const R = 4 + 6 * Math.pow(0.5 + 0.5 * Math.cos(5 * a), 2.5);
+                if (Math.hypot(dx, dy) < R) c = [255, 220, 60];
+                break;
+            }
+        }
+        return c.map(x => x * L);
     },
 
     /** 使っているまわしの体の画像を先に作っておく（取組が始まる時に元の紫が一瞬出ないように） */
@@ -646,7 +946,7 @@ const Dressing = {
             const file = bodyImageFile('dress', false, d);
             this.MAWASHI.filter(m => this.isOwned(m.id)).forEach(m => {   // まだ持っていないまわしは並べない
                 const on = (eq.maw || 'maw_purple') === m.id;
-                const key = file + '|' + m.id;
+                const key = file + '|' + m.id + '|';
                 const src = !m.color ? `assets/img/${file}` : (this._bodies.get(key) || `assets/img/${file}`);
                 const b = add(on, this.isOwned(m.id), `<img class="dr-body" src="${src}" alt="">`, m.name, () => {
                     this.setEquip(this.current, { maw: m.id === 'maw_purple' ? null : m.id });
@@ -656,7 +956,7 @@ const Dressing = {
                 if (m.color && !this._bodies.has(key)) this.makeBody(file, m.id).then(url => { const im = b.querySelector('img'); if (im) im.src = url; });
             });
         } else {
-            if (!d.skin) {
+            if (!this.hasSkin(d)) {
                 add(true, true, faceBox(faceImagePath(d.img)), '通常', () => {});
             } else {
                 add(!eq.skin, true, faceBox(`assets/img/faces/${d.img}`), '通常', () => { this.setEquip(this.current, { skin: false }); this.afterChange(true); });

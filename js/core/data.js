@@ -7,6 +7,7 @@ let RIKISHI_DATA = [];
 let BGM_DATA = [];
 let ALBUM_DATA = [];
 let STAGE_DATA = [];   // 土俵（ステージ）のカード：スプシの Stages シート
+let GOODS_DATA = [];   // ガチャんこの景品：スプシの Goods シート（js/room/dressing.js・js/room/gachanko.js）
 
 // ユーティリティ: 待機関数
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
@@ -196,6 +197,8 @@ async function loadExternalData() {
                             weight: toScore(row['体重スコア'], '体重スコア', row['名前']),
                             category: row['カテゴリ'] || "現役",
                             costume: (row['衣装'] || "").trim(), // 体画像の出し分け（例: ドレス）
+                            // 体の肌の色（#e0a07a のような色の番号）。空なら顔の絵の肌色に合わせる（js/room/dressing.js）
+                            skinColor: /^#?[0-9a-f]{6}$/i.test((row['肌の色'] || '').trim()) ? '#' + (row['肌の色'] || '').trim().replace('#', '').toLowerCase() : '',
                             bgImage: (row['背景画像'] || "").trim(), // 専用背景（空ならタイプ別の背景）
                             'コスト': parseInt(row['コスト'] || 0) // 団体戦の編成コスト
                         };
@@ -275,6 +278,32 @@ async function loadExternalData() {
                         };
                     }).filter(d => d !== null);
                 console.log("土俵データを読み込みました:", STAGE_DATA.length + "件");
+            }
+        }
+
+        // 6. ガチャんこの景品（Goods シート）
+        //    ID・レアリティ（1-極／2-特上／3-上／4-並）・配置（同じ格の中の並び順）・装飾名・装飾タイプ（装飾／まわし／特殊スキン）・画像ファイル名・説明
+        {
+            const text = await getSheetCsv('GOODS');
+            if (text) {
+                const TIER = { '極': 'kiwami', '特上': 'tokujo', '上': 'jo', '並': 'nami' };
+                const KIND = { '装飾': 'acc', 'まわし': 'maw', '特殊スキン': 'skin' };
+                GOODS_DATA = parseCSV(text).map(row => {
+                        const id = parseInt(row['ID'], 10);
+                        const tier = TIER[String(row['レアリティ'] || '').replace(/^\s*\d+\s*-\s*/, '').trim()];
+                        const kind = KIND[String(row['装飾タイプ'] || '').trim()];
+                        const name = String(row['装飾名'] || '').trim();
+                        if (!tier || !kind || (isNaN(id) && !name)) return null;
+                        return {
+                            // key：持ち物の名前に使う。ID があれば ID、空なら装飾名（後で ID を入れると別の物として扱われる）
+                            id, key: isNaN(id) ? name : String(id), tier, kind,
+                            order: parseInt(row['配置'], 10) || 0,
+                            name,
+                            img: String(row['画像ファイル名'] || '').trim(),   // assets/img/goods の中
+                            desc: String(row['説明'] || '').trim()
+                        };
+                    }).filter(d => d !== null);
+                console.log("景品データを読み込みました:", GOODS_DATA.length + "件");
             }
         }
 

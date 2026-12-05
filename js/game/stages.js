@@ -556,7 +556,7 @@ const Stages = {
         const za = a.jz || 0, zb = b.jz || 0;
         if (za <= 0 && zb <= 0) return;                                   // 二人とも地上：ふだんの押し合い
         if ((a.bumpCd || 0) > 0 || (b.bumpCd || 0) > 0) return;
-        const hit = cfg('GAME_RULES.HIT_DIST', 100);
+        const hit = contactDist(a, b);
         if (Math.abs(a.x - b.x) >= hit || Math.abs(za - zb) >= this.NO_CONTACT_HEIGHT) return;
         const dir = (b.x - a.x) >= 0 ? 1 : -1;                            // a から見た b の向き
         // 重なった分を離す

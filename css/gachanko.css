@@ -711,3 +711,7 @@
 
 /* 景品を閉じた後：湯気のむら（.gc-drifts）がふわっと消える動きで、トップへ戻った瞬間に煙が見えないように */
 .gc-fog:not(.hold) .gc-drifts { transition: none; }
+
+/* まわしの景品の絵（assets/img/goods/goods_maw_<ID>.png。横長なので四角に収める） */
+.gc-art-maw { width: 118px; height: 118px; object-fit: contain; filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.35)); }
+.gc-trade-item .gc-art-maw, .gc-card.plain .gc-art-maw { width: 96px; height: 96px; }

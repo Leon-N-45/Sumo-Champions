@@ -16,7 +16,8 @@ const SHEET_GID = {
     CHARS:  '1541301449',
     BGM:    '1627618732',
     ALBUMS: '848223505',
-    STAGES: '612947285'
+    STAGES: '612947285',
+    GOODS:  '672717964'    // ガチャんこの景品（装飾・まわし・特殊スキン）
 };
 
 const sheetCsvUrl = (gid) =>
@@ -27,7 +28,8 @@ const DATA_URLS = {
     CHARS:  sheetCsvUrl(SHEET_GID.CHARS),
     BGM:    sheetCsvUrl(SHEET_GID.BGM),
     ALBUMS: sheetCsvUrl(SHEET_GID.ALBUMS),
-    STAGES: sheetCsvUrl(SHEET_GID.STAGES)
+    STAGES: sheetCsvUrl(SHEET_GID.STAGES),
+    GOODS:  sheetCsvUrl(SHEET_GID.GOODS)
 };
 
 // ============================================================
@@ -319,6 +321,43 @@ function bodyImageFile(playerId, isCPU, charData) {
 //   ui/     : タイトル・見出し・幕・軍配など
 // ============================================================
 /** 力士の顔画像の場所（ファイル名だけなら faces/ の中。URL・画像データ・パス付きはそのまま） */
+// ============================================================
+// ■ 体の大きさ（見た目だけ）
+//   体重スコア → 横幅、身長スコア → 縦幅の倍率。4・5 は大きめに伸ばす。
+//   当たり・土俵を割る判定は Player.getPhysiqueScale（前のままの 0.6＋0.12×スコア）を使い、ここは変えない
+// ============================================================
+const BODY_SCALE = { 1: 0.72, 2: 0.84, 3: 0.96, 4: 1.14, 5: 1.32 };
+function bodyScale(w, h) {
+    return { x: BODY_SCALE[w] ?? BODY_SCALE[3], y: BODY_SCALE[h] ?? BODY_SCALE[3] };
+}
+/**
+ * 縦に大きくした分だけ、顔を上げる量（px）。顔の高さの表は前の倍率（0.6＋0.12×身長）で合わせてあるので、その差の分。
+ *   F：その場所の体の箱で、倍率1の時の「絵の上の端から箱の下まで」の高さ（取組 146.5・カード 212）
+ */
+/**
+ * 二人が触れる距離（体の中心どうし）。体重の見た目の横幅（bodyScale）の平均に合わせる。
+ * 体重3どうしでスプシの「接触判定距離」(HIT_DIST 100)。体重1どうしなら 75、体重5どうしなら 137.5
+ */
+function contactDist(a, b) {
+    const base = cfg('GAME_RULES.HIT_DIST', 100);
+    const sx = p => (p && p.baseStats ? (BODY_SCALE[p.baseStats.weight] ?? BODY_SCALE[3]) : BODY_SCALE[3]);
+    return base * (sx(a) + sx(b)) / (2 * BODY_SCALE[3]);
+}
+function bodyHeadLift(h, F) {
+    const hv = BODY_SCALE[h] ? h : 3;
+    return (BODY_SCALE[hv] - (0.6 + hv * 0.12)) * F;
+}
+
+// ============================================================
+// ■ 顔の大きさ（見た目だけ）
+//   BATTLE_HEAD_SCALE … 取組の顔（80px の箱）の倍率。体の幅に対する顔の大きさをカードと同じにする
+//                       （カード：体 207px に顔 100px ＝ 0.48。取組：体 130px に顔 80px ＝ 0.62 で頭でっかちだった）
+//   headSizeMul(h)    … 背の低い力士（身長 1・2）は顔も少しだけ小さく
+// ============================================================
+const BATTLE_HEAD_SCALE = 0.8;
+const HEAD_SIZE_BY_HEIGHT = { 1: 0.8, 2: 0.9 };
+function headSizeMul(h) { return HEAD_SIZE_BY_HEIGHT[h] ?? 1; }
+
 function faceImagePath(img) {
     if (!img) return '';
     if (img.startsWith('http') || img.startsWith('data:') || img.includes('/')) return img;

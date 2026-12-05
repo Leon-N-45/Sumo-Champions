@@ -1,7 +1,7 @@
 /**
  * tools/build_data.js
  *
- * スプレッドシートの5シートを取得し、js/core/data_local.js へ焼き込む。
+ * スプレッドシートの6シートを取得し、js/core/data_local.js へ焼き込む。
  * 生成後はネット接続なしでゲームが起動できるようになる。
  *
  *   実行:  node tools/build_data.js
@@ -75,7 +75,7 @@ async function fetchCsv(makeUrl, attempts = 4) {
     const { sheetId, gids } = readSheetSettings();
     console.log(`参照スプシ: ${sheetId.slice(0, 24)}...`);
 
-    const keys = ['CONFIG', 'CHARS', 'BGM', 'ALBUMS', 'STAGES'];
+    const keys = ['CONFIG', 'CHARS', 'BGM', 'ALBUMS', 'STAGES', 'GOODS'];
     const data = {};
 
     for (const key of keys) {

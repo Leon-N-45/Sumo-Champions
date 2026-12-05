@@ -223,7 +223,7 @@ class AIController {
         const k = me.controls;
         return {
             dist: Math.abs(me.x - opp.x),
-            hitDist: cfg('GAME_RULES.HIT_DIST', 100),
+            hitDist: contactDist(me, opp),
             keyFwd: facingRight ? k.r : k.l,
             keyBack: facingRight ? k.l : k.r,
             myBackEdge: room(me, facingRight ? -1 : 1),    // 自分の背中側の俵まで

@@ -26,46 +26,33 @@ const Gachanko = {
         { id: 'kiwami', name: '極',   rate: 3,  dupe: 30, trade: 100 }
     ],
 
-    /** 何がどの格か（ここに無い装飾・まわしは出ない） */
-    RARITY: {
-        acc_hachimaki: 'nami', acc_mustache: 'nami', acc_flower: 'nami', acc_mask: 'nami', acc_bandage: 'nami', acc_blush: 'nami',
-        acc_sweat: 'nami', acc_anger: 'nami', acc_round_glasses: 'nami', acc_leaf: 'nami', acc_tenugui: 'nami',
-        maw_red: 'nami', maw_green: 'nami', maw_navy: 'nami',
-        acc_sunglasses: 'jo', acc_nose_glasses: 'jo', acc_cat_ears: 'jo', acc_bunny_ears: 'jo', acc_star: 'jo', acc_monocle: 'jo',
-        acc_kumadori: 'jo', acc_sushi: 'jo', maw_black: 'jo', maw_white: 'jo', maw_pink: 'jo',
-        acc_oni_horns: 'tokujo', acc_fox_mask: 'tokujo', acc_silk_hat: 'tokujo', acc_heart_eyes: 'tokujo', acc_lightning: 'tokujo',
-        acc_crown: 'kiwami', acc_halo: 'kiwami', acc_kabuto: 'kiwami', acc_rainbow: 'kiwami', maw_gold: 'kiwami'
-    },
-
     // ---------------------------------------------------------------
     // 中身（引く・交換）
     // ---------------------------------------------------------------
     tier(id) { return this.TIERS.find(t => t.id === id) || this.TIERS[0]; },
 
-    /** 特殊スキンの格と名前（名前が決まっていない力士は「〇〇（特殊）」） */
-    SKIN_TIER: 'tokujo',
-    SKIN_NAMES: { 'kotozakura2.png': '雑魚ら説く（怒り）', 'takayasu2.png': '高安（デフォルメ）' },
     /** 物の種類のバッジ */
     KIND_LABEL: { acc: '装飾', maw: 'まわし', skin: '特殊スキン' },
 
-    /** 出る物の一覧 { id, name, kind: 'acc'|'maw'|'skin', tier, face? } */
+    /**
+     * 出る物の一覧 { id, name, kind: 'acc'|'maw'|'skin', tier, order, img, desc, face? }
+     * スプシの Goods シート（GOODS_DATA）にある物だけが出る。格の高い順・同じ格は「配置」の順
+     *   特殊スキン … 画像ファイル名が、Characters の「特殊スキンファイル」と同じ力士のスキン（Dressing.skinId）
+     */
     items() {
         if (this._items) return this._items;
-        const list = [];
-        // 特殊スキン：力士ごとに1つ（Dressing.skinId）
-        (typeof RIKISHI_DATA !== 'undefined' ? RIKISHI_DATA : []).filter(d => d.skin && !d.custom && !d.remoteCustom).forEach(d => {
-            list.push({ id: Dressing.skinId(d.id), name: this.SKIN_NAMES[d.skin] || `${d.name}（特殊）`, kind: 'skin', tier: this.SKIN_TIER, face: d.skin });
+        const list = [], chars = (typeof RIKISHI_DATA !== 'undefined' ? RIKISHI_DATA : []);
+        (typeof GOODS_DATA !== 'undefined' ? GOODS_DATA : []).forEach(g => {
+            const base = { name: g.name, kind: g.kind, tier: g.tier, order: g.order, desc: g.desc, img: Dressing.goodsImg(g.img) };
+            if (g.kind === 'acc') { if (Dressing.acc('acc_' + g.key)) list.push({ ...base, id: 'acc_' + g.key }); return; }
+            if (g.kind === 'maw') { const m = Dressing.maw('maw_' + g.key); if (m) list.push({ ...base, id: m.id, img: m.img }); return; }
+            const d = chars.find(c => Dressing.hasSkin(c) && !c.remoteCustom && c.skin === g.img);
+            if (d) list.push({ ...base, id: Dressing.skinId(d.id), face: d.skin });
+            else console.warn('特殊スキンの力士が見つかりません:', g.name, g.img);
         });
-        Object.entries(this.RARITY).forEach(([id, tier]) => {
-            const a = Dressing.acc(id);
-            if (a) { list.push({ id, name: a.name, kind: 'acc', tier }); return; }
-            const m = Dressing.maw(id);
-            if (m) list.push({ id, name: `まわし（${m.name}）`, kind: 'maw', tier });
-        });
-        // 格の高い順・同じ格は 装飾 → まわし → 特殊スキン の順
-        const order = this.TIERS.map(t => t.id).reverse(), kinds = ['acc', 'maw', 'skin'];
-        list.sort((a, b) => order.indexOf(a.tier) - order.indexOf(b.tier) || kinds.indexOf(a.kind) - kinds.indexOf(b.kind));
-        if (typeof RIKISHI_DATA !== 'undefined' && RIKISHI_DATA.length) this._items = list;
+        const order = this.TIERS.map(t => t.id).reverse();
+        list.sort((a, b) => order.indexOf(a.tier) - order.indexOf(b.tier) || a.order - b.order);
+        if (chars.length && list.length) this._items = list;
         return list;
     },
     item(id) { return this.items().find(i => i.id === id) || null; },
@@ -150,8 +137,8 @@ const Gachanko = {
             return `<svg class="gc-art-svg" viewBox="2 -14 96 104" overflow="visible" aria-hidden="true">${this.FACE_SVG}`
                 + `<g transform="${Dressing.accTransform(a, { x: 0, y: 0 }, 1, 0)}">${a.svg}</g></svg>`;
         }
-        if (it.kind === 'maw') return `<img class="gc-art-body" data-maw="${it.id}" src="assets/img/body/p1.png" alt="">`;
-        return `<span class="gc-skin-face" style="background-image:url('assets/img/faces/${it.face}')"></span>`;
+        if (it.kind === 'maw') return `<img class="gc-art-maw" src="${it.img}" alt="">`;
+        return `<span class="gc-skin-face" style="background-image:url('${it.img || 'assets/img/faces/' + it.face}')"></span>`;
     },
 
     /** まわしの絵を、塗り替えた体の絵に差しかえる */

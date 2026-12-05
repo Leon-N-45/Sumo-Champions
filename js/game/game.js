@@ -631,6 +631,8 @@ class GameManager {
             });
 
         this.ui.resetVisuals(this.p1, this.p2);
+        // 頭の上の P1・P2・CPU の印：取組ごとに、はっきり見せてから半分の濃さへ（css/battle.css の tagFade をやり直す）
+        document.querySelectorAll('.player-tag').forEach(t => { t.classList.remove('tag-gone'); t.style.animation = 'none'; void t.offsetWidth; t.style.animation = ''; });
         // 技能：この取組での能力の上下・抽選を決める（resetState の体力の計算にも入るので先に）
         if (typeof Skills !== 'undefined') { Skills.resetShown(); Skills.setupBout(this); }
         this.p1.resetState(); this.p2.resetState();
@@ -987,6 +989,9 @@ class GameManager {
             if (p1Ready && p2Ready) {
                 this.state.tachiai = false;
                 this.state.active = true;
+                // 立ち合いが成立したら、頭の上の P1・P2・CPU の印を消す（次の取組の始めにまた出す）
+                //   今の濃さから消していく（いったん濃く戻らないように）
+                document.querySelectorAll('.player-tag').forEach(t => { t.style.setProperty('--tag-from', getComputedStyle(t).opacity); t.classList.add('tag-gone'); });
                 this.ui.setGyojiImage('nokotta');
                 this.ui.els.call.textContent = 'のこった！';
                 SoundFX.playVoice('nokotta');
@@ -1092,7 +1097,7 @@ class GameManager {
         p.holdingCharge = !!press(k.d);
 
         const stats = p.getStats(opp);
-        const hitDist = cfg('GAME_RULES.HIT_DIST', 100);
+        const hitDist = contactDist(p, opp);   // 体の横幅で決まる触れる距離（config.js）
         // 跳んでいて高さが大きく違う時は触れていない（トランポリン・走り幅跳びで相手を飛び越えられるように）
         const isTouching = Math.abs(p.x - opp.x) <= hitDist && !Stages.heightApart(p, opp);
         const facingRight = p.x < opp.x;
@@ -1272,7 +1277,7 @@ class GameManager {
         if (this.grapple.active || this.state.processingEnd) return;
 
         const d = Math.abs(this.p1.x - this.p2.x);
-        const hitDist = cfg('GAME_RULES.HIT_DIST', 100);
+        const hitDist = contactDist(this.p1, this.p2);
 
         if (d <= hitDist + 30) {
             if (this.p1.inashiTimer > 0 && this.p2.wantsFwd) {
@@ -1644,7 +1649,7 @@ class GameManager {
                 pushSpeed = Math.max(pushSpeed, 2.5);
             }
 
-            const hitDist = cfg('GAME_RULES.HIT_DIST', 100);
+            const hitDist = contactDist(this.p1, this.p2);
             m.x += pushSpeed * mFacing; s.x = m.x + (hitDist * mFacing);
         }
 
@@ -2004,7 +2009,7 @@ class GameManager {
         SoundFX.updateCharge(slave.id, false, 0);
 
         const dir = (master.x < slave.x) ? 1 : -1; const mid = (master.x + slave.x) / 2;
-        const hitDist = cfg('GAME_RULES.HIT_DIST', 100);
+        const hitDist = contactDist(this.p1, this.p2);
         master.x = mid - (hitDist/2 * dir); slave.x = mid + (hitDist/2 * dir);
     }
     endGrapple() {
@@ -2332,7 +2337,7 @@ class GameManager {
         this.p2.reversalActive = false;
         let kimarite = "決まり手不明";
 
-        const hitDist = cfg('GAME_RULES.HIT_DIST', 100);
+        const hitDist = contactDist(this.p1, this.p2);
         const isContact = Math.abs(this.p1.x - this.p2.x) <= (hitDist + 20);
 
         if (reason === 'idle') {

@@ -46,6 +46,22 @@ const Skills = {
         return (w[opp] || 0) > (w[me] || 0);
     },
 
+    /**
+     * 接戦か（硝子の心）。
+     *   個人戦 … 初戦を除き、相手と勝ち数が同じ
+     *   団体戦 … チームが1勝1敗
+     */
+    isTieScore(game, p) {
+        const me = p.id, opp = me === 'p1' ? 'p2' : 'p1';
+        if (game.state.isTeamMode && typeof window.teamGame !== 'undefined' && window.teamGame.state && window.teamGame.state.teamWins) {
+            const tw = window.teamGame.state.teamWins;
+            return (tw[me] || 0) === 1 && (tw[opp] || 0) === 1;
+        }
+        const w = game.state.wins || {};
+        const a = w[me] || 0, b = w[opp] || 0;
+        return a + b > 0 && a === b;
+    },
+
     /** 能力（中の名前と、画面に出す名前） */
     STATS: [['power', 'チカラ'], ['tech', 'ギジュツ'], ['speed', 'ハヤサ'], ['stamina', 'タイリョク'], ['spirit', 'キモチ'], ['reversal', 'ギャクテン']],
     /** バッジに技能名ではなく、上下した能力（例：ハヤサ↑）を両者に出す技能 */
@@ -92,8 +108,8 @@ const Skills = {
                 case '大物喰い':   // 相手の強さが自分＋4以上なら＋1、自分±3の範囲なら−1
                     if (opS >= myS + 4) add(p, p, 'all', 1); else if (Math.abs(opS - myS) <= 3) add(p, p, 'all', -1);
                     break;
-                case '硝子の心':   // 接戦（相手の強さが自分±3の範囲）で−1、それ以外で＋1
-                    add(p, p, 'all', Math.abs(opS - myS) <= 3 ? -1 : 1);
+                case '硝子の心':   // 接戦でキモチ−3、それ以外はキモチ＋3（接戦：Skills.isTieScore）
+                    add(p, p, 'spirit', this.isTieScore(game, p) ? -3 : 3);
                     break;
                 case '巨漢の圧':   // 体重スコアが自分より2以上小さい相手に＋1
                     if ((o.baseStats.weight || 3) <= (p.baseStats.weight || 3) - 2) add(p, p, 'all', 1);

@@ -286,19 +286,19 @@ class UIManager {
         const faceSrc = this.getImagePath(c.img);
         const w = c.weight || 3;
         const h = c.height || 3;
-        const scaleX = 0.6 + w * 0.12;   // 体重→横幅（戦闘と同じ）
-        const scaleY = 0.6 + h * 0.12;   // 身長→縦幅（戦闘と同じ）
+        const { x: scaleX, y: scaleY } = bodyScale(w, h);   // 体重→横幅・身長→縦幅（戦闘と同じ）
         let headTop = -35;               // 顔の位置（戦闘と同じ）
-        if (h === 1) headTop = -5;
+        if (h === 1) headTop = -8;
         else if (h === 2) headTop = -25;
-        else if (h === 3) headTop = -35;
+        else if (h === 3) headTop = -38;
         else if (h === 4) headTop = -60;
         else if (h === 5) headTop = -75;
+        headTop = Math.round(headTop - bodyHeadLift(h, 146.5));   // 縦に大きく見せた分だけ上げる
         const breathDur = (typeof speedAnimDuration === 'function') ? speedAnimDuration(c.speed) : 1.2;
         return `<div class="rikishi" style="position:relative; bottom:auto; left:auto; width:130px; height:160px;">
             <div class="rikishi-body" style="animation: idleBreath ${breathDur}s infinite ease-in-out;">
                 <img src="${bodyImg}" class="body-img" style="transform: scale(${scaleX}, ${scaleY}); transform-origin: bottom center;">
-                <div class="head" style="background-image:url('${faceSrc}'); top:${headTop}px; transform:translateX(-50%);">${typeof Dressing !== 'undefined' ? Dressing.headInner(c.id, faceSrc, side === 'p1' ? 'p1' : 'p2') : ''}</div>
+                <div class="head" style="background-image:url('${faceSrc}'); top:${headTop}px; transform:translateX(-50%) scale(${(BATTLE_HEAD_SCALE * headSizeMul(h)).toFixed(3)}); transform-origin:center bottom;">${typeof Dressing !== 'undefined' ? Dressing.headInner(c.id, faceSrc, side === 'p1' ? 'p1' : 'p2') : ''}</div>
             </div>
         </div>`;
     }
@@ -665,7 +665,7 @@ class UIManager {
         const off = (typeof NetSim !== 'undefined' && NetSim.drawOffset) ? NetSim.drawOffset(p.id) : 0;
         p.el.style.left = `${p.x + off}px`;
 
-        const s = p.getPhysiqueScale ? p.getPhysiqueScale() : {x: 1.0, y: 1.0};
+        const s = p.visualScale ? p.visualScale() : {x: 1.0, y: 1.0};   // 見た目の大きさ（判定は getPhysiqueScale）
 
         // 実際の身長の数値(1〜5)を取得する
         const hVal = p.baseStats ? (p.baseStats.height || 3) : 3;
@@ -681,8 +681,10 @@ class UIManager {
             p.el.style.bottom = `${(47 - 13.5 * s.y).toFixed(1)}px`;
         }
         if (h) {
-            h.style.transform = `translateX(-50%)`;
-            h.style.transformOrigin = 'center center';
+            // 顔の大きさ（あごの位置は変えずに縮める：config.js の BATTLE_HEAD_SCALE・headSizeMul）
+            const hs = BATTLE_HEAD_SCALE * headSizeMul((p.baseStats && p.baseStats.height) || 3);
+            h.style.transform = `translateX(-50%) scale(${hs.toFixed(3)})`;
+            h.style.transformOrigin = 'center bottom';
 
             // 修正: 試合画面もプレビューと全く同じ数値を直接指定する
             const headTop = p.headTop ? p.headTop() : -35;   // 身長ごとの顔の高さ（js/game/player.js の headTop）
@@ -690,7 +692,17 @@ class UIManager {
             h.style.top = `${headTop}px`;
             // 遠隔：頭の上の部屋名
             const plate = p.el.querySelector('.net-plate');
-            if (plate) plate.style.top = `${headTop - 32}px`;
+            const shrink = Math.round(80 * (1 - hs));   // 顔を縮めた分、頭のてっぺんが下がる
+            if (plate) plate.style.top = `${headTop + shrink - 32}px`;
+            // 頭の上の印（P1・P2・CPU）。体が同じ絵なので、どちらの力士か分かるように。遠隔では部屋名のさらに上
+            let tag = p.el.querySelector('.player-tag');
+            if (!tag) { tag = document.createElement('div'); p.el.appendChild(tag); }
+            const label = p.isCPU ? 'CPU' : (p.id === 'p1' ? 'P1' : 'P2');
+            const cls = 'player-tag tag-' + (p.isCPU ? 'cpu' : p.id);
+            if (tag.textContent !== label) tag.textContent = label;
+            const want = cls + (tag.classList.contains('tag-gone') ? ' tag-gone' : '');   // 立ち合い後に消す印（game.js）は残す
+            if (tag.className !== want) tag.className = want;
+            tag.style.top = `${headTop + shrink - (plate ? 66 : 36)}px`;
         }
 
         let classStr = 'rikishi';
@@ -1585,29 +1597,21 @@ class UIManager {
             const wVal = charData.weight || 3;
             const hVal = charData.height || 3;
 
-            // 身長(height)による縦幅の計算（12%刻み）
-            if (hVal === 1) { scaleY = 0.72; }
-            else if (hVal === 2) { scaleY = 0.84; }
-            else if (hVal === 3) { scaleY = 0.96; }
-            else if (hVal === 4) { scaleY = 1.08; }
-            else if (hVal === 5) { scaleY = 1.20; }
-
-            // 体重(weight)による横幅の計算（12%刻み）
-            if (wVal === 1) { scaleX = 0.72; }
-            else if (wVal === 2) { scaleX = 0.84; }
-            else if (wVal === 3) { scaleX = 0.96; }
-            else if (wVal === 4) { scaleX = 1.08; }
-            else if (wVal === 5) { scaleX = 1.20; }
+            // 身長(height)→縦幅、体重(weight)→横幅（config.js の bodyScale。4・5 は大きめ）
+            ({ x: scaleX, y: scaleY } = bodyScale(wVal, hVal));
 
             let headTop = -30;
-            if (hVal === 1) headTop = 25;   // 首が詰まりすぎたので上に（マイナス寄りに）逃がす
+            if (hVal === 1) headTop = 21;   // 首が詰まりすぎたので上に（マイナス寄りに）逃がす
             if (hVal === 2) headTop = -5;
-            if (hVal === 3) headTop = -30;  // 平均身長
+            if (hVal === 3) headTop = -31;  // 平均身長
             if (hVal === 4) headTop = -55;
             if (hVal === 5) headTop = -75;  // 先ほど良い感じだった高身長の位置
+            headTop = Math.round(headTop - bodyHeadLift(hVal, 212));   // 縦に大きく見せた分だけ上げる（カードの体の箱 207×212）
 
             bodyImgStyle = `style="transform: scale(${scaleX}, ${scaleY}); transform-origin: bottom center;"`;
             headStyle += `top: ${headTop}px;`;
+            // 背の低い力士は顔を少しだけ小さく（あごの位置はそのまま）
+            if (headSizeMul(hVal) !== 1) headStyle += `transform: translateX(-50%) translateY(-33px) scale(${headSizeMul(hVal)}); transform-origin: center bottom;`;
         }
         const size = 100; const center = size / 2; const maxR = 40;
         let points = [0, 1, 2, 3, 4, 5].map(() => `${center},${center}`).join(' ');

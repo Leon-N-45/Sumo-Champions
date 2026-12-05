@@ -441,11 +441,12 @@ class TeamUIManager {
         const combinedScale = 0.44;
         const wVal = charData.weight || 3;
         const hVal = charData.height || 3;
-        const bodyImgStyle = `transform: scale(${(0.6 + wVal * 0.12) * 0.8}, ${(0.6 + hVal * 0.12) * 0.8}); transform-origin: bottom center;`;
+        const bs = bodyScale(wVal, hVal);   // 体重→横幅・身長→縦幅（config.js。4・5 は大きめ）
+        const bodyImgStyle = `transform: scale(${bs.x * 0.8}, ${bs.y * 0.8}); transform-origin: bottom center;`;
 
-        // 身長の中間調整
-        const headTops = [50, 16, -10, -30, -65];
-        const headTop = headTops[hVal - 1] || -30;
+        // 身長の中間調整（縦に大きく見せた分だけ上げる）
+        const headTops = [47, 16, -13, -30, -65];
+        const headTop = Math.round((headTops[hVal - 1] || -30) - bodyHeadLift(hVal, 212) * 0.8);
 
         // 背景の選定（専用背景 bs_〇〇.png → タイプ別 の順に重ねる。
         // タイプにも一致しない場合はバランス背景にフォールバック）
@@ -465,7 +466,7 @@ class TeamUIManager {
                 <div class="anim-wrapper ${dockClass}">
                     <div class="rikishi-body" style="${bodyAnimStyle}">
                         <img src="${Dressing.bodySrc(bodyImg, charData.id, playerId)}" class="body-img" style="${bodyImgStyle}">
-                        <div class="head" style="background-image:url('${faceImagePath(charData.img)}'); top: ${headTop}px; display: block; width:100px; height:100px; transform: scale(1.15); left:50%; transform-origin: center center; margin-left: -50px; position:absolute;">${typeof Dressing !== 'undefined' ? Dressing.headInner(charData.id, faceImagePath(charData.img), playerId) : ''}</div>
+                        <div class="head" style="background-image:url('${faceImagePath(charData.img)}'); top: ${headTop}px; display: block; width:100px; height:100px; transform: translateY(${(50 * 1.15 * (1 - headSizeMul(hVal))).toFixed(1)}px) scale(${(1.15 * headSizeMul(hVal)).toFixed(3)}); left:50%; transform-origin: center center; margin-left: -50px; position:absolute;">${typeof Dressing !== 'undefined' ? Dressing.headInner(charData.id, faceImagePath(charData.img), playerId) : ''}</div>
                     </div>
                 </div>
             </div>
