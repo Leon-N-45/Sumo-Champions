@@ -399,7 +399,7 @@
 /* 登場アニメクラスを持っているのは .anim-wrapper なので、それ経由でdelayを指定 */
 .preview-char-img.is-selected .anim-wrapper.dock-tech .rikishi-body { animation-delay: 0.6s; }
 .preview-char-img.is-selected .anim-wrapper.dock-power .rikishi-body { animation-delay: 0.6s; }
-.preview-char-img.is-selected .anim-wrapper.dock-speed .rikishi-body { animation-delay: 0.4s; }
+.preview-char-img.is-selected .anim-wrapper.dock-speed .rikishi-body { animation-delay: 0.6s; }
 
 /* --- 情報・ステータスエリア --- */
 .preview-info {
@@ -2213,3 +2213,134 @@ body::before {
 .dc-login-ok { font-size: 1.2rem; padding: 8px 30px; }
 /* タイトルの扇のメニュー：長い名前（ガチャんこ）は字を小さくして、ボタンに収める */
 .pop-item.pop-long { font-size: 2rem; padding-left: 28px; padding-right: 28px; white-space: nowrap; letter-spacing: -0.02em; }
+
+/* =========================================
+   取組画面の下の欄：操作の説明 ⇄ 能力の数字（プレイヤーごとに、自分の側を押すと切り替わる：js/ui/ui.js の toggleControlsView）
+   能力の数字は1枚の札：どすこいパワー（黒字。P1 は左端・P2 は右端）と6つの能力（3列×2段）のドラムロール。
+   能力の数字の色はカードと同じ（白に黒のふち・8以上は水色・3以下は赤）。能力が元の値から上下したら小さな▲▼
+========================================= */
+.control-box { cursor: pointer; user-select: none; }
+/* 操作の説明と能力の札は同じ場所に重ねて置き、出していない方は見えなくするだけ（切り替えても欄の大きさが変わらない） */
+#p1-controls, #p2-controls { display: grid !important; align-self: stretch; }
+#p1-controls > *, #p2-controls > * { grid-area: 1 / 1; }
+.control-box .stat-roll { visibility: hidden; }
+.control-box.view-stats .control-layout { visibility: hidden; }
+.control-box.view-stats .stat-roll { visibility: visible; }
+.stat-roll { width: 100%; box-sizing: border-box; }   /* 札を名前の下の線と同じ長さに（P2 は右寄せで縮んでいた） */
+#p1-controls.is-cpu .control-layout,
+#p2-controls.is-cpu .control-layout { opacity: 0.3; }
+
+/* 名前の横の「操作｜能力」の印（押せることが分かるように。今出している方が黒） */
+/* 下の欄の名前は出さない（上の体力の欄に出ている）。その場所に「操作｜能力」の切り替え */
+#p1-control-name, #p2-control-name { display: none; }
+.ctrl-switch {
+    display: inline-flex; vertical-align: middle; overflow: hidden;
+    border: 2px solid #111; border-radius: 3px; background: #fff;
+    font-family: "M PLUS Rounded 1c", sans-serif; font-size: 0.9rem; font-weight: 900; line-height: 1; letter-spacing: 0.1em;
+    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.3);
+}
+.control-title .ctrl-switch { margin: 2px 0 4px; translate: 0 -3.5px; }   /* 欄の上の線までと、下の黒い線までの余白をそろえる（8.5px ずつ） */
+.ctrl-switch span { padding: 5px 14px; color: #888; transition: background 0.2s, color 0.2s; }
+.ctrl-switch span + span { border-left: 2px solid #111; }
+.control-box:not(.view-stats) .ctrl-switch .cs-keys,
+.control-box.view-stats .ctrl-switch .cs-stats { background: #111; color: #fff; }
+
+.stat-roll {
+    display: flex; align-items: stretch; align-self: center;   /* 欄の高さは操作の説明に合わせ、札は上下の余白が同じになるように真ん中に */
+    translate: 0 2.5px;   /* 名前の下の線までと、欄の下の線までの余白をそろえる（下は欄の余白 15px の分だけ広い） */
+    font-family: "M PLUS Rounded 1c", sans-serif;
+    background: linear-gradient(180deg, #ffffff 0%, #eeeeee 100%);
+    border: 2px solid #111; border-radius: 3px; overflow: hidden;
+    box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
+}
+.sr-label { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; white-space: nowrap; line-height: 1; }
+.sr-val { position: relative; display: inline-flex; align-items: center; }
+.sr-num { display: inline-flex; font-weight: 900; line-height: 1; letter-spacing: -0.02em; }
+/* 1桁ずつの窓。上下だけ切って、横は数字のふちがはみ出してもいいように */
+.sr-digit { display: inline-block; height: 1.25em; width: 0.64em; text-align: center; clip-path: inset(0 -12px); transition: width 0.4s ease; }
+.sr-digit.sr-blank { width: 0; }
+.sr-strip { display: flex; flex-direction: column; transition: transform 0.8s cubic-bezier(0.16, 1.25, 0.35, 1); }
+.sr-strip > span { display: block; height: 1.25em; line-height: 1.25em; }
+
+/* つよさ（どすこいパワー）：カードのつよさと同じ形（紫の地・内側に濃い紫の枠・白い見出し・黄色に黒ふちの数字） */
+.sr-total {
+    display: flex; flex-direction: column; flex: 0 0 128px;
+    background: #745399; box-shadow: inset 0 0 0 3px #5b3f7e, inset 0 0 0 5px #8a6bb0;
+}
+.p1-roll .sr-grid { border-left: 2px solid #111; }   /* 区切りの線は能力の側に（つよさの枠の中を左右対称に） */
+.p2-roll .sr-grid { border-right: 2px solid #111; }
+.sr-total .sr-label {
+    color: #fff; padding: 8px 8px 0; text-align: center; font-size: 0.85rem; letter-spacing: 0.12em;
+    -webkit-text-stroke: 3px #2b1d3d; paint-order: stroke;
+}
+.sr-total .sr-val { margin: auto; }
+.sr-total .sr-num {
+    font-size: 4.1rem; font-weight: 800; color: #fffb02; letter-spacing: -0.04em;
+    -webkit-text-stroke: 6px #000; paint-order: stroke;
+}
+.sr-total .sr-digit { width: 0.54em; }   /* 数字の間を詰める */
+.sr-total .sr-digit.sr-blank { width: 0; }
+.sr-total .sr-num { transform: scaleY(1.22); }   /* 縦に伸ばす */
+
+/* 6つの能力：カードの能力欄と同じ色（見出しは赤 #a1231f に白い字、数字は黒に近い茶 #200504 の上）。黒い線で区切った 3列×2段 */
+.sr-grid { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: 1fr 1fr; gap: 2px; background: #111; }
+.sr-stat { display: flex; flex-direction: column; align-items: stretch; background: #200504; }
+.sr-stat .sr-label { background: #a1231f; color: #fff; text-align: center; padding: 3px 4px 2px; font-size: 0.7rem; }
+.sr-stat .sr-val { flex: 1; justify-content: center; align-self: center; }
+.sr-stat .sr-num { font-size: 1.75rem; color: #fff; -webkit-text-stroke: 4px #000; paint-order: stroke; }
+.sr-stat .sr-num.stat-high { color: #00bfff; }
+.sr-stat .sr-num.stat-low { color: #ff0000; }
+
+/* 元の値から上下した印 */
+.sr-delta { position: absolute; right: -13px; top: 3px; font-style: normal; font-size: 0.62rem; color: #fff; line-height: 1; }
+.sr-up .sr-delta::before { content: "▲"; }
+.sr-down .sr-delta::before { content: "▼"; }
+
+/* 技能などで値が変わった時：欄が光って、数字と▲▼が跳ねる（上がった時は水色・下がった時は赤の光） */
+.sr-pop-up, .sr-pop-down { position: relative; }
+.sr-pop-up::after, .sr-pop-down::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    animation: srGlow 1.2s ease-out forwards;
+}
+.sr-pop-up::after { --glow: rgba(0, 191, 255, 0.95); }
+.sr-pop-down::after { --glow: rgba(255, 40, 40, 0.95); }
+.sr-total.sr-pop-up::after, .sr-total.sr-pop-down::after { --glow: rgba(255, 251, 2, 0.95); }
+@keyframes srGlow {
+    0%   { box-shadow: inset 0 0 0 0 var(--glow); background: rgba(255, 255, 255, 0); }
+    15%  { box-shadow: inset 0 0 14px 4px var(--glow); background: rgba(255, 255, 255, 0.35); }
+    100% { box-shadow: inset 0 0 0 0 var(--glow); background: rgba(255, 255, 255, 0); }
+}
+.sr-pop-up .sr-val, .sr-pop-down .sr-val { animation: srBounce 0.9s cubic-bezier(0.2, 1.6, 0.4, 1); }
+@keyframes srBounce {
+    0% { transform: scale(1); }
+    25% { transform: scale(1.45); }
+    100% { transform: scale(1); }
+}
+.sr-pop-up .sr-delta, .sr-pop-down .sr-delta { animation: srArrow 1.2s ease-out; }
+@keyframes srArrow {
+    0%, 20% { transform: scale(0); }
+    45% { transform: scale(2.2); }
+    100% { transform: scale(1); }
+}
+/* つよさの数字は大きいので、跳ねるのは控えめに（札からはみ出さないように） */
+.sr-total.sr-pop-up .sr-val, .sr-total.sr-pop-down .sr-val { animation-name: srBounceSmall; }
+@keyframes srBounceSmall {
+    0% { transform: scale(1); }
+    25% { transform: scale(1.12); }
+    100% { transform: scale(1); }
+}
+
+/* 下の欄の顔の下に「そうさ」（カードと同じ形：青い見出し・こげ茶に白い字。P1・P2・CPU） */
+.ctrl-face-col {
+    display: flex; flex-direction: column; align-items: center; flex-shrink: 0;
+    /* 「そうさ」の下の端を、能力の札（つよさ）の下の端にそろえる。顔はそのままの高さ */
+    align-self: flex-end; margin-bottom: 3.8px; gap: 17.3px;
+}
+.ctrl-who {
+    display: flex; flex-direction: column; width: 72px; overflow: hidden;
+    border: 2px solid #111; border-radius: 3px; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.3);
+    font-family: "M PLUS Rounded 1c", sans-serif; font-weight: 900; line-height: 1; text-align: center;
+}
+.ctrl-who span { background: #0050f1; color: #fff; font-size: 0.62rem; letter-spacing: 0.12em; padding: 3px 0 2px; -webkit-text-stroke: 2px #0a1a3a; paint-order: stroke; }
+.ctrl-who b { background: #200504; color: #fff; font-size: 0.95rem; padding: 3px 0 2px; }
+#p1-cpu-badge, #p2-cpu-badge { display: none !important; }   /* CPU は顔の下の「そうさ」に出す */

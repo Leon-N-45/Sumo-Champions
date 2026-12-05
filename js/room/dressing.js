@@ -307,7 +307,7 @@ const Dressing = {
     _bodies: new Map(),      // 'body/p1.png|maw_gold|顔の場所' → 塗り替えた画像の場所（blob URL）
     _making: new Map(),      // 作っている途中（Promise）
     _waitIds: new Map(),     // 作っている途中の印（画面の img に付けておき、できたら差しかえる）
-    SKIN_FILES: /^body\/(p1|p2|cpu)\.png$/,
+    SKIN_FILES: /^body\/(p1|p2|cpu)(_sit|_ready|_win1|_win2)?\.png$/,   // ポーズの体（_sit・_ready・_win1・_win2）も
 
     /** その力士の肌の色の元：スプシの「肌の色」（#rrggbb）か、顔の絵の場所（特殊スキンを選んでいればその顔） */
     faceSrcOf(charId, side) {
@@ -335,10 +335,21 @@ const Dressing = {
         this.makeBody(file, eq.maw, face).then(url => {
             if (!url) return;
             document.querySelectorAll('img.body-img').forEach(im => {
-                if ((im.getAttribute('src') || '').endsWith('#' + mark)) im.src = url;
+                if ((im.getAttribute('src') || '').endsWith('#' + mark) || im.dataset.bodyWait === mark) { im.src = url; delete im.dataset.bodyWait; }
             });
         });
         return `assets/img/${file}#${mark}`;
+    },
+
+    /**
+     * 体の絵を替える。塗り替えがまだできていない時は、元の絵（紫のまわし・元の肌）を一瞬出さないよう、
+     * できるまで今の絵のままにしておき、できたら差しかえる
+     */
+    setBodySmooth(img, file, charId, side) {
+        const src = this.bodySrc(file, charId, side);
+        const i = src.indexOf('#');
+        if (i < 0) { delete img.dataset.bodyWait; if (img.getAttribute('src') !== src) img.src = src; return; }
+        img.dataset.bodyWait = src.slice(i + 1);
     },
 
     _loadImg(src) {
@@ -366,6 +377,20 @@ const Dressing = {
         if (list.length < 30) return null;
         list.sort((a, b) => (a[0] + a[1] + a[2]) - (b[0] + b[1] + b[2]));
         return list[Math.floor(list.length / 2)];
+    },
+
+    /** 体の絵の肌の平均の色 × MEAN_TO_MID（平らな所の色くらいになる）。ポーズの絵どうしで全体の色みがそろう */
+    MEAN_TO_MID: [1.04, 1.055, 1.044],
+    meanSkin(px, w, h) {
+        let R = 0, G = 0, B = 0, n = 0;
+        for (let i = 0; i < w * h * 4; i += 4) {
+            if (px[i + 3] < 200) continue;
+            const r = px[i], g = px[i + 1], b = px[i + 2];
+            if (r + g + b > 735 || !this.isSkinPx(r, g, b)) continue;
+            R += r; G += g; B += b; n++;
+        }
+        if (n < 30) return null;
+        return [R, G, B].map((v, j) => v / n * this.MEAN_TO_MID[j]);
     },
 
     /** 顔の絵の肌色（ほおからあごのあたり）。取っておく */
@@ -396,7 +421,10 @@ const Dressing = {
         if (this._making.has(key)) return this._making.get(key);
         const m = mawId && this.maw(mawId);
         const mawColor = m && m.color ? m.color : null, finish = m && m.finish;
-        const p = Promise.all([this._loadImg(`assets/img/${file}`), faceSrc ? this.faceSkin(faceSrc) : null]).then(([img, skin]) => new Promise(resolve => {
+        // win1 は win2 と腕だけ違う絵。肌の色の基準を win2 の絵からとって、腕以外がぴったり同じ色になるように
+        const baseFile = /_win1\.png$/.test(file) ? file.replace(/_win1\.png$/, '_win2.png') : null;
+        const p = Promise.all([this._loadImg(`assets/img/${file}`), faceSrc ? this.faceSkin(faceSrc) : null,
+            (baseFile && faceSrc) ? this._loadImg(`assets/img/${baseFile}`) : null]).then(([img, skin, baseImg]) => new Promise(resolve => {
             const fallback = `assets/img/${file}`;
             if (!img || (!mawColor && !skin)) { this._making.delete(key); resolve(fallback); return; }
             try {
@@ -405,8 +433,15 @@ const Dressing = {
                 const ctx = cv.getContext('2d');
                 ctx.drawImage(img, 0, 0);
                 const d = ctx.getImageData(0, 0, cv.width, cv.height), px = d.data;
-                // 体の肌の色の真ん中（腹のあたり）。顔の肌色との比で、影・つやを残したまま塗る
-                const base = skin ? this.midSkin(px, cv.width, Math.round(cv.width * 0.3), Math.round(cv.height * 0.15), Math.round(cv.width * 0.7), Math.round(cv.height * 0.45)) : null;
+                // 体の肌の色の真ん中（絵全体の肌）。顔の肌色との比で、影・つやを残したまま塗る。
+                // ポーズの絵（立つ・座る・手をつく）は元の肌の色が少しずつ違うので、それぞれの絵の肌の色を顔の肌色に合わせる
+                // 真ん中の色だと、影の多い絵（win2 など）が少し暗く見えるので、肌全体の平均に合わせる（MEAN_TO_MID で平らな所の色に直す）
+                let base = skin ? this.meanSkin(px, cv.width, cv.height) : null;
+                if (skin && baseImg && baseImg.naturalWidth === cv.width && baseImg.naturalHeight === cv.height) {
+                    const bc = document.createElement('canvas'); bc.width = cv.width; bc.height = cv.height;
+                    const bx = bc.getContext('2d'); bx.drawImage(baseImg, 0, 0);
+                    base = this.meanSkin(bx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height) || base;
+                }
                 const k = base ? [skin[0] / base[0], skin[1] / base[1], skin[2] / base[2]] : null;
                 const [br, bg, bb] = this.MAWASHI_BASE, mawSum = br + bg + bb;
                 const W = cv.width, H = cv.height;
@@ -830,6 +865,50 @@ const Dressing = {
     renderCard() {
         if (game && game.ui && game.ui.updatePreview) game.ui.updatePreview('dress', this.current);
         this.markSel();
+        this.applyCardZoom();
+    },
+
+    /**
+     * 所持品で「装飾」を選んでいる間は、カードの体を消して、顔だけを大きく（CARD_ZOOM 倍）絵の枠の中ほどに出す。
+     * 顔は本物の顔の箱をそのまま動かすので、装飾のドラッグなどはそのまま使える。ほかのタブでは元に戻す
+     */
+    CARD_ZOOM: 2.4,
+    applyCardZoom() {
+        const pc = document.querySelector('#preview-dress .preview-char-img');
+        if (!pc) return;
+        const aw = pc.querySelector('.anim-wrapper'), head = pc.querySelector('.head'), bg = pc.querySelector('.char-background');
+        const body = pc.querySelector('.body-img');
+        if (!aw || !head || !bg || this.tab !== 'acc') {
+            if (head) { head.style.scale = ''; head.style.translate = ''; delete head.dataset.zoomed; }
+            if (body) body.style.opacity = '';
+            return;
+        }
+        if (head.dataset.zoomed) return;   // もう出してある（測り直すと動きがやり直しになる）
+        // 登場の動き（カードに入ってくる動き）の途中だと位置がずれるので、終わってから測る
+        const moving = aw.getAnimations().filter(a => a.playState === 'running' && isFinite(a.effect.getComputedTiming().endTime));
+        if (moving.length) {
+            if (head.dataset.zoomWait) return;
+            head.dataset.zoomWait = '1';
+            Promise.all(moving.map(a => a.finished.catch(() => {}))).then(() => { delete head.dataset.zoomWait; this.applyCardZoom(); });
+            return;
+        }
+        const Z = this.CARD_ZOOM;
+        // いったん大きくだけして、顔の真ん中が枠の中ほど（上から 45%）に来るまでの差を測る（画面の上の位置で）
+        head.style.transition = 'none';
+        head.style.translate = '';
+        head.style.scale = String(Z);
+        const hr = head.getBoundingClientRect(), br = bg.getBoundingClientRect(), pr = pc.getBoundingClientRect();
+        const k = pr.width / pc.offsetWidth || 1;   // カード全体を縮めて出している倍率
+        const dx = (br.left + br.width / 2) - (hr.left + hr.width / 2);
+        const dy = (br.top + br.height * 0.45) - (hr.top + hr.height / 2);
+        // 元に戻してから、動きをつけて大きく・移動する。体は消す
+        head.style.scale = '';
+        void head.offsetWidth;
+        head.style.transition = 'scale 0.3s ease, translate 0.3s ease';
+        head.style.scale = String(Z);
+        head.style.translate = `${Math.round(dx / k)}px ${Math.round(dy / k)}px`;
+        head.dataset.zoomed = '1';
+        if (body) { body.style.transition = 'opacity 0.2s ease'; body.style.opacity = '0'; }
     },
 
     /** 2つつけている時、カードの上の「選んでいる方」の装飾に印をつける */
@@ -860,8 +939,9 @@ const Dressing = {
             head.querySelectorAll('.dress-acc').forEach(n => n.remove());
             head.insertAdjacentHTML('beforeend', this.headInner(d.id, face));
         }
-        if (body) body.src = this.bodySrc(bodyImageFile('dress', false, d), d.id);
+        if (body) this.setBodySmooth(body, bodyImageFile('dress', false, d), d.id);
         this.markSel();
+        if (cardId === 'preview-dress') this.applyCardZoom();
     },
 
     /** 右：部品（装飾・まわし・スキン） */
@@ -877,7 +957,7 @@ const Dressing = {
             const b = document.createElement('button');
             b.className = 'parts-cat' + (this.tab === id ? ' active' : '');
             b.textContent = label;
-            b.addEventListener('click', () => { this.tab = id; this.renderParts(); this.repaintNav(); });
+            b.addEventListener('click', () => { this.tab = id; this.renderParts(); this.repaintNav(); this.applyCardZoom(); });
             tabs.appendChild(b);
         });
         list.innerHTML = '';
@@ -991,7 +1071,7 @@ const Dressing = {
             if (at) accs[have] = { ...accs[have], pos: at };
             this.sel = have;
         } else {
-            const item = { id, pos: at || { x: 0, y: 0 }, size: 1, rot: 0 };
+            const item = { id, pos: at || { x: 0, y: 0 }, size: this.SIZE_DEFAULT, rot: 0 };
             if (accs.length < this.MAX_ACC) { accs.push(item); this.sel = accs.length - 1; }
             else { const i = this.selIndex(eq); accs[i] = item; this.sel = i; }
         }
@@ -1059,7 +1139,7 @@ const Dressing = {
         if (!on) this.afterChange();
     },
 
-    SIZE_STEP: 0.1, SIZE_MIN: 0.5, SIZE_MAX: 2.0,
+    SIZE_STEP: 0.1, SIZE_MIN: 0.5, SIZE_MAX: 2.0, SIZE_DEFAULT: 0.8,   // 新しく付けた時の大きさ（1 から − を2回）
 
     /** 選んでいる装飾の大きさを1段変える */
     resizeAcc(dir) {
@@ -1071,8 +1151,8 @@ const Dressing = {
         this.afterChange();
     },
 
-    /** 選んでいる装飾を10度ずつ回す（dir：-1 左回り／1 右回り）。-180〜180 度におさめる */
-    ROT_STEP: 10,
+    /** 選んでいる装飾を5度ずつ回す（dir：-1 左回り／1 右回り）。-180〜180 度におさめる */
+    ROT_STEP: 5,
     rotateAcc(dir) {
         const eq = this.equipOf(this.current);
         const x = eq.accs[this.selIndex(eq)];
@@ -1186,7 +1266,7 @@ const Dressing = {
                 document.body.appendChild(ghost);
             }
             const h = this.toHead(ev.clientX, ev.clientY);
-            const size = h ? h.unit * 100 : 120;
+            const size = (h ? h.unit * 100 : 120) * this.SIZE_DEFAULT;
             ghost.style.width = ghost.style.height = size + 'px';
             // 絵の真ん中（anchor）が指の所に来るように
             ghost.style.left = (ev.clientX - a.anchor[0] / 100 * size) + 'px';

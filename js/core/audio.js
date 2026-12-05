@@ -206,6 +206,7 @@ const SoundFX = {
         if(!this.ctx) {
             this.ctx = new (window.AudioContext||window.webkitAudioContext)();
             this.createNoise();
+            this.loadHitSound();
         }
         if(this.ctx.state==='suspended') this.ctx.resume();
     },
@@ -439,7 +440,68 @@ const SoundFX = {
         }
     },
 
+    /** 雑音を1つ鳴らす（フィルタの種類・高さ・Q、音量、長さ）。立ち上がりは鋭く */
+    _noiseHit(type, freq, q, v, len, t0 = 0) {
+        const t=this.ctx.currentTime+t0;
+        const src=this.ctx.createBufferSource();
+        src.buffer=this.noiseBuffer;
+        const f=this.ctx.createBiquadFilter();
+        f.type=type; f.frequency.value=freq; f.Q.value=q;
+        const g=this.ctx.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(v, t+0.001);
+        g.gain.exponentialRampToValueAtTime(0.0005, t+len);
+        src.connect(f); f.connect(g); g.connect(this.ctx.destination);
+        src.start(t, Math.random()*1.5); src.stop(t+len+0.05);   // 毎回少し違う音に
+        return f;
+    },
+
+    /** ぶつかった音の録音（assets/se/slast.mp3）を読んでおく。すぐ鳴らせるように Web Audio の形にしておく */
+    loadHitSound() {
+        if (!this.ctx || this.hitBuffer || this._hitLoading) return;
+        this._hitLoading = true;
+        fetch('assets/se/slast.mp3').then(r => r.arrayBuffer())
+            .then(b => new Promise((ok, ng) => this.ctx.decodeAudioData(b, ok, ng)))
+            .then(buf => { this.hitBuffer = buf; })
+            .catch(() => { this._hitLoading = false; });
+    },
+
+    /**
+     * ぶつかった音（ふつうの当たり・押し）：ビンタの「パチン」（assets/se/slast.mp3）。
+     * 毎回ほんの少し高さを変える。強い当たりは少し大きく。読めていない時は作った音で代わりに鳴らす
+     */
     playHit(isHeavy) {
+        if(!this.ctx)return;
+        if (this.hitBuffer) {
+            const src=this.ctx.createBufferSource(), g=this.ctx.createGain();
+            src.buffer=this.hitBuffer;
+            src.playbackRate.value = 0.95 + Math.random()*0.1;
+            // 乾いた音に：低い響き（胴鳴り）を削り、高いところを少し持ち上げ、余韻を短く切る
+            const hp=this.ctx.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=450; hp.Q.value=0.7;
+            const hs=this.ctx.createBiquadFilter(); hs.type='highshelf'; hs.frequency.value=3000; hs.gain.value=4;
+            const t=this.ctx.currentTime, v=(isHeavy?1.0:0.8) * this.seVolume * 1.3;   // 低い所を削った分だけ少し大きく
+            g.gain.setValueAtTime(v, t);
+            g.gain.setValueAtTime(v, t+0.03);
+            g.gain.exponentialRampToValueAtTime(0.0005, t+(isHeavy?0.14:0.1));
+            src.connect(hp); hp.connect(hs); hs.connect(g); g.connect(this.ctx.destination);
+            src.start(t); src.stop(t+0.2);
+            return;
+        }
+        this.loadHitSound();
+        if(!this.noiseBuffer)return;
+        const t=this.ctx.currentTime;
+        const vol = (isHeavy?0.8:0.6) * this.seVolume;   // seVolume を参照
+        this._noiseHit('highpass', 2200, 0.7, vol*1.1, isHeavy?0.06:0.045);      // パチン（高く短く）
+        this._noiseHit('bandpass', 3800, 1.2, vol*0.6, 0.025);                    // はじける頭
+        // ポッ：一瞬で下がる音の高さ（肌が当たった芯）
+        const o=this.ctx.createOscillator(), g=this.ctx.createGain();
+        o.type='sine'; o.frequency.setValueAtTime(1100, t); o.frequency.exponentialRampToValueAtTime(380, t+0.03);
+        g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol*0.45, t+0.001); g.gain.exponentialRampToValueAtTime(0.0005, t+0.04);
+        o.connect(g); g.connect(this.ctx.destination); o.start(t); o.stop(t+0.06);
+    },
+
+    /** ぶちかまし・踏みつけなどの重い当たり：前のままの低い「ドッ」 */
+    playThud(isHeavy = true) {
         if(!this.ctx||!this.noiseBuffer)return;
         const t=this.ctx.currentTime;
         const src=this.ctx.createBufferSource();
@@ -447,12 +509,40 @@ const SoundFX = {
         const f=this.ctx.createBiquadFilter();
         f.type='lowpass'; f.frequency.value=isHeavy?300:800;
         const g=this.ctx.createGain();
-        // seVolume を参照
         const vol = (isHeavy?0.8:0.5) * this.seVolume;
         g.gain.setValueAtTime(vol, t);
         g.gain.exponentialRampToValueAtTime(0.01, t+(isHeavy?0.4:0.2));
         src.connect(f); f.connect(g); g.connect(this.ctx.destination);
         src.start(t);
+    },
+
+    /**
+     * 寄り（組んだ時）：まわしをつかんで握る「ギュギュ」。こすれて引っかかる低めの音（ぎざぎざの音を細かく途切れさせる）を2回
+     */
+    playGrip() {
+        if(!this.ctx)return;
+        const vol=0.55*this.seVolume;
+        const squeeze = (t0, len, f0, f1, v) => {
+            const t=this.ctx.currentTime+t0;
+            const o=this.ctx.createOscillator(); o.type='sawtooth';
+            o.frequency.setValueAtTime(f0, t); o.frequency.linearRampToValueAtTime(f1, t+len);
+            const bp=this.ctx.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=750; bp.Q.value=1.5;
+            const lp=this.ctx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=1800;
+            // 引っかかっては滑る感じ：音量を細かく（約40回/秒）ゆらす
+            const am=this.ctx.createGain(); am.gain.value=0.55;
+            const lfo=this.ctx.createOscillator(); lfo.type='square'; lfo.frequency.value=38;
+            const lfoG=this.ctx.createGain(); lfoG.gain.value=0.45;
+            lfo.connect(lfoG); lfoG.connect(am.gain);
+            const g=this.ctx.createGain();
+            g.gain.setValueAtTime(0.0001, t);
+            g.gain.linearRampToValueAtTime(v, t+0.015);
+            g.gain.setValueAtTime(v, t+len*0.7);
+            g.gain.exponentialRampToValueAtTime(0.0005, t+len);
+            o.connect(bp); bp.connect(lp); lp.connect(am); am.connect(g); g.connect(this.ctx.destination);
+            o.start(t); lfo.start(t); o.stop(t+len+0.02); lfo.stop(t+len+0.02);
+        };
+        squeeze(0, 0.09, 150, 185, vol);          // ギュ
+        squeeze(0.12, 0.12, 160, 210, vol*1.1);   // ギュ（2回目は少し強く長く）
     },
 
     updateCharge(id, active, level) {

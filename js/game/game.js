@@ -583,11 +583,19 @@ class GameManager {
         this.deciderVoicePlayed = false;
         document.getElementById('p1-cpu-badge').style.display = p1IsCPU ? 'inline-block' : 'none';
         document.getElementById('p2-cpu-badge').style.display = p2IsCPU ? 'inline-block' : 'none';
-        document.getElementById('p1-controls').style.opacity = p1IsCPU ? '0.3' : '1';
-        document.getElementById('p2-controls').style.opacity = p2IsCPU ? '0.3' : '1';
+        // 下の欄の顔の下の「そうさ」（カードと同じ：P1・P2・CPU）
+        document.getElementById('p1-control-who').textContent = p1IsCPU ? 'CPU' : 'P1';
+        document.getElementById('p2-control-who').textContent = p2IsCPU ? 'CPU' : 'P2';
+        document.getElementById('p1-controls').classList.toggle('is-cpu', !!p1IsCPU);   // CPU はキーの説明だけ薄く（能力の数字はそのまま）
+        document.getElementById('p2-controls').classList.toggle('is-cpu', !!p2IsCPU);
         // 体（身支度でまわしの色を変えていれば、その色の体）
+        //   座った形（sit）・手をついた形（ready）の体も重ねて置いておく（ui.preparePoses）。取組の始めは sit から
         document.querySelector('#p1 .body-img').src = Dressing.bodySrc(bodyImageFile('p1', p1IsCPU, p1Data), p1Data.id, 'p1');
         document.querySelector('#p2 .body-img').src = Dressing.bodySrc(bodyImageFile('p2', p2IsCPU, p2Data), p2Data.id, 'p2');
+        this.ui.preparePoses(this.p1, bodyImageFile('p1', p1IsCPU, p1Data), p1Data.id);
+        this.ui.preparePoses(this.p2, bodyImageFile('p2', p2IsCPU, p2Data), p2Data.id);
+        this.state.shikiri = true;
+        this.updatePoses();
 
         // 追加：操作説明エリアに選択した顔画像を表示
         const p1FaceEl = document.getElementById('p1-control-face');
@@ -635,6 +643,7 @@ class GameManager {
         document.querySelectorAll('.player-tag').forEach(t => { t.classList.remove('tag-gone'); t.style.animation = 'none'; void t.offsetWidth; t.style.animation = ''; });
         // 技能：この取組での能力の上下・抽選を決める（resetState の体力の計算にも入るので先に）
         if (typeof Skills !== 'undefined') { Skills.resetShown(); Skills.setupBout(this); }
+        this.ui.holdStatRoll();   // 下の欄の能力は、「手を着いて」までは元の値で出しておく
         this.p1.resetState(); this.p2.resetState();
         // 仕切りの間は画面を描き直さないので、HP のゲージ（特殊演出の光り方を含む）をここで新しくしておく
         this.ui.updateBar(this.p1, 'p1'); this.ui.updateBar(this.p2, 'p2');
@@ -674,6 +683,10 @@ class GameManager {
         SoundFX.updateInashi('p1', false); SoundFX.updateInashi('p2', false);
 
         this.grapple = { active: false, master: null, slave: null };
+        // 体のポーズ（updatePoses）：取組の始めから立ち合いまでは座る（勝った後の座りはやめる）
+        this.state.shikiri = true;
+        [this.p1, this.p2].forEach(p => { p.sonkyo = false; p.tachiaiHeld = false; p.tachiaiGo = 0; });
+        this.updatePoses();
         this.state.processingEnd = false;
         this.lastHit = null;
         this.keys.clear(); this.tapped.clear();
@@ -782,6 +795,7 @@ class GameManager {
         }
         this.ui.els.call.innerHTML = selectedCall.text;
         if (typeof Skills !== 'undefined') Skills.announce(this);   // 技能のバッジ（「手を着いて」の時から取組の間ずっと出す）
+        this.ui.revealStatRoll();   // 少し後に、下の欄の能力を技能を入れた値へ回す（変わった欄が光る）
         this.keys.clear(); this.tapped.clear();
         await SoundFX.playVoice(selectedCall.id);
 
@@ -937,6 +951,8 @@ class GameManager {
             if (this.p2.animClass) this.p2.el.classList.add(this.p2.animClass);
         }
         // 立ち合い中(tachiai=true)は入力待ちで画面更新の必要がないため描画スキップ（元の挙動準拠）
+        this.updatePoses();
+        this.ui.updateStatRoll(this.p1, this.p2);   // 下の欄の能力の数字（技能・キモチ・ギャクテンで動く）
         // ステージの仕掛け（座布団・シーソーの傾きなど）の見た目
         if (this.stageFx) Stages.render(this);
     }
@@ -986,8 +1002,18 @@ class GameManager {
                 }
             }
 
+            // 体のポーズ：キーを押している間は手をつく（updatePoses）
+            this.p1.tachiaiHeld = p1Ready; this.p2.tachiaiHeld = p2Ready;
+            // 二人とも手をついたら、TACHIAI_GO_FRAMES だけ構えを見せてから立ち合う（その間はキーを離しても構えたまま）
+            if (this.p1.tachiaiGo > 0 || (p1Ready && p2Ready)) {
+                this.p1.tachiaiHeld = true; this.p2.tachiaiHeld = true;
+                this.p1.tachiaiGo = (this.p1.tachiaiGo || 0) + 1;
+                p1Ready = p2Ready = this.p1.tachiaiGo > TACHIAI_GO_FRAMES;
+            }
             if (p1Ready && p2Ready) {
+                this.p1.tachiaiGo = 0;
                 this.state.tachiai = false;
+                this.state.shikiri = false;
                 this.state.active = true;
                 // 立ち合いが成立したら、頭の上の P1・P2・CPU の印を消す（次の取組の始めにまた出す）
                 //   今の濃さから消していく（いったん濃く戻らないように）
@@ -1306,7 +1332,7 @@ class GameManager {
                 Skills.takeFirst(this);   // 最初のダメージが張り合いでない（王の先制は不発）
 
                 this.ui.fx(this.p1, this.p2, 'super'); // ド派手なエフェクト
-                SoundFX.playHit(true);
+                SoundFX.playThud();   // ぶちかましどうし：低い「ドッ」
                 SoundFX.playShout('dosukoi');
 
                 this.ui.msg(this.p1, "ぶちかまし！");
@@ -1413,6 +1439,8 @@ class GameManager {
 
                 this.ui.fx(this.p1, this.p2, 'col');
                 SoundFX.playHit(false);
+                // 高速張り手（ソニック・スラップ）で2回分当たった時は、音も「パンパン」と2回
+                if (Skills.hits.p1 === 2 || Skills.hits.p2 === 2) setTimeout(() => SoundFX.playHit(false), 110);
                 this.checkWin(); return;
             }
 
@@ -1725,7 +1753,7 @@ class GameManager {
             } else {
                 // 届かなかった（空振り）
                 SoundFX.playShout('dosukoi');
-                SoundFX.playHit(true);
+                SoundFX.playThud();
                 this.showSpecialPose(p, (p.x < opp.x) ? 'throw-posture-left' : 'throw-posture-right', 'throw-finish-motion');
                 p.cooldown = 40;
             }
@@ -1805,7 +1833,7 @@ class GameManager {
     superPush(atk, def, dir){
         const aStats = atk.getStats(def);
         this.ui.fx(atk, def, 'super');
-        SoundFX.playHit(true);
+        SoundFX.playThud();   // ぶちかまし：低い「ドッ」
 
         const baseDist = cfg('STATUS.SP_PUSH_BASE', 50);
         const rateDist = cfg('STATUS.SP_PUSH_RATE', 20);
@@ -1863,8 +1891,7 @@ class GameManager {
     }
 
     superSwap(thrower, victim){
-        this.ui.fx(thrower, victim, 'super');
-        SoundFX.playHit(true);
+        this.ui.fx(thrower, victim, 'super');   // つかみ投げ：当たりの音は鳴らさない
 
         const tStats = thrower.getStats(victim);
         const dir = (thrower.x < victim.x) ? 1 : -1;
@@ -2001,7 +2028,7 @@ class GameManager {
     startGrapple(master, slave) {
         this.grapple.active = true; this.grapple.master = master; this.grapple.slave = slave;
         if (typeof Skills !== 'undefined') Skills.onGrapple(this);   // 押しの専門家のバッジ
-        this.ui.els.grappleInd.style.display = 'block'; SoundFX.playHit(false);
+        this.ui.els.grappleInd.style.display = 'block'; SoundFX.playGrip();   // 寄り：「ギュッ」
 
         // 組み止められた側はチャージが半分に減る（0にすると強すぎるため）
         slave.charge *= cfg('ACTION.GRAPPLE_CHARGE_KEEP_RATE', 0.5);
@@ -2372,7 +2399,24 @@ class GameManager {
         this.startSlowMotion(winner.name, loser, kimarite);
     }
 
+    /**
+     * 体のポーズ（config.js の bodyPoseFile）
+     *   仕切り（掛け声から立ち合いまで）… キーを押していれば ready（手をつく）、押していなければ sit
+     *   勝って相手が倒れた後（勝負あり）… sit
+     *   それ以外 … stand
+     */
+    updatePoses() {
+        if (!this.p1 || !this.p2) return;
+        [this.p1, this.p2].forEach(p => {
+            let pose = 'stand';
+            if (this.state.shikiri) pose = (this.state.tachiai && p.tachiaiHeld) ? 'ready' : 'sit';
+            else if (p.sonkyo && !p.isDefeated) pose = (performance.now() - (p._winAt || 0) < 500) ? 'win1' : 'win2';   // 勝った方は win1 を 0.5 秒、そのあと win2
+            this.ui.setPose(p, pose);
+        });
+    }
+
     startSlowMotion(wName, loser, kimarite) {
+        this.state.shikiri = false;
         this.state.active = false;
         this.ui.stopGyojiCalls();
         this.endGrapple();
@@ -2396,6 +2440,8 @@ class GameManager {
         SoundFX.endFinisherAudio();         // 曲と声の速さを元に戻す（鳴り始めた「勝負あり」はそのまま）
         SoundFX.updateCharge('p1',0); SoundFX.updateCharge('p2',0);
         const wId = loser.id==='p1' ? 'p2' : 'p1';
+        // 勝った力士は、相手が倒れたら座る（updatePoses）
+        { const w = (loser === this.p1 ? this.p2 : this.p1); w.sonkyo = true; w._winAt = performance.now(); }
         this.state.wins[wId]++;
         // ドスコイン：1取組ごと（対面 1DC・遠隔の友人戦 2DC。公式戦は試合の結果で別に数える）
         if (typeof DosuCoin !== 'undefined') DosuCoin.onBoutEnd(this);

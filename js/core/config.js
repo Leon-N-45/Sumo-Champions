@@ -311,6 +311,30 @@ function bodyImageFile(playerId, isCPU, charData) {
     return `body/${side}${suffix ? '_' + suffix : ''}.png`;
 }
 
+/**
+ * 体のポーズ（取組の画面だけ）
+ *   stand … ふだん（body/p1.png など）
+ *   sit   … 仕切り（掛け声から、キーを押していない間）・勝って相手が倒れた後（body/p1_sit.png など）
+ *   ready … 仕切りでキーを押している間（手をついた形。body/p1_ready.png など）。二人ともこれになった時に立ち合い
+ * ふつうの体（p1・p2・cpu）だけ。衣装の体はポーズの絵が無いので stand のまま
+ */
+function bodyPoseFile(file, pose) {
+    if (!pose || pose === 'stand') return file;
+    const m = /^body\/(p1|p2|cpu)\.png$/.exec(file);
+    return m ? `body/${m[1]}_${pose}.png` : file;
+}
+/** ポーズで顔を下げる量（体の絵 478×489 の中の画素。ready は絵の上の端が 101 下がる） */
+const POSE_HEAD_DROP = { stand: 0, sit: 0, ready: 113, win1: 0, win2: 0 };
+/** ポーズ・身長スコアごとの顔の位置の手直し（取組の画面の px。マイナスで上へ） */
+const POSE_HEAD_ADJUST = { sit: { 3: -3 }, win1: { 3: -3 }, win2: { 3: -3 } };   // win1・win2 は sit を元にした絵なので sit と同じ。ready は顔を少しだけ下げる（絵の上の空き 101 より 12 多く）
+/** 取組の画面でのポーズごとの体の大きさ [横, 縦]（足元を中心に縮める。当たりの判定は変えない） */
+//   力士が小さいとの声で、比はそのまま 1.1 倍に（stand 0.9・sit 0.8×0.7・ready 0.8×0.85 から）
+const POSE_BODY_SCALE = { stand: [0.99, 0.99], sit: [0.88, 0.77], ready: [0.88, 0.935], win1: [0.88, 0.77], win2: [0.88, 0.77] };
+/** 仕切りで二人とも手をついてから立ち合うまでの刻み（1/60 秒）。後から手をついた方の構えも少し見せる */
+const TACHIAI_GO_FRAMES = 15;
+/** 寄り（組んでいる間）に、見た目だけ相手の方へ寄せる量（px・一人分）。位置・当たりの判定は変えない */
+const GRAPPLE_VISUAL_PULL = 7;
+
 // ============================================================
 // ■ 画像の置き場所（assets/img の中）
 //   faces/  : 力士の顔（スプレッドシートの「画像」列のファイル名）
@@ -327,8 +351,10 @@ function bodyImageFile(playerId, isCPU, charData) {
 //   当たり・土俵を割る判定は Player.getPhysiqueScale（前のままの 0.6＋0.12×スコア）を使い、ここは変えない
 // ============================================================
 const BODY_SCALE = { 1: 0.72, 2: 0.84, 3: 0.96, 4: 1.14, 5: 1.32 };
+/** 身長スコア → 縦幅の倍率。身長 1〜3 は体重の横幅より少し大きめに（小さく見えすぎたので。前は BODY_SCALE と同じ 0.72・0.84・0.96） */
+const HEIGHT_SCALE = { 1: 0.80, 2: 0.90, 3: 1.0, 4: 1.14, 5: 1.32 };
 function bodyScale(w, h) {
-    return { x: BODY_SCALE[w] ?? BODY_SCALE[3], y: BODY_SCALE[h] ?? BODY_SCALE[3] };
+    return { x: BODY_SCALE[w] ?? BODY_SCALE[3], y: HEIGHT_SCALE[h] ?? HEIGHT_SCALE[3] };
 }
 /**
  * 縦に大きくした分だけ、顔を上げる量（px）。顔の高さの表は前の倍率（0.6＋0.12×身長）で合わせてあるので、その差の分。
@@ -344,18 +370,18 @@ function contactDist(a, b) {
     return base * (sx(a) + sx(b)) / (2 * BODY_SCALE[3]);
 }
 function bodyHeadLift(h, F) {
-    const hv = BODY_SCALE[h] ? h : 3;
-    return (BODY_SCALE[hv] - (0.6 + hv * 0.12)) * F;
+    const hv = HEIGHT_SCALE[h] ? h : 3;
+    return (HEIGHT_SCALE[hv] - (0.6 + hv * 0.12)) * F;
 }
 
 // ============================================================
 // ■ 顔の大きさ（見た目だけ）
 //   BATTLE_HEAD_SCALE … 取組の顔（80px の箱）の倍率。体の幅に対する顔の大きさをカードと同じにする
 //                       （カード：体 207px に顔 100px ＝ 0.48。取組：体 130px に顔 80px ＝ 0.62 で頭でっかちだった）
-//   headSizeMul(h)    … 背の低い力士（身長 1・2）は顔も少しだけ小さく
+//   headSizeMul(h)    … 身長 1〜3 の力士は顔も少しだけ小さく（1 は 0.8・2 は 0.9・3 は 0.95 倍）
 // ============================================================
 const BATTLE_HEAD_SCALE = 0.8;
-const HEAD_SIZE_BY_HEIGHT = { 1: 0.8, 2: 0.9 };
+const HEAD_SIZE_BY_HEIGHT = { 1: 0.8, 2: 0.9, 3: 0.95 };
 function headSizeMul(h) { return HEAD_SIZE_BY_HEIGHT[h] ?? 1; }
 
 function faceImagePath(img) {
@@ -558,7 +584,8 @@ function costFromStrength(str) {
 function costBadgeHtml(cost, isLarge = false) {
     let bg = '';
     if (cost === '?') bg = '#3f3f46';   // ランダム枠（中身が分からない）
-    else if (cost <= 1) bg = '#a1a1aa';
+    else if (cost <= 0) bg = '#8b5a2b';   // コスト0：茶
+    else if (cost === 1) bg = '#a1a1aa';   // コスト1：灰
     else if (cost === 2) bg = '#4ade80';
     else if (cost === 3) bg = '#ec4899';
     else if (cost === 4) bg = '#3b82f6';

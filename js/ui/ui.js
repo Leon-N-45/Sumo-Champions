@@ -485,6 +485,121 @@ class UIManager {
                 </div>
             </div>
         `;
+        // 能力のドラムロール（操作の説明と、下の欄を押して切り替える：toggleControlsView）
+        [['p1', p1Container], ['p2', p2Container]].forEach(([pid, box]) => { if (box) box.insertAdjacentHTML('beforeend', this.statRollHtml(pid)); });
+        this.applyControlsView();
+    }
+
+    /**
+     * 下の欄：操作の説明（keys）と能力の数字（stats）を、プレイヤーごとに切り替える。
+     * その人の側（顔・欄のどこでも）を押すたびに入れ替わり、次からも覚えておく。名前の場所に「操作｜能力」の切り替え
+     */
+    controlsView(pid) { try { return localStorage.getItem('sumocham-controls-view-' + pid) === 'keys' ? 'keys' : 'stats'; } catch (e) { return 'stats'; } }
+    toggleControlsView(pid) {
+        const next = this.controlsView(pid) === 'stats' ? 'keys' : 'stats';
+        try { localStorage.setItem('sumocham-controls-view-' + pid, next); } catch (e) { /* 覚えられなくても切り替えはする */ }
+        this.applyControlsView();
+    }
+    applyControlsView() {
+        ['p1', 'p2'].forEach(pid => {
+            const ctrl = document.getElementById(pid + '-controls');
+            const box = ctrl && ctrl.closest('.control-box');
+            if (!box) return;
+            box.classList.toggle('view-stats', this.controlsView(pid) === 'stats');
+            if (box.dataset.toggleReady) return;
+            box.dataset.toggleReady = '1';
+            const name = document.getElementById(pid + '-control-name');
+            const sw = '<span class="ctrl-switch"><span class="cs-keys">操作</span><span class="cs-stats">能力</span></span>';
+            if (name) {
+                // 名前（下の欄では出さない）の場所に置く：P1 は左端、P2 は右端（CPU の印の外側）
+                if (pid === 'p1') name.insertAdjacentHTML('beforebegin', sw);
+                else (document.getElementById('p2-cpu-badge') || name).insertAdjacentHTML('afterend', sw);
+            }
+            box.addEventListener('click', () => this.toggleControlsView(pid));
+        });
+    }
+
+    /**
+     * 下の欄の能力の数字（ドラムロール）。つよさ（どすこいパワー。大きく）と6つの能力。
+     * 取組中の本当の値（技能・キモチ・ギャクテンの上下を入れた値）を毎フレーム見て、変わった桁だけ回す（updateStatRoll）
+     */
+    statRollHtml(pid) {
+        const strip = '<span class="sr-strip"><span>&nbsp;</span>' + [0,1,2,3,4,5,6,7,8,9].map(n => `<span>${n}</span>`).join('') + '</span>';
+        const num = (k, digits) => `<span class="sr-num" data-k="${k}">${Array(digits).fill(`<span class="sr-digit">${strip}</span>`).join('')}</span>`;
+        const stats = (typeof Skills !== 'undefined' ? Skills.STATS : []).map(([k, label]) =>
+            `<div class="sr-stat" data-k="${k}"><span class="sr-label">${label}</span><span class="sr-val">${num(k, 2)}<i class="sr-delta"></i></span></div>`).join('');
+        // 左右対称：P1 はどすこいパワーが左端、P2 は右端
+        const total = `<div class="sr-total" data-k="total"><span class="sr-label">つよさ</span><span class="sr-val">${num('total', 3)}</span></div>`;
+        const grid = `<div class="sr-grid">${stats}</div>`;
+        return `<div class="stat-roll ${pid}-roll" id="${pid}-stat-roll">
+                    ${pid === 'p2' ? grid + total : total + grid}
+                </div>`;
+    }
+
+    /** 取組中の能力の値（画面に出す用）。getStats が立てる印（キモチ・ギャクテンが効いているか）は元に戻す */
+    liveStats(p, opp) {
+        const b = p.baseStats || {};
+        const keep = [p.spiritActive, p.reversalActive];
+        const s = p.getStats(opp);
+        p.spiritActive = keep[0]; p.reversalActive = keep[1];
+        const dyn = typeof Skills !== 'undefined' ? Skills.dynMod(p, opp) : 0;
+        const v = {
+            power: s.power, tech: s.tech, speed: s.speed,
+            stamina: (b.stamina || 5) + (p.sk_stamina || 0),
+            spirit: (b.spirit || 5) + (p.sk_spirit || 0) + dyn,
+            reversal: (b.reversal || 5) + (p.sk_reversal || 0) + dyn
+        };
+        STAT_KEYS.forEach(k => { v[k] = Math.max(0, Math.min(99, Math.round(v[k]))); });
+        v.total = Math.max(0, Math.min(999, calcStrength(v)));
+        return v;
+    }
+
+    /**
+     * 取組の始め（技能の上下を決めた時）は元の値を出しておき、「手を着いて」で技能のバッジが出たら少し後に
+     * 技能を入れた値へ回す（revealStatRoll）。変わった能力の欄は光って、数字が跳ねる（sr-pop-up / sr-pop-down）
+     */
+    holdStatRoll() { this._srHold = true; clearTimeout(this._srRevealT); }
+    revealStatRoll(delay = 500) {
+        clearTimeout(this._srRevealT);
+        this._srRevealT = setTimeout(() => { this._srHold = false; }, delay);
+    }
+
+    updateStatRoll(p1, p2) {
+        [[p1, p2], [p2, p1]].forEach(([p, opp]) => {
+            const box = document.getElementById(p.id + '-stat-roll');
+            if (!box || !p.baseStats || !opp) return;
+            const b = p.baseStats;
+            const base = {};
+            STAT_KEYS.forEach(k => { base[k] = Number(b[k]) || 5; });
+            base.total = calcStrength(base);
+            const v = this._srHold ? base : this.liveStats(p, opp);
+            const sig = Object.values(v).join(',');
+            if (box.dataset.sig === sig) return;
+            const prev = box.dataset.sig ? box.dataset.sig.split(',').map(Number) : null;
+            box.dataset.sig = sig;
+            Object.keys(v).forEach((k, ki) => {
+                const numEl = box.querySelector(`.sr-num[data-k="${k}"]`);
+                if (!numEl) return;
+                // 前に出していた値から変わった欄は光らせる（はじめて出す時は光らせない）
+                if (prev && prev[ki] !== v[k]) {
+                    const cell = numEl.parentElement.closest('[data-k]');
+                    cell.classList.remove('sr-pop-up', 'sr-pop-down');
+                    void cell.offsetWidth;
+                    cell.classList.add(v[k] > prev[ki] ? 'sr-pop-up' : 'sr-pop-down');
+                }
+                const digits = numEl.children, s = String(v[k]);
+                for (let i = 0; i < digits.length; i++) {
+                    const ch = s[s.length - digits.length + i];
+                    const idx = ch === undefined ? 0 : (+ch + 1);   // 0 は空白（上の桁が無い時）
+                    digits[i].firstElementChild.style.transform = `translateY(${-idx * 1.25}em)`;   // 1段 1.25em（.sr-strip > span）
+                    digits[i].classList.toggle('sr-blank', idx === 0);   // 上の桁が無い時は幅を詰めて真ん中に
+                }
+                // 色はカードと同じ決まり（8以上は水色・3以下は赤。つよさはカードと同じ黄色）。能力が元の値から上下した時は小さな▲▼
+                const row = numEl.parentElement.closest('[data-k]');
+                if (k !== 'total') { numEl.classList.toggle('stat-high', v[k] >= 8); numEl.classList.toggle('stat-low', v[k] <= 3); }
+                if (k !== 'total') { row.classList.toggle('sr-up', v[k] > base[k]); row.classList.toggle('sr-down', v[k] < base[k]); }
+            });
+        });
     }
 
     /**
@@ -513,6 +628,7 @@ class UIManager {
                 </div>
                 <div class="pad-diamond">${face(3, 't')}${face(2, 'l')}${face(1, 'r')}${face(0, 'b')}</div>
             </div>`;
+
         const desc = `
             <div class="key-desc-list">
                 <div><span class="key-area">${mini(roles.down[0])}</span> 溜め</div>
@@ -663,7 +779,13 @@ class UIManager {
     updateRikishi(p) {
         // 遠征：巻き戻しで位置が変わった時は、見た目だけ少しずつ寄せる（NetSim.drawOffset）
         const off = (typeof NetSim !== 'undefined' && NetSim.drawOffset) ? NetSim.drawOffset(p.id) : 0;
-        p.el.style.left = `${p.x + off}px`;
+        // 寄りの間は、見た目だけ相手の方へ少し寄せてくっつける（GRAPPLE_VISUAL_PULL。組む・離れる時は少しずつ）
+        const gm = this.game;
+        const opp = gm && gm.p1 && gm.p2 ? (p === gm.p1 ? gm.p2 : gm.p1) : null;
+        const want = (gm && gm.grapple && gm.grapple.active && opp) ? Math.sign(opp.x - p.x) * GRAPPLE_VISUAL_PULL : 0;
+        p._pull = (p._pull || 0) + (want - (p._pull || 0)) * 0.35;
+        if (Math.abs(p._pull) < 0.05) p._pull = 0;
+        p.el.style.left = `${p.x + off + p._pull}px`;
 
         const s = p.visualScale ? p.visualScale() : {x: 1.0, y: 1.0};   // 見た目の大きさ（判定は getPhysiqueScale）
 
@@ -673,13 +795,7 @@ class UIManager {
         const b = p.el.querySelector('.body-img');
         const h = p.el.querySelector('.head');
 
-        if (b) {
-            b.style.transform = `scale(${s.x}, ${s.y})`;
-            b.style.transformOrigin = 'bottom center';
-            // 体の絵は箱（130×160）の上下まん中に置かれ、絵の下に 13.5 の余白がある。余白は縦の倍率で伸び縮みするので、
-            // 背の高さで足の高さがずれる。その分だけ力士ごと下げて、足の裏が誰でも同じ高さ（土俵の下から 47）に乗るように
-            p.el.style.bottom = `${(47 - 13.5 * s.y).toFixed(1)}px`;
-        }
+        if (b) this.applyPose(p);
         if (h) {
             // 顔の大きさ（あごの位置は変えずに縮める：config.js の BATTLE_HEAD_SCALE・headSizeMul）
             const hs = BATTLE_HEAD_SCALE * headSizeMul((p.baseStats && p.baseStats.height) || 3);
@@ -751,6 +867,75 @@ class UIManager {
             p.el.classList.remove('stunned');
             if (p.dom && p.dom.stunMark) p.dom.stunMark.style.display = 'none';
         }
+    }
+
+    /**
+     * 体のポーズを変える（config.js の bodyPoseFile）。顔・部屋名・P1/P2 の印も、ポーズの分だけ下げる。
+     * 仕切りの間は画面を描き直さないので、ここで直接変える
+     */
+    setPose(p, pose) {
+        if (!p || !p.el || p._pose === pose) return;
+        // ポーズの絵が無い体（衣装）は stand のまま
+        if (pose !== 'stand' && !p.el.querySelector(`img.body-img[data-pose="${pose}"]`)) pose = 'stand';
+        if (p._pose === pose) return;
+        p._pose = pose;
+        this.applyPose(p);
+    }
+
+    /**
+     * 取組の始めに、ポーズの体（sit・ready）を立った体の上に重ねて置いておく（見えない時は透明）。
+     * 絵を差しかえると、読み込み・描き直しの間に前の絵が別の大きさで一瞬見えるので、重ねておいて見せる方を切りかえる
+     */
+    preparePoses(p, file, charId) {
+        const box = p.el.querySelector('.rikishi-body');
+        if (!box) return;
+        ['sit', 'ready', 'win1', 'win2'].forEach(pose => {
+            let img = box.querySelector(`img.body-img[data-pose="${pose}"]`);
+            const pf = bodyPoseFile(file, pose);
+            if (pf === file) { if (img) img.remove(); return; }
+            if (!img) {
+                img = document.createElement('img');
+                img.className = 'body-img';
+                img.dataset.pose = pose;
+                img.style.cssText = 'position:absolute; left:0; top:0; opacity:0;';
+                box.insertBefore(img, box.querySelector('.head'));
+            }
+            const src = Dressing.bodySrc(pf, charId, p.id);
+            if (img.getAttribute('src') !== src) img.src = src;
+        });
+        p._pose = null;
+    }
+
+    /**
+     * 体の大きさ（体重・身長の見た目 × ポーズごとの POSE_BODY_SCALE）と、顔などをポーズの分だけ下げる量
+     */
+    applyPose(p) {
+        const imgs = p.el.querySelectorAll('img.body-img');
+        if (!imgs.length) return;
+        const s = p.visualScale ? p.visualScale() : { x: 1, y: 1 };
+        const pose = p._pose || 'stand';
+        // 重ねた体の絵：それぞれのポーズの大きさにしておき、今のポーズだけ見せる（data-pose が無いのが stand）
+        imgs.forEach(img => {
+            const ip = img.dataset.pose || 'stand';
+            const [ix, iy] = POSE_BODY_SCALE[ip] || [1, 1];
+            const t = `scale(${s.x * ix}, ${s.y * iy})`;
+            if (img.style.transform !== t) img.style.transform = t;
+            img.style.transformOrigin = 'bottom center';
+            const o = ip === pose ? '1' : '0';
+            if (img.style.opacity !== o) img.style.opacity = o;
+        });
+        const py = (POSE_BODY_SCALE[pose] || [1, 1])[1];
+        const sy = s.y * py;
+        // 体の絵は箱（130×160）の上下まん中に置かれ、絵の下に 13.5 の余白がある。余白は縦の倍率で伸び縮みするので、
+        // 背の高さで足の高さがずれる。その分だけ力士ごと下げて、足の裏が誰でも同じ高さ（土俵の下から 47）に乗るように
+        p.el.style.bottom = `${(47 - 13.5 * sy).toFixed(1)}px`;
+        // 顔などを下げる量：縮めた分（絵の上の端は箱の下から 146.5）＋ポーズの絵の上の空き（478×489 → 幅 130 に縮めて出している）
+        //   （箱の中で絵の上の端が 133×(1-py) 下がり、力士ごと 13.5×(1-py) 上がるので、合わせて 146.5×(1-py)）
+        const hv = (p.baseStats && p.baseStats.height) || 3;
+        const adj = (POSE_HEAD_ADJUST[pose] && POSE_HEAD_ADJUST[pose][hv]) || 0;   // ポーズ・身長ごとの手直し
+        const drop = Math.round(s.y * (146.5 * (1 - py) + (POSE_HEAD_DROP[pose] || 0) * (130 / 478) * py)) + adj;
+        const m = drop ? drop + 'px' : '';
+        ['.head', '.net-plate', '.player-tag'].forEach(q => { const e = p.el.querySelector(q); if (e && e.style.marginTop !== m) e.style.marginTop = m; });
     }
 
     triggerSlowMotion(loser, winner) {

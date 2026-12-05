@@ -64,8 +64,6 @@ const Skills = {
 
     /** 能力（中の名前と、画面に出す名前） */
     STATS: [['power', 'チカラ'], ['tech', 'ギジュツ'], ['speed', 'ハヤサ'], ['stamina', 'タイリョク'], ['spirit', 'キモチ'], ['reversal', 'ギャクテン']],
-    /** バッジに技能名ではなく、上下した能力（例：ハヤサ↑）を両者に出す技能 */
-    STAT_BADGE: ['闇の顔', '心の会話'],
     /** 当たっても外れてもバッジは紫・顔も変えない（相手に分からないように） */
     HIDDEN: ['暴走列車'],
     /** 能力を上下させる技能（働かなかった時はバッジを出さない）。明鏡止水は打ち消した時だけ出す */
@@ -174,7 +172,7 @@ const Skills = {
     /**
      * 仕切り（手を着いて）の時に、技能のバッジを出す（取組の間ずっと）。
      *   能力が上がっている：水色／下がっている：赤／それ以外（行動が変わる技能・条件に当たらない時）：紫
-     *   闇の顔・心の会話は、技能名の代わりに上下した能力（例：ハヤサ↑）を両者に出す。
+     *   闇の顔・心の会話も技能名を出す（どの能力が上下したかは、下の欄の能力の数字で分かる）。
      *   暴走列車は、当たっても外れても紫のまま（顔も変えない）。
      * 能力が上下している間は、下の欄の顔アイコンも変える（上：赤く燃える／下：青ざめる）
      */
@@ -185,11 +183,9 @@ const Skills = {
             return;
         }
         const list = (this._bout && this._bout.fx) || [];
-        const label = k => (this.STATS.find(s => s[0] === k) || [k, k])[1];
         [game.p1, game.p2].forEach(p => {
             const name = this.name(p);
-            const statFx = list.filter(e => e.src === p && this.STAT_BADGE.includes(name));
-            if (name && !statFx.length) {
+            if (name) {
                 // 技能名のバッジ：その技能が自分に与えた上下で色を決める
                 const o = p === game.p1 ? game.p2 : game.p1;
                 const sealed = !!(this._bout && this._bout.sealed && this._bout.sealed[p === game.p1 ? 0 : 1]);
@@ -202,8 +198,6 @@ const Skills = {
                     && !(name === '明鏡止水' && this._bout && this._bout.cancelled[p === game.p1 ? 0 : 1]);
                 if (!idle) this.show(game, p, name, tone);
             }
-            // 上下した能力のバッジ（闇の顔・心の会話）：上下した力士の側に出す
-            statFx.forEach(e => this.show(game, e.tgt, label(e.stat) + (e.d > 0 ? '↑' : '↓'), e.d > 0 ? 'up' : 'down'));
         });
         [game.p1, game.p2].forEach(p => {
             const v = this.toneOf(p);

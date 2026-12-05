@@ -110,22 +110,22 @@
 }
 
 /* --- タイプ別 登場アニメーション設定（個人戦・団体戦共通。ui.css側からも参照） --- */
-@keyframes dockBalance { 0% { transform: translateY(-50px) scale(0.9); opacity: 0; } 20% { transform: translateY(0) scale(1); opacity: 1; } 35% { transform: rotate(-15deg) translateY(-15px); } 50% { transform: rotate(0) translateY(5px) scale(1.05, 0.95); } 65% { transform: rotate(15deg) translateY(-15px); } 80% { transform: rotate(0) translateY(5px) scale(1.05, 0.95); } 100% { transform: rotate(0) translateY(0) scale(1); } }
-@keyframes dockTech { 0% { transform: scale(0) rotate(-360deg); opacity: 0; } 60% { transform: scale(1.2) rotate(20deg) translateY(-10px); opacity: 1; } 80% { transform: scale(0.9) rotate(-10deg); } 100% { transform: scale(1) rotate(0); } }
+@keyframes dockBalance { 0% { transform: rotate(0) translateY(0) scale(1); } 22% { transform: rotate(-35deg) translateY(-18px); } 45% { transform: rotate(0) translateY(5px) scale(1.05, 0.95); } 55% { transform: rotate(0) translateY(0) scale(1); } 77% { transform: rotate(35deg) translateY(-18px); } 95% { transform: rotate(0) translateY(5px) scale(1.05, 0.95); } 100% { transform: rotate(0) translateY(0) scale(1); } }   /* しこふみ：普通→片方に傾く→普通（ドスン）→もう片方→普通 */
+@keyframes dockTech { 0% { transform: rotate(0); } 100% { transform: rotate(360deg); } }   /* 普通の姿勢から一回転 */
 @keyframes dockPower { 0% { transform: translateY(-300px) scale(1.5); opacity: 0; } 60% { transform: translateY(0) scale(1.4, 0.6); opacity: 1; } 75% { transform: translateY(-30px) scale(0.9, 1.1); } 85% { transform: translateY(5px) scale(1.05, 0.95); } 100% { transform: translateY(0) scale(1); } }
 @keyframes dockSpeed { 0% { transform: translateX(-300px) skewX(-45deg); opacity: 0; } 60% { transform: translateX(30px) skewX(20deg); opacity: 1; } 80% { transform: translateX(-10px) skewX(-10deg); } 100% { transform: translateX(0) skewX(0); } }
 @keyframes idleBreath { 0% { transform: scale(1); } 50% { transform: scale(1.02, 0.98) translateY(2px); } 100% { transform: scale(1); } }
 
 /* アニメーションクラスの紐付け */
-.dock-balance { animation: dockBalance 0.6s ease-in-out; }
-.dock-tech { animation: dockTech 0.6s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.dock-balance { animation: dockBalance 0.6s ease-in-out; }   /* 登場はどのタイプも 0.6s。変えたら、呼吸の始まり（animation-delay：下と ui.css）も同じにする */
+.dock-tech { animation: dockTech 0.6s cubic-bezier(0.45, 0, 0.25, 1); }
 .dock-power { animation: dockPower 0.6s cubic-bezier(0.6, -0.28, 0.735, 0.045) forwards; }
-.dock-speed { animation: dockSpeed 0.4s ease-out; }
+.dock-speed { animation: dockSpeed 0.6s ease-out; }
 
 /* 待機呼吸モーション：全タイプ共通で早めに開始（バランスだけ長く静止する問題を解消） */
 .preview-char-img.is-selected .rikishi-body {
     animation: idleBreath 2.0s infinite ease-in-out;
-    animation-delay: 0.5s;
+    animation-delay: 0.6s;   /* 登場（どのタイプも 0.6s）が終わってから */
 }
 
 /* 未選択時の位置 */

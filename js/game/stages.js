@@ -604,7 +604,7 @@ const Stages = {
         opp.jvx = 0;
         // 踏まれて土俵を割ったら勇み足ではなく、踏んだ側の勝ち（突き出し）
         game.lastHit = 'thrust';
-        if (typeof SoundFX !== 'undefined') SoundFX.playHit(true);
+        if (typeof SoundFX !== 'undefined') SoundFX.playThud();
     },
 
     /**
