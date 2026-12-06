@@ -579,6 +579,16 @@ class GameManager {
         this.p2.cpuLevel = p2Level;
         this.state.current=1; this.state.wins={p1:0,p2:0}; this.state.inDecider = false;
         this.state.deciderRound = 0;
+        // 観戦を取組の途中から始める時：勝ち数などを、部屋を作った側の今の値にする（js/online/online.js の specLaunch）
+        if (this.seriesOverride) {
+            const o = this.seriesOverride;
+            this.seriesOverride = null;
+            this.state.current = o.current || 1;
+            this.state.wins = { p1: (o.wins && o.wins.p1) || 0, p2: (o.wins && o.wins.p2) || 0 };
+            this.state.inDecider = !!o.inDecider;
+            this.state.deciderRound = o.deciderRound || 0;
+            if (typeof Stages !== 'undefined') Stages._lastRandom = o.lastRandom || null;
+        }
         this.state.aborted = false;
         this.deciderVoicePlayed = false;
         document.getElementById('p1-cpu-badge').style.display = p1IsCPU ? 'inline-block' : 'none';
@@ -607,6 +617,7 @@ class GameManager {
         this.ui.showGameScreen();
         // 遠征：下の欄に部屋名、相手の欄には相手の番付とレート
         if (onlineMatch) Online.paintMatchPanels();
+        else if (this.ui._recHtml) ['p1', 'p2'].forEach(pid => this.ui.setRecordView(pid, null));   // 対面に戻ったら、ふだんの欄
         SoundFX.init();
         // 団体戦は「先鋒戦」画面で 1P→2P の順に顔・名前・ボイスを紹介してから開始する
         if (this.state.isTeamMode && typeof window.teamGame !== 'undefined' && window.teamGame.state.rule === 'kachinuki') {
@@ -2561,7 +2572,7 @@ class GameManager {
 
             // 遠征（オンライン対戦）では、どちらかが押したボタンを両者で同時に行う（勝手に戻る秒読みはしない）
             const onlineFinal = (typeof Online !== 'undefined' && Online.active);
-            if (onlineFinal) Online.finalDone = false;
+            if (onlineFinal) Online.onFinalShown();   // 押せるようにする（観戦中なら、待っていた再戦などを進める）
             const rematchCall = onlineFinal ? "Online.finalAction('rematch')" : "game.rematch()";
             const backLabel = onlineFinal ? btnLabel : `${btnLabel} (5)`;
             // ランダムマッチ・公式戦は、終わったら遠征の画面へ戻るだけ（公式戦はレートの変化も出す）

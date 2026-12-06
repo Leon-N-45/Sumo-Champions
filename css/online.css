@@ -357,9 +357,6 @@ body.net-official.prepick-mode .net-banzuke {
 }
 .nb-rate { font-family: 'Yuji Syuku', serif; font-weight: bold; font-size: 1.4rem; color: #3a3226; }
 
-/* --- 取組の画面：相手の欄は操作方法の代わりに、相手の番付とレート --- */
-.net-opp-rate { font-weight: bold; font-size: 1.3rem; line-height: 1.6; color: #333; white-space: nowrap; }
-.net-opp-kind { display: inline-block; margin: 0 8px; padding: 0 8px; background: #745399; color: #fff; border-radius: 8px; font-size: 0.9rem; }
 
 .net-search-pop {
     display: none; position: fixed; inset: 0; z-index: 9000;
@@ -391,8 +388,6 @@ body.net-official.prepick-mode .net-banzuke {
 /* --- 遠征の優勝の画面：「〇〇部屋の勝ち！」の下の2行目に、レートと番付の変化 --- */
 .winner-anim .net-rate-result { margin-top: 14px; font-size: 1.8rem; line-height: 1.5; color: #fff; font-family: 'Yuji Syuku', serif; }
 
-/* --- 取組の画面：相手の欄は、左の欄と同じ並び（成績は左揃え） --- */
-.net-opp-box { align-items: flex-start !important; justify-content: center; width: 100%; }
 
 /* --- 相手が見つかった時：1行目に知らせ、2行目に相手の力士の顔・部屋名・レート --- */
 .nf-line1 { font-size: 1.8rem; }
@@ -661,3 +656,86 @@ input[type="range"].nav-focus { accent-color: #f59e0b; filter: drop-shadow(0 0 3
 #expedition-screen.net-official .net-menu-groups::after { top: 120px; }
 #expedition-screen.net-official #net-rules .net-rules-box > ul,
 #expedition-screen.net-official #net-rules .net-rules-col > ul { font-size: 1rem; }
+
+/* --- 友人戦：観戦する（js/online/online.js の watchRoom） --- */
+/* 部屋番号を入れる欄は「部屋に入る」と同じ。観戦の時だけ一言を添える */
+.friend-pop.watch .friend-pop-join { display: flex; }
+.friend-pop .friend-pop-watch-desc { display: none; }
+.friend-pop.watch .friend-pop-watch-desc { display: block; }
+/* 観戦中：画面全体を透明な覆いで押せなくする（「観戦中　〇〇部屋 対 〇〇部屋　退出」は上の帯。js/ui/header.js） */
+#spec-shield { display: none; position: fixed; inset: 0; z-index: 99990; background: transparent; }
+body.net-spectator #spec-shield { display: block; }
+/* 上の帯は覆いより上に出して、「退出」を押せるようにする */
+body.net-spectator .app-header { z-index: 99995; }
+/* 観戦中の帯：いつもの中身（自分の部屋名・番付・ドスコインなど）の代わりに、観戦している取組 */
+/* 観戦中の帯は、いつもの紫の帯と見分けがつくよう、えんじ色の漆に金の線 */
+.app-header.ah-spec-on, body:not(.touch-mode) .app-header.ah-spec-on {
+    background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0) 50%),
+        linear-gradient(180deg, #7a1d18 0%, #4e100d 100%);
+    border-bottom: 3px solid #d4ad52;
+}
+.app-header .ah-spec { display: none; }
+.app-header.ah-spec-on .ah-left, .app-header.ah-spec-on .ah-right { display: none; }
+.app-header.ah-spec-on .ah-spec { display: flex; align-items: center; gap: 18px; width: 100%; }
+.app-header .ah-spec-label, .app-header .ah-spec-vs {
+    color: #fff; font-family: 'Yuji Syuku', serif; font-weight: bold; white-space: nowrap;
+    -webkit-text-stroke: 4px #2b1d3d; paint-order: stroke fill;
+}
+.app-header .ah-spec-label { font-size: 1.35rem; letter-spacing: 0.12em; margin-right: 6px; }
+.app-header .ah-spec-vs { font-size: 1.2rem; }
+/* 退出：白地に紫の字（押す・選ぶと紫） */
+.app-header .ah-spec-exit {
+    margin-left: auto; height: 36px; padding: 0 22px; cursor: pointer;
+    background: #fff; color: #745399; border: 2px solid #2b1d3d; border-radius: 4px;
+    font-family: 'M PLUS Rounded 1c', sans-serif; font-size: 1.05rem; font-weight: bold;
+    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+}
+.app-header .ah-spec-exit:hover, .app-header .ah-spec-exit:focus-visible { background: #745399; color: #fff; }
+/* 取組の途中から入った時：次の取組まで待つ */
+#spec-shield .spec-wait { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; background: rgba(0,0,0,0.55); }
+#spec-shield.waiting .spec-wait { display: flex; }
+#spec-shield .spec-wait-box {
+    background: #fdfaf2; color: #111; font-weight: bold; font-size: 1.3rem; line-height: 1.8; text-align: center;
+    padding: 24px 40px; border: 4px double #745399;
+}
+/* 観戦中は、指のボタン・ドッキングの矢印は出さない */
+body.net-spectator #touch-pad { display: none !important; }
+body.net-spectator .empty-dock-face { display: none !important; }
+
+/* =========================================
+   取組の画面：遠隔の相手の欄（観戦中は両方）の「セイセキ」（js/online/online.js の recordHtml・js/ui/ui.js の setRecordView）
+   能力のドラムロールの札（.stat-roll）と同じ作り：白い縁の札に、左（P2 は右）に紫の見出し、
+   見出しは赤い札に白い字・値は黒に近い茶の上に白い字（黒ふち）。個人戦・団体戦の2段
+========================================= */
+.control-box.rec-mode .control-layout { display: none; }
+.control-box .ctrl-record { visibility: hidden; align-self: center; width: 100%; }
+.control-box.rec-mode:not(.view-stats) .ctrl-record { visibility: visible; }
+.rec-board {
+    display: flex; flex-direction: column; gap: 2px; translate: 0 2.5px;
+    background: #111; border: 2px solid #111; border-radius: 3px; overflow: hidden;
+    box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
+    font-family: "M PLUS Rounded 1c", sans-serif;
+}
+.rec-row { display: flex; gap: 2px; }
+#p2-controls .rec-row { flex-direction: row-reverse; }   /* P2 は見出しが右端（能力の札と左右対称） */
+.rec-kind {
+    flex: 0 0 124px; display: flex; align-items: center; justify-content: center; gap: 6px;
+    background: #745399; box-shadow: inset 0 0 0 3px #5b3f7e, inset 0 0 0 5px #8a6bb0;
+    color: #fff; font-size: 0.85rem; font-weight: 900; letter-spacing: 0.1em;
+}
+.rec-kind svg { height: 18px; width: auto; fill: #d9cde8; flex: none; }
+.rec-kind em { font-style: normal; -webkit-text-stroke: 3px #2b1d3d; paint-order: stroke fill; }
+.rec-cell { flex: 1; display: flex; flex-direction: column; background: #200504; min-width: 0; }
+.rec-cell i {
+    font-style: normal; background: #a1231f; color: #fff; text-align: center;
+    padding: 2px 4px 1px; font-size: 0.66rem; font-weight: 800; letter-spacing: 0.08em; line-height: 1.2;
+}
+.rec-cell b {
+    flex: 1; display: flex; align-items: center; justify-content: center; padding: 3px 4px 4px;
+    color: #fff; font-size: 1.15rem; font-weight: 900; white-space: nowrap; letter-spacing: -0.01em;
+    -webkit-text-stroke: 4px #000; paint-order: stroke fill;
+}
+.rec-cell.rec-rank b { font-family: 'Yuji Syuku', serif; color: #fffb02; font-size: 1.2rem; }   /* 番付はカードのつよさと同じ黄色 */
+.rec-cell.rec-wl { flex: 1.25; }
+.rec-cell.rec-wl b { font-size: 1rem; }

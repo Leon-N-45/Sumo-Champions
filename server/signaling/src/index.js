@@ -10,7 +10,7 @@
  *      2人に同じ部屋番号を渡す（その後は 1 の部屋でつながる）
  *
  * 接続
- *   wss://<このサーバー>/room/<部屋番号>?role=host|guest
+ *   wss://<このサーバー>/room/<部屋番号>?role=host|guest|spec（spec は観戦。2人まで）
  *     部屋番号：フレンドマッチは4けたの数字、相手探しで決まる部屋は英数字10文字
  *   wss://<このサーバー>/lobby?mode=free|official|official-team
  */
@@ -89,61 +89,99 @@ export default {
 };
 
 // ============================================================
-// 部屋：最大2人。受け取った通信をもう1人へ渡す
+// 部屋：対戦する2人（host・guest）と、観戦する人（spec。SPEC_MAX 人まで）
+//   host と guest の通信はそのまま相手へ渡す。観戦する人には、host が観戦向けに送った通信だけ
 // ============================================================
+const SPEC_MAX = 2;
+
 export class Room {
     constructor(state) {
         this.state = state;
     }
 
-    /** 部屋にいる人の一覧（休止から戻っても分かるよう、接続に付けた印から数える） */
+    /**
+     * 部屋にいる人の一覧（休止から戻っても分かるよう、接続に付けた印から数える）。
+     * 入れなかった人（満員などで断った接続）は数えない
+     */
     members() {
-        return this.state.getWebSockets().map(ws => ({ ws, role: ws.deserializeAttachment()?.role }));
+        return this.state.getWebSockets().map(ws => {
+            const a = ws.deserializeAttachment() || {};
+            return { ws, role: a.role, sid: a.sid, refused: !!a.refused };
+        }).filter(o => !o.refused);
     }
 
     async fetch(request) {
         const url = new URL(request.url);
-        const role = url.searchParams.get('role') === 'host' ? 'host' : 'guest';
+        const r = url.searchParams.get('role');
+        const role = r === 'host' ? 'host' : r === 'spec' ? 'spec' : 'guest';
         const pair = new WebSocketPair();
         const [client, server] = Object.values(pair);
 
         const others = this.members();
         const hasHost = others.some(o => o.role === 'host');
         const hasGuest = others.some(o => o.role === 'guest');
+        const specs = others.filter(o => o.role === 'spec').length;
+        // 観戦する人の印（部屋を作った人が、誰に今の様子を送るかを決めるのに使う）
+        const sid = role === 'spec' ? 's' + Math.random().toString(36).slice(2, 8) : null;
 
         this.state.acceptWebSocket(server);
-        server.serializeAttachment({ role });
 
         // 部屋に入れない場合は、理由を伝えて閉じる
         let refuse = null;
         if (role === 'host' && hasHost) refuse = 'taken';       // その番号の部屋はもう使われている
-        if (role === 'guest' && !hasHost) refuse = 'no-host';   // その番号の部屋は無い
+        if (role !== 'host' && !hasHost) refuse = 'no-host';    // その番号の部屋は無い
         if (role === 'guest' && hasGuest) refuse = 'full';      // もう2人いる
+        if (role === 'spec' && specs >= SPEC_MAX) refuse = 'spec-full';   // 観戦の席がうまっている
+        // 断った接続は、閉じた時に部屋の人へ「出ました」と知らせない（対戦中の2人が切れないように）
+        server.serializeAttachment({ role, sid, refused: !!refuse });
         if (refuse) {
             server.send(JSON.stringify({ t: refuse }));
             server.close(4000, refuse);
             return new Response(null, { status: 101, webSocket: client });
         }
 
-        server.send(JSON.stringify({ t: 'entered', role }));
-        if (role === 'guest') {
-            // 部屋を作った人に「相手が入ってきた」と知らせる
-            others.forEach(o => { try { o.ws.send(JSON.stringify({ t: 'joined' })); } catch (e) {} });
-        }
+        server.send(JSON.stringify({ t: 'entered', role, sid }));
+        const toHost = (o) => others.forEach(x => { if (x.role === 'host') { try { x.ws.send(JSON.stringify(o)); } catch (e) {} } });
+        if (role === 'guest') toHost({ t: 'joined' });          // 部屋を作った人に「相手が入ってきた」と知らせる
+        if (role === 'spec') toHost({ t: 'spec-in', sid });     // 「観戦する人が入ってきた」（今の様子を送ってもらう）
         return new Response(null, { status: 101, webSocket: client });
     }
 
-    /** 受け取った通信を、部屋のもう1人へそのまま渡す */
+    /**
+     * 受け取った通信を渡す。
+     *   host ⇔ guest：そのまま相手へ
+     *   host の {"t":"spec",...}：観戦する人へ（to があればその人だけ）
+     *   観戦する人から：誰にも渡さない（見るだけ）
+     */
     async webSocketMessage(ws, message) {
         if (typeof message !== 'string' || message.length > 200000) return;
+        const me = ws.deserializeAttachment() || {};
+        if (me.refused || me.role === 'spec') return;
+        if (me.role === 'host' && message.startsWith('{"t":"spec"')) {
+            let to = null;
+            try { to = JSON.parse(message).to || null; } catch (e) { return; }
+            for (const o of this.members()) {
+                if (o.role === 'spec' && (!to || o.sid === to)) { try { o.ws.send(message); } catch (e) {} }
+            }
+            return;
+        }
+        const target = me.role === 'host' ? 'guest' : 'host';
         for (const o of this.members()) {
-            if (o.ws !== ws) { try { o.ws.send(message); } catch (e) {} }
+            if (o.ws !== ws && o.role === target) { try { o.ws.send(message); } catch (e) {} }
         }
     }
 
     async webSocketClose(ws) {
+        const me = ws.deserializeAttachment() || {};
+        if (me.refused) return;
         for (const o of this.members()) {
-            if (o.ws !== ws) { try { o.ws.send(JSON.stringify({ t: 'left' })); } catch (e) {} }
+            if (o.ws === ws) continue;
+            if (me.role === 'spec') {
+                // 観戦する人が帰った：部屋を作った人にだけ知らせる
+                if (o.role === 'host') { try { o.ws.send(JSON.stringify({ t: 'spec-out', sid: me.sid })); } catch (e) {} }
+            } else {
+                try { o.ws.send(JSON.stringify({ t: 'left', who: me.role })); } catch (e) {}
+            }
         }
     }
 
@@ -305,14 +343,15 @@ export class Ranking {
     rankOf(p, kind) {
         const c = this.cols(kind);
         const rating = p[c.rating], games = p[c.games], wins = p[c.wins];
-        let rank = '前相撲', top = null;
+        let rank = '前相撲', top = null, place = null;
         if (games > 0) {
             const total = this.sql.exec(`SELECT COUNT(*) AS n FROM players WHERE ${c.games} > 0`).one().n;
             const above = this.sql.exec(`SELECT COUNT(*) AS n FROM players WHERE ${c.games} > 0 AND ${c.rating} > ?`, rating).one().n;
             top = Math.max(0.1, Math.round((above + 1) / total * 1000) / 10);   // 上位何％か
             rank = (BANZUKE.find(([, pct]) => top <= pct) || BANZUKE[BANZUKE.length - 1])[0];
+            place = above + 1;   // 順位（番付表 /rank/list と同じ数え方。同じレートの人は同じ順位）
         }
-        return { rating: Math.round(rating), games, wins, rank, top };
+        return { rating: Math.round(rating), games, wins, rank, top, place };
     }
 
     /** 名簿の1人分。個人戦（single）と団体戦（team）を別々に持つ。古い画面のため個人戦の値を上にも置く */

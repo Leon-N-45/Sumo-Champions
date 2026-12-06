@@ -13,7 +13,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="assets/img/ui/icon_192.png">
   <meta name="apple-mobile-web-app-title" content="スモチャン">
   <meta name="theme-color" content="#111111">
-  <title>スモチャン -Sumo Champions- Ver.202612062105</title>
+  <title>スモチャン -Sumo Champions- Ver.202612062334</title>
   <script>
     // 遠隔から読み込み直した時は、幕を閉じたまま始める（読み込み中のタイトル画面を見せない）
     try { if (sessionStorage.getItem('sumocham-open') === 'expedition') document.documentElement.classList.add('net-resume'); } catch (e) {}
@@ -27,7 +27,7 @@
   <link rel="stylesheet" href="css/battle.css?v=d915eb19">
   <link rel="stylesheet" href="css/team.css?v=23308bd9">
   <link rel="stylesheet" href="css/create.css?v=8dc167be">
-  <link rel="stylesheet" href="css/online.css?v=d9461615">
+  <link rel="stylesheet" href="css/online.css?v=4b2c26ad">
   <link rel="stylesheet" href="css/dressing.css?v=a6aec278">
   <link rel="stylesheet" href="css/touch.css?v=52839e4a">
   <link rel="stylesheet" href="css/gachanko.css?v=71e722d6">
@@ -193,7 +193,7 @@
             </div>
         </div>
     </div>
-    <div class="version-info">© 2026 Okami-chan All Rights Reserved. Ver.202612062105</div>
+    <div class="version-info">© 2026 Okami-chan All Rights Reserved. Ver.202612062334</div>
   </div>
 
   <!-- 遠隔（オンライン対戦）の入口。中身の動きは js/online/online.js -->
@@ -315,6 +315,7 @@
           <div class="friend-pop-title">部屋番号を入れてください</div>
             <input id="net-join-code" class="net-code-input" type="text" inputmode="numeric" maxlength="4" placeholder="0000" autocomplete="off"
                    oninput="Online.onJoinCodeInput(this)">
+          <div class="friend-pop-desc friend-pop-watch-desc">観戦で入ります（操作はできません）</div>
         </div>
         <div id="net-status" class="net-status friend-pop-status"></div>
         <button class="btn net-btn" onclick="Online.closeFriendPop()">中断</button>
@@ -387,6 +388,7 @@
       <div class="net-menu">
         <button class="btn main-start-btn" onclick="Online.openFriendPop('create')">部屋を作る</button>
         <button class="btn main-start-btn" onclick="Online.openFriendPop('join')">部屋に入る</button>
+        <button class="btn main-start-btn" onclick="Online.openFriendPop('watch')">観戦する</button>
       </div>
       <div class="net-test">
         <label>つなぎ方
@@ -1140,18 +1142,18 @@
   <script src="js/game/skills.js?v=acd4a837"></script>
   <script src="js/game/player.js?v=38002ea6"></script>
   <script src="js/game/ai.js?v=86eaba04"></script>
-  <script src="js/online/netplay.js?v=03ed2756"></script>
-  <script src="js/online/online.js?v=77200b45"></script>
-  <script src="js/ui/ui.js?v=d9aa3f12"></script>
+  <script src="js/online/netplay.js?v=b115a401"></script>
+  <script src="js/online/online.js?v=777e0db4"></script>
+  <script src="js/ui/ui.js?v=fa41ae74"></script>
   <script src="js/game/stages.js?v=c2ecd131"></script>
   <script src="js/ui/terms.js?v=f740e6e4"></script>
-  <script src="js/game/game.js?v=86097088"></script>
+  <script src="js/game/game.js?v=e497176e"></script>
   <script src="js/ui/team_ui.js?v=260f544b"></script>
-  <script src="js/game/team_game.js?v=71ab8dfd"></script>
+  <script src="js/game/team_game.js?v=877410fa"></script>
   <script src="js/ui/touch.js?v=890ddf12"></script>
   <script src="js/online/banzuke_list.js?v=71d2cbc3"></script>
   <script src="js/room/mail.js?v=a68250b8"></script>
-  <script src="js/ui/header.js?v=8c1005c7"></script>
+  <script src="js/ui/header.js?v=1693ad45"></script>
   <script src="js/dev/debug.js?v=7dae97d4"></script>
   
   <script>

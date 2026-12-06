@@ -86,7 +86,7 @@ const Online = {
     openFriendPop(kind) {
         const pop = document.getElementById('friend-pop');
         if (!pop) return;
-        pop.classList.remove('create', 'join');
+        pop.classList.remove('create', 'join', 'watch');
         pop.classList.add('active', kind);
         this.setStatus('');
         if (kind === 'create') this.createRoom();
@@ -101,7 +101,12 @@ const Online = {
         const v = (input.value || '').replace(/\D/g, '').slice(0, 4);
         if (input.value !== v) input.value = v;
         if (input.dataset.pad === '1') { input.dataset.pad = ''; return; }   // コントローラ：決定で入室する
-        if (v.length === 4 && v !== this.lastJoinTry) { this.lastJoinTry = v; this.joinRoom(); }
+        if (v.length === 4 && v !== this.lastJoinTry) {
+            this.lastJoinTry = v;
+            // 「観戦する」から開いた時は観戦で入る
+            if (document.getElementById('friend-pop')?.classList.contains('watch')) this.watchRoom();
+            else this.joinRoom();
+        }
         if (v.length < 4) this.lastJoinTry = null;
     },
 
@@ -133,7 +138,7 @@ const Online = {
         this.lastJoinTry = null;
         this.leave();
         document.getElementById('net-room-code').textContent = '----';
-        document.getElementById('friend-pop')?.classList.remove('active', 'create', 'join');
+        document.getElementById('friend-pop')?.classList.remove('active', 'create', 'join', 'watch');
     },
 
     openFriendMatch() {
@@ -561,7 +566,7 @@ const Online = {
     //   公式戦は先に二勝した方の勝ち（三番勝負）。終わるとレートと番付が動く。
     // ---------------------------------------------------------------
     BEST_OF: 3,   // 公式戦の取組数（過半数＝2勝で決着）
-    NET_VERSION: 14,   // 遠征のやり取りの版。相手と違う時は対戦しない（古い版どうしだと途中で止まるため）
+    NET_VERSION: 15,   // 遠征のやり取りの版。相手と違う時は対戦しない（古い版どうしだと途中で止まるため）
     START_TIMEOUT_MS: 25000,   // 相手が見つかってから、これだけ待っても取組が始まらなければ取りやめる
     RANDOM_RULES: { matches: 2, deuce: true },   // ランダムマッチ：二番勝負・優勝決定戦あり（固定）
 
@@ -805,6 +810,7 @@ const Online = {
         d.custom = false;       // 自分の新弟子の段には並べない
         d.draft = true;         // 力士選択のマスにも並べない
         d.remoteCustom = true;
+        d.remoteRec = rec;      // 届いた中身（途中から観戦する人へ、そのまま渡すため）
         RIKISHI_DATA.push(d);
         this.remoteCustoms.set(key, d.id);
         if (rec.yomi && typeof YomiVoice !== 'undefined') YomiVoice.prepare(rec.yomi);   // 呼び上げの声を先に用意
@@ -1040,6 +1046,7 @@ const Online = {
 
     /** 勝った側の部屋名（自分の側なら自分の部屋名） */
     sideRoomName(side) {
+        if (this.spectator) return this.roomName(this.specWho && this.specWho[side] ? this.specWho[side].name : '');
         if (side === this.side) return this.roomName(this.myName());
         return this.roomName(this.opponent ? this.opponent.name : '');
     },
@@ -1103,6 +1110,13 @@ const Online = {
         this.link = null;
         this.connected = false;
         this.parts = {};
+        // 観戦（観戦する側・部屋を作った側の観戦する人の一覧）も終える
+        clearTimeout(this.specFindTimer);
+        this.spectator = false;
+        this.specs = null;
+        this.specCount = 0;
+        this.specQueue = [];
+        this.specParts = {};
         this.syncBodyClasses();
         if (typeof NetSim !== 'undefined') NetSim.end();
     },
@@ -1121,7 +1135,13 @@ const Online = {
     },
 
     createLink(room, role) {
-        return this.isLocalMode() ? this.createLocalLink(room) : this.createNetLink(room, role);
+        const link = this.isLocalMode() ? this.createLocalLink(room, role) : this.createNetLink(room, role);
+        // 部屋を作った側：相手に送る通信のうち、観戦する人にも要るものは、観戦する人へも送る
+        if (role === 'host') {
+            const raw = link.send;
+            link.send = (msg) => { raw(msg); if (msg && this.HOST_FWD.has(msg.t)) this.specForward(msg, this.side); };
+        }
+        return link;
     },
 
     /**
@@ -1159,6 +1179,13 @@ const Online = {
                 if (str.length <= PART) { sendOne(msg, str); return; }
                 const id = ++partSeq, n = Math.ceil(str.length / PART);
                 for (let i = 0; i < n; i++) sendOne({ t: 'part', id, i, n, s: str.slice(i * PART, (i + 1) * PART) });
+            },
+            // 部屋を作った側：観戦する人へ送る（仲介サーバー経由。to が無ければ観戦する人全員へ）
+            specSend: (msg, to = null) => {
+                const str = JSON.stringify(msg);
+                if (str.length <= PART) { sendWs({ t: 'spec', to, m: msg }); return; }
+                const id = ++partSeq, n = Math.ceil(str.length / PART);
+                for (let i = 0; i < n; i++) sendWs({ t: 'spec', to, m: { t: 'part', id, i, n, s: str.slice(i * PART, (i + 1) * PART) } });
             },
             close: () => {
                 closed = true;
@@ -1229,9 +1256,19 @@ const Online = {
             let msg; try { msg = JSON.parse(e.data); } catch (err) { return; }
             switch (msg.t) {
                 case 'entered':
+                    if (role === 'spec') {
+                        // 古い仲介サーバーは観戦を知らない（入った側として入ってしまう）→ すぐ出る
+                        if (msg.role !== 'spec') { this.setStatus('サーバーが観戦に対応していません'); link.close(); this.link = null; }
+                        else this.setStatus('部屋を作った人の様子を受け取っています…');
+                        break;
+                    }
                     if (role === 'host') this.setStatus('相手が部屋に入るのを待っています…');
                     else startPeer(false);
                     break;
+                case 'spec-in': if (role === 'host') this.onSpecIn(msg.sid); break;     // 観戦する人が入ってきた
+                case 'spec-out': if (role === 'host') this.onSpecOut(msg.sid); break;   // 観戦する人が帰った
+                case 'spec': if (role === 'spec') this.onSpecMessage(msg.m); break;    // 観戦する側：部屋を作った側から
+                case 'spec-full': this.setStatus('その部屋の観戦の席（2人）はうまっています'); break;
                 case 'joined': startPeer(true); break;                 // 部屋を作った側：相手が来た
                 case 'taken':                                          // その番号は使用中 → 別の番号で作り直す
                     if ((this.roomTries || 0) < 5) setTimeout(() => this.createRoom((this.roomTries || 0) + 1), 100);
@@ -1252,13 +1289,17 @@ const Online = {
                     this.setStatus('その番号の部屋がありません。番号を確かめてください');
                     break;
                 case 'full': this.setStatus('その部屋はもう2人そろっています'); break;
-                case 'left': this.onPeerLeft(); break;
+                case 'left': if (role === 'spec') this.onSpecEnd(); else this.onPeerLeft(); break;
                 case 'sig': onSignal(msg.d); break;
                 case 'relay': this.onMessage(msg.m); break;
             }
         };
         ws.onerror = () => { if (!closed && !this.connected) this.setStatus('サーバーにつながりません。インターネットの接続を確かめてください'); };
-        ws.onclose = () => { if (!closed && this.connected && !link.direct) this.onPeerLeft(); };
+        ws.onclose = () => {
+            if (closed) return;
+            if (role === 'spec') { this.onSpecEnd(); return; }
+            if (this.connected && !link.direct) this.onPeerLeft();
+        };
         // 長く何も送らないとサーバーとの接続が切れることがあるので、ときどき合図を送る
         pingTimer = setInterval(() => sendWs({ t: 'relay', m: { t: 'ping' } }), 25000);
         return link;
@@ -1331,7 +1372,16 @@ const Online = {
         if (!el) return;
         const conn = { direct: '遠隔中：直接つながっています', turn: '遠隔中：中継（TURN）でつながっています', relay: '遠隔中：サーバー経由', local: '遠隔中：試験（同じパソコン）' }[this.connType] || '';
         const opp = this.opponentText();
-        el.textContent = opp ? `${conn}　／　${opp}` : conn;
+        // 観戦している人がいれば、その人数も
+        const watch = this.specCount > 0 ? `　／　観戦 ${this.specCount}人` : '';
+        if (this.spectator) {
+            el.textContent = `観戦中：${this.sideRoomName('p1') || '－'} 対 ${this.sideRoomName('p2') || '－'}${watch}`;
+            // 上の帯（ヘッダー）にも「観戦中　〇〇部屋 対 〇〇部屋　退出」
+            const base = side => (this.specWho && this.specWho[side] && this.specWho[side].name) ? this.baseName(this.specWho[side].name) : '';
+            if (typeof AppHeader !== 'undefined') AppHeader.setSpec(base('p1'), base('p2'));
+            return;
+        }
+        el.textContent = (opp ? `${conn}　／　${opp}` : conn) + watch;
     },
 
     // ---------------------------------------------------------------
@@ -1344,7 +1394,12 @@ const Online = {
 
     /** 名簿の値から、相手に見せる番付とレートだけを取り出す */
     rateBrief(x) {
-        return (x && Number.isFinite(x.rating)) ? { rating: Math.round(x.rating), rank: this.cleanName(x.rank) || '前相撲' } : null;
+        if (!x || !Number.isFinite(+x.rating)) return null;
+        const n = v => (v !== null && v !== undefined && Number.isFinite(+v)) ? Math.max(0, Math.round(+v)) : null;
+        // 勝敗：名簿の値は 勝ち数と取組数（games）、相手から届いた値は 勝ち数と負け数（losses）
+        const wins = n(x.wins), games = n(x.games);
+        const losses = (wins !== null && games !== null) ? Math.max(0, games - wins) : n(x.losses);
+        return { rating: Math.round(+x.rating), rank: this.cleanName(x.rank) || '前相撲', place: n(x.place) || null, wins, losses };
     },
 
     /** つながった時に、自分の部屋名（公式戦ならこの種類のレート・番付も）を相手に知らせる */
@@ -1395,59 +1450,105 @@ const Online = {
     },
 
     /**
-     * 取組の画面の下の欄：自分の欄は部屋名と操作方法、相手の欄は部屋名と、
-     * 相手の個人戦・団体戦の番付とレート（相手の操作方法は出さない）
+     * 取組の画面の下の欄：自分の欄は部屋名と操作方法、相手の欄は部屋名と「セイセキ｜パラメータ」
+     * （相手の操作方法は出さない。観戦中は両方とも相手の欄と同じ見せ方）
      */
     paintMatchPanels() {
         if (!this.active || !this.connected) return;
-        const me = this.side, other = me === 'p1' ? 'p2' : 'p1';
-        const set = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
-        set(`${me}-control-name`, this.roomName(this.myName()));
-        set(`${other}-control-name`, this.opponent ? this.roomName(this.opponent.name) : '相手');
-        const label = (side) => document.getElementById(`${side}-control-name`)?.parentElement?.querySelector('.control-label');
-        if (label(me)) label(me).style.display = '';
-        if (label(other)) label(other).style.display = 'none';
-        const box = document.getElementById(`${other}-controls`);
-        if (box) {
-            const o = this.opponent || {};
-            const line = (label, x) => `<div class="net-opp-rate"><span class="net-opp-kind">${label}</span>${x ? `番付：${x.rank}　レート：${x.rating}` : '－'}</div>`;
-            box.innerHTML = line('個人戦', o.single) + line('団体戦', o.team);
-            box.classList.add('net-opp-box');
+        // 左右それぞれの部屋名と成績（自分の側は mine。観戦中は両方とも「相手」と同じ見せ方）
+        const info = {};
+        if (this.spectator) {
+            ['p1', 'p2'].forEach(s => { info[s] = (this.specWho && this.specWho[s]) || {}; });
+        } else {
+            const other = this.side === 'p1' ? 'p2' : 'p1';
+            const o = this.opponent;
+            info[this.side] = { name: this.myName(), mine: true };
+            info[other] = o ? { name: o.name, single: o.single, team: o.team } : {};
+        }
+        ['p1', 'p2'].forEach(side => {
+            const w = info[side];
+            const nameEl = document.getElementById(`${side}-control-name`);
+            if (nameEl) nameEl.textContent = w.name ? this.roomName(w.name) : '相手';
+            const label = nameEl?.parentElement?.querySelector('.control-label');
+            if (label) label.style.display = w.mine ? '' : 'none';
+            // 相手の欄：操作の説明の代わりに「セイセキ｜パラメータ」（はじめはパラメータ。js/ui/ui.js の setRecordView）
+            if (typeof game !== 'undefined' && game.ui && game.ui.setRecordView) game.ui.setRecordView(side, w.mine ? null : this.recordHtml(w));
             // 取組中の力士の頭の上に、部屋名（〇〇部屋の〇〇）を小さく出す
-            ['p1', 'p2'].forEach(id => {
-                const el = document.getElementById(id);
-                if (!el) return;
+            const el = document.getElementById(side);
+            if (el) {
                 let plate = el.querySelector('.net-plate');
                 if (!plate) { plate = document.createElement('div'); plate.className = 'net-plate'; el.appendChild(plate); }
-                plate.textContent = id === me ? this.myName() : (this.opponent ? this.baseName(this.opponent.name) : '');
-            });
-            // 自分の欄（操作方法）と同じ高さにして、部屋名と線の位置を左右でそろえる
-            const mine = document.getElementById(`${me}-controls`);
-            if (mine && mine.offsetHeight) box.style.minHeight = mine.offsetHeight + 'px';
-        }
+                plate.textContent = w.name ? this.baseName(w.name) : '';
+            }
+        });
+    },
+
+    /**
+     * 相手の欄の「セイセキ」：公式戦の個人戦・団体戦の 番付・順位・レート・勝敗。
+     * 力士カードの能力の欄と同じく、黒い札の見出しに白い数字（黒ふち）
+     */
+    recordHtml(w) {
+        const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const cell = (label, value, cls = '') => `<span class="rec-cell${cls}"><i>${label}</i><b>${esc(value)}</b></span>`;
+        const row = (kind, icon, x) => {
+            const rec = x && Number.isFinite(x.wins) && Number.isFinite(x.losses) ? `${x.wins}勝${x.losses}敗` : '－';
+            return `<div class="rec-row"><span class="rec-kind">${icon}<em>${kind}</em></span>`
+                + cell('番付', x ? x.rank : '－', ' rec-rank')
+                + cell('順位', x && x.place ? `${x.place}位` : '－')
+                + cell('レート', x ? x.rating : '－')
+                + cell('勝敗', rec, ' rec-wl') + '</div>';
+        };
+        // 一人の絵（個人戦）・三人の絵（団体戦）は上の帯の番付と同じ
+        const one = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="4"/><path d="M4 21c0-4.6 3.6-8 8-8s8 3.4 8 8z"/></svg>';
+        const three = '<svg viewBox="0 0 36 24" aria-hidden="true"><circle cx="7" cy="9" r="3.2"/><path d="M1 21c0-3.6 2.7-6.4 6-6.4s6 2.8 6 6.4z"/><circle cx="29" cy="9" r="3.2"/><path d="M23 21c0-3.6 2.7-6.4 6-6.4s6 2.8 6 6.4z"/><circle cx="18" cy="7" r="3.8"/><path d="M10.5 21.5c0-4.3 3.3-7.6 7.5-7.6s7.5 3.3 7.5 7.6z"/></svg>';
+        return `<div class="rec-board">${row('個人戦', one, w.single)}${row('団体戦', three, w.team)}</div>`;
     },
 
     /**
      * 同じパソコンの別の画面と BroadcastChannel でつなぐ（試験用）。
      * 選んだ時間だけわざと遅らせて届ける（遠くの相手との対戦を試せる）。
      */
-    createLocalLink(room) {
+    createLocalLink(room, role = 'guest') {
         const ch = new BroadcastChannel('sumocham-room-' + room);
         const delayMs = () => parseInt(document.getElementById('net-delay')?.value || '0', 10);
         const lossRate = () => parseFloat(document.getElementById('net-loss')?.value || '0');
         const FAST = new Set(['in', 'ready', 'sum', 'png', 'pong']);
-        const link = {
-            send: (msg) => {
-                // 試験用：取組中の入力など（順番・再送なしで送るもの）は、選んだ割合で届かないことにする
-                if (FAST.has(msg.t) && Math.random() < lossRate()) return;
-                const d = delayMs();
-                const jitter = d > 0 ? Math.random() * d * 0.2 : 0;   // 届く時間のばらつき
-                if (d > 0) setTimeout(() => ch.postMessage(msg), d + jitter);
-                else ch.postMessage(msg);
-            },
-            close: () => ch.close()
+        // 観戦する人もいるので、誰から誰への通信かを添えて流す（r：送った人。spec：観戦する人向け。to：その観戦する人だけ）
+        const sid = role === 'spec' ? 's' + Math.random().toString(36).slice(2, 8) : null;
+        const post = (env) => {
+            // 試験用：取組中の入力など（順番・再送なしで送るもの）は、選んだ割合で届かないことにする
+            if (!env.spec && env.m && FAST.has(env.m.t) && Math.random() < lossRate()) return;
+            const d = delayMs();
+            const jitter = d > 0 ? Math.random() * d * 0.2 : 0;   // 届く時間のばらつき
+            if (d > 0) setTimeout(() => ch.postMessage(env), d + jitter);
+            else ch.postMessage(env);
         };
-        ch.onmessage = (e) => this.onMessage(e.data);
+        const link = {
+            send: (msg) => post({ r: role, m: msg }),
+            specSend: (msg, to = null) => post({ r: role, spec: true, to, m: msg }),
+            close: () => {
+                if (role === 'spec') { try { ch.postMessage({ r: 'spec', ctl: 'out', sid }); } catch (e) {} }
+                ch.close();
+            }
+        };
+        ch.onmessage = (e) => {
+            const env = e.data;
+            if (!env || !env.r) return;
+            if (role === 'spec') {
+                if (env.r === 'host' && env.spec && (!env.to || env.to === sid)) this.onSpecMessage(env.m);
+                else if (!env.spec && env.r !== 'spec' && env.m && env.m.t === 'bye') this.onSpecEnd();   // どちらかが帰った
+                return;
+            }
+            if (env.spec) return;
+            if (env.r === 'spec') {
+                if (role === 'host' && env.ctl === 'in') this.onSpecIn(env.sid);
+                if (role === 'host' && env.ctl === 'out') this.onSpecOut(env.sid);
+                return;
+            }
+            if (env.r === role) return;
+            this.onMessage(env.m);
+        };
+        if (role === 'spec') ch.postMessage({ r: 'spec', ctl: 'in', sid });
         return link;
     },
 
@@ -1456,7 +1557,13 @@ const Online = {
     // ---------------------------------------------------------------
     onMessage(msg) {
         if (!msg || !msg.t) return;
+        // 部屋を作った側：入った側から届いた通信のうち、観戦する人にも要るものは、観戦する人へも送る
+        if (this.isHost && this.GUEST_FWD.has(msg.t)) this.specForward(msg, this.side === 'p1' ? 'p2' : 'p1');
         switch (msg.t) {
+            case 'specn':           // 観戦している人の数（部屋を作った側から）
+                this.specCount = msg.n || 0;
+                this.paintConnBadge();
+                return;
             case 'part':            // 小分けにして届いた通信：そろったら元の1通に戻す
                 this.onPart(msg);
                 return;
@@ -1608,7 +1715,10 @@ const Online = {
     },
 
     /** 部屋を作った人の呼び名（入った側の画面に出す） */
-    hostLabel() { return this.roomName(this.opponent ? this.opponent.name : '') || '部屋を作った人'; },
+    hostLabel() {
+        if (this.spectator) return this.sideRoomName('p1') || '部屋を作った人';
+        return this.roomName(this.opponent ? this.opponent.name : '') || '部屋を作った人';
+    },
 
 
     // ---------------------------------------------------------------
@@ -1844,6 +1954,8 @@ const Online = {
         NetSim.onStall = (ms) => this.onStall(ms);
         NetSim.isHost = !!this.isHost;
         NetSim.delayChooser = () => this.chooseDelay();
+        this.updateSpecFeed();
+        if (this.isHost && this.specCount) this.link.send({ t: 'specn', n: this.specCount });
         this.rtts = [];
         // 「数値を受け取ったか」は部屋に入る時に戻してある（つながる前に届くこともあるので、ここでは戻さない）
         if (this.isHost) this.rulesReceived = true;
@@ -1877,6 +1989,7 @@ const Online = {
 
     /** 友人戦の形式を選ぶ画面の文言（部屋を作った人と入った人で違う） */
     paintFriendMode() {
+        if (this.spectator) { this.specPaintFriendMode(); return; }
         const opp = this.roomName(this.opponent ? this.opponent.name : '');
         const st = document.getElementById('friendmode-status');
         const note = document.getElementById('friendmode-note');
@@ -1897,8 +2010,8 @@ const Online = {
         this.teamMode = (kind === 'team');
         if (!this.teamMode && typeof game !== 'undefined') { game.state.isTeamMode = false; game.state.teamCPUOverride = null; }
         document.getElementById('friendmode-screen').classList.remove('active');
-        if (this.teamMode) startTeamMode().then(() => this.updateTeamGuide());
-        else game.goToCharSelect('2P').then(() => this.updateSelectGuide());
+        if (this.teamMode) return startTeamMode().then(() => this.updateTeamGuide());
+        return game.goToCharSelect('2P').then(() => this.updateSelectGuide());
     },
 
     /** 友人戦：つないだまま、個人戦・団体戦を切り替える（どちらが押しても2人とも切り替わる） */
@@ -1960,7 +2073,16 @@ const Online = {
 
     applyRemoteCpu(msg) {
         if (this.mode !== 'friend') return;
-        this.setCpu(this.side === 'p1' ? 'p2' : 'p1', !!msg.on, parseInt(msg.level, 10) || 3);
+        this.setCpu(this.remoteSide(), !!msg.on, parseInt(msg.level, 10) || 3);
+    },
+
+    /**
+     * 届いた通信が、どちらの側の物か。
+     * 対戦する2人は「相手の側」。観戦する側は、部屋を作った側が添えた側（specIncoming の msgFrom）
+     */
+    remoteSide() {
+        if (this.spectator) return this.msgFrom || 'p1';
+        return this.side === 'p1' ? 'p2' : 'p1';
     },
 
     /** 団体戦：自分の側の枠の CPU 設定を変えた時（team_ui から呼ばれる） */
@@ -1972,15 +2094,18 @@ const Online = {
 
     applyRemoteSlotCpu(msg) {
         if (this.mode !== 'friend' || !window.teamGame) return;
-        const other = this.side === 'p1' ? 'p2' : 'p1';
+        this.applySlotCpu(this.remoteSide(), msg.index, !!msg.on, parseInt(msg.level, 10) || 3);
+    },
+
+    /** 団体戦：枠の CPU 設定を入れる（スイッチ・段位の表示も） */
+    applySlotCpu(other, index, on, level) {
         const ui = window.teamGame.ui;
-        const level = parseInt(msg.level, 10) || 3;
-        ui.setSlotLevel(other, msg.index, level, true);
-        ui.toggleSlotCPU(other, msg.index, !!msg.on, true);
-        const slot = document.getElementById(`${other}-slot-${msg.index}`);
+        ui.setSlotLevel(other, index, level, true);
+        ui.toggleSlotCPU(other, index, !!on, true);
+        const slot = document.getElementById(`${other}-slot-${index}`);
         if (slot) {
             const cb = slot.querySelector('.slot-cpu-switch input');
-            if (cb) cb.checked = !!msg.on;
+            if (cb) cb.checked = !!on;
             const sel = slot.querySelector('.slot-cpu-level');
             if (sel) sel.value = String(level);
         }
@@ -2003,7 +2128,7 @@ const Online = {
     },
 
     applyRemoteTeamSelect(msg) {
-        const other = this.side === 'p1' ? 'p2' : 'p1';
+        const other = this.remoteSide();
         const id = (msg.id === null) ? null : this.adoptRemotePick(msg);
         window.teamGame.selectTeamChar(other, msg.index, id, { fromNet: true });
     },
@@ -2081,17 +2206,19 @@ const Online = {
     },
 
     onRemoteTeamSecret(msg) {
-        this.pendingTeamSecret = msg;
+        // 観戦する側には両方の側の選出が届くので、側ごとに取っておく
+        const side = this.remoteSide();
+        this.pendingTeamSecrets = (this.pendingTeamSecrets || []).filter(x => x.side !== side).concat({ side, msg });
         this.applyPendingTeamSecret();
     },
 
     /** 相手の選出が先に届いていた時、自分が同じ回の選出画面に来たら受け取る */
     applyPendingTeamSecret() {
-        const msg = this.pendingTeamSecret;
         const tg = window.teamGame;
-        if (!msg || !tg || !tg.state.isSecretPhase || tg.state.round !== msg.round) return;
-        this.pendingTeamSecret = null;
-        tg.applyRemoteSecret(this.side === 'p1' ? 'p2' : 'p1', msg.sel, msg.order);
+        if (!tg || !tg.state.isSecretPhase || !this.pendingTeamSecrets || !this.pendingTeamSecrets.length) return;
+        const now = this.pendingTeamSecrets.filter(x => x.msg.round === tg.state.round);
+        this.pendingTeamSecrets = this.pendingTeamSecrets.filter(x => x.msg.round > tg.state.round);
+        now.forEach(x => tg.applyRemoteSecret(x.side, x.msg.sel, x.msg.order));
     },
 
     // ---------------------------------------------------------------
@@ -2113,7 +2240,7 @@ const Online = {
     },
 
     applyRemoteSelect(msg) {
-        const otherSide = this.side === 'p1' ? 'p2' : 'p1';
+        const otherSide = this.remoteSide();
         let id = msg.custom ? this.adoptCustom(msg.custom) : msg.id;
         if (typeof Dressing !== 'undefined') Dressing.setRemoteEquip(id, msg.equip);   // 相手の身支度
         // 公式戦：相手の力士がルール（強さ50以下）に合うか、こちらでも計算して確かめる
@@ -2211,13 +2338,16 @@ const Online = {
      */
     /** 友人戦の優勝の画面：部屋に入った人は、部屋を作った人が決めるのを待つ */
     showFinalWait(container) {
-        if (container) container.innerHTML = `<div class="net-final-wait">${this.roomName(this.opponent ? this.opponent.name : '')}が決めています…</div>`;
+        if (container) container.innerHTML = `<div class="net-final-wait">${this.spectator ? this.hostLabel() : this.roomName(this.opponent ? this.opponent.name : '')}が決めています…</div>`;
     },
 
     finalDone: false,
     finalAction(kind, fromNet = false) {
         if (this.finalDone) return;   // 2人がほぼ同時に押しても1回だけ
         this.finalDone = true;
+        this.specAtFinal = false;
+        // 部屋を作った側：取組の途中から観戦を待っていた人は、選ぶ画面に戻ったら今の様子を送って一緒に見せる
+        if (this.isHost && (kind === 'select' || kind === 'team-select')) setTimeout(() => this.specResumeWaiting(), 0);
         if (!fromNet && this.link) this.link.send({ t: 'final', kind });
         if (kind === 'rematch') {
             game.rematch();
@@ -2234,6 +2364,436 @@ const Online = {
         }
     },
 
+    // ---------------------------------------------------------------
+    // 観戦（友人戦。2人まで）
+    //   観戦する人は部屋番号で入り、何も操作できないが、2人の取組を見られる。
+    //   部屋を作った側（host）が、観戦する人へ次のものを送る（仲介サーバー経由。js/online/netplay.js も）
+    //     ・入ってきた時の今の様子（選ぶ画面にいれば spinit、取組の途中なら swait → 次の取組の始めに sbout）
+    //     ・2人のやり取りのうち、画面を同じに進めるのに要るもの（fwd。どちらの側の物かを添える）
+    //     ・取組の確定した入力（sin）と、ときどき状態（ssnap）
+    //   観戦する側は、入った側（guest）と同じ見え方で、両方の側を「相手」として受け取って進める。
+    // ---------------------------------------------------------------
+    spectator: false,   // 観戦している側か
+    specs: null,        // 部屋を作った側：観戦する人の一覧（印 → { phase: 'follow' | 'wait' }）
+    specCount: 0,       // 観戦している人の数（画面の帯に出す）
+    // 部屋を作った側から入った側へ送る通信のうち、観戦する人にも送るもの
+    HOST_FWD: new Set(['sel', 'cpu', 'tsel', 'tcpu', 'fmode', 'fback', 'start', 'tstart', 'tsecret', 'final',
+        'fmt', 'mirror', 'stageView', 'rules', 'who', 'resync']),
+    // 入った側から届く通信のうち、観戦する人にも送るもの
+    GUEST_FWD: new Set(['sel', 'cpu', 'tsel', 'tcpu', 'tsecret', 'who', 'fback', 'final']),
+
+    /** 観戦で部屋に入る（部屋番号の欄の4けた目を入れた時） */
+    watchRoom() {
+        const code = (document.getElementById('net-join-code').value || '').replace(/\D/g, '');
+        if (code.length !== 4) { this.setStatus('4けたの部屋番号を入れてください'); return; }
+        this.leave();
+        this.rulesReceived = false;
+        this.pendingStartMsg = null;
+        this.isHost = false;
+        this.spectator = true;
+        this.side = 'spec';
+        this.room = code;
+        this.specPhase = 'init';
+        this.specWho = {};
+        this.link = this.createLink(code, 'spec');
+        this.setStatus(`部屋 ${code} に観戦で入っています…`);
+        // 同じパソコンの試験では「部屋が無い」と教えてもらえないので、待っても様子が届かなければ知らせる
+        const link = this.link;
+        this.specFindTimer = setTimeout(() => {
+            if (this.link === link && !this.connected) this.setStatus('部屋が見つかりません。番号を確かめてください');
+        }, 6000);
+    },
+
+    // --- 部屋を作った側 ---
+
+    /** 観戦する人が入ってきた */
+    onSpecIn(sid) {
+        if (!this.isHost || this.mode !== 'friend' || !this.link) return;
+        if (!this.specs) this.specs = new Map();
+        this.specs.set(sid, { phase: 'follow' });
+        this.specCatchUp(sid);
+        this.updateSpecFeed();
+        this.sendSpecCount();
+        settings.showToast(`観戦する人が入りました（観戦 ${this.specs.size}人）`);
+    },
+
+    onSpecOut(sid) {
+        if (!this.specs || !this.specs.delete(sid)) return;
+        this.updateSpecFeed();
+        this.sendSpecCount();
+    },
+
+    /** 観戦する人の数を、入った側と観戦する人に知らせる */
+    sendSpecCount() {
+        this.specCount = this.specs ? this.specs.size : 0;
+        this.paintConnBadge();
+        if (!this.link) return;
+        if (this.connected) this.link.send({ t: 'specn', n: this.specCount });
+        if (this.specCount) this.link.specSend({ t: 'specn', n: this.specCount });
+    },
+
+    /** 取組の確定した入力を観戦する人へ送る仕組みを、観戦する人がいる時だけ動かす */
+    updateSpecFeed() {
+        if (typeof NetSim === 'undefined') return;
+        const on = this.isHost && this.specs && this.specs.size > 0;
+        NetSim.specFeed = on ? (m) => { if (this.link) this.link.specSend(m); } : null;
+        NetSim.onBout = on ? (b) => this.onHostBout(b) : null;
+    },
+
+    /** 2人のやり取りを観戦する人へ（from：どちらの側の物か） */
+    specForward(msg, from) {
+        if (!this.isHost || !this.specs || !this.specs.size || !this.link || !this.link.specSend) return;
+        this.link.specSend({ t: 'fwd', from, m: msg });
+    },
+
+    /** 入ってきた観戦する人へ、今の様子を送る（取組の途中なら、次の取組の始めに送る） */
+    specCatchUp(sid) {
+        const s = this.specs && this.specs.get(sid);
+        if (!s) return;
+        if (this.started) {
+            s.phase = 'wait';
+            this.link.specSend({ t: 'swait', v: this.NET_VERSION, names: this.specNames(), n: this.specs.size }, sid);
+            return;
+        }
+        s.phase = 'follow';
+        this.link.specSend(this.specInitMessage(), sid);
+    },
+
+    /** 取組の途中から待っていた観戦する人へ、選ぶ画面に戻った今の様子を送る */
+    specResumeWaiting() {
+        if (!this.specs || this.started) return;
+        for (const [sid, s] of this.specs) if (s.phase === 'wait') this.specCatchUp(sid);
+    },
+
+    /** 取組が始まる時（NetSim.nextBout）：途中から待っていた観戦する人へ、この取組の様子を送る */
+    onHostBout(bout) {
+        if (!this.specs) return;
+        let msg = null;
+        for (const [sid, s] of this.specs) {
+            if (s.phase !== 'wait') continue;
+            if (!msg) msg = this.specBoutMessage(bout);
+            this.link.specSend(msg, sid);
+            s.phase = 'follow';
+        }
+    },
+
+    /** 部屋名と番付・レート（左＝部屋を作った側、右＝入った側） */
+    specNames() {
+        const me = { name: this.myName() };
+        if (this.profile && this.player && this.player.registered) {
+            me.single = this.rateBrief(this.profile.single || this.profile);
+            me.team = this.rateBrief(this.profile.team);
+        }
+        const o = this.opponent;
+        const them = o ? { name: o.name, single: o.single, team: o.team } : null;
+        return this.side === 'p1' ? { p1: me, p2: them } : { p1: them, p2: me };
+    },
+
+    /** 力士を観戦する人へ渡す形に（自作の力士は中身ごと。身支度も） */
+    specPick(id, side) {
+        if (id === null || id === undefined) return null;
+        if (id === RANDOM_CHAR_ID) return { id };
+        const d = RIKISHI_DATA.find(x => x.id === id);
+        if (!d) return null;
+        const p = { id };
+        if (typeof Dressing !== 'undefined') p.equip = side === this.side ? this.equipOfPick(id) : (Dressing.remoteEquip.get(id) || null);
+        if (d.custom) {
+            const rec = CustomRikishi.load().find(r => r.id === id);
+            if (rec) p.custom = rec;
+        } else if (d.remoteCustom && d.remoteRec) p.custom = d.remoteRec;
+        return p;
+    },
+
+    /** 選ぶ画面にいる時の様子 */
+    specInitMessage() {
+        const st = game.state, tg = window.teamGame;
+        return {
+            t: 'spinit', v: this.NET_VERSION, bout: NetSim.bout, names: this.specNames(), n: this.specs ? this.specs.size : 0,
+            rules: this.rulesMessage(), fmt: this.formatValues(), mirror: this.connected ? this.mirrorState() : null,
+            modeChosen: !!this.modeChosen, teamMode: !!this.teamMode,
+            chars: { p1: this.specPick(st.chars.p1, 'p1'), p2: this.specPick(st.chars.p2, 'p2') }, cpu: this.cpuState(),
+            team: tg ? {
+                p1: tg.state.teams.p1.map(id => this.specPick(id, 'p1')), p2: tg.state.teams.p2.map(id => this.specPick(id, 'p2')),
+                slotCPU: tg.state.slotCPU, slotLevel: tg.state.slotLevel
+            } : null
+        };
+    },
+
+    /** 取組の始めの様子（途中から観戦する人が、この取組から一緒に見られるように） */
+    specBoutMessage(bout) {
+        const st = game.state, tg = window.teamGame;
+        const team = !!(st.isTeamMode && tg);
+        const ids = { p1: new Set([st.chars.p1]), p2: new Set([st.chars.p2]) };
+        if (team) {
+            const t = tg.state;
+            ['p1', 'p2'].forEach(p => {
+                [t.teams[p], t.teamSelection && t.teamSelection[p], t.kachinuki && t.kachinuki.lineup[p]]
+                    .forEach(list => (list || []).forEach(id => ids[p].add(id)));
+            });
+            (t.boutHistory || []).forEach(h => { ids.p1.add(h.p1Id); ids.p2.add(h.p2Id); });
+        }
+        const picks = {};
+        ['p1', 'p2'].forEach(p => { picks[p] = [...ids[p]].map(id => this.specPick(id, p)).filter(Boolean); });
+        return {
+            t: 'sbout', v: this.NET_VERSION, bout, names: this.specNames(), n: this.specs ? this.specs.size : 0,
+            rules: this.rulesMessage(), fmt: this.formatValues(),
+            bgm: (typeof SoundFX !== 'undefined' && SoundFX.onlineBgmFile) || null,
+            stagePick: st.stagePick, chars: { p1: st.chars.p1, p2: st.chars.p2 }, cpu: this.cpuState(), picks,
+            series: { current: st.current, wins: { ...st.wins }, inDecider: !!st.inDecider, deciderRound: st.deciderRound || 0 },
+            lastRandom: (typeof Stages !== 'undefined' && Stages._lastRandom) || null,
+            team: team ? JSON.parse(JSON.stringify(tg.state)) : null,
+            cpuOverride: st.teamCPUOverride || null, teamRound: game.teamRound || 1
+        };
+    },
+
+    // --- 観戦する側 ---
+
+    /** 部屋を作った側から届いた通信 */
+    onSpecMessage(m) {
+        if (!m || !m.t || !this.spectator) return;
+        if (m.t === 'part') {   // 小分けにして届いた通信：そろったら元の1通に戻す
+            const p = this.specParts[m.id] || (this.specParts[m.id] = { n: m.n, got: 0, s: [] });
+            if (p.s[m.i] !== undefined) return;
+            p.s[m.i] = m.s;
+            if (++p.got < p.n) return;
+            delete this.specParts[m.id];
+            let whole; try { whole = JSON.parse(p.s.join('')); } catch (e) { return; }
+            this.onSpecMessage(whole);
+            return;
+        }
+        if (typeof m.n === 'number') { this.specCount = m.n; this.paintConnBadge(); }
+        switch (m.t) {
+            case 'spinit':      // 選ぶ画面にいる：今の様子に合わせて、ここから一緒に見る
+                if (!this.specJoin(m)) return;
+                this.specApplyInit(m);
+                return;
+            case 'swait':       // 取組の途中：次の取組の始めまで待つ
+                if (!this.specJoin(m)) return;
+                this.specPhase = 'wait';
+                this.specWho = m.names || {};
+                this.paintConnBadge();
+                this.specShowWait(true);
+                return;
+            case 'sbout':       // 取組の始め：途中から入った時は、ここから一緒に見る
+                if (this.specPhase === 'wait') this.specLaunch(m);
+                return;
+            case 'specn':
+                return;
+            case 'sin':
+            case 'ssnap':
+                if (this.specPhase === 'follow') NetSim.receive(m);
+                return;
+            case 'fwd':
+                this.specIncoming(m.from, m.m);
+                return;
+        }
+    },
+
+    /** はじめて様子が届いた時：版を確かめて、観戦を始める（版が違えば false） */
+    specJoin(m) {
+        if (this.connected) return true;
+        clearTimeout(this.specFindTimer);
+        if (m.v !== this.NET_VERSION) {
+            this.setStatus('部屋を作った人とスモチャンの版が違うため観戦できません。最新の版にしてください');
+            this.leave();
+            return false;
+        }
+        this.connected = true;
+        this.active = true;
+        this.mode = 'friend';
+        this.prepick = false;
+        this.official = false;
+        this.started = false;
+        this.specQueue = [];
+        this.specParts = this.specParts || {};
+        this.specAtFinal = false;
+        this.pendingTeamSecrets = [];
+        this.setConnType(this.isLocalMode() ? 'local' : 'relay');
+        NetSim.begin(game, 'spec', null);
+        NetSim.spectate = true;
+        NetSim.isHost = false;
+        this.ensureSpecShield();
+        this.syncBodyClasses();
+        this.setStatus('');
+        document.getElementById('friend-pop')?.classList.remove('active', 'create', 'join', 'watch');
+        settings.showToast('観戦を始めました（操作はできません）');
+        return true;
+    },
+
+    /** 選ぶ画面の様子に合わせる */
+    specApplyInit(m) {
+        this.specPhase = 'follow';
+        this.specShowWait(false);
+        this.specWho = m.names || {};
+        NetSim.bout = m.bout || 0;
+        if (m.rules) this.applyRules(m.rules);
+        if (m.fmt) this.applyFormat({ vals: m.fmt });
+        this.modeChosen = false;
+        this.started = false;
+        this.paintConnBadge();
+        if (!m.modeChosen) {
+            this.show('friendmode-screen', () => this.paintFriendMode());
+            return;
+        }
+        this.teamMode = !!m.teamMode;
+        document.getElementById('friend-screen')?.classList.remove('active');
+        const done = this.chooseFriendMode(m.teamMode ? 'team' : 'single', true);
+        const apply = () => {
+            if (m.teamMode && m.team && window.teamGame) {
+                ['p1', 'p2'].forEach(side => (m.team[side] || []).forEach((p, i) => {
+                    const id = p ? this.adoptRemotePick(p) : null;
+                    window.teamGame.selectTeamChar(side, i, id, { fromNet: true });
+                    this.applySlotCpu(side, i, !!(m.team.slotCPU && m.team.slotCPU[side][i]), (m.team.slotLevel && m.team.slotLevel[side][i]) || 3);
+                }));
+            } else {
+                ['p1', 'p2'].forEach(side => {
+                    const p = m.chars && m.chars[side];
+                    if (p) { const id = this.adoptRemotePick(p); if (id !== null) game.selectChar(side, id, { fromNet: true, silent: true }); }
+                    if (m.cpu && m.cpu[side]) this.setCpu(side, m.cpu[side].on, m.cpu[side].level);
+                });
+            }
+            if (m.mirror) this.applyMirror(m.mirror);
+        };
+        if (done && done.then) done.then(apply); else apply();
+    },
+
+    /** 取組の途中から入った人：届いた取組の始めの様子で、この取組から見始める */
+    specLaunch(m) {
+        this.specPhase = 'follow';
+        this.specQueue = [];
+        this.specAtFinal = false;
+        this.specWho = m.names || this.specWho || {};
+        if (m.rules) this.applyRules(m.rules);
+        if (m.fmt) this.applyFormat({ vals: m.fmt });
+        this.setMatchBgm(m.bgm);
+        // 自作の力士は、この端末で使える番号に置きかえる
+        const map = new Map();
+        ['p1', 'p2'].forEach(side => (m.picks && m.picks[side] || []).forEach(p => {
+            const id = this.adoptRemotePick(p);
+            if (id !== null && id !== p.id) map.set(p.id, id);
+        }));
+        const R = id => map.has(id) ? map.get(id) : id;
+        game.state.stagePick = m.stagePick;
+        this.modeChosen = true;
+        this.started = true;
+        this.teamMode = !!m.team;
+        if (m.team && window.teamGame) {
+            const t = m.team;
+            ['p1', 'p2'].forEach(p => {
+                t.teams[p] = t.teams[p].map(R);
+                if (t.teamSelection && t.teamSelection[p]) t.teamSelection[p] = t.teamSelection[p].map(R);
+                if (t.kachinuki && t.kachinuki.lineup[p]) t.kachinuki.lineup[p] = t.kachinuki.lineup[p].map(R);
+            });
+            (t.boutHistory || []).forEach(h => { h.p1Id = R(h.p1Id); h.p2Id = R(h.p2Id); });
+            t.isSecretPhase = false;
+            Object.assign(window.teamGame.state, t);
+            game.state.isTeamMode = true;
+            game.state.teamCPUOverride = m.cpuOverride;
+            game.teamRound = m.teamRound || 1;
+        } else {
+            game.state.isTeamMode = false;
+            game.state.teamCPUOverride = null;
+            if (m.cpu) ['p1', 'p2'].forEach(p => m.cpu[p] && this.setCpu(p, m.cpu[p].on, m.cpu[p].level));
+        }
+        game.state.chars.p1 = R(m.chars.p1);
+        game.state.chars.p2 = R(m.chars.p2);
+        // 勝ち数・優勝決定戦・ランダムの土俵の「前の一番」は、部屋を作った側の今の値（game.startGame で入れる）
+        game.seriesOverride = { ...m.series, lastRandom: m.lastRandom };
+        NetSim.bout = m.bout - 1;   // startMatch で1つ進んで、部屋を作った側と同じ番号になる
+        this.specShowWait(false);
+        Curtain.run(() => {
+            document.querySelectorAll('.screen.active').forEach(s => s.classList.remove('active'));
+            game.startGame();
+        });
+    },
+
+    /** 2人のやり取りを受け取る（順番どおりに。優勝の画面より先に「再戦」などが届いたら、画面が出るまで待つ） */
+    specIncoming(from, msg) {
+        if (!msg || !msg.t) return;
+        if (msg.t === 'who') { this.specOnWho(from, msg); return; }
+        if (this.specPhase === 'wait') {
+            if (msg.t === 'rules') this.applyRules(msg);
+            return;
+        }
+        if (this.specPhase !== 'follow') return;
+        this.specQueue.push([from, msg]);
+        this.specDrain();
+    },
+
+    specDrain() {
+        while (this.specQueue.length) {
+            const [from, msg] = this.specQueue[0];
+            if (msg.t === 'final' && !this.specAtFinal) {
+                // 見ている取組がまだ終わっていない（少し遅れて見ている）。優勝の画面が出たら進める
+                if (!this.specGateTimer) this.specGateTimer = setTimeout(() => { this.specGateTimer = null; this.specAtFinal = true; this.specDrain(); }, 30000);
+                return;
+            }
+            this.specQueue.shift();
+            this.msgFrom = from;
+            try {
+                if (msg.t === 'resync') NetSim.receive(msg);
+                else this.onMessage(msg);
+            } catch (e) { console.warn('観戦：届いた通信の処理に失敗', msg.t, e); }
+            finally { this.msgFrom = null; }
+        }
+    },
+
+    /** 優勝の画面が出た時（game.js・team_game.js から） */
+    onFinalShown() {
+        this.finalDone = false;
+        if (!this.spectator) return;
+        this.specAtFinal = true;
+        clearTimeout(this.specGateTimer);
+        this.specGateTimer = null;
+        this.specDrain();
+    },
+
+    specOnWho(from, msg) {
+        if (from !== 'p1' && from !== 'p2') return;
+        this.specWho = this.specWho || {};
+        this.specWho[from] = { name: this.cleanName(msg.name) || '名無し', single: this.rateBrief(msg.single), team: this.rateBrief(msg.team) };
+        this.paintConnBadge();
+        this.paintMatchPanels();
+        if (document.getElementById('friendmode-screen')?.classList.contains('active')) this.paintFriendMode();
+    },
+
+    specPaintFriendMode() {
+        const st = document.getElementById('friendmode-status');
+        const note = document.getElementById('friendmode-note');
+        const p2 = this.sideRoomName('p2');
+        if (st) st.textContent = `観戦中：${this.sideRoomName('p1')} 対 ${p2 || '（相手を待っています）'}`;
+        if (note) note.textContent = `${this.hostLabel()}がルール設定中…`;
+    },
+
+    /** 観戦中の覆い（画面を押しても何も起きない。取組の途中から入った時は「次の取組から」の知らせ） */
+    ensureSpecShield() {
+        if (document.getElementById('spec-shield')) return;
+        const el = document.createElement('div');
+        el.id = 'spec-shield';
+        // 「観戦中　〇〇部屋 対 〇〇部屋　退出」は上の帯（js/ui/header.js）に出す
+        el.innerHTML = `<div class="spec-wait"><div class="spec-wait-box">対戦の途中です。<br>次の取組から観戦できます。</div></div>`;
+        document.body.appendChild(el);
+    },
+
+    specShowWait(on) {
+        document.getElementById('spec-shield')?.classList.toggle('waiting', !!on);
+    },
+
+    /** 観戦をやめて遠隔の画面へ */
+    specExit() {
+        this.leave();
+        this.reloadTo('expedition');
+    },
+
+    /** 対戦する2人のどちらかが帰った（部屋が閉じた） */
+    onSpecEnd() {
+        if (!this.spectator) return;
+        if (!this.connected) { this.setStatus('部屋が閉じられました'); this.leave(); return; }
+        settings.showToast('対戦が終わったため、観戦を終わります');
+        this.leave();
+        setTimeout(() => this.reloadTo('expedition'), 1500);
+    },
+
     /** ページを閉じる・読み込み直す時は、相手に「出ました」と知らせる */
     initTestMode() {
         try { if (/[?&]nettest/.test(location.search)) document.body.classList.add('net-testmode'); } catch (e) {}
@@ -2241,6 +2801,15 @@ const Online = {
 
     initPageHide() {
         window.addEventListener('pagehide', () => { this.closeLobby(); if (this.link) this.leave(); });
+        // 観戦中はキー（コントローラも、キーとして届く）を受け付けない（Ctrl・F キーなどブラウザの操作は通す）
+        const block = (e) => {
+            if (!this.spectator || !this.connected) return;
+            if (e.ctrlKey || e.metaKey || e.altKey || /^F\d+$/.test(e.key || '')) return;
+            e.stopImmediatePropagation();
+            if (e.cancelable) e.preventDefault();
+        };
+        window.addEventListener('keydown', block, true);
+        window.addEventListener('keyup', block, true);
         // 友人戦：自分の側の CPU スイッチ・段位を変えたら相手に知らせる
         document.addEventListener('change', (e) => {
             const id = e.target && e.target.id;
@@ -2266,6 +2835,8 @@ const Online = {
         b.toggle('net-side-p2', conn && this.side === 'p2');
         b.toggle('net-guest', conn && !this.isHost);
         b.toggle('net-friend', conn && this.mode === 'friend');
+        b.toggle('net-spectator', conn && !!this.spectator);   // 観戦中（操作はできない）
+        if (typeof AppHeader !== 'undefined') AppHeader.place();   // 観戦中は上の帯を出す
         this.lockFormat();
     }
 };

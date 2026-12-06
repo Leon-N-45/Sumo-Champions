@@ -5,6 +5,8 @@
  *   帯は外枠の外、画面の一番上に置き、外枠（二重線）は帯の下から始まる（body.has-header。css/ui.css）。
  *   帯の高さ・中身の大きさは index.html の initFastScale が決める（--ah-h・--ah-s）。
  *   部屋名は遠隔で登録した名前（まだなら「-部屋」）。
+ *   観戦中（body.net-spectator）は、取組の画面でも出し、中身を「観戦中　〇〇部屋 対 〇〇部屋　退出」にする
+ *   （名前は js/online/online.js の paintConnBadge が setSpec で入れる）。
  */
 const AppHeader = {
     el: null,
@@ -20,6 +22,13 @@ const AppHeader = {
                 <div class="ah-rank" title="公式戦・個人戦の番付"><svg class="ah-rank-ico" viewBox="0 0 24 24" aria-label="個人戦"><circle cx="12" cy="7.5" r="4"/><path d="M4 21c0-4.6 3.6-8 8-8s8 3.4 8 8z"/></svg><span class="ah-rank-single">－</span></div>
                 <div class="ah-rank" title="公式戦・団体戦の番付"><svg class="ah-rank-ico ah-rank-ico3" viewBox="0 0 36 24" aria-label="団体戦"><circle cx="7" cy="9" r="3.2"/><path d="M1 21c0-3.6 2.7-6.4 6-6.4s6 2.8 6 6.4z"/><circle cx="29" cy="9" r="3.2"/><path d="M23 21c0-3.6 2.7-6.4 6-6.4s6 2.8 6 6.4z"/><circle cx="18" cy="7" r="3.8"/><path d="M10.5 21.5c0-4.3 3.3-7.6 7.5-7.6s7.5 3.3 7.5 7.6z"/></svg><span class="ah-rank-team">－</span></div>
               </div>
+              <div class="ah-spec">
+                <span class="ah-spec-label">観戦中</span>
+                <div class="ah-room ah-spec-p1"><span class="ah-room-name">-</span><span class="ah-room-suf">部屋</span></div>
+                <span class="ah-spec-vs">対</span>
+                <div class="ah-room ah-spec-p2"><span class="ah-room-name">-</span><span class="ah-room-suf">部屋</span></div>
+                <button class="ah-spec-exit" type="button">退出</button>
+              </div>
               <div class="ah-right">
                 <div class="ah-chip ah-dc" title="ドスコイン"><span class="dc-mark" aria-label="DC"></span><span class="dc-balance-val">0</span></div>
                 <div class="ah-chip ah-moto" title="ちゃんこの素"><span class="ah-moto-icon" aria-label="ちゃんこの素"></span><b class="gc-moto-val">0</b></div>
@@ -27,6 +36,7 @@ const AppHeader = {
             </div>`;
         document.body.appendChild(h);
         this.el = h;
+        h.querySelector('.ah-spec-exit').onclick = () => { if (typeof Online !== 'undefined') Online.specExit(); };
         // 部屋名を登録済みなら、名簿から最新の番付をもらっておく（遠隔を開かなくても帯に出せるように）
         try {
             const p = typeof Online !== 'undefined' ? Online.loadPlayer() : null;
@@ -46,8 +56,11 @@ const AppHeader = {
         // 取組（.screen が1つも開いていない時）以外は、どの画面でも出す
         const gw = document.getElementById('game-wrapper');
         const inBout = !!gw && gw.style.display !== 'none' && getComputedStyle(gw).display !== 'none';
-        const on = !inBout && !!document.querySelector('.screen.active');
         const body = document.body;
+        // 観戦中は取組の画面でも出す（観戦中・対戦する2人の部屋名・退出）
+        const spec = body.classList.contains('net-spectator');
+        const on = spec || (!inBout && !!document.querySelector('.screen.active'));
+        this.el.classList.toggle('ah-spec-on', spec);
         if (body.classList.contains('has-header') !== on) {
             body.classList.toggle('has-header', on);
             // 外枠の位置が変わるので、画面の大きさを測り直す
@@ -56,6 +69,17 @@ const AppHeader = {
         // ガチャんこで引いている間は帯を隠す（外枠の位置はそのまま）
         this.el.classList.toggle('ah-hidden', !!document.getElementById('gacha-screen')?.classList.contains('gc-focus'));
         if (on) this.refresh();
+    },
+
+    /** 観戦中：対戦する2人の部屋名（基の名前。「部屋」は帯の札で付ける） */
+    setSpec(p1, p2) {
+        if (!this.el) return;
+        [['.ah-spec-p1', p1], ['.ah-spec-p2', p2]].forEach(([sel, name]) => {
+            const box = this.el.querySelector(sel);
+            if (!box) return;
+            box.querySelector('.ah-room-name').textContent = name || '-';
+            box.classList.toggle('none', !name);
+        });
     },
 
     RANK_KEY: 'sumocham-header-ranks',

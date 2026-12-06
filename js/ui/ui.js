@@ -487,6 +487,31 @@ class UIManager {
         `;
         // 能力のドラムロール（操作の説明と、下の欄を押して切り替える：toggleControlsView）
         [['p1', p1Container], ['p2', p2Container]].forEach(([pid, box]) => { if (box) box.insertAdjacentHTML('beforeend', this.statRollHtml(pid)); });
+        // 遠隔の相手の欄の成績（作り直した欄にも入れ直す）
+        ['p1', 'p2'].forEach(pid => { if (this._recHtml && this._recHtml[pid]) this.setRecordView(pid, this._recHtml[pid]); });
+        this.applyControlsView();
+    }
+
+    /**
+     * 遠隔の相手の欄（観戦中は両方）：操作の説明の代わりに成績（公式戦の番付・順位・レート・勝敗。js/online/online.js の recordHtml）。
+     * 切り替えは「セイセキ｜パラメータ」で、はじめはパラメータ（能力のドラムロール）。html が null なら、ふだんの欄に戻す
+     */
+    setRecordView(pid, html) {
+        if (!this._recHtml) { this._recHtml = {}; this._recView = {}; }
+        const ctrl = document.getElementById(pid + '-controls');
+        const box = ctrl && ctrl.closest('.control-box');
+        const was = !!this._recHtml[pid];
+        this._recHtml[pid] = html || null;
+        if (html && !was) this._recView[pid] = 'stats';   // 相手が決まった時はパラメータから
+        if (!box) return;
+        box.classList.toggle('rec-mode', !!html);
+        let rec = ctrl.querySelector('.ctrl-record');
+        if (html) {
+            if (!rec) { rec = document.createElement('div'); rec.className = 'ctrl-record'; ctrl.appendChild(rec); }
+            if (rec.innerHTML !== html) rec.innerHTML = html;
+        } else if (rec) rec.remove();
+        const keysLabel = box.querySelector('.ctrl-switch .cs-keys');
+        if (keysLabel) keysLabel.textContent = html ? 'セイセキ' : 'コマンド';
         this.applyControlsView();
     }
 
@@ -494,9 +519,12 @@ class UIManager {
      * 下の欄：操作の説明（keys）と能力の数字（stats）を、プレイヤーごとに切り替える。
      * その人の側（顔・欄のどこでも）を押すたびに入れ替わり、次からも覚えておく。名前の場所に「コマンド｜パラメータ」の切り替え
      */
-    controlsView(pid) { try { return localStorage.getItem('sumocham-controls-view-' + pid) === 'keys' ? 'keys' : 'stats'; } catch (e) { return 'stats'; } }
+    controlsView(pid) {
+        if (this._recHtml && this._recHtml[pid]) return this._recView[pid] === 'keys' ? 'keys' : 'stats';   // 遠隔の相手の欄（覚えない）
+        try { return localStorage.getItem('sumocham-controls-view-' + pid) === 'keys' ? 'keys' : 'stats'; } catch (e) { return 'stats'; } }
     toggleControlsView(pid) {
         const next = this.controlsView(pid) === 'stats' ? 'keys' : 'stats';
+        if (this._recHtml && this._recHtml[pid]) { this._recView[pid] = next; this.applyControlsView(); return; }
         try { localStorage.setItem('sumocham-controls-view-' + pid, next); } catch (e) { /* 覚えられなくても切り替えはする */ }
         this.applyControlsView();
     }
@@ -509,7 +537,7 @@ class UIManager {
             if (box.dataset.toggleReady) return;
             box.dataset.toggleReady = '1';
             const name = document.getElementById(pid + '-control-name');
-            const sw = '<span class="ctrl-switch"><span class="cs-keys">コマンド</span><span class="cs-stats">パラメータ</span></span>';
+            const sw = `<span class="ctrl-switch"><span class="cs-keys">${this._recHtml && this._recHtml[pid] ? 'セイセキ' : 'コマンド'}</span><span class="cs-stats">パラメータ</span></span>`;
             if (name) {
                 // 名前（下の欄では出さない）の場所に置く：P1 は左端、P2 は右端（CPU の印の外側）
                 if (pid === 'p1') name.insertAdjacentHTML('beforebegin', sw);

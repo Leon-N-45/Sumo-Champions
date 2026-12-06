@@ -259,6 +259,12 @@ const NetSim = {
         this.stallCount = 0;
         this.remoteAdv = null;      // 相手から見た「こちらの入力の遅れ」
         this.lastRemoteAt = performance.now();   // 相手の入力が最後に届いた時刻（通信が止まったかの判定用）
+        // 観戦：部屋を作った側が、観戦する人へ送り終えた確定入力の最後の刻み・次に状態を送る刻み
+        this.specSent = -1;
+        this.specSnapNext = 0;
+        // 観戦する側：届いた入力が足りずに待っている（ある程度たまるまで再開しない）
+        this.specHold = true;
+        this.specHoldSince = performance.now();
     },
 
     /** 自分から見た「相手の入力がどれだけ遅れて見えるか」（刻み） */
@@ -281,7 +287,102 @@ const NetSim = {
     end() {
         this.online = false;
         this.link = null;
+        this.spectate = false;
+        this.specFeed = null;
+        this.onBout = null;
+        this.specBufs = new Map();
         if (this.game && this.game.setOnlineWatchdog) this.game.setOnlineWatchdog(false);
+    },
+
+    // ---------------------------------------------------------------
+    // 観戦
+    //   部屋を作った側（host）は、両者の入力が確定した刻みの分を、まとめて観戦する人へ送る（specFeed）。
+    //   ときどき確定した刻みの状態（snapshot）も送り、観戦する側の計算がずれていたら合わせてもらう。
+    //   観戦する側は、届いた確定入力だけで計算する（予想・巻き戻しはしない）。
+    //   少し（SPEC_CUSHION 刻み）ためてから映すので、相手より少し遅れて見える。
+    // ---------------------------------------------------------------
+    spectate: false,      // 観戦している（自分では操作しない）
+    specFeed: null,       // 部屋を作った側：観戦する人へ送る関数（Online が渡す。観戦する人がいない時は null）
+    specBufs: new Map(),  // 観戦する側：取組の番号 → { a: 1Pの入力, b: 2Pの入力, known: 切れ目なく届いた最後の刻み, snaps }
+    SPEC_BATCH: 6,        // 何刻み分ずつまとめて送るか（1秒に10回ほど）
+    SPEC_SNAP_EVERY: 120, // 何刻みごとに状態を送るか（2秒ごと）
+    SPEC_CUSHION: 9,      // 観戦する側：これだけたまってから映し始める（通信のばらつきでカクつかないように）
+
+    /** 部屋を作った側：確定した入力（と、ときどき状態）を観戦する人へ送る */
+    feedSpectators() {
+        if (!this.specFeed || !this.started) return;
+        const upto = Math.min(this.remoteConfirmed, this.local.length - 1);
+        if (upto > this.specSent && (upto - this.specSent >= this.SPEC_BATCH || this.frame % this.SPEC_BATCH === 0)) {
+            const from = this.specSent + 1;
+            const mine = this.local.slice(from, upto + 1).map(b => b || 0);
+            const theirs = this.remote.slice(from, upto + 1).map(b => b || 0);
+            const p1 = this.side === 'p1' ? mine : theirs, p2 = this.side === 'p1' ? theirs : mine;
+            this.specFeed({ t: 'sin', bout: this.bout, from, p1, p2 });
+            this.specSent = upto;
+        }
+        // 確定した刻みの状態（その刻みの計算前の状態）。両者の入力が確定した所までの計算結果なので、正しい
+        const sf = Math.min(this.remoteConfirmed + 1, this.frame);
+        if (sf >= this.specSnapNext && this.snaps.has(sf)) {
+            this.specFeed({ t: 'ssnap', bout: this.bout, f: sf, snap: this.snaps.get(sf) });
+            this.specSnapNext = sf + this.SPEC_SNAP_EVERY;
+        }
+    },
+
+    /** 観戦する側：取組ごとの入れ物 */
+    specBuf(bout) {
+        let b = this.specBufs.get(bout);
+        if (!b) { b = { p1: [], p2: [], known: -1, snaps: new Map() }; this.specBufs.set(bout, b); }
+        return b;
+    },
+
+    /** 観戦する側：部屋を作った側から届いた入力・状態をためる */
+    specReceive(msg) {
+        if (typeof msg.bout !== 'number' || msg.bout < this.bout) return;   // もう終わった取組の分
+        const b = this.specBuf(msg.bout);
+        if (msg.t === 'sin') {
+            msg.p1.forEach((v, i) => { b.p1[msg.from + i] = v; });
+            msg.p2.forEach((v, i) => { b.p2[msg.from + i] = v; });
+            while (b.p1[b.known + 1] !== undefined && b.p2[b.known + 1] !== undefined) b.known++;
+        } else if (msg.t === 'ssnap' || msg.t === 'resync') {
+            b.snaps.set(msg.f, msg.snap);
+        }
+    },
+
+    /** 観戦する側の1刻み分（ゲームのループから呼ばれる）。届いた確定入力のぶんだけ進める */
+    tickSpectator(game) {
+        if (!this.started) {
+            if (!game.state.tachiai) return;
+            this.started = true;
+            this.specHold = true;
+            this.specHoldSince = performance.now();
+        }
+        const b = this.specBuf(this.bout);
+        const ahead = b.known - this.frame + 1;   // 映せる刻みの数
+        if (this.specHold) {
+            // ある程度たまるまで待つ（たまらなくても少し待ったら、ある分で始める）
+            if (ahead < this.SPEC_CUSHION && !(ahead > 0 && performance.now() - this.specHoldSince > 600)) return;
+            this.specHold = false;
+        }
+        if (ahead <= 0) { this.specHold = true; this.specHoldSince = performance.now(); return; }
+        // 遅れがたまっていたら、少し速めに進めて追いつく
+        const steps = ahead > 90 ? 3 : ahead > 30 ? 2 : 1;
+        for (let i = 0; i < steps; i++) {
+            const f = this.frame;
+            const snap = b.snaps.get(f);
+            if (snap) {
+                b.snaps.delete(f);
+                // 計算がずれていたら、部屋を作った側の状態に合わせる
+                if (this.hashSnap(this.snapshot(game)) !== this.hashSnap(snap)) {
+                    this.restore(game, snap);
+                    console.warn(`観戦：刻み${f}で計算がずれていたので、部屋を作った側の状態に合わせました`);
+                }
+            }
+            const codes = this.toCodes(game, 'p1', b.p1[f]).concat(this.toCodes(game, 'p2', b.p2[f]));
+            this.stepWith(game, codes, { resim: false, decide: true });
+            this.forgetBefore(this.frame - this.SNAP_KEEP);
+        }
+        // 通り過ぎた刻みの状態は捨てる
+        for (const k of b.snaps.keys()) if (k < this.frame) b.snaps.delete(k);
     },
 
     // ボタンの4ビット： 上=1 下=2 左=4 右=8
@@ -334,6 +435,7 @@ const NetSim = {
 
     /** 相手からの通信を受け取る（Online が呼ぶ） */
     receive(msg) {
+        if (this.online && this.spectate) { this.specReceive(msg); return; }
         if (!this.online || msg.bout !== this.bout) return;
         // 入力の遅らせ方は、部屋を作った側の値に合わせる（取組が始まる前だけ）
         if (!this.isHost && !this.started && typeof msg.d === 'number') this.INPUT_DELAY = msg.d;
@@ -371,6 +473,7 @@ const NetSim = {
 
     /** 1刻み分（1/60秒）の処理。ゲームのループから呼ばれる */
     tick(game) {
+        if (this.spectate) { this.tickSpectator(game); return; }
         // --- 立ち合いの待ち合わせ：両者が仕切りに入ったら、同時に刻み0から始める ---
         if (!this.started) {
             if (!game.state.tachiai) return;
@@ -422,6 +525,8 @@ const NetSim = {
                 this.visOff[id] = Math.abs(d) < this.SMOOTH_MAX ? d : 0;
             }
         }
+        // 観戦する人がいれば、確定した入力を送る（巻き戻しの後なので、送る状態は確定した入力で計算し直したもの）
+        if (this.specFeed) this.feedSpectators();
         // 寄せる分は毎フレーム減らしていく
         for (const id of ['p1', 'p2']) {
             const v = (this.visOff[id] || 0) * this.SMOOTH_DECAY;
@@ -538,6 +643,9 @@ const NetSim = {
     nextBout() {
         this.bout++;
         this.resetBout();
+        // 観戦する側：終わった取組の入れ物を捨てる
+        for (const k of this.specBufs.keys()) if (k < this.bout) this.specBufs.delete(k);
+        if (this.onBout) this.onBout(this.bout);   // 部屋を作った側：途中から観戦する人に、この取組の様子を送る
     },
 
     /**

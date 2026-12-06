@@ -672,7 +672,7 @@ class TeamGameManager {
                 ? `<span style="color:${teamColor};">${winner === 'p1' ? '1P組' : '2P組'}</span> 優勝！`
                 : titleText;
         html += `<div class="winner-anim" style="position:relative; z-index:10; font-size:4rem; color:gold; font-weight:900; text-shadow:4px 4px 0 #000; font-family: 'Shippori Mincho', serif;">${titleHtml}${officialFinal ? '<div id="net-rate-result" class="net-rate-result"></div>' : ''}</div>`;
-        if (online) Online.finalDone = false;
+        if (online) Online.onFinalShown();   // 押せるようにする（観戦中なら、待っていた再戦などを進める）
         const rematchCall = online ? "Online.finalAction('team-rematch')" : 'window.teamGame.teamRematch()';
         // 公式戦・団体戦は、終わったら遠征の画面へ戻るだけ（レートの変化も出す）
         html += officialFinal

@@ -5,9 +5,12 @@
 <title>遠征の試験（2画面）</title>
 <style>
   /* 遠征（オンライン対戦）を1台のパソコンで試すための画面。
-     左右に同じゲームを2つ並べ、部屋を作る側・入る側として動かす。 */
+     左右に同じゲームを2つ並べ、部屋を作る側・入る側として動かす。
+     ?watch=1 または ?watch=2 を付けると、観戦する側の画面も下に並べる（観戦の試験） */
   html, body { margin: 0; height: 100%; background: #222; }
   .wrap { display: flex; height: 100%; gap: 4px; }
+  .wrap.watch { flex-wrap: wrap; }
+  .wrap.watch iframe { flex: 1 1 calc(50% - 4px); height: calc(50% - 2px); }
   iframe { flex: 1; border: 0; background: #000; }
 </style>
 </head>
@@ -16,5 +19,17 @@
     <iframe id="left" src="../index.html?nettest=1"></iframe>
     <iframe id="right" src="../index.html?nettest=1"></iframe>
   </div>
+  <script>
+    // 観戦の試験：観戦する側の画面（1〜2つ）を足す
+    const n = Math.min(2, parseInt(new URLSearchParams(location.search).get('watch') || '0', 10) || 0);
+    const wrap = document.querySelector('.wrap');
+    if (n > 0) wrap.classList.add('watch');
+    for (let i = 1; i <= n; i++) {
+      const f = document.createElement('iframe');
+      f.id = 'watch' + i;
+      f.src = '../index.html?nettest=1';
+      wrap.appendChild(f);
+    }
+  </script>
 </body>
 </html>
