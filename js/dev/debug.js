@@ -295,3 +295,25 @@ const DebugRoom = {
     }
 };
 window.DebugRoom = DebugRoom;
+
+// ---------------------------------------------------------------
+// 公開しているゲーム（localhost 以外）では「デバッグルーム」のボタンを隠しておき、
+// キーボードで hino と打つと出す（このタブを閉じるまで出たまま）。手元（localhost）ではいつも出す
+// ---------------------------------------------------------------
+(() => {
+    const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+    const SKEY = 'sumocham-debug-shown';
+    const shown = () => { try { return sessionStorage.getItem(SKEY) === '1'; } catch (e) { return false; } };
+    if (local || shown()) return;
+    document.body.classList.add('debug-hidden');
+    const WORD = 'hino';
+    let typed = '';
+    window.addEventListener('keydown', e => {
+        if (e.ctrlKey || e.altKey || e.metaKey || !e.key || e.key.length !== 1) return;
+        typed = (typed + e.key.toLowerCase()).slice(-WORD.length);
+        if (typed !== WORD) return;
+        document.body.classList.remove('debug-hidden');
+        try { sessionStorage.setItem(SKEY, '1'); } catch (e2) { /* 使えなくても今は出す */ }
+        if (typeof settings !== 'undefined' && settings.showToast) settings.showToast('デバッグルームを表示しました');
+    });
+})();

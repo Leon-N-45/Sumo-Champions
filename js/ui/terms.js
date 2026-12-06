@@ -4,6 +4,7 @@
  *
  *   同意したことはこの端末に保存する（KEY）。規約を書き換えて、もう一度読んでもらいたい時は VERSION を上げる。
  *   いちばん下まで読む（スクロールする）と「同意する」が押せるようになる。
+ *   「同意しない」はいつでも押せる。押すと「ゲームを終了します。よろしいですか？」と聞き、はい ならゲーム終了（index.html の quitGame）。
  *   起動の流れ（js/game/game.js）から await Terms.ensure() で呼ぶ。
  */
 const Terms = {
@@ -60,10 +61,11 @@ const Terms = {
             </div>
             <div class="terms-foot">
               <div class="terms-hint">いちばん下まで読むと「同意する」が押せます</div>
-              <button class="btn terms-ok" type="button" disabled>同意する</button>
+              <div class="terms-btns"><button class="btn terms-no" type="button">同意しない</button><button class="btn terms-ok" type="button" disabled>同意する</button></div>
             </div>
         </div>`;
         document.body.appendChild(el);
+        document.body.classList.add('terms-open');   // 確かめる窓・お知らせを規約より上に出す（css/ui.css）
         const body = el.querySelector('.terms-body');
         const ok = el.querySelector('.terms-ok');
         const hint = el.querySelector('.terms-hint');
@@ -75,10 +77,18 @@ const Terms = {
         };
         body.addEventListener('scroll', check);
         requestAnimationFrame(check);   // 画面が大きくて全部見えている時
+        el.querySelector('.terms-no').onclick = async () => {
+            const q = 'ゲームを終了します。\nよろしいですか？';
+            const yes = typeof Online !== 'undefined' && Online.ask
+                ? await Online.ask(q, 'はい', 'いいえ')
+                : window.confirm(q);
+            if (yes && typeof quitGame === 'function') quitGame();
+        };
         ok.onclick = () => {
             if (ok.disabled) return;
             try { localStorage.setItem(this.KEY, JSON.stringify({ version: this.VERSION, at: Date.now() })); } catch (e) { /* 保存できなくても今回は進める */ }
             el.remove();
+            document.body.classList.remove('terms-open');
             done();
         };
     }

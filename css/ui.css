@@ -2761,3 +2761,9 @@ body.touch-mode.has-header #sumo-frame { top: calc(max(8px, env(safe-area-inset-
 .mail-item.claimed.active { background: #efece6; color: #999; }
 /* 「受け取る」はプレゼントの枠の右下に */
 .mail-claim { margin: 12px 0 0 auto; }
+/* 利用規約の「同意しない」「同意する」を横に並べる。規約が出ている間は、確かめる窓とお知らせを規約より上に */
+.terms-btns { display: flex; gap: 18px; }
+.terms-no { font-size: 1.25rem; padding: 12px 32px; }
+body.terms-open .net-ask-pop, body.terms-open #toast { z-index: 100004 !important; }
+/* 公開しているゲームでは、デバッグルームのボタンは hino と打つまで隠す（js/dev/debug.js） */
+body.debug-hidden .title-debug-btn { display: none !important; }
