@@ -2381,3 +2381,354 @@ body::before {
 .control-box.view-stats .ctrl-switch .cs-stats { background: #111; color: #fff; -webkit-text-stroke: 0; }
 /* パラメータの能力名（チカラ〜ギャクテン）にも黒いふち */
 .sr-stat .sr-label { -webkit-text-stroke: 3px #111; paint-order: stroke fill; }
+
+/* --- タイトル右上のドスコイン（設定の場所に）：丸い枠ではなく、金の縁どりの黒い札 --- */
+#start-screen .title-dc {
+    top: 12px; right: 12px; gap: 10px; padding: 6px 20px 6px 8px; min-width: 150px; justify-content: space-between;
+    background: linear-gradient(180deg, #2e1d14 0%, #150c08 100%);
+    border: none; border-radius: 3px;
+    box-shadow: inset 0 0 0 2px #c9a24a, inset 0 0 0 5px #1d120c, inset 0 0 0 6px rgba(201, 162, 74, 0.5), 0 4px 0 rgba(0, 0, 0, 0.35);
+    font-size: 1.35rem; letter-spacing: 0.04em;
+}
+#start-screen .title-dc .dc-mark {
+    width: 32px; height: 32px; border: 1.5px solid #7a5200; font-size: 0.68rem; color: #5a3d00;
+    background: radial-gradient(circle at 35% 28%, #fff3b8 0%, #f2c94c 38%, #c48a12 100%);
+    box-shadow: inset 0 0 0 3px rgba(255, 236, 160, 0.55), inset 0 0 0 4px rgba(122, 82, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+#start-screen .title-dc .dc-balance-val {
+    background: linear-gradient(180deg, #fff6cf 0%, #f2cf6a 55%, #c9952a 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.8));
+}
+
+/* --- ドスコインの印は、コインの絵（assets/img/ui/doscoin_s.png。元の大きな絵は doscoin.png） --- */
+.dc-mark,
+#start-screen .title-dc .dc-mark {
+    display: inline-block; flex: none; vertical-align: middle; width: 30px; height: 30px; border: none; border-radius: 50%;
+    background: url('../assets/img/ui/doscoin_s.png') center / contain no-repeat; box-shadow: none;
+    font-size: 0; color: transparent; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45));
+}
+#start-screen .title-dc .dc-mark { width: 36px; height: 36px; }
+.create-dc .dc-mark { width: 24px; height: 24px; }
+.gc-pull-cost .dc-mark { width: 22px; height: 22px; margin-right: 3px; }
+.dc-gain { display: inline-flex; align-items: center; gap: 4px; }
+.dc-gain .dc-mark { width: 24px; height: 24px; }
+.dc-login-get { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.dc-login-get .dc-mark { width: 48px; height: 48px; }
+.create-lock-cost { display: inline-flex; align-items: center; gap: 3px; }
+.create-lock-cost .dc-mark { width: 18px; height: 18px; }
+.pick-mode .create-lock-cost .dc-mark { width: 26px; height: 26px; }
+/* ログインボーナスの日ごとの量も、DC の字の代わりにコインの絵 */
+.dc-day-v { display: inline-flex; align-items: center; }
+.dc-day-v::after {
+    content: ''; width: 16px; height: 16px; margin-left: 3px;
+    background: url('../assets/img/ui/doscoin_s.png') center / contain no-repeat;
+}
+.dc-day.done .dc-day-v::after { opacity: 0.5; }
+
+/* =========================================================
+   上の帯（ヘッダー）：部屋名・ドスコイン・ちゃんこの素（js/ui/header.js）
+   黒漆に金の縁。左の「戻る」「ゲーム終了」はこの帯の上に乗る
+   ========================================================= */
+.app-header {
+    position: absolute; top: 0; left: 0; right: 0; height: 60px; z-index: 4; pointer-events: none;
+    display: flex; align-items: center; justify-content: flex-end; padding: 0 16px;
+    background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0) 40%),
+        linear-gradient(180deg, #2a1a12 0%, #140b07 100%);
+    border-bottom: 2px solid #c9a24a;
+    box-shadow: 0 3px 0 #140b07, 0 5px 0 rgba(201, 162, 74, 0.45), 0 8px 14px rgba(0, 0, 0, 0.25);
+    border-radius: 0 0 10px 10px;
+    font-family: 'M PLUS Rounded 1c', sans-serif;
+}
+.app-header .ah-right { display: flex; align-items: center; gap: 12px; pointer-events: auto; }
+/* 部屋名：表札のように */
+.app-header .ah-room {
+    display: flex; align-items: baseline; gap: 2px; padding: 4px 14px 5px; margin-right: 6px;
+    background: linear-gradient(180deg, #f7efdc, #e6d6b2); border: 2px solid #c9a24a; border-radius: 3px;
+    box-shadow: inset 0 0 0 1px #8a6a2a, 0 2px 0 rgba(0, 0, 0, 0.5);
+    font-family: 'Yuji Syuku', serif; color: #1a0f08;
+}
+.app-header .ah-room-name { font-size: 1.25rem; font-weight: bold; letter-spacing: 0.06em; }
+.app-header .ah-room-suf { font-size: 0.95rem; color: #6b4b16; }
+.app-header .ah-room.none .ah-room-name { color: #8a7a60; }
+/* ドスコイン・ちゃんこの素：くぼんだ黒い札に金の数字 */
+.app-header .ah-chip {
+    display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 16px 0 5px; min-width: 120px; justify-content: space-between;
+    background: linear-gradient(180deg, #0c0604, #22150e); border: 1.5px solid #c9a24a; border-radius: 999px;
+    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.7), 0 1px 0 rgba(255, 220, 140, 0.15);
+}
+.app-header .ah-chip .dc-mark { width: 32px; height: 32px; }
+.app-header .ah-chip .dc-balance-val,
+.app-header .ah-chip .gc-moto-val {
+    font-weight: 900; font-size: 1.2rem; letter-spacing: 0.03em; margin: 0;
+    background: linear-gradient(180deg, #fff6cf 0%, #f2cf6a 55%, #c9952a 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.app-header .ah-moto { padding-left: 9px; }
+.app-header .ah-moto .gc-moto-icon { flex: none; }
+.app-header .ah-moto-label { font-size: 0.72rem; font-weight: 700; color: #d9c48f; white-space: nowrap; margin-right: auto; }
+/* 帯の上に乗る左上・右上のボタン */
+.net-scaling-wrapper > .back-to-top-btn, #create-scaling-wrapper > .back-to-top-btn, #start-screen .back-to-top-btn { z-index: 6; }
+/* 帯が出す物と重なる、画面ごとの残高は消す（ガチャんこの右上） */
+.gc-wallet { display: none !important; }
+/* ガチャんこで引いている間は帯も消す */
+#gacha-screen.gc-focus .app-header { opacity: 0; visibility: hidden; }
+/* デバッグルームは帯から外して左下に */
+#start-screen #start-content-wrapper .title-debug-btn { top: auto; bottom: 14px; left: 14px; right: auto; margin-left: 0; }
+/* 帯は枠（1260×900）のすぐ上に。左に部屋名、右にドスコイン・ちゃんこの素 */
+.app-header { top: -64px; height: 56px; border-radius: 10px; justify-content: space-between; border: 2px solid #c9a24a; box-shadow: inset 0 0 0 2px #140b07, inset 0 0 0 3px rgba(201, 162, 74, 0.45), 0 4px 10px rgba(0, 0, 0, 0.25); }
+.app-header .ah-right { flex: 1; }
+.app-header .ah-room { margin-right: auto; }
+/* 部屋名の札はもう少し大きく */
+.app-header .ah-room { padding: 3px 18px 4px; min-width: 120px; justify-content: center; }
+.app-header .ah-room-name { font-size: 1.45rem; }
+.app-header .ah-room-suf { font-size: 1.05rem; }
+/* 入門の一覧の残高は、上の帯と同じなので出さない */
+.create-dc { display: none !important; }
+
+/* 帯は外枠の内側の幅いっぱい・画面の一番上に（--ah-ext・--ah-top は index.html の initFastScale が決める） */
+.app-header {
+    left: calc(-1 * var(--ah-ext, 0px)); right: calc(-1 * var(--ah-ext, 0px));
+    top: var(--ah-top, -64px); border-radius: 0 0 10px 10px; border-top: none;
+}
+/* ドスコイン・ちゃんこの素：枠はなくして、絵と金の数字だけ。間に金の細い仕切り */
+.app-header .ah-right { gap: 0; }
+.app-header .ah-chip {
+    height: auto; min-width: 0; padding: 0 22px; gap: 10px; justify-content: flex-start;
+    background: none; border: none; border-radius: 0; box-shadow: none; position: relative;
+}
+.app-header .ah-chip + .ah-chip::before {
+    content: ''; position: absolute; left: 0; top: 4px; bottom: 4px; width: 1px;
+    background: linear-gradient(180deg, rgba(201, 162, 74, 0), #c9a24a 30%, #c9a24a 70%, rgba(201, 162, 74, 0));
+}
+.app-header .ah-chip:last-child { padding-right: 6px; }
+.app-header .ah-chip .dc-mark { width: 36px; height: 36px; }
+.app-header .ah-moto .gc-moto-icon { width: 26px; height: 26px; }
+.app-header .ah-chip .dc-balance-val,
+.app-header .ah-chip .gc-moto-val { font-size: 1.5rem; min-width: 1.2em; text-align: left; }
+
+/* 帯は外枠の黒い太線にぴったり付けて、外枠の一部に見せる（枠と帯の線が二重にならないように）。
+   外枠の内側の細い線は、帯の下の金の線から下へ続いて見える */
+body:not(.touch-mode) .app-header {
+    border: none; border-radius: 0; border-bottom: 3px solid #c9a24a;
+    background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0) 50%),
+        linear-gradient(180deg, #0d0d0d 0%, #1e140e 100%);
+    box-shadow: 0 6px 12px rgba(0, 0, 0, 0.22);
+    padding: 0 28px;
+}
+
+/* =========================================================
+   上の帯（ヘッダー）を外枠の外へ：帯は画面の一番上、外枠（二重線）は帯の下から始まる
+   帯の中身は 1260×900 の枠と同じ大きさの単位で作り、--ah-s 倍して見せる
+   ========================================================= */
+.app-header, body:not(.touch-mode) .app-header {
+    position: fixed; top: 0; left: 0; right: 0; height: var(--ah-h, 56px); z-index: 9000;
+    display: none; padding: 0; border: none; border-radius: 0; box-shadow: none;
+    background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0) 55%),
+        linear-gradient(180deg, #2a1c13 0%, #160d08 100%);
+    pointer-events: auto;
+}
+body.has-header .app-header { display: block; }
+.app-header.ah-hidden { visibility: hidden; }
+.app-header .ah-inner {
+    position: absolute; left: 0; top: 0; height: 56px; width: calc(100% / var(--ah-s, 1));
+    transform: scale(var(--ah-s, 1)); transform-origin: 0 0;
+    display: flex; align-items: center; justify-content: space-between; padding: 0 24px; box-sizing: border-box;
+}
+.app-header .ah-right { flex: none; }
+.app-header .ah-room { margin-right: 0; }
+/* 外枠は帯の下から */
+body.has-header:not(.touch-mode) #sumo-frame { top: var(--ah-h, 56px) !important; }
+body.touch-mode .app-header { top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); z-index: 100001; border-radius: 18px 18px 0 0; }
+body.touch-mode.has-header #sumo-frame { top: calc(max(8px, env(safe-area-inset-top)) + var(--ah-h, 56px)) !important; }
+/* ちゃんこの素の絵 */
+.ah-moto-icon {
+    display: inline-block; flex: none; width: 30px; height: 40px;
+    background: url('../assets/img/ui/chankonomoto_s.png') center / contain no-repeat;
+    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.5));
+}
+/* ちゃんこの素の印は、どこでも新しい絵（chankonomoto_s.png。元の大きな絵は chankonomoto.png） */
+.gc-moto-icon, .gc-trade-go .gc-moto-icon {
+    display: inline-block; vertical-align: middle; flex: none; width: 18px; height: 25px; border: none; border-radius: 0;
+    background: url('../assets/img/ui/chankonomoto_s.png') center / contain no-repeat;
+}
+.gc-moto-icon::after { display: none; }
+
+/* 帯は外枠の黒と分かれるよう、えんじ色の漆に、下へ金の線（金の線の下から外枠の黒が始まる） */
+.app-header, body:not(.touch-mode) .app-header {
+    background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0) 45%),
+        repeating-linear-gradient(90deg, rgba(0, 0, 0, 0) 0 3px, rgba(0, 0, 0, 0.035) 3px 4px),
+        linear-gradient(180deg, #7a1d18 0%, #4e100d 100%);
+    border-bottom: 3px solid #d4ad52;
+    box-sizing: border-box;
+}
+
+/* 帯は紫を基調に（外枠の黒とは色で分ける。間の金の線はなし） */
+.app-header, body:not(.touch-mode) .app-header {
+    background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0) 50%),
+        linear-gradient(180deg, #7a5aa3 0%, #553a7a 100%);
+    border-bottom: none;
+}
+/* 部屋名の札：白地に濃い紫の縁 */
+.app-header .ah-room {
+    background: #fdfbf5; border: 2px solid #2b1d3d; border-radius: 4px;
+    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35); color: #1a1226;
+}
+.app-header .ah-room-suf { color: #745399; }
+.app-header .ah-room.none .ah-room-name { color: #9a8fae; }
+/* 数字は白に黒い縁（金はやめる） */
+.app-header .ah-chip .dc-balance-val,
+.app-header .ah-chip .gc-moto-val {
+    background: none; -webkit-background-clip: border-box; background-clip: border-box; color: #fff;
+    -webkit-text-stroke: 4px #2b1d3d; paint-order: stroke fill; filter: none;
+}
+.app-header .ah-chip + .ah-chip::before {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.45) 30%, rgba(255, 255, 255, 0.45) 70%, rgba(255, 255, 255, 0));
+}
+/* 紫は落ち着いた色に（鮮やかさを抑えた、くすんだ深い紫。つやも控えめ） */
+.app-header, body:not(.touch-mode) .app-header {
+    background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0) 50%),
+        linear-gradient(180deg, #4f4260 0%, #3a3047 100%);
+}
+.app-header .ah-room-suf { color: #5e4f72; }
+/* 部屋名の字（Yuji Syuku）は字の形が下寄りなので、札の上下の余白が見た目で同じになるよう少し上げる */
+.app-header .ah-room { padding-top: 1.5px; padding-bottom: 5.5px; }
+/* 数字は 99,999 まで。けたの幅をそろえ、増えても横に揺れないように */
+.app-header .ah-chip .dc-balance-val,
+.app-header .ah-chip .gc-moto-val { font-variant-numeric: tabular-nums; min-width: 4.2em; text-align: right; white-space: nowrap; }
+/* 数字は絵のすぐ右から（少ない時に絵と数字の間が空きすぎないように）。幅は 99,999 の分を取っておく */
+.app-header .ah-chip .dc-balance-val,
+.app-header .ah-chip .gc-moto-val { text-align: left; }
+
+/* 部屋名の札：左右の余白を上下と同じくらいに（字の形の外側で、上下 約13・左右 約13） */
+.app-header .ah-room { padding-left: 8px; padding-right: 8px; min-width: 80px; flex: none; }
+/* 部屋名の右に、公式戦の番付（一人の絵：個人戦、三人の絵：団体戦） */
+.app-header .ah-left { display: flex; align-items: center; gap: 22px; }
+.app-header .ah-rank {
+    display: flex; align-items: center; gap: 7px; color: #fff; white-space: nowrap;
+    font-family: 'Yuji Syuku', serif; font-weight: bold; font-size: 1.2rem; letter-spacing: 0.04em;
+    -webkit-text-stroke: 4px #2b1d3d; paint-order: stroke fill;
+}
+.app-header .ah-rank-ico { width: 22px; height: 22px; fill: #d9cde8; flex: none; }
+.app-header .ah-rank-ico3 { width: 33px; }
+/* 画面を替える時の幕は、上の帯と外枠の線より上に（帯・外枠の位置が変わるのも幕で隠れる） */
+#transition-curtain { z-index: 100002 !important; }
+.app-header .ah-room { padding-left: 7.4px; padding-right: 8.6px; }
+/* 帯は低めに（枠の単位で 46）。部屋名の札も行の高さを詰める */
+.app-header .ah-inner { height: 46px; }
+.app-header .ah-room { line-height: 1.15; padding-top: 2px; padding-bottom: 4px; }
+.app-header .ah-chip .dc-mark { width: 30px; height: 30px; }
+.app-header .ah-moto-icon { width: 25px; height: 33px; }
+.app-header .ah-chip .dc-balance-val,
+.app-header .ah-chip .gc-moto-val { font-size: 1.35rem; }
+.app-header .ah-rank { font-size: 1.1rem; }
+.app-header .ah-room { padding: 1.3px 4.6px 4.7px 3.4px; }   /* 字の外側の余白を上下左右ほぼ同じに */
+.app-header .ah-chip .dc-balance-val, .app-header .ah-chip .gc-moto-val { min-width: 3.4em; }   /* 99,999 がちょうど入る幅 */
+/* 「部屋」も部屋名と同じ字（大きさ・太さ・色・字の間） */
+.app-header .ah-room-suf { font-size: 1.45rem; font-weight: bold; color: inherit; letter-spacing: 0.06em; }
+.app-header .ah-room { gap: 0; }
+.app-header .ah-room-suf { margin-right: -0.06em; }   /* 最後の字の後ろの字間は取らない */
+.app-header .ah-room { padding-right: 3.9px; }
+/* 部屋名の札は、名前の長さで伸び縮みしない決まった幅（いちばん長い8文字＋「部屋」が入る幅）。字は真ん中に */
+.app-header .ah-room { width: 266px; min-width: 0; box-sizing: border-box; justify-content: center; padding-left: 0; padding-right: 0; overflow: hidden; }
+
+/* --- ログインボーナス：星取表（js/core/coin.js の showLoginBonus） --- */
+.hs-box { min-width: 0; width: 760px; max-width: 92vw; box-sizing: border-box; }
+.hs-record { font-family: 'Yuji Syuku', serif; font-weight: bold; font-size: 1.3rem; color: #745399; margin: 2px 0 12px; }
+.hs-table {
+    display: grid; grid-template-columns: repeat(15, 1fr); border: 3px solid #111; border-radius: 6px; overflow: hidden; background: #fff;
+}
+.hs-day { display: flex; flex-direction: column; align-items: center; border-left: 1px solid #111; }
+.hs-day:first-child { border-left: none; }
+.hs-name {
+    width: 100%; padding: 6px 0 5px; background: #3a3047; color: #fff; font-family: 'Yuji Syuku', serif; font-weight: bold;
+    font-size: 0.8rem; writing-mode: vertical-rl; text-orientation: upright; letter-spacing: -0.05em;
+    display: flex; align-items: center; justify-content: flex-start; height: 62px; box-sizing: border-box;
+}
+.hs-day.naka .hs-name { background: #745399; }
+.hs-mark { position: relative; display: block; width: 30px; height: 30px; margin: 9px 0; }
+/* 白星：白い丸に黒い縁 */
+.hs-win::before { content: ''; position: absolute; inset: 2px; border-radius: 50%; border: 3px solid #111; background: #fff; box-sizing: border-box; }
+/* 休み：黒い四角 */
+.hs-rest::before { content: ''; position: absolute; inset: 6px; background: #111; }
+.hs-day.today { background: #fff6cf; }
+.hs-day.today .hs-name { background: #a1231f; }
+/* 今日の白星は押されるように */
+.hs-day.today .hs-win::before { animation: hsStamp 0.55s cubic-bezier(0.2, 1.6, 0.4, 1) 0.35s both; border-color: #a1231f; }
+@keyframes hsStamp { 0% { transform: scale(2.4); opacity: 0; } 60% { opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
+.hs-prize { margin: 6px 0 0; font-weight: 800; font-size: 1.05rem; color: #333; }
+.hs-prize b { color: #a1231f; margin-right: 8px; font-family: 'Yuji Syuku', serif; font-size: 1.25rem; }
+.hs-prize.zensho b { color: #745399; }
+.hs-box .dc-login-get { margin-top: 14px; }
+.hs-box .dc-login-note { margin-top: 10px; }
+.hs-hint { margin-top: 10px; font-size: 0.78rem; color: #777; }
+.hs-name { height: 70px; }   /* 「十一日」など3文字が入る高さ */
+/* ログインボーナスの右上：累計で何日目か */
+.hs-box { position: relative; }
+.hs-total { position: absolute; top: 14px; right: 20px; font-family: 'Yuji Syuku', serif; font-weight: bold; font-size: 1rem; color: #3a3047; }
+
+/* =========================================================
+   お手紙（js/room/mail.js）：タイトルの右上のボタンと、お知らせ・プレゼントの箱
+   ========================================================= */
+#start-screen #start-content-wrapper .title-mail-btn { top: 10px; right: 10px; left: auto; overflow: visible; }
+/* 読んでいない数：右上の紫の丸 */
+.mail-badge {
+    position: absolute; top: -10px; right: -10px; z-index: 2; min-width: 26px; height: 26px; padding: 0 6px; box-sizing: border-box;
+    display: flex; align-items: center; justify-content: center; border-radius: 999px;
+    background: #745399; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+    color: #fff; font-family: 'M PLUS Rounded 1c', sans-serif; font-weight: 900; font-size: 0.85rem; line-height: 1;
+}
+.mail-box { display: none; position: fixed; inset: 0; z-index: 9200; background: rgba(0, 0, 0, 0.6); align-items: center; justify-content: center; }
+.mail-box.active { display: flex; }
+.mail-panel {
+    width: min(960px, 94vw); height: min(620px, 86vh); display: flex; flex-direction: column;
+    background: #fdfbf5; border: 4px solid #111; border-radius: 12px; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5); overflow: hidden;
+    font-family: 'M PLUS Rounded 1c', sans-serif;
+}
+.mail-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 18px; background: #3a3047; }
+.mail-title { font-family: 'Yuji Syuku', serif; font-weight: bold; font-size: 1.7rem; color: #fff; letter-spacing: 0.1em; }
+.mail-head-btns { display: flex; gap: 10px; }
+.mail-head .btn { font-size: 0.95rem; padding: 6px 16px; }
+.mail-all:disabled { opacity: 0.45; cursor: default; }
+.mail-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 320px minmax(0, 1fr); }
+.mail-list { overflow-y: auto; border-right: 3px solid #111; background: #f3eee2; }
+.mail-item {
+    position: relative; display: flex; align-items: center; gap: 8px; width: 100%; padding: 14px 14px 14px 22px; text-align: left;
+    background: transparent; border: none; border-bottom: 1px solid #d8cdb8; cursor: pointer; font-family: inherit; color: #555;
+}
+.mail-item:hover { background: #ece4f5; }
+.mail-item.active { background: #fff; color: #111; box-shadow: inset 5px 0 0 #745399; }
+/* 読んでいない手紙：左に紫の点・太字 */
+.mail-item.unread { color: #111; font-weight: 800; }
+.mail-item.unread::before { content: ''; position: absolute; left: 8px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: #745399; }
+.mail-item-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.95rem; }
+.mail-item-date { flex: none; font-size: 0.75rem; color: #888; }
+/* プレゼントつき：小さな包み。受け取ったら薄く */
+.mail-gift { flex: none; width: 18px; height: 18px; border-radius: 3px; background: #a1231f; position: relative; }
+.mail-gift::before { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 4px; margin-left: -2px; background: #f2cf6a; }
+.mail-gift::after { content: ''; position: absolute; top: 50%; left: 0; right: 0; height: 4px; margin-top: -2px; background: #f2cf6a; }
+.mail-gift.done { opacity: 0.3; }
+.mail-detail { overflow-y: auto; padding: 22px 28px; }
+.mail-empty { height: 100%; display: flex; align-items: center; justify-content: center; color: #888; font-size: 1.05rem; }
+.mail-d-title { font-family: 'Yuji Syuku', serif; font-weight: bold; font-size: 1.5rem; color: #111; }
+.mail-d-date { font-size: 0.8rem; color: #888; margin: 4px 0 14px; }
+.mail-d-text { font-size: 1rem; line-height: 1.8; color: #222; white-space: normal; word-break: break-word; }
+.mail-gifts { margin-top: 22px; padding: 14px 18px; border: 3px solid #111; border-radius: 8px; background: #fff; }
+.mail-gifts-head { font-family: 'Yuji Syuku', serif; font-weight: bold; color: #745399; margin-bottom: 8px; }
+.mail-gift-row { display: flex; align-items: center; gap: 10px; font-weight: 800; padding: 4px 0; }
+.mail-gift-row .dc-mark { width: 30px; height: 30px; }
+.mail-gift-row .gc-moto-icon { width: 22px; height: 30px; }
+.mail-goods-img { width: 44px; height: 44px; object-fit: contain; }
+.mail-claim { display: block; margin: 12px auto 0; font-size: 1.05rem; padding: 8px 32px; }
+.mail-claim:disabled { opacity: 0.5; cursor: default; }
+/* お手紙の上の「まとめて受け取る」「閉じる」は大きく */
+.mail-head { padding: 14px 20px; }
+.mail-head .btn { font-size: 1.25rem; padding: 12px 30px; }
+.mail-head-btns { gap: 14px; }
+.mail-claim { font-size: 1.25rem; padding: 12px 40px; }

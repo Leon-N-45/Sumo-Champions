@@ -52,6 +52,7 @@ const MenuNav = {
     LAYERS: [
         // デバッグルーム：取消・Esc で閉じる
         { name: 'debugRoom', root: '#debug-room', items: 'button', esc: true, cancel: () => DebugRoom.close() },
+        { name: 'mailBox', root: '#mail-box', items: 'button:not(:disabled)', esc: true, cancel: () => Mail.close() },
         // 遠隔のはじめての案内：決定・取消で次の文へ。ほかの操作は下の画面へ通さない
         { name: 'netIntro', root: '#net-intro', items: '.net-intro-form.show input, .net-intro-form.show button',
           handle: (action) => {
@@ -170,8 +171,8 @@ const MenuNav = {
     buttonsOf(screen) {
         if (screen === 'title') {
             // 押せないボタン（座学など）はカーソルで止まらないよう飛ばす
-            // 対面・遠隔・部屋 を先に（はじめは対面を選んだ状態）、右上の設定は最後
-            return [...document.querySelectorAll('#start-btn-group button'), ...document.querySelectorAll('#start-screen .title-settings-btn, #start-screen .title-debug-btn')]
+            // 対面・遠隔・部屋 を先に（はじめは対面を選んだ状態）、設定は部屋の中（index.html の TitleMenu）
+            return [...document.querySelectorAll('#start-btn-group button'), ...document.querySelectorAll('#start-screen .title-mail-btn, #start-screen .title-debug-btn')]
                 .filter(b => b.offsetParent !== null && !b.disabled);
         }
         if (screen === 'pause') {

@@ -17,7 +17,8 @@ const SHEET_GID = {
     BGM:    '1627618732',
     ALBUMS: '848223505',
     STAGES: '612947285',
-    GOODS:  '672717964'    // ガチャんこの景品（装飾・まわし・特殊スキン）
+    GOODS:  '672717964',   // ガチャんこの景品（装飾・まわし・特殊スキン）
+    MAIL:   ''             // お手紙（お知らせ・プレゼント。js/room/mail.js）。シートを作ったら、その gid をここに
 };
 
 const sheetCsvUrl = (gid) =>
@@ -29,7 +30,8 @@ const DATA_URLS = {
     BGM:    sheetCsvUrl(SHEET_GID.BGM),
     ALBUMS: sheetCsvUrl(SHEET_GID.ALBUMS),
     STAGES: sheetCsvUrl(SHEET_GID.STAGES),
-    GOODS:  sheetCsvUrl(SHEET_GID.GOODS)
+    GOODS:  sheetCsvUrl(SHEET_GID.GOODS),
+    MAIL:   SHEET_GID.MAIL ? sheetCsvUrl(SHEET_GID.MAIL) : null   // お手紙は起動のたびにスプシを読む（js/room/mail.js）
 };
 
 // ============================================================

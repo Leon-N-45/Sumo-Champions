@@ -1280,7 +1280,7 @@ const CreateScreen = {
                 // まだ開いていない枠：ドスコインで開ける（次の1枠だけ）
                 const n = i + 1, cost = CustomRikishi.slotCost(n);
                 b.className = 'create-list-item create-list-locked' + (i === open ? ' next' : '');
-                b.innerHTML = `<span class="create-lock">🔒</span><span class="create-lock-cost">${cost}DC</span>`;
+                b.innerHTML = `<span class="create-lock">🔒</span><span class="create-lock-cost"><span class="dc-mark" aria-label="DC"></span>${cost}</span>`;
                 b.onclick = () => this.buySlot(n);
                 box.appendChild(b);
                 continue;

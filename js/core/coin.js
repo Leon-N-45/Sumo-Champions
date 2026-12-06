@@ -7,7 +7,8 @@
  *     遠隔・友人戦 … 1取組ごとに 2DC（誰でも戦も同じ。1日 100DC まで）
  *     遠隔・公式戦 … 試合（三番勝負・団体戦）の結果で、勝ち 10DC／負け 1DC
  *                   そのシーズンで初めてその番付に上がったら 100DC
- *     ログイン     … 1日1回。続けて来た日数で 10→20→30→40→50→50…（1日でも空くと 10 に戻る）
+ *     ログイン     … 1日1回。星取表（15日で1場所）に白星を押し、来た日ごとに HOSHI.DAILY。
+ *                   8勝で勝ち越しボーナス、15日すべて来ると全勝優勝ボーナス。来なかった日は「■」（休み）
  *                   日付は端末の時計ではなく、仲介サーバ（無ければこのページのサーバ）の時刻で決める
  *                   （端末の時計を進めても受け取れないように）
  *   使い道
@@ -18,7 +19,13 @@
 const DosuCoin = {
     KEY: 'sumocham-dosucoin',
     DEV_INFINITE: true,                  // 開発中：はじめから DC 無限（ちゃんこの素も。js/room/gachanko.js）
-    LOGIN_TABLE: [10, 20, 30, 40, 50],   // 続けて来た日数ごとの量（6日目からは最後の値）
+    // ログインボーナスの星取表（15日で1場所）
+    HOSHI: {
+        DAYS: 15,
+        DAILY: 20,                                        // 来た日ごとの DC
+        KACHIKOSHI: { wins: 8, dc: 100, moto: 10 },       // 勝ち越し（8勝目）
+        ZENSHO: { dc: 200, moto: 20 }                      // 全勝優勝（15日すべて来た）
+    },
     FRIEND_DAILY_CAP: 100,               // 友人戦・誰でも戦で1日に稼げる上限
     OFFICIAL_WIN: 10, OFFICIAL_LOSE: 1,
     RANK_UP_BONUS: 100,
@@ -145,12 +152,25 @@ const DosuCoin = {
                 if (Number.isFinite(d)) return d;
             }
         } catch (e) { /* 取れない */ }
+        // 手元で試す時（localhost）だけは、端末の時計でよい（仲介サーバに断られ、http なのでページの時刻も取れないため）
+        if (['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) return Date.now();
         return null;
     },
 
-    /** タイトルに来た時：今日まだ受け取っていなければ、ログインボーナスを渡して知らせる */
-    async checkLogin() {
+    /**
+     * タイトルに来た時：今日まだ受け取っていなければ、ログインボーナスを渡して知らせる。
+     * 部屋名を登録するまでは渡さない（はじめは 遠隔へ行く → 部屋名を登録 → その場でログインボーナス。
+     * 2日目からは起動してタイトルに来た時）。登録した直後は js/online/online.js の playIntro から呼ぶ
+     */
+    async checkLogin(force = false) {
         if (this._checking) return;
+        // force：デバッグルームの「ログインボーナスをもう一度」。部屋名を登録していなくても出す
+        if (!force) {
+            try {
+                const p = typeof Online !== 'undefined' ? Online.loadPlayer() : null;
+                if (!p || !p.registered) return;
+            } catch (e) { return; }
+        }
         this._checking = true;
         try {
             const now = await this.trustedNow();
@@ -161,13 +181,35 @@ const DosuCoin = {
             s.login.lastNow = Math.max(s.login.lastNow || 0, now);
             const day = Math.floor((now + this.JST_MS) / this.DAY_MS);
             if (s.login.day === day) { this.save(); return; }
-            s.login.streak = (s.login.day === day - 1) ? (s.login.streak || 0) + 1 : 1;
             s.login.day = day;
-            const t = this.LOGIN_TABLE;
-            const amount = t[Math.min(s.login.streak, t.length) - 1];
-            s.balance += amount;
+            // 星取表：15日で1場所。場所が終わっていたら（または初めてなら）今日から新しい場所
+            const H = this.HOSHI;
+            if (!s.basho || !Number.isFinite(s.basho.start) || day >= s.basho.start + H.DAYS || day < s.basho.start) {
+                s.basho = { start: day, marks: {}, kachikoshi: false, zensho: false };
+            }
+            const b = s.basho, idx = day - b.start;
+            if (b.marks[idx] === 'o') { this.save(); return; }
+            // 累計で何日来たか（前の版から続けている人は、今の場所の白星の数から数え始める）
+            if (!Number.isFinite(s.login.total)) s.login.total = Object.values(b.marks).filter(m => m === 'o').length;
+            s.login.total += 1;
+            b.marks[idx] = 'o';
+            const wins = Object.values(b.marks).filter(m => m === 'o').length;
+            const got = { dc: H.DAILY, moto: 0, kachikoshi: false, zensho: false };
+            // 勝ち越し（8勝目）
+            if (wins >= H.KACHIKOSHI.wins && !b.kachikoshi) {
+                b.kachikoshi = true; got.kachikoshi = true;
+                got.dc += H.KACHIKOSHI.dc; got.moto += H.KACHIKOSHI.moto;
+            }
+            // 全勝優勝（15日すべて来た）
+            if (wins >= H.DAYS && !b.zensho) {
+                b.zensho = true; got.zensho = true;
+                got.dc += H.ZENSHO.dc; got.moto += H.ZENSHO.moto;
+            }
+            s.balance += got.dc;
             this.save();
-            this.showLoginBonus(s.login.streak, amount);
+            if (got.moto && typeof Gachanko !== 'undefined') { Gachanko.state().moto += got.moto; Gachanko.save(); }
+            if (typeof AppHeader !== 'undefined') AppHeader.refresh();
+            this.showLoginBonus(b, idx, got);
         } finally { this._checking = false; }
     },
 
@@ -185,33 +227,48 @@ const DosuCoin = {
     popGain(n, reason) {
         const el = document.createElement('div');
         el.className = 'dc-gain';
-        el.textContent = `+${n} DC${reason ? '　' + reason : ''}`;
+        el.innerHTML = `+${n}<span class="dc-mark" aria-label="DC"></span>${reason ? '　' + String(reason).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])) : ''}`;
         document.body.appendChild(el);
         setTimeout(() => el.remove(), 2200);
     },
 
-    /** ログインボーナスの窓：何日目か・今日の量・この先の量 */
-    showLoginBonus(streak, amount) {
-        const t = this.LOGIN_TABLE;
-        const days = [1, 2, 3, 4, 5].map(d => {
-            const on = Math.min(streak, t.length) === d;
-            return `<div class="dc-day${on ? ' today' : ''}${d < Math.min(streak, t.length) ? ' done' : ''}"><span class="dc-day-n">${d === t.length ? d + '日目〜' : d + '日目'}</span><span class="dc-day-v">${t[d - 1]}</span></div>`;
+    /** 場所の日の呼び名（初日・中日・千秋楽。ほかは漢数字） */
+    DAY_NAMES: ['初日', '二日目', '三日目', '四日目', '五日目', '六日目', '七日目', '中日', '九日目', '十日目', '十一日目', '十二日目', '十三日目', '十四日目', '千秋楽'],
+
+    /** ログインボーナスの窓：星取表（今日の白星を押す）・もらった物 */
+    showLoginBonus(b, today, got) {
+        const H = this.HOSHI;
+        // 来なかった日（今日より前で印の無い日）は「■」（休み）
+        const cells = Array.from({ length: H.DAYS }, (_, i) => {
+            const m = b.marks[i] === 'o' ? 'o' : (i < today ? 'x' : '');
+            const mark = m === 'o' ? '<span class="hs-mark hs-win"></span>' : m === 'x' ? '<span class="hs-mark hs-rest"></span>' : '<span class="hs-mark"></span>';
+            const name = this.DAY_NAMES[i].replace('日目', '日');   // 二日・三日…（初日・中日・千秋楽はそのまま）
+            return `<div class="hs-day${i === today ? ' today' : ''}"><span class="hs-name">${name}</span>${mark}</div>`;
         }).join('');
+        const wins = Object.values(b.marks).filter(m => m === 'o').length;
+        const rests = Array.from({ length: today }, (_, i) => b.marks[i] === 'o' ? 0 : 1).reduce((a, c) => a + c, 0);
+        const lines = [];
+        if (got.zensho) lines.push(`<div class="hs-prize zensho"><b>全勝優勝！</b>+${H.ZENSHO.dc}DC・ちゃんこの素 ${H.ZENSHO.moto}</div>`);
+        if (got.kachikoshi) lines.push(`<div class="hs-prize"><b>勝ち越し！</b>+${H.KACHIKOSHI.dc}DC・ちゃんこの素 ${H.KACHIKOSHI.moto}</div>`);
         let pop = document.getElementById('dc-login');
         if (!pop) {
             pop = document.createElement('div');
             pop.id = 'dc-login';
             document.body.appendChild(pop);
-            pop.addEventListener('click', () => pop.classList.remove('active'));
         }
-        pop.innerHTML = `<div class="dc-login-box">
+        const total = this.state().login.total || 1;
+        pop.innerHTML = `<div class="dc-login-box hs-box">
+            <div class="hs-total">累計：${total}日目</div>
             <div class="dc-login-title">ログインボーナス</div>
-            <div class="dc-login-streak">${streak}日連続</div>
-            <div class="dc-days">${days}</div>
-            <div class="dc-login-get">+${amount} DC</div>
-            <div class="dc-login-note">毎日来ると増えます（1日でも空くと最初から）</div>
+            <div class="hs-record">${wins}勝${rests ? ` ${rests}休` : ''}</div>
+            <div class="hs-table">${cells}</div>
+            <div class="dc-login-get">+${got.dc}<span class="dc-mark" aria-label="DC"></span></div>
+            ${lines.join('')}
+            <div class="hs-hint">ヒント：勝ち越し(8勝)を決めたり、全勝で終えることができたりすると大量のボーナスがもらえます！</div>
             <button class="btn dc-login-ok" type="button">受け取る</button>
         </div>`;
+        // 閉じるのは「受け取る」だけ（窓の外や中を押しても閉じない）
+        pop.querySelector('.dc-login-ok').onclick = () => pop.classList.remove('active');
         pop.classList.add('active');
     },
 

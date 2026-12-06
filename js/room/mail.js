@@ -1,0 +1,204 @@
+/**
+ * mail.js
+ * お手紙：お知らせとプレゼントの箱（タイトルの右上の「お手紙」）。
+ *
+ *   中身はスプシの Mail シートに書く（js/core/config.js の SHEET_GID.MAIL）。
+ *   ゲームを公開し直さなくても届くよう、起動のたびにスプシを読みに行く（つながらなければ data_local.js の分）。
+ *
+ *   Mail シートの列（1行目が見出し）
+ *     ID           … 手紙ごとに違う番号（読んだ・受け取ったの記録に使う。後から変えないこと）
+ *     送信         … TRUE（チェック）の行だけ届く
+ *     件名・本文   … 本文の改行はそのまま出る
+ *     ドスコイン・ちゃんこの素 … プレゼントの数（空なら無し）
+ *     景品ID       … Goods シートの ID（装飾・まわし・特殊スキン。空なら無し）
+ *     開始日・終了日 … この間だけ届く（例：2026/12/10。空なら いつでも）
+ *
+ *   読んだ・受け取ったは、この端末に保存する（KEY）。読んでいない手紙の数を、ボタンの右上の紫の丸に出す。
+ */
+const Mail = {
+    KEY: 'sumocham-mail',
+    list: [],
+    current: null,
+
+    _s: null,
+    state() {
+        if (this._s) return this._s;
+        let s = null;
+        try { s = JSON.parse(localStorage.getItem(this.KEY) || 'null'); } catch (e) { s = null; }
+        if (!s || typeof s !== 'object') s = {};
+        if (!Array.isArray(s.read)) s.read = [];
+        if (!Array.isArray(s.claimed)) s.claimed = [];
+        this._s = s;
+        return s;
+    },
+    save() { try { localStorage.setItem(this.KEY, JSON.stringify(this.state())); } catch (e) { /* 保存できなくても読める */ } },
+
+    isRead(m) { return this.state().read.includes(m.id); },
+    isClaimed(m) { return this.state().claimed.includes(m.id); },
+    hasGift(m) { return m.dc > 0 || m.moto > 0 || !!m.goods; },
+    unreadCount() { return this.list.filter(m => !this.isRead(m)).length; },
+
+    // ---------------------------------------------------------------
+    // 読み込み
+    // ---------------------------------------------------------------
+    async load() {
+        let text = null;
+        const url = typeof DATA_URLS !== 'undefined' ? DATA_URLS.MAIL : null;
+        if (url) {
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), 8000);
+            try {
+                const res = await fetch(url + `&_t=${Date.now()}`, { signal: ctrl.signal });
+                if (res.ok) text = await res.text();
+            } catch (e) { /* つながらなければ手元の分 */ } finally { clearTimeout(timer); }
+        }
+        if (!text && typeof LOCAL_CSV !== 'undefined' && LOCAL_CSV.MAIL) text = LOCAL_CSV.MAIL;
+        this.list = text ? this.parse(text) : [];
+        this.paintBadge();
+        if (this.isOpen()) this.render();
+    },
+
+    parse(text) {
+        const day = s => {
+            const m = String(s || '').trim().match(/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/);
+            return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
+        };
+        const num = s => { const n = parseInt(String(s || '').replace(/[,，]/g, ''), 10); return Number.isFinite(n) && n > 0 ? n : 0; };
+        const now = new Date();
+        return parseCSV(text).map(r => {
+            const id = String(r['ID'] || '').trim();
+            const sent = /^(true|1|○|〇|済|はい)$/i.test(String(r['送信'] || '').trim());
+            if (!id || !sent) return null;
+            const from = day(r['開始日']), to = day(r['終了日']);
+            if (from && now < from) return null;
+            if (to && now >= new Date(to.getFullYear(), to.getMonth(), to.getDate() + 1)) return null;
+            return {
+                id, title: String(r['件名'] || '').trim() || '（件名なし）', body: String(r['本文'] || ''),
+                dc: num(r['ドスコイン']), moto: num(r['ちゃんこの素']), goods: String(r['景品ID'] || '').trim(),
+                date: from
+            };
+        }).filter(Boolean).reverse();   // 下の行ほど新しい → 新しい順に
+    },
+
+    /** 景品ID（Goods シートの ID）から、ガチャんこの物を探す */
+    goodsItem(gid) {
+        if (!gid || typeof GOODS_DATA === 'undefined' || typeof Gachanko === 'undefined') return null;
+        const g = GOODS_DATA.find(x => String(x.id) === gid || x.key === gid);
+        if (!g) return null;
+        return Gachanko.items().find(i => i.kind === g.kind && i.name === g.name) || null;
+    },
+
+    // ---------------------------------------------------------------
+    // 画面
+    // ---------------------------------------------------------------
+    esc(s) { return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); },
+
+    /** ボタンの右上の紫の丸（読んでいない数） */
+    paintBadge() {
+        const n = this.unreadCount();
+        document.querySelectorAll('.mail-badge').forEach(b => {
+            b.textContent = n > 99 ? '99+' : String(n);
+            b.style.display = n > 0 ? '' : 'none';
+        });
+    },
+
+    isOpen() { return !!document.getElementById('mail-box')?.classList.contains('active'); },
+
+    open() {
+        let el = document.getElementById('mail-box');
+        if (!el) el = this.build();
+        this.current = this.list[0] ? this.list[0].id : null;
+        if (this.current) this.markRead(this.current);
+        this.render();
+        el.classList.add('active');
+    },
+
+    close() { document.getElementById('mail-box')?.classList.remove('active'); },
+
+    build() {
+        const el = document.createElement('div');
+        el.id = 'mail-box';
+        el.className = 'mail-box';
+        el.innerHTML = `<div class="mail-panel">
+            <div class="mail-head"><div class="mail-title">お手紙</div>
+              <div class="mail-head-btns"><button class="btn mail-all" type="button">まとめて受け取る</button><button class="btn mail-close" type="button">閉じる</button></div></div>
+            <div class="mail-body"><div class="mail-list"></div><div class="mail-detail"></div></div>
+        </div>`;
+        el.querySelector('.mail-close').onclick = () => this.close();
+        el.querySelector('.mail-all').onclick = () => this.claimAll();
+        document.body.appendChild(el);
+        return el;
+    },
+
+    markRead(id) {
+        const s = this.state();
+        if (!s.read.includes(id)) { s.read.push(id); this.save(); }
+        this.paintBadge();
+    },
+
+    render() {
+        const el = document.getElementById('mail-box');
+        if (!el) return;
+        const list = el.querySelector('.mail-list');
+        const detail = el.querySelector('.mail-detail');
+        const fmt = d => d ? `${d.getMonth() + 1}/${d.getDate()}` : '';
+        if (!this.list.length) {
+            list.innerHTML = '';
+            detail.innerHTML = '<div class="mail-empty">お手紙はまだありません</div>';
+        } else {
+            list.innerHTML = this.list.map(m => {
+                const gift = this.hasGift(m) ? `<span class="mail-gift${this.isClaimed(m) ? ' done' : ''}" title="プレゼント"></span>` : '';
+                return `<button class="mail-item${m.id === this.current ? ' active' : ''}${this.isRead(m) ? '' : ' unread'}" data-id="${this.esc(m.id)}">
+                    ${gift}<span class="mail-item-title">${this.esc(m.title)}</span><span class="mail-item-date">${fmt(m.date)}</span></button>`;
+            }).join('');
+            list.querySelectorAll('.mail-item').forEach(b => {
+                b.onclick = () => { this.current = b.dataset.id; this.markRead(this.current); this.render(); };
+            });
+            const m = this.list.find(x => x.id === this.current) || this.list[0];
+            const gifts = [];
+            if (m.dc) gifts.push(`<div class="mail-gift-row"><span class="dc-mark" aria-label="DC"></span>ドスコイン ×${m.dc.toLocaleString('ja-JP')}</div>`);
+            if (m.moto) gifts.push(`<div class="mail-gift-row"><span class="gc-moto-icon"></span>ちゃんこの素 ×${m.moto.toLocaleString('ja-JP')}</div>`);
+            if (m.goods) {
+                const it = this.goodsItem(m.goods);
+                gifts.push(`<div class="mail-gift-row">${it && it.img ? `<img class="mail-goods-img" src="${this.esc(it.img)}" alt="">` : ''}${it ? this.esc(it.name) : '景品'}</div>`);
+            }
+            const claimed = this.isClaimed(m);
+            detail.innerHTML = `<div class="mail-d-title">${this.esc(m.title)}</div>
+                <div class="mail-d-date">${m.date ? `${m.date.getFullYear()}年${m.date.getMonth() + 1}月${m.date.getDate()}日` : ''}</div>
+                <div class="mail-d-text">${this.esc(m.body).replace(/\n/g, '<br>')}</div>
+                ${gifts.length ? `<div class="mail-gifts"><div class="mail-gifts-head">プレゼント</div>${gifts.join('')}
+                  <button class="btn mail-claim" type="button"${claimed ? ' disabled' : ''}>${claimed ? '受け取り済み' : '受け取る'}</button></div>` : ''}`;
+            const claimBtn = detail.querySelector('.mail-claim');
+            if (claimBtn && !claimed) claimBtn.onclick = () => { this.claim(m); this.render(); };
+        }
+        const all = el.querySelector('.mail-all');
+        all.disabled = !this.list.some(m => this.hasGift(m) && !this.isClaimed(m));
+    },
+
+    /** プレゼントを受け取る（1通ごとに1回だけ） */
+    claim(m, quiet = false) {
+        if (!this.hasGift(m) || this.isClaimed(m)) return false;
+        const s = this.state();
+        s.claimed.push(m.id);
+        if (!s.read.includes(m.id)) s.read.push(m.id);
+        this.save();
+        if (m.dc && typeof DosuCoin !== 'undefined') {
+            if (quiet) { DosuCoin.state().balance += m.dc; DosuCoin.save(); } else DosuCoin.add(m.dc, 'お手紙');
+        }
+        if (m.moto && typeof Gachanko !== 'undefined') { Gachanko.state().moto += m.moto; Gachanko.save(); }
+        const it = this.goodsItem(m.goods);
+        if (it && typeof Dressing !== 'undefined') Dressing.grant(it.id);
+        if (typeof AppHeader !== 'undefined') AppHeader.refresh();
+        this.paintBadge();
+        return true;
+    },
+
+    claimAll() {
+        let dc = 0;
+        this.list.forEach(m => { if (this.hasGift(m) && !this.isClaimed(m)) { dc += m.dc; this.claim(m, true); } });
+        if (dc && typeof DosuCoin !== 'undefined') DosuCoin.popGain(dc, 'お手紙');
+        this.render();
+    }
+};
+window.Mail = Mail;
+window.addEventListener('load', () => { Mail.paintBadge(); Mail.load(); });

@@ -28,6 +28,11 @@ for (const page of PAGES) {
         count++;
         return `${pre}${rel}?v=${hash}${post}`;
     });
+    // タイトル画面の下の「Ver.」を、実行した日時（日本時間・分まで）にする（例：Ver.202612061634）
+    const jst = new Date(Date.now() + 9 * 3600 * 1000).toISOString();
+    const stamp = jst.slice(0, 16).replace(/[-T:]/g, '');
+    html = html.replace(/(<div class="version-info">[^<]*?Ver\.)[^<]*(<\/div>)/, `$1${stamp}$2`);
+    html = html.replace(/(<title>[^<]*?Ver\.)[^<]*(<\/title>)/, `$1${stamp}$2`);
     fs.writeFileSync(file, html);
-    console.log(`${page}: ${count} 個のファイルに印を付けました`);
+    console.log(`${page}: ${count} 個のファイルに印を付けました（Ver.${stamp}）`);
 }

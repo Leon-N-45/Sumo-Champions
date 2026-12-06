@@ -569,3 +569,21 @@ input[type="range"].nav-focus { accent-color: #f59e0b; filter: drop-shadow(0 0 3
     box-shadow: inset 0 0 0 3px #f5ecd8, inset 0 0 0 4px #111;
 }
 .net-sign.show { display: flex; }
+
+/* デバッグルーム：名前・説明・右に操作（ON／OFF は切り替えスイッチ、押して動かす物は「実行」「削除」ボタン） */
+.debug-row { display: grid; grid-template-columns: 240px minmax(0, 1fr) 110px; align-items: center; gap: 16px; padding: 8px 0; border-bottom: 1px dashed #d8cdb8; }
+.debug-name { font-weight: 800; font-size: 1rem; color: #111; }
+.debug-row .debug-btn { width: 100%; padding: 7px 0; font-size: 0.95rem; }
+.debug-switch {
+    position: relative; justify-self: end; width: 96px; height: 38px; padding: 0; border: 3px solid #111; border-radius: 999px;
+    background: #d8d2c6; cursor: pointer; transition: background 0.2s; font-family: 'M PLUS Rounded 1c', sans-serif;
+}
+.debug-switch-knob {
+    position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff;
+    border: 2px solid #111; box-sizing: border-box; transition: left 0.2s;
+}
+.debug-switch-text { position: absolute; top: 50%; right: 14px; transform: translateY(-50%); font-weight: 900; font-size: 0.85rem; color: #555; }
+.debug-switch.on { background: #745399; }
+.debug-switch.on .debug-switch-knob { left: calc(100% - 29px); }
+.debug-switch.on .debug-switch-text { right: auto; left: 14px; color: #fff; }
+.debug-switch.nav-focus, .debug-switch:focus-visible { outline: 3px solid #c9b3e6; outline-offset: 2px; }

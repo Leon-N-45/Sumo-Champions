@@ -73,7 +73,7 @@ const Gachanko = {
     save() { try { localStorage.setItem(this.KEY, JSON.stringify(this.state())); } catch (e) { /* 保存できなくても遊べる */ } },
     /** ちゃんこの素の数（素無限の間は Infinity） */
     motoCount() { const s = this.state(); return s.infinite ? Infinity : s.moto; },
-    motoText(n) { return n === Infinity ? '∞' : String(n); },
+    motoText(n) { return n === Infinity ? '∞' : Number(n).toLocaleString('ja-JP'); },   // 3けたごとにカンマ（ドスコインと同じ）
 
     /** 1回分：格を決めて、その格の中から1つ */
     roll() {

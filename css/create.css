@@ -751,3 +751,26 @@
 
 /* シコナとヨミは一組なので、間の境界線は引かない */
 #create-scaling-wrapper .create-tab-prof .prof-row:has(+ .create-yomi-field) { border-bottom: none !important; }
+
+/* プロフの赤い見出しの列は、行ごとではなく表全体の背景として一度に塗る
+   （行ごとに塗ると、拡大縮小で行のつなぎ目に白いすき間の線が出るため） */
+#create-scaling-wrapper .create-tab-prof {
+    background: linear-gradient(90deg, #a1231f 0 112px, #111 112px 114px, #fff 114px) !important;
+}
+#create-scaling-wrapper .create-tab-prof .prof-row { background: transparent !important; }
+#create-scaling-wrapper .create-tab-prof .prof-skill-row:hover {
+    background: linear-gradient(90deg, transparent 0 114px, #f7f3fc 114px) !important;
+}
+
+/* ギノウの窓：1行に4人、大きなアイコンで。続きは下にスクロール */
+.create-skill-grid { grid-template-columns: repeat(4, 160px); gap: 12px; max-height: 440px; }
+.create-skill-icon { padding: 8px 6px; gap: 3px; }
+.create-skill-icon .csk-face { width: 124px; height: 124px; }
+.create-skill-icon .csk-skill { font-size: 1.05rem; }
+.create-skill-icon .csk-name { font-size: 0.85rem; }
+.create-skill-icon .csk-desc { font-size: 0.85rem; padding: 8px 8px 34px; }
+.create-skill-icon .csk-desc-name { font-size: 0.95rem; }
+.create-skill-icon .csk-lens { width: 26px; height: 26px; padding: 4px; right: 4px; bottom: 4px; }
+/* 窓の幅に4人ちょうど収める（横のスクロールは出さない） */
+.create-skill-grid { grid-template-columns: repeat(4, 152px); gap: 10px; overflow-x: hidden; }
+.create-skill-icon .csk-face { width: 118px; height: 118px; }

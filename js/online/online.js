@@ -285,6 +285,7 @@ const Online = {
             p.registered = true;
             localStorage.setItem(this.PLAYER_KEY, JSON.stringify(p));
             this.paintProfile();
+            if (typeof AppHeader !== 'undefined') AppHeader.refresh();   // 上の帯の部屋名も
             return 'ok';
         } catch (e) { return 'offline'; }
     },
@@ -395,6 +396,8 @@ const Online = {
             ov.classList.remove('active', 'leaving');
             this.introSkip = null;
             this._introPlaying = null;
+            // 部屋名を登録したら、初めてのログインボーナス（js/core/coin.js の checkLogin。登録するまでは渡さない）
+            if (this.player && this.player.registered && typeof DosuCoin !== 'undefined') DosuCoin.checkLogin();
         })();
         return this._introPlaying;
     },
@@ -491,6 +494,7 @@ const Online = {
         paint('net-rate-single', p ? (p.single || p) : null);
         paint('net-rate-team', p ? (p.team || fresh) : null);
         this.paintBanzuke();
+        if (typeof AppHeader !== 'undefined') AppHeader.saveRanks(p);   // 上の帯の番付も（次に起動した時のために覚えておく）
     },
 
     // ---------------------------------------------------------------
