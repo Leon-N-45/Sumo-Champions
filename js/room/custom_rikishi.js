@@ -1347,7 +1347,8 @@ const CreateScreen = {
     /** 一覧のマスを押した時：保存していない変更があれば確認してから切り替える */
     async switchTo(id) {
         // 選ぶ画面で、選んでいる枠をもう一度押したら編集画面へ
-        if (id === this.editingId) { if (this.mode === 'pick') this.setMode('edit'); return; }
+        // 選んでいる力士をもう一度押しても何もしない（編集画面へは「編集」ボタンで）
+        if (id === this.editingId) return;
         if (!await this.confirmDiscard()) return;
         if (id) {
             this.edit(id);

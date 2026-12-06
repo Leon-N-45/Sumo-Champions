@@ -830,3 +830,8 @@
 .create-pick-actions .create-save-btn::after { background-color: #745399; }
 .create-pick-actions .create-save-btn:hover::after { background-color: #5b3f7c !important; }
 .create-pick-actions .btn:disabled { opacity: 0.4; pointer-events: none; }
+/* 新弟子一覧の「編集」：はじめは白地に紫の字、ホバー・選んだ時に紫地に白 */
+.create-pick-actions .create-save-btn { color: #745399; }
+.create-pick-actions .create-save-btn::after { background-color: #fffdf5; }
+.create-pick-actions .create-save-btn:hover, .create-pick-actions .create-save-btn:focus-visible, .create-pick-actions .create-save-btn.nav-focus { color: #fff; }
+.create-pick-actions .create-save-btn:hover::after, .create-pick-actions .create-save-btn:focus-visible::after, .create-pick-actions .create-save-btn.nav-focus::after { background-color: #745399 !important; }
