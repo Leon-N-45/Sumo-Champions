@@ -799,8 +799,7 @@
 #create-scaling-wrapper .create-tab-prof .prof-voice-btn.nav-focus svg .fillme { fill: #fff; }
 #create-scaling-wrapper .create-tab-prof .prof-skill-go { background: #fffdf5; color: #745399; }
 #create-scaling-wrapper .create-tab-prof .prof-skill-row:hover .prof-skill-go,
-#create-scaling-wrapper .create-tab-prof .prof-skill-row.nav-focus .prof-skill-go,
-#create-scaling-wrapper .create-tab-prof .prof-skill-row:has(.sk-name:not(.sk-none)) .prof-skill-go { background: #745399; color: #fff; }
+#create-scaling-wrapper .create-tab-prof .prof-skill-row.nav-focus .prof-skill-go { background: #745399; color: #fff; }
 /* ヨミの行は2段なので、ほかの行より高く（ボタンが行の外にはみ出さないように）。声のボタンは2段目の右に */
 #create-scaling-wrapper .create-tab-prof .create-yomi-field { flex: 1.8 1 auto; min-height: auto; }
 #create-scaling-wrapper .create-tab-prof .create-yomi-field > .prof-voice-btn { grid-column: 2 / span 2; justify-self: end; }
@@ -816,3 +815,18 @@
 /* ハツオン▶：ボタンと同じ高さの中で上下の真ん中に */
 #create-scaling-wrapper .create-tab-prof .create-yomi-field > .yomi-voice-cap { align-self: center; height: 36px; display: flex; align-items: center; gap: 4px; line-height: 1; }
 #create-scaling-wrapper .create-tab-prof .create-yomi-field > .yomi-voice-cap b { font-size: 0.8em; }
+/* ハツオンの窓の声のボタンもプロフと同じ：白地に紫、選ぶ・ホバーで紫地に白 */
+.create-accent-head .prof-voice-btn { background: #fffdf5; }
+.create-accent-head .prof-voice-btn svg { stroke: #745399; }
+.create-accent-head .prof-voice-btn svg .fillme { fill: #745399; }
+.create-accent-head .prof-voice-btn:hover, .create-accent-head .prof-voice-btn:focus-visible, .create-accent-head .prof-voice-btn.nav-focus { background: #745399; }
+.create-accent-head .prof-voice-btn:hover svg, .create-accent-head .prof-voice-btn:focus-visible svg, .create-accent-head .prof-voice-btn.nav-focus svg { stroke: #fff; }
+.create-accent-head .prof-voice-btn:hover svg .fillme, .create-accent-head .prof-voice-btn:focus-visible svg .fillme, .create-accent-head .prof-voice-btn.nav-focus svg .fillme { fill: #fff; }
+/* 新弟子一覧の下の 削除・編集 */
+.create-pick-actions { display: flex; justify-content: center; gap: 24px; margin-top: auto; flex: none; position: relative; z-index: 1; }
+.create-pick-actions .btn { width: 150px; font-size: 1.3rem; padding: 8px 0; text-align: center; }
+.create-pick-actions .create-delete-btn { width: 110px; }
+.create-pick-actions .create-save-btn { color: #fff; }
+.create-pick-actions .create-save-btn::after { background-color: #745399; }
+.create-pick-actions .create-save-btn:hover::after { background-color: #5b3f7c !important; }
+.create-pick-actions .btn:disabled { opacity: 0.4; pointer-events: none; }

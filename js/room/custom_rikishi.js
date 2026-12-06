@@ -330,6 +330,9 @@ const CreateScreen = {
         this.setupAccentGraph();
         document.getElementById('create-save').onclick = () => this.save();
         document.getElementById('create-delete').onclick = () => this.remove();
+        // 新弟子一覧の下：選んでいる力士を直す（読み上げはしない）／消す
+        document.getElementById('create-pick-edit').onclick = () => this.setMode('edit');
+        document.getElementById('create-pick-delete').onclick = () => this.remove();
         document.getElementById('create-back').onclick = () => (this.mode === 'edit' ? this.backToPick() : this.close());
 
         // カード背景の単色パレット（もう一度押すと元の模様に戻る）
@@ -888,7 +891,8 @@ const CreateScreen = {
         };
         svg.addEventListener('pointerdown', (e) => { if (!this.form.accent.length) return; dragging = true; try { svg.setPointerCapture(e.pointerId); } catch (err) {} setAt(e); });
         svg.addEventListener('pointermove', (e) => { if (dragging) setAt(e); });
-        const stop = () => { dragging = false; };
+        // 点を動かして離すたびに、今のハツオンで読み上げる
+        const stop = (e) => { const was = dragging; dragging = false; if (was && e.type === 'pointerup') this.playYomi(); };
         svg.addEventListener('pointerup', stop);
         svg.addEventListener('pointercancel', stop);
     },
@@ -1085,6 +1089,7 @@ const CreateScreen = {
 
         // 新しく作る時は「保存」だけ、作った力士を直す時は「削除」「保存」
         document.getElementById('create-delete').style.display = this.editingId ? '' : 'none';
+        document.getElementById('create-pick-delete').disabled = !this.editingId;
         this.updatePreview();
     },
 
@@ -1346,7 +1351,7 @@ const CreateScreen = {
         if (!await this.confirmDiscard()) return;
         if (id) {
             this.edit(id);
-            // 新弟子一覧で力士を押したら、シコナを呼び上げる（ヨミがあれば）
+            // 新弟子一覧で選ぶ力士を変えたら、シコナを呼び上げる（ヨミがあれば）
             if (this.mode === 'pick') this.playYomi();
         }
         else { this.newRikishi(); this.renderList(); }
