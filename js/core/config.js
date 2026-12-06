@@ -18,7 +18,7 @@ const SHEET_GID = {
     ALBUMS: '848223505',
     STAGES: '612947285',
     GOODS:  '672717964',   // ガチャんこの景品（装飾・まわし・特殊スキン）
-    MAIL:   ''             // お手紙（お知らせ・プレゼント。js/room/mail.js）。シートを作ったら、その gid をここに
+    MAIL:   '1000001'      // お手紙（お知らせ・プレゼント。js/room/mail.js）
 };
 
 const sheetCsvUrl = (gid) =>

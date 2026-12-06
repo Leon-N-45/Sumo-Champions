@@ -18,7 +18,9 @@
  */
 const DosuCoin = {
     KEY: 'sumocham-dosucoin',
-    DEV_INFINITE: true,                  // 開発中：はじめから DC 無限（ちゃんこの素も。js/room/gachanko.js）
+    // 手元で試す時（localhost）だけ、はじめから DC 無限（ちゃんこの素も。js/room/gachanko.js）。
+    // 公開しているゲーム（localhost 以外）では、デバッグルームで切り替えても必ず無限にならない
+    DEV_INFINITE: ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname),
     // ログインボーナスの星取表（15日で1場所）
     HOSHI: {
         DAYS: 15,
@@ -43,8 +45,9 @@ const DosuCoin = {
         if (!s.daily || typeof s.daily !== 'object') s.daily = { day: null, friend: 0 };
         if (!s.ranks || typeof s.ranks !== 'object') s.ranks = {};
         if (!Number.isFinite(s.slots)) s.slots = null;
-        // 開発中は、はじめから「DC無限」（デバッグルームで切り替えられる。公開する時は DEV_INFINITE を false に）
-        if (typeof s.infinite !== 'boolean') s.infinite = this.DEV_INFINITE;   // 新弟子の枠（null：まだ決めていない。CustomRikishi が初めて使う時に決める）
+        // 手元では、はじめから「DC無限」（デバッグルームで切り替えられる）。公開しているゲームでは必ず OFF
+        if (!this.DEV_INFINITE) s.infinite = false;
+        else if (typeof s.infinite !== 'boolean') s.infinite = true;   // 新弟子の枠（null：まだ決めていない。CustomRikishi が初めて使う時に決める）
         this._s = s;
         return s;
     },

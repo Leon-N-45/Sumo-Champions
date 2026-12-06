@@ -2732,3 +2732,32 @@ body.touch-mode.has-header #sumo-frame { top: calc(max(8px, env(safe-area-inset-
 .mail-head .btn { font-size: 1.25rem; padding: 12px 30px; }
 .mail-head-btns { gap: 14px; }
 .mail-claim { font-size: 1.25rem; padding: 12px 40px; }
+
+/* --- 利用規約（はじめての起動。js/ui/terms.js）。いちばん上に重ね、同意するまで後ろは押せない --- */
+#terms-box { position: fixed; inset: 0; z-index: 100003; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.7); }
+.terms-panel {
+    width: min(820px, 94vw); height: min(680px, 90vh); display: flex; flex-direction: column;
+    background: #fdfbf5; border: 4px solid #111; border-radius: 12px; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5); overflow: hidden;
+    font-family: 'M PLUS Rounded 1c', sans-serif;
+}
+.terms-head { padding: 14px 20px; background: #3a3047; color: #fff; font-family: 'Yuji Syuku', serif; font-weight: bold; font-size: 1.7rem; letter-spacing: 0.1em; text-align: center; }
+.terms-body { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 32px 24px; color: #222; line-height: 1.8; }
+.terms-lead { font-weight: 800; margin: 0 0 6px; }
+.terms-body h3 { font-family: 'Yuji Syuku', serif; font-size: 1.1rem; color: #745399; margin: 18px 0 4px; }
+.terms-body p { margin: 0; font-size: 0.95rem; }
+.terms-date { margin-top: 22px !important; text-align: right; color: #777; }
+.terms-foot { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 20px 16px; border-top: 3px solid #111; background: #f3eee2; }
+.terms-hint { font-size: 0.85rem; color: #777; }
+.terms-ok { font-size: 1.25rem; padding: 12px 48px; }
+.terms-ok:disabled { opacity: 0.45; cursor: default; }
+/* お手紙のプレゼント：絵の大きさが違っても、名前の書き出しをそろえる（どの絵も幅44pxの枠の真ん中に） */
+.mail-gift-row { min-height: 44px; }
+.mail-gift-row .dc-mark { width: 30px; height: 30px; margin: 0 7px; }
+.mail-gift-row .gc-moto-icon { width: 22px; height: 30px; margin: 0 11px; }
+.mail-gift-row .mail-goods-img { width: 44px; height: 44px; margin: 0; }
+/* プレゼントを受け取ったお手紙は、左の行をグレーに */
+.mail-item.claimed { color: #aaa; background: #e6e2da; }
+.mail-item.claimed .mail-item-date { color: #bbb; }
+.mail-item.claimed.active { background: #efece6; color: #999; }
+/* 「受け取る」はプレゼントの枠の右下に */
+.mail-claim { margin: 12px 0 0 auto; }

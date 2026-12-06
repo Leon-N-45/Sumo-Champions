@@ -64,8 +64,10 @@ const Gachanko = {
         try { s = JSON.parse(localStorage.getItem(this.KEY) || 'null'); } catch (e) { s = null; }
         if (!s || typeof s !== 'object') s = {};
         if (!Number.isFinite(s.moto)) s.moto = 0;     // ちゃんこの素
-        // 開発中は、はじめから「素無限」（デバッグルームで切り替えられる。DosuCoin.DEV_INFINITE と同じ）
-        if (typeof s.infinite !== 'boolean') s.infinite = typeof DosuCoin !== 'undefined' ? DosuCoin.DEV_INFINITE : false;
+        // 手元では、はじめから「素無限」（デバッグルームで切り替えられる）。公開しているゲームでは必ず OFF（DosuCoin.DEV_INFINITE）
+        const dev = typeof DosuCoin !== 'undefined' && DosuCoin.DEV_INFINITE;
+        if (!dev) s.infinite = false;
+        else if (typeof s.infinite !== 'boolean') s.infinite = true;
         if (!Number.isFinite(s.pulls)) s.pulls = 0;   // 引いた回数
         this._s = s;
         return s;

@@ -55,8 +55,14 @@ const DebugRoom = {
         { label: 'スプシから読み込む', desc: '手元のデータの代わりに、今のスプシで起動し直す（このタブだけ。切り替えると起動し直す）', toggle: true,
           get: () => { try { return sessionStorage.getItem('sumocham-live-data') === '1'; } catch (e) { return false; } },
           set: on => DebugRoom.liveData(on) },
-        { label: 'セーブデータを全部消す', desc: '設定・新弟子・身支度・部屋名などを全部消して起動し直す',
-          confirm: 'この端末のスモチャンのセーブデータを全部消します。\n元には戻せません。よろしいですか？', danger: true,
+        { label: '利用規約をもう一度出す', desc: '利用規約に同意していないことにして起動し直す',
+          confirm: '利用規約に同意していないことにして、起動し直します。\nよろしいですか？',
+          run: () => DebugRoom.termsAgain() },
+        { label: 'お手紙を届いたばかりに戻す', desc: 'すべてのお手紙を、読んでいない・受け取っていない状態に戻す',
+          confirm: 'すべてのお手紙を、読んでいない・受け取っていない状態に戻します。\nよろしいですか？',
+          run: () => DebugRoom.mailAgain() },
+        { label: 'はじめて起動した状態にする', desc: 'セーブデータを全部消して起動し直す（利用規約・お手紙・ログインボーナス・部屋名・新弟子・身支度・設定など全部）',
+          confirm: 'この端末のスモチャンのセーブデータを全部消して、はじめて起動した状態にします。\n元には戻せません。よろしいですか？', danger: true,
           run: () => DebugRoom.clearAll() }
     ],
 
@@ -193,6 +199,8 @@ const DebugRoom = {
         if (typeof DosuCoin === 'undefined') return;
         const s = DosuCoin.state();
         s.infinite = on === undefined ? !s.infinite : !!on;
+        // 公開しているゲーム（localhost 以外）では無限にしない（js/core/coin.js の DEV_INFINITE）
+        if (s.infinite && !DosuCoin.DEV_INFINITE) { s.infinite = false; this.toast('公開しているゲームでは DC無限 は使えません'); this.paintSwitches(); return; }
         DosuCoin.save();
         this.toast(s.infinite ? 'DC無限：ON（使っても減らない）' : 'DC無限：OFF');
         this.paintInfo();
@@ -202,6 +210,7 @@ const DebugRoom = {
         if (typeof Gachanko === 'undefined') return;
         const s = Gachanko.state();
         s.infinite = on === undefined ? !s.infinite : !!on;
+        if (s.infinite && !(typeof DosuCoin !== 'undefined' && DosuCoin.DEV_INFINITE)) { s.infinite = false; this.toast('公開しているゲームでは 素無限 は使えません'); this.paintSwitches(); return; }
         Gachanko.save();
         Gachanko.refresh && Gachanko._built && Gachanko.refresh();
         this.toast(s.infinite ? '素無限：ON（交換しても減らない）' : '素無限：OFF');
@@ -264,6 +273,18 @@ const DebugRoom = {
             else sessionStorage.removeItem('sumocham-live-data');
         } catch (e) { /* 使えなくても無視 */ }
         location.reload();
+    },
+
+    termsAgain() {
+        try { localStorage.removeItem(Terms.KEY); } catch (e) { /* 使えなくても無視 */ }
+        location.reload();
+    },
+
+    mailAgain() {
+        Mail._s = { read: [], claimed: [] };
+        Mail.save();
+        Mail.paintBadge();
+        Mail.render();
     },
 
     clearAll() {

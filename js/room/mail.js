@@ -121,11 +121,10 @@ const Mail = {
         el.className = 'mail-box';
         el.innerHTML = `<div class="mail-panel">
             <div class="mail-head"><div class="mail-title">お手紙</div>
-              <div class="mail-head-btns"><button class="btn mail-all" type="button">まとめて受け取る</button><button class="btn mail-close" type="button">閉じる</button></div></div>
+              <div class="mail-head-btns"><button class="btn mail-close" type="button">閉じる</button></div></div>
             <div class="mail-body"><div class="mail-list"></div><div class="mail-detail"></div></div>
         </div>`;
         el.querySelector('.mail-close').onclick = () => this.close();
-        el.querySelector('.mail-all').onclick = () => this.claimAll();
         document.body.appendChild(el);
         return el;
     },
@@ -148,7 +147,7 @@ const Mail = {
         } else {
             list.innerHTML = this.list.map(m => {
                 const gift = this.hasGift(m) ? `<span class="mail-gift${this.isClaimed(m) ? ' done' : ''}" title="プレゼント"></span>` : '';
-                return `<button class="mail-item${m.id === this.current ? ' active' : ''}${this.isRead(m) ? '' : ' unread'}" data-id="${this.esc(m.id)}">
+                return `<button class="mail-item${m.id === this.current ? ' active' : ''}${this.isRead(m) ? '' : ' unread'}${this.hasGift(m) && this.isClaimed(m) ? ' claimed' : ''}" data-id="${this.esc(m.id)}">
                     ${gift}<span class="mail-item-title">${this.esc(m.title)}</span><span class="mail-item-date">${fmt(m.date)}</span></button>`;
             }).join('');
             list.querySelectorAll('.mail-item').forEach(b => {
@@ -171,8 +170,6 @@ const Mail = {
             const claimBtn = detail.querySelector('.mail-claim');
             if (claimBtn && !claimed) claimBtn.onclick = () => { this.claim(m); this.render(); };
         }
-        const all = el.querySelector('.mail-all');
-        all.disabled = !this.list.some(m => this.hasGift(m) && !this.isClaimed(m));
     },
 
     /** プレゼントを受け取る（1通ごとに1回だけ） */
@@ -191,13 +188,6 @@ const Mail = {
         if (typeof AppHeader !== 'undefined') AppHeader.refresh();
         this.paintBadge();
         return true;
-    },
-
-    claimAll() {
-        let dc = 0;
-        this.list.forEach(m => { if (this.hasGift(m) && !this.isClaimed(m)) { dc += m.dc; this.claim(m, true); } });
-        if (dc && typeof DosuCoin !== 'undefined') DosuCoin.popGain(dc, 'お手紙');
-        this.render();
     }
 };
 window.Mail = Mail;

@@ -2759,6 +2759,9 @@ window.onload = async () => {
     const loadingMsg = document.getElementById('network-loading-msg');
     if(loadingMsg) loadingMsg.style.display = 'none';
 
+    // はじめて起動した時は、利用規約を読んで「同意する」を押してから（js/ui/terms.js）
+    if (typeof Terms !== 'undefined') await Terms.ensure();
+
     const btnGroup = document.getElementById('start-btn-group');
     if(btnGroup) {
         btnGroup.style.display = 'flex';
