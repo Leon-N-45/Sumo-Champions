@@ -307,7 +307,7 @@ const Dressing = {
     _bodies: new Map(),      // 'body/p1.png|maw_gold|顔の場所' → 塗り替えた画像の場所（blob URL）
     _making: new Map(),      // 作っている途中（Promise）
     _waitIds: new Map(),     // 作っている途中の印（画面の img に付けておき、できたら差しかえる）
-    SKIN_FILES: /^body\/(p1|p2|cpu)(_sit|_ready|_win1|_win2)?\.png$/,   // ポーズの体（_sit・_ready・_win1・_win2）も
+    SKIN_FILES: /^body\/(p1|p2|cpu)(_sit|_ready|_win1|_win2|_win3)?\.png$/,   // ポーズの体（_sit・_ready・_win1〜_win3）も
 
     /** その力士の肌の色の元：スプシの「肌の色」（#rrggbb）か、顔の絵の場所（特殊スキンを選んでいればその顔） */
     faceSrcOf(charId, side) {
@@ -322,11 +322,12 @@ const Dressing = {
      * 体の画像の場所。まわしの色・肌の色を変える時は塗り替えた画像。
      * まだ作れていなければ元の画像を返し（印つき）、できたらその img を差しかえる
      */
-    bodySrc(file, charId, side) {
+    bodySrc(file, charId, side, faceOverride = null) {
         // CPU の体（body/cpu.png）は、肌はグレー・まわしは濃いグレーの絵のまま（塗り替えない）
         if (file === 'body/cpu.png') return `assets/img/${file}`;
         const eq = this.equipFor(charId, side);
-        const face = (charId !== null && charId !== undefined && this.SKIN_FILES.test(file)) ? this.faceSrcOf(charId, side) : null;
+        // faceOverride：取組の中で顔を変えた時（鬼の形相の takanohana2 など）に、肌をその顔の色にする
+        const face = (charId !== null && charId !== undefined && this.SKIN_FILES.test(file)) ? (faceOverride || this.faceSrcOf(charId, side)) : null;
         if (!eq.maw && !face) return `assets/img/${file}`;
         const key = file + '|' + (eq.maw || '') + '|' + (face || '');
         if (this._bodies.has(key)) return this._bodies.get(key);
@@ -345,11 +346,56 @@ const Dressing = {
      * 体の絵を替える。塗り替えがまだできていない時は、元の絵（紫のまわし・元の肌）を一瞬出さないよう、
      * できるまで今の絵のままにしておき、できたら差しかえる
      */
-    setBodySmooth(img, file, charId, side) {
-        const src = this.bodySrc(file, charId, side);
+    setBodySmooth(img, file, charId, side, faceOverride = null) {
+        const src = this.bodySrc(file, charId, side, faceOverride);
         const i = src.indexOf('#');
         if (i < 0) { delete img.dataset.bodyWait; if (img.getAttribute('src') !== src) img.src = src; return; }
         img.dataset.bodyWait = src.slice(i + 1);
+    },
+
+    /**
+     * 光るまわし（金・銀・銅・プラチナ・虹）：体の絵（img.body-img）のすぐ後ろに、まわしの形に切り抜いた光の層（.maw-fx）を重ねる。
+     * 体の絵が替わったり動いたりしたら、位置・大きさ・変形を合わせ直す（watchMawFx が見張る）
+     */
+    _mawMask: new Map(),     // 塗り替えた体の画像の場所 → { mask: まわしの形の型, kind: 'metal' | 'rainbow' }
+    syncMawFx(img) {
+        const info = this._mawMask.get(img.getAttribute('src'));
+        let fx = img.nextElementSibling;
+        if (!fx || !fx.classList.contains('maw-fx')) fx = null;
+        if (!info) { if (fx) fx.remove(); return; }
+        if (!fx) { fx = document.createElement('div'); fx.className = 'maw-fx'; img.after(fx); }
+        if (!img.complete) img.addEventListener('load', () => this.syncMawFx(img), { once: true });
+        const cs = getComputedStyle(img), st = fx.style;
+        fx.dataset.kind = info.kind;
+        const m = `url("${info.mask}")`;
+        if (st.webkitMaskImage !== m) { st.webkitMaskImage = m; st.maskImage = m; }
+        const fit = cs.objectFit === 'contain' ? 'contain' : '100% 100%';
+        st.webkitMaskSize = st.maskSize = fit;
+        st.webkitMaskPosition = st.maskPosition = cs.objectPosition || 'center';
+        st.left = img.offsetLeft + 'px'; st.top = img.offsetTop + 'px';
+        st.width = img.offsetWidth + 'px'; st.height = img.offsetHeight + 'px';
+        st.transform = cs.transform === 'none' ? '' : cs.transform;
+        st.transformOrigin = cs.transformOrigin;
+        st.zIndex = cs.zIndex === 'auto' ? '' : cs.zIndex;
+        st.display = (cs.display === 'none' || cs.visibility === 'hidden' || !img.offsetWidth) ? 'none' : '';
+        st.opacity = cs.opacity;
+    },
+    watchMawFx() {
+        if (this._mawObs || typeof MutationObserver === 'undefined') return;
+        const isBody = n => n && n.nodeType === 1 && n.tagName === 'IMG' && n.classList.contains('body-img');
+        this._mawObs = new MutationObserver(list => {
+            const todo = new Set();
+            for (const r of list) {
+                if (r.type === 'attributes') { if (isBody(r.target)) todo.add(r.target); continue; }
+                r.addedNodes.forEach(n => {
+                    if (isBody(n)) todo.add(n);
+                    else if (n.nodeType === 1 && n.querySelectorAll) n.querySelectorAll('img.body-img').forEach(im => todo.add(im));
+                });
+            }
+            todo.forEach(im => this.syncMawFx(im));
+        });
+        this._mawObs.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['src', 'style', 'class'] });
+        document.querySelectorAll('img.body-img').forEach(im => this.syncMawFx(im));
     },
 
     _loadImg(src) {
@@ -421,8 +467,9 @@ const Dressing = {
         if (this._making.has(key)) return this._making.get(key);
         const m = mawId && this.maw(mawId);
         const mawColor = m && m.color ? m.color : null, finish = m && m.finish;
-        // win1 は win2 と腕だけ違う絵。肌の色の基準を win2 の絵からとって、腕以外がぴったり同じ色になるように
-        const baseFile = /_win1\.png$/.test(file) ? file.replace(/_win1\.png$/, '_win2.png') : null;
+        // win1・win2 は win3 と腕だけ違う絵。肌の色の基準を win3 の絵からとって、腕以外がぴったり同じ色になるように
+        // （取組で見せるのは win1 → win2 だけ。win3 の絵は、この色の基準にだけ使う）
+        const baseFile = /_win[12]\.png$/.test(file) ? file.replace(/_win[12]\.png$/, '_win3.png') : null;
         const p = Promise.all([this._loadImg(`assets/img/${file}`), faceSrc ? this.faceSkin(faceSrc) : null,
             (baseFile && faceSrc) ? this._loadImg(`assets/img/${baseFile}`) : null]).then(([img, skin, baseImg]) => new Promise(resolve => {
             const fallback = `assets/img/${file}`;
@@ -449,11 +496,13 @@ const Dressing = {
                 const sgCols = finish && this.MAW_SAGARI[finish];
                 const sagari = sgCols ? this.sagariMap(px, W, H) : null;
                 let sgN = 0; if (sagari) for (let q = 0; q < sagari.length; q++) if (sagari[q] + 1 > sgN) sgN = sagari[q] + 1;
+                const mawMask = (finish === 'metal' || finish === 'platinum' || finish === 'rainbow') ? new Uint8Array(W * H) : null;
                 for (let i = 0; i < px.length; i += 4) {
                     if (px[i + 3] < 8) continue;
                     const r = px[i], g = px[i + 1], b = px[i + 2];
                     if (this.isMawPx(r, g, b)) {
                         if (!mawColor) continue;
+                        if (mawMask) mawMask[i / 4] = px[i + 3];
                         const l = (r + g + b) / mawSum;
                         const sg = sagari ? sagari[i / 4] : -1;
                         const X = (i / 4) % W, Y = Math.floor(i / 4 / W);
@@ -472,9 +521,17 @@ const Dressing = {
                 ctx.putImageData(d, 0, 0);
                 cv.toBlob(blob => {
                     const url = blob ? URL.createObjectURL(blob) : fallback;
-                    this._bodies.set(key, url);
-                    this._making.delete(key);
-                    resolve(url);
+                    const done = () => { this._bodies.set(key, url); this._making.delete(key); resolve(url); };
+                    // 金・銀・銅・プラチナ・虹のまわしは、まわしの形の型も作っておき、その上だけに光を流す（syncMawFx）
+                    if (!mawMask || !blob) { done(); return; }
+                    const mc = document.createElement('canvas'); mc.width = W; mc.height = H;
+                    const mx = mc.getContext('2d'), md = mx.createImageData(W, H);
+                    for (let q = 0; q < mawMask.length; q++) if (mawMask[q]) { md.data[q * 4] = md.data[q * 4 + 1] = md.data[q * 4 + 2] = 255; md.data[q * 4 + 3] = mawMask[q]; }
+                    mx.putImageData(md, 0, 0);
+                    mc.toBlob(mb => {
+                        if (mb) this._mawMask.set(url, { mask: URL.createObjectURL(mb), kind: finish === 'rainbow' ? 'rainbow' : 'metal' });
+                        done();
+                    }, 'image/png');
                 }, 'image/png');
             } catch (e) { this._making.delete(key); resolve(fallback); }
         }));
@@ -1139,7 +1196,7 @@ const Dressing = {
         if (!on) this.afterChange();
     },
 
-    SIZE_STEP: 0.1, SIZE_MIN: 0.5, SIZE_MAX: 2.0, SIZE_DEFAULT: 0.8,   // 新しく付けた時の大きさ（1 から − を2回）
+    SIZE_STEP: 0.1, SIZE_MIN: 0.5, SIZE_MAX: 2.0, SIZE_DEFAULT: 1.0,   // 新しく付けた時の大きさ（どの装飾も同じ）
 
     /** 選んでいる装飾の大きさを1段変える */
     resizeAcc(dir) {
@@ -1332,4 +1389,4 @@ const Dressing = {
 window.Dressing = Dressing;
 
 // 使っているまわしの絵を先に作っておく
-window.addEventListener('load', () => setTimeout(() => { try { Dressing.prewarm(); } catch (e) { /* 無くても遊べる */ } }, 1200));
+window.addEventListener('load', () => { try { Dressing.watchMawFx(); } catch (e) { /* 光らなくても遊べる */ } setTimeout(() => { try { Dressing.prewarm(); } catch (e) { /* 無くても遊べる */ } }, 1200); });

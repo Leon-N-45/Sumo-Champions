@@ -99,3 +99,22 @@
 
 /* 装飾を2つつけている時、大きさ・傾き・外すの対象（カードの上で押して選んだ方）に印 */
 #preview-dress .acc-g.acc-sel, #preview-dressbig .acc-g.acc-sel { filter: drop-shadow(0 0 1.5px #f59e0b) drop-shadow(0 0 1.5px #f59e0b); }
+
+/* 光るまわし（金・銀・銅・プラチナ・虹）：まわしの形に切り抜いた層に、ななめの光をうっすら流す（js/room/dressing.js の syncMawFx） */
+.maw-fx {
+    position: absolute; margin: 0; pointer-events: none;
+    -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
+    background: linear-gradient(110deg, transparent 0 42%, rgba(255, 255, 255, 0.85) 48%, rgba(255, 255, 255, 0.25) 52%, transparent 58% 100%) 0 0 / 300% 100% no-repeat;
+    mix-blend-mode: screen; opacity: 0.75;
+    animation: mawShine 3.4s ease-in-out infinite;
+}
+@keyframes mawShine { 0% { background-position: 100% 0; } 60%, 100% { background-position: 0% 0; } }
+/* 虹：光の筋に、ゆっくり色の変わる虹のつやを重ねる */
+.maw-fx[data-kind="rainbow"] {
+    background:
+        linear-gradient(110deg, transparent 0 42%, rgba(255, 255, 255, 0.85) 48%, rgba(255, 255, 255, 0.25) 52%, transparent 58% 100%) 0 0 / 300% 100% no-repeat,
+        linear-gradient(100deg, rgba(255, 80, 80, 0.35), rgba(255, 220, 60, 0.35), rgba(80, 220, 120, 0.35), rgba(70, 150, 255, 0.35), rgba(200, 90, 255, 0.35), rgba(255, 80, 80, 0.35)) 0 0 / 200% 100%;
+    animation: mawShine 3.4s ease-in-out infinite, mawRainbow 4s linear infinite;
+}
+@keyframes mawRainbow { from { filter: hue-rotate(0deg); } to { filter: hue-rotate(360deg); } }
+

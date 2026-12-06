@@ -47,7 +47,7 @@ img {
 body {
     background-color: var(--bg-paper);
     color: var(--ink-black);
-    font-family: 'tamanegi', serif;
+    font-family: 'Yuji Syuku', serif;   /* ふだんの文字（戻るボタンと同じ）。題名などの太い筆文字は、それぞれで tamanegi を指定 */
     margin: 0;
     width: 100vw; height: 100vh;
     overflow: hidden;

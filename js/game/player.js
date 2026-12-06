@@ -98,6 +98,7 @@ class Player {
             this.elHead.style.backgroundImage = `url('${data.img}')`;
             // 身支度（飾り・肌）を重ねる
             if (typeof Dressing !== 'undefined') Dressing.applyTo(this.elHead, data.id, data.img, this.id);
+            this.faceBg = this.elHead.style.backgroundImage;   // いつもの顔（取組の中で顔を変えた後に戻す。game.boutFace）
         }
         this.updateSize();
     }
@@ -144,59 +145,30 @@ class Player {
         let tech = (this.baseStats.tech || 5) + sk("tech");
         let spd = (this.baseStats.speed || 5) + sk("speed");
 
-        // --- 1. キモチ (Spirit) の修正 ---
-        // 条件: 回復不可HP(maxStamina)が半分以下
-        const maxHpRate = this.maxStamina / this.initialMaxStamina;
+        const spirit = (this.baseStats.spirit || 5) + sk("spirit");
+        const rev = (this.baseStats.reversal || 5) + sk("reversal");
 
-        if (maxHpRate <= 0.33) {
-            this.spiritActive = true;
-            const spirit = (this.baseStats.spirit || 5) + sk("spirit");
-            const spiritDiff = spirit - 5; // 5より高いほどプラス、低いほどマイナス
+        // --- 1. キモチ：回復不可HP(maxStamina)が 33% 以下で発動 ---
+        this.spiritActive = this.maxStamina / this.initialMaxStamina <= 0.33;
 
-            const rate = cfg('STATUS.SPIRIT_BUFF_RATE', 1.0);
-            // HP5割以下なら、HP率に関係なく 1.0倍（フルパワー）のバフを適用
-            const buff = spiritDiff * rate;
-
-            // 全能力に加算
-            pwr += buff;
-            tech += buff;
-            spd += buff;
-        } else {
-            this.spiritActive = false;
-        }
-
-        // 条件: 自分が土俵際、かつ相手が土俵の内側（一方的なピンチ時のみ）
+        // --- 2. ギャクテン：自分が土俵際、かつ相手より端に近い（一方的なピンチ）時に発動 ---
         const leftLimit = cfg('GAME_RULES.RING_EDGE_LEFT', 115);
         const rightLimit = cfg('GAME_RULES.RING_EDGE_RIGHT', 1085);
         const edgeWidth = cfg('GAME_RULES.EDGE_ZONE_WIDTH', 150);
         const rikishiW = cfg('SYSTEM.RIKISHI_WIDTH', 130);
-
-        // 各端までの「実際の距離」を計算（マイナスは土俵外）
+        // 各端までの「実際の距離」（マイナスは土俵外）。同じ側の端に、相手より近い時だけピンチ
         const myDistL = this.x - leftLimit;
         const myDistR = rightLimit - (this.x + rikishiW);
         const oppDistL = opponent.x - leftLimit;
         const oppDistR = rightLimit - (opponent.x + rikishiW);
+        this.reversalActive = (myDistL < edgeWidth && myDistL < oppDistL) || (myDistR < edgeWidth && myDistR < oppDistR);
 
-        // ピンチ判定：自分が片方のゾーンにいて、かつ「その同じ側の端」に対して相手より近いこと
-        // これにより、相手が逆側の端にいても邪魔されなくなります
-        const isPinch = (myDistL < edgeWidth && myDistL < oppDistL) ||
-        (myDistR < edgeWidth && myDistR < oppDistR);
-
-        if (isPinch) {
-            this.reversalActive = true;
-            const rev = (this.baseStats.reversal || 5) + sk("reversal");
-            const revDiff = rev - 5;
-
-            // レートのデフォルトも 1.0 に合わせておきます
-            const rate = cfg('STATUS.REV_BUFF_RATE', 1.0);
-            const buff = revDiff * rate;
-
-            pwr += buff;
-            tech += buff;
-            spd += buff;
-        } else {
-            this.reversalActive = false;
-        }
+        // --- 3. 上がる能力：キモチもギャクテンも、チカラ・ギジュツ・ハヤサ（5より高いほどプラス、低いほどマイナス）---
+        const sBuff = this.spiritActive ? (spirit - 5) * cfg('STATUS.SPIRIT_BUFF_RATE', 1.0) : 0;
+        const rBuff = this.reversalActive ? (rev - 5) * cfg('STATUS.REV_BUFF_RATE', 1.0) : 0;
+        pwr += sBuff + rBuff;
+        tech += sBuff + rBuff;
+        spd += sBuff + rBuff;
 
         // 下限ガード（ステータスが1未満にならないように）
         pwr = Math.max(1, pwr);

@@ -599,10 +599,10 @@ class GameManager {
 
         // 追加：操作説明エリアに選択した顔画像を表示
         const p1FaceEl = document.getElementById('p1-control-face');
-        if (p1FaceEl) p1FaceEl.style.backgroundImage = `url('${p1DataFixed.img}')`;
+        if (p1FaceEl) { p1FaceEl.style.backgroundImage = `url('${p1DataFixed.img}')`; p1FaceEl.dataset.faceBg = p1FaceEl.style.backgroundImage; }   // faceBg：いつもの顔（boutFace で戻す）
 
         const p2FaceEl = document.getElementById('p2-control-face');
-        if (p2FaceEl) p2FaceEl.style.backgroundImage = `url('${p2DataFixed.img}')`;
+        if (p2FaceEl) { p2FaceEl.style.backgroundImage = `url('${p2DataFixed.img}')`; p2FaceEl.dataset.faceBg = p2FaceEl.style.backgroundImage; }
 
         this.ui.showGameScreen();
         // 遠征：下の欄に部屋名、相手の欄には相手の番付とレート
@@ -644,6 +644,9 @@ class GameManager {
         // 技能：この取組での能力の上下・抽選を決める（resetState の体力の計算にも入るので先に）
         if (typeof Skills !== 'undefined') { Skills.resetShown(); Skills.setupBout(this); }
         this.ui.holdStatRoll();   // 下の欄の能力は、「手を着いて」までは元の値で出しておく
+        this.boutFace('reset');
+        if (typeof Skills !== 'undefined') Skills.paintFaceIcons(this);   // 下の欄の顔アイコンの光り方も、暗転の間に
+        this.boutFace('call');   // 顔が変わる力士は、暗転が明けて顔が見える時にはもう変えておく（技能の抽選は上の setupBout で済んでいる）
         this.p1.resetState(); this.p2.resetState();
         // 仕切りの間は画面を描き直さないので、HP のゲージ（特殊演出の光り方を含む）をここで新しくしておく
         this.ui.updateBar(this.p1, 'p1'); this.ui.updateBar(this.p2, 'p2');
@@ -796,6 +799,7 @@ class GameManager {
         this.ui.els.call.innerHTML = selectedCall.text;
         if (typeof Skills !== 'undefined') Skills.announce(this);   // 技能のバッジ（「手を着いて」の時から取組の間ずっと出す）
         this.ui.revealStatRoll();   // 少し後に、下の欄の能力を技能を入れた値へ回す（変わった欄が光る）
+        this.boutFace('call');
         this.keys.clear(); this.tapped.clear();
         await SoundFX.playVoice(selectedCall.id);
 
@@ -811,6 +815,47 @@ class GameManager {
         this.state.active = false;
         this.ui.draw(this.p1, this.p2);
     }
+    /**
+     * 取組の中で顔を変える力士。取組の顔と、下の欄（操作・能力）の顔アイコンを同じに変える
+     *   雑魚ら説く：仕切り（手を着いて！など）の間は kotozakura2、立ち合いからは kotozakura（身支度の特殊スキンの時も）
+     *   稀勢の里：仕切りの間、今日の顔色で能力が下がっていれば kisenosato2、上がっていれば kisenosato3。立ち合いからいつもの顔
+     *   高嶺の花：オーガ・モード（鬼の形相）が働いている取組は、仕切りから終わりまで takanohana2（体の色もその顔に合わせる）
+     * phase：'reset'＝取組の準備（いつもの顔に戻す）／'call'＝仕切りの掛け声／'start'＝立ち合い
+     */
+    boutFace(phase) {
+        const skillOn = typeof Skills !== 'undefined' && Skills.on && !this.sandbox;
+        const tone = p => skillOn ? Skills.toneOf(p, e => e.src === p) : 'neutral';   // 自分の技能で上がったか下がったか
+        [this.p1, this.p2].forEach(p => {
+            const base = p && p.faceBg;
+            if (!p || !p.elHead || !base) return;
+            const is = file => base.includes('/' + file);
+            const koto = is('kotozakura.png') || is('kotozakura2.png');   // 特殊スキン（kotozakura2）の時も同じに
+            let face = null;   // null はいつもの顔
+            if (phase === 'call') {
+                if (koto) face = 'kotozakura2.png';
+                else if (is('kisenosato.png')) { const t = tone(p); face = t === 'down' ? 'kisenosato2.png' : t === 'up' ? 'kisenosato3.png' : null; }
+                else if (is('takanohana.png') && tone(p) === 'up') face = 'takanohana2.png';
+            } else if (phase === 'start') {
+                if (koto) face = 'kotozakura.png';
+                else if (!is('kisenosato.png')) return;   // 高嶺の花などはそのまま
+            }
+            const swap = (el, from) => {
+                if (!el || !from) return;
+                const want = face ? from.replace(/[^/'"]+\.png/, face) : from;
+                if (el.style.backgroundImage !== want) el.style.backgroundImage = want;
+            };
+            swap(p.elHead, base);
+            const icon = document.getElementById(p.id + '-control-face');
+            swap(icon, icon && icon.dataset.faceBg);
+            // 高嶺の花の鬼の形相：体の肌も顔（takanohana2）の色に。取組の準備で、先に塗った絵を作っておく
+            if (is('takanohana.png')) {
+                const ogre = 'assets/img/faces/takanohana2.png';
+                if (phase === 'reset') { this.ui.recolorBody(p, null); this.ui.warmBody(p, ogre); }
+                else if (phase === 'call') this.ui.recolorBody(p, face ? ogre : null);
+            }
+        });
+    }
+
     /**
      * 優勝の画面の秒読み。ボタンに「label (n)」と出し、0 になった時か押した時に onDone。
      * 中断メニューを開いている間は止まる。戻り値はタイマー（呼んだ側の finalAdvanceTimer に入れる）
@@ -1015,6 +1060,7 @@ class GameManager {
                 this.state.tachiai = false;
                 this.state.shikiri = false;
                 this.state.active = true;
+                this.boutFace('start');
                 // 立ち合いが成立したら、頭の上の P1・P2・CPU の印を消す（次の取組の始めにまた出す）
                 //   今の濃さから消していく（いったん濃く戻らないように）
                 document.querySelectorAll('.player-tag').forEach(t => { t.style.setProperty('--tag-from', getComputedStyle(t).opacity); t.classList.add('tag-gone'); });
@@ -1052,6 +1098,7 @@ class GameManager {
         if(this.p2.isCPU) p2AIKeys = netCpu ? this.cpuKeysFromInput(this.p2) : this.aiP2.think(this.p2, this.p1, this.grapple);
 
         const x0 = [this.p1.x, this.p2.x];
+        const c0 = [this.p1.charge, this.p2.charge];   // この刻みの始めの溜めゲージ（溜めなかった方は後で少し減らす）
         if (this.grapple.active) {
             this.updateGrappleState(p1AIKeys, p2AIKeys);
         } else {
@@ -1060,6 +1107,9 @@ class GameManager {
             // トランポリンで高さが大きく違う時は、ぶつからずに飛び越える
             if (!Stages.noContact(this)) this.physics();
         }
+        // 溜めゲージ：この刻みで溜めなかった方は、少しずつ減る（満タンで溜めボタンを握っている間は減らさない）
+        const decay = cfg('CHARGE.DECAY', 0.2);
+        [this.p1, this.p2].forEach((p, i) => { if (p.charge > 0 && !p.isCharging && p.charge <= c0[i]) p.charge = Math.max(0, p.charge - decay); });
         // ステージの仕掛け（氷の滑り・座布団・トランポリン・シーソー）
         Stages.step(this, x0);
         if (typeof Skills !== 'undefined' && this.state.active && !this.state.processingEnd) Skills.tick(this);   // 至福の時間
@@ -1399,8 +1449,12 @@ class GameManager {
                 const rbVel = cfg('ACTION.REBOUND_VELOCITY', 8);
                 const dir = (this.p1.x < this.p2.x) ? 1 : -1;
 
-                this.p1.rebound = -dir * ((s2.power + k) / (s1.power + k)) * rbVel * Skills.knockMul(this, this.p1);
-                this.p2.rebound =  dir * ((s1.power + k) / (s2.power + k)) * rbVel * Skills.knockMul(this, this.p2);
+                // 王の先制（カチ・アゲ）：この取組の最初のぶつかり合いでは、チカラ10の力士と同じだけ相手を飛ばす
+                const firstClash = !this.p1.skFirst && !this.p2.skFirst && !(this.p1.stamina <= 1 && this.p2.stamina <= 1);
+                const kp1 = firstClash && Skills.has(this.p1, '王の先制') ? Math.max(s1.power, 10) : s1.power;
+                const kp2 = firstClash && Skills.has(this.p2, '王の先制') ? Math.max(s2.power, 10) : s2.power;
+                this.p1.rebound = -dir * ((kp2 + k) / (s1.power + k)) * rbVel * Skills.knockMul(this, this.p1);
+                this.p2.rebound =  dir * ((kp1 + k) / (s2.power + k)) * rbVel * Skills.knockMul(this, this.p2);
 
                 // スプシから倍率を取得（設定がない場合はデフォルト0.5）
                 const rate = cfg('DAMAGE.CLASH_POWER_RATE', 0.5);
@@ -1734,7 +1788,8 @@ class GameManager {
             if(p.stamina < swapCost) return;
 
             p.stamina = Math.max(0, p.stamina - swapCost);
-            p.charge = 0;
+            p.charge = Math.max(0, p.charge - superSwapThresh);   // 使うのは要る量だけ（残りは残る）
+            p.swapPaid = true;   // superSwap でもう一度引かないように
 
             const recoveryWait = cfg('STAMINA.RECOVERY_DELAY', 200);
             p.recoveryDelay = recoveryWait;
@@ -1748,15 +1803,16 @@ class GameManager {
             if (currentDist <= throwRange + 30) {
                 // 掛け声・構え・飛ばされる動きは superSwap の中で出す
                 this.superSwap(p, opp);
-                p.cooldown = 20;
+                p.cooldown = cfg('ACTION.THROW_COOLDOWN', 30);
                 opp.cooldown = 20;
             } else {
                 // 届かなかった（空振り）
                 SoundFX.playShout('dosukoi');
                 SoundFX.playThud();
                 this.showSpecialPose(p, (p.x < opp.x) ? 'throw-posture-left' : 'throw-posture-right', 'throw-finish-motion');
-                p.cooldown = 40;
+                p.cooldown = cfg('ACTION.THROW_WHIFF_COOLDOWN', 50);
             }
+            p.swapPaid = false;
 
             return;
         }
@@ -1913,7 +1969,9 @@ class GameManager {
         const recoveryWait = cfg('STAMINA.RECOVERY_DELAY', 200);
         thrower.recoveryDelay = recoveryWait;
 
-        thrower.charge=0; this.ui.msg(thrower,"掴み投げ！");
+        // 溜めは要る量（ふつう75・変幻自在50）だけ使う。いなしから出した時は、もう引いてある
+        if (!thrower.swapPaid) thrower.charge = Math.max(0, thrower.charge - thrower.nageNeed());
+        this.ui.msg(thrower,"掴み投げ！");
         this.lastHit = 'throw';
 
         const baseDmg = cfg('DAMAGE.BASE_THROW', 5);
@@ -1956,7 +2014,7 @@ class GameManager {
             // 掛け声・構え・飛ばされる動きは superSwap の中で出す
             this.superSwap(atk, def);
 
-            atk.cooldown = 20;
+            atk.cooldown = cfg('ACTION.THROW_COOLDOWN', 30);
             def.cooldown = 20;
             atk.chargeLock = 60;
 
@@ -2030,8 +2088,7 @@ class GameManager {
         if (typeof Skills !== 'undefined') Skills.onGrapple(this);   // 押しの専門家のバッジ
         this.ui.els.grappleInd.style.display = 'block'; SoundFX.playGrip();   // 寄り：「ギュッ」
 
-        // 組み止められた側はチャージが半分に減る（0にすると強すぎるため）
-        slave.charge *= cfg('ACTION.GRAPPLE_CHARGE_KEEP_RATE', 0.5);
+        // 組み止められても溜めゲージは減らさない（溜めていない間に少しずつ減るので）
         slave.isCharging = false;
         SoundFX.updateCharge(slave.id, false, 0);
 
@@ -2410,7 +2467,7 @@ class GameManager {
         [this.p1, this.p2].forEach(p => {
             let pose = 'stand';
             if (this.state.shikiri) pose = (this.state.tachiai && p.tachiaiHeld) ? 'ready' : 'sit';
-            else if (p.sonkyo && !p.isDefeated) pose = (performance.now() - (p._winAt || 0) < 500) ? 'win1' : 'win2';   // 勝った方は win1 を 0.5 秒、そのあと win2
+            else if (p.sonkyo && !p.isDefeated) pose = (performance.now() - (p._winAt || 0) < 500) ? 'win1' : 'win2';   // 勝った方は win1 を 0.5 秒、そのあと win2 のまま
             this.ui.setPose(p, pose);
         });
     }

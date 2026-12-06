@@ -134,11 +134,18 @@ const CreateScreen = {
              '#8e1b1b', '#a0522d', '#9e7e00', '#827717', '#1b5e20', '#006064', '#0d47a1', '#1a237e', '#4a148c', '#ad1457'],
 
     editingId: null,
-    dirty: false,           // 保存していない変更があるか
+    // 保存していない変更があるか。あれば「保存」のボタンを紫にして目立たせる（css/create.css の .is-dirty）
+    _dirty: false,
+    get dirty() { return this._dirty; },
+    set dirty(v) {
+        this._dirty = !!v;
+        const b = document.getElementById('create-save');
+        if (b) b.classList.toggle('is-dirty', this._dirty);
+    },
     form: null,
     tool: 'pen',
     color: '#111111',
-    size: 7,          // 自分で描く時のペンの太さ（はじめ）
+    size: 3.5,        // 自分で描く時のペンの太さ（はじめ）
     history: [],
     drawing: false,
 
@@ -148,11 +155,11 @@ const CreateScreen = {
     open() {
         if (!this._built) this.build();
         if (typeof YomiVoice !== 'undefined') YomiVoice.load().catch(() => {});   // 呼び上げの声を先に読んでおく
-        // 空きがあれば新しく作るところから、5人いっぱいなら1人目を直すところから始める
+        // まずは選ぶ画面から。作った力士がいれば1人目、いなければ空きの枠を選んでおく
         const list = CustomRikishi.load();
-        if (list.length >= CustomRikishi.slotCount()) this.edit(list[0].id);
+        if (list.length) this.edit(list[0].id);
         else this.newRikishi();
-        this.renderList();
+        this.setMode('pick');
         Curtain.run(() => {
             document.getElementById('start-screen').classList.remove('active');
             document.getElementById('create-screen').classList.add('active');
@@ -173,6 +180,39 @@ const CreateScreen = {
     },
 
     markDirty() { this.dirty = true; },
+
+    /**
+     * 画面の切り替え：'pick' は新弟子を選ぶ画面（一覧＋カード）、'edit' は選んだ新弟子を作る画面（カード＋顔＋能力）。
+     * 選んだ時点で中身は読み込んであるので、見せる部品を入れ替えるだけ
+     */
+    /** 編集画面の右の欄のタブ（param：パラメータ／prof：プロフ） */
+    setTab(tab) {
+        this.tab = tab;
+        const w = document.getElementById('create-scaling-wrapper');
+        ['param', 'prof'].forEach(t => w.classList.toggle('tab-' + t, t === tab));
+        document.querySelectorAll('.create-tab').forEach(b => {
+            b.classList.toggle('active', b.dataset.tab === tab);
+            if (!b.dataset.ready) { b.dataset.ready = '1'; b.onclick = () => this.setTab(b.dataset.tab); }
+        });
+    },
+
+    setMode(mode) {
+        this.mode = mode;
+        const w = document.getElementById('create-scaling-wrapper');
+        // 編集画面に入る時は、いつもパラメータのタブから
+        if (mode === 'edit') this.setTab('param');
+        w.classList.toggle('pick-mode', mode === 'pick');
+        w.classList.toggle('edit-mode', mode === 'edit');
+        this.renderList();
+    },
+
+    /** 編集画面の「戻る」：保存していない変更は捨てて（確かめてから）、選ぶ画面へ */
+    async backToPick() {
+        if (this.dirty && !await this.confirmDiscard()) return;
+        if (this.editingId && CustomRikishi.load().some(r => r.id === this.editingId)) this.edit(this.editingId);
+        else this.newRikishi();
+        this.setMode('pick');
+    },
 
     // ---------------------------------------------------------------
     // 画面の部品を作る（最初の1回だけ）
@@ -201,7 +241,7 @@ const CreateScreen = {
         sizeEl.value = this.size;
         sizeEl.oninput = () => {
             if (this.tool === 'zoom') { this.applyZoom(parseInt(sizeEl.value, 10)); return; }
-            this.size = parseInt(sizeEl.value, 10);
+            this.size = parseFloat(sizeEl.value);
             this.paintTools();
         };
 
@@ -245,12 +285,15 @@ const CreateScreen = {
             const el = document.getElementById(`create-${k}`);
             el.oninput = () => { this.form[k] = parseInt(el.value, 10); this.markDirty(); this.refresh(); };
         });
-        this.buildChoice('create-ai', CustomRikishi.AI_TYPES, v => { this.form.aiType = v; this.markDirty(); this.refresh(); });
+        // シコウは画面ではカタカナ（中の値は スプシと同じ 力押し など）
+        this.buildChoice('create-ai', CustomRikishi.AI_TYPES, v => { this.form.aiType = v; this.markDirty(); this.refresh(); },
+            { '力押し': 'チカラオシ', '技狙い': 'ワザネライ', '素直': 'スナオ', '変則': 'ヘンソク' });
         // ギノウ継承
         const skillPop = document.getElementById('create-skill-pop');
         document.getElementById('create-skill').onclick = () => this.openSkillPick();
         document.getElementById('create-skill-close').onclick = () => skillPop.classList.remove('active');
-        document.getElementById('create-skill-none').onclick = () => this.setSkillFrom(null);
+        // 継承：窓の中で選んだ力士の技能にする（選んでいなければ、受け継がない）
+        document.getElementById('create-skill-ok').onclick = () => this.setSkillFrom(this._skillPick ?? null);
         skillPop.onclick = (e) => { if (e.target === skillPop) skillPop.classList.remove('active'); };
 
         document.getElementById('create-name').addEventListener('input', (e) => {
@@ -269,12 +312,14 @@ const CreateScreen = {
         if (card) { card.style.cursor = 'pointer'; card.addEventListener('click', () => this.playYomi()); }
         document.getElementById('create-yomi-accent').onclick = () => this.openAccent();
         document.getElementById('create-accent-play').onclick = () => this.playYomi();
+        // 更新：今の抑揚のまま閉じる／キャンセル（窓の外を押した時も）：開いた時の抑揚に戻して閉じる
         document.getElementById('create-accent-close').onclick = () => document.getElementById('create-accent').classList.remove('active');
-        document.getElementById('create-accent').onclick = (e) => { if (e.target.id === 'create-accent') e.target.classList.remove('active'); };
+        document.getElementById('create-accent-cancel').onclick = () => this.cancelAccent();
+        document.getElementById('create-accent').onclick = (e) => { if (e.target.id === 'create-accent') this.cancelAccent(); };
         this.setupAccentGraph();
         document.getElementById('create-save').onclick = () => this.save();
         document.getElementById('create-delete').onclick = () => this.remove();
-        document.getElementById('create-back').onclick = () => this.close();
+        document.getElementById('create-back').onclick = () => (this.mode === 'edit' ? this.backToPick() : this.close());
 
         // カード背景の単色パレット（もう一度押すと元の模様に戻る）
         const palette = document.getElementById('create-bg-palette');
@@ -311,13 +356,13 @@ const CreateScreen = {
         this.drawGuide();
     },
 
-    buildChoice(id, values, onPick) {
+    buildChoice(id, values, onPick, labels = null) {
         const box = document.getElementById(id);
         values.forEach(v => {
             const b = document.createElement('button');
             b.className = 'create-choice';
             b.dataset.v = v;
-            b.textContent = v;
+            b.textContent = (labels && labels[v]) || v;
             b.onclick = () => onPick(v);
             box.appendChild(b);
         });
@@ -452,10 +497,10 @@ const CreateScreen = {
         if (tool === 'zoom') {
             this.startZoom();
             // 真ん中が今の大きさ。右へ動かすと大きく、左へ動かすと小さく
-            sizeEl.min = -50; sizeEl.max = 50; sizeEl.value = 0;
+            sizeEl.min = -50; sizeEl.max = 50; sizeEl.step = 1; sizeEl.value = 0;
             label.textContent = '縮尺';
         } else {
-            sizeEl.min = 2; sizeEl.max = 30; sizeEl.value = this.size;
+            sizeEl.min = 1; sizeEl.max = 30; sizeEl.step = 0.5; sizeEl.value = this.size;
             label.textContent = '太さ';
         }
         this.paintTools();
@@ -778,8 +823,16 @@ const CreateScreen = {
     openAccent() {
         if (!YomiVoice.morae(this.form.yomi || '').length) { this.notice('先によみがなを入れてください'); return; }
         this.fitAccent();
+        this._accentBack = { accent: this.form.accent.slice(), dirty: this.dirty };   // キャンセルで戻す所
         document.getElementById('create-accent').classList.add('active');
         this.drawAccent();
+    },
+
+    /** 抑揚の窓のキャンセル：開いた時の抑揚に戻して閉じる */
+    cancelAccent() {
+        const back = this._accentBack;
+        if (back) { this.form.accent = back.accent.slice(); this.dirty = back.dirty; }
+        document.getElementById('create-accent').classList.remove('active');
     },
 
     ACC_COL: 64, ACC_ROW: 34, ACC_TOP: 16, ACC_BOTTOM: 40,
@@ -834,19 +887,25 @@ const CreateScreen = {
         const grid = document.getElementById('create-skill-grid');
         const esc = s => String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         grid.innerHTML = '';
+        this._skillPick = this.form.skillFrom;   // 窓の中で選んでいる力士（「継承」を押すまでは決まらない）
         const lens = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="#fff" stroke-width="2.6"/><line x1="15" y1="15" x2="21" y2="21" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>';
         CustomRikishi.skillSources().forEach(d => {
             const b = document.createElement('div');
             b.className = 'create-skill-icon' + (this.form.skillFrom === d.id ? ' active' : '');
+            b.dataset.id = d.id;
             const skill = (typeof Skills !== 'undefined' && Skills.name(d)) || '';
             // 説明の <br> は改行として出す
             const desc = esc(d.skillDesc && d.skillDesc !== 'なし' ? d.skillDesc : '').replace(/&lt;br\s*\/?&gt;/gi, '<br>');
             b.innerHTML = `<span class="csk-face" style="background-image:${charBgCss(d) ? charBgCss(d) + ', ' : ''}none"><span class="csk-head" style="background-image:url('${faceImagePath(d.img)}')"></span></span>`
-                + `<span class="csk-name">${esc(d.name)}</span><span class="csk-skill">${esc(skill)}</span>`
+                // 気にするのは技能なので、技能名を上に大きく、四股名はその下に小さく
+                + `<span class="csk-skill">${esc(skill)}</span><span class="csk-name">${esc(d.name)}</span>`
                 + `<span class="csk-desc"><span class="csk-desc-name">「${esc(skill)}」</span>${desc}</span>`
                 + `<button type="button" class="csk-lens" aria-label="ギノウの説明">${lens}</button>`;
-            // 押すとその力士の技能を受け継ぐ。右下の虫眼鏡は、技能の説明を出す（出せるのは一度に1つ）
-            b.onclick = () => this.setSkillFrom(d.id);
+            // 押すとその力士を選ぶ（もう一度押すと選ぶのをやめる）。「継承」で決まる。右下の虫眼鏡は、技能の説明を出す（出せるのは一度に1つ）
+            b.onclick = () => {
+                this._skillPick = this._skillPick === d.id ? null : d.id;
+                grid.querySelectorAll('.create-skill-icon').forEach(x => x.classList.toggle('active', Number(x.dataset.id) === this._skillPick));
+            };
             b.querySelector('.csk-lens').onclick = (e) => { e.stopPropagation(); b.classList.add('show-desc'); };
             grid.appendChild(b);
         });
@@ -905,14 +964,16 @@ const CreateScreen = {
         document.getElementById('create-name').value = this.form.name;
         document.getElementById('create-yomi').value = this.form.yomi;
         this.fitAccent();
-        // パーツで作って描き足していない顔は、パーツのまま直せるように開く。それ以外は絵として開く
         this.parts = r.parts ? FaceParts.normalize(r.parts) : null;
         this.partsCat = 'face';
         this.drawnOver = !!r.drawnOver;
+        // 開いた時はいつも「自分で描く」（パーツの顔は、その上から描き足せる形で開く。パーツのタブでパーツのまま直せる）
         if (this.parts && !r.drawnOver) {
             this.loadFace(null);
             this.faceMode = 'parts';
             this.renderParts();
+            this.faceMode = 'draw';
+            this.history = [];
         } else {
             this.faceMode = 'draw';
             this.loadFace(r.face);
@@ -1003,10 +1064,10 @@ const CreateScreen = {
         const cur = document.getElementById('create-skill-cur');
         if (cur) {
             const esc = s => String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-            // 技能名の上にカタカナのルビ（カードと同じ）
+            // カタカナの読み（小さく）と技能名を2段で（行の中に収める）
             cur.innerHTML = sk.skillName && sk.skillName !== 'なし'
-                ? (sk.skillRuby ? `「<ruby>${esc(sk.skillName)}<rt>${esc(sk.skillRuby)}</rt></ruby>」` : `「${esc(sk.skillName)}」`)
-                : 'なし';
+                ? `<span class="sk-ruby">${esc(sk.skillRuby)}</span><span class="sk-name">${esc(sk.skillName)}</span>`
+                : `<span class="sk-name sk-none">まだ受け継いでいない</span>`;
         }
         document.querySelectorAll('.create-bg-swatch')
             .forEach(b => b.classList.toggle('active', b.dataset.color === f.bgColor));
@@ -1195,8 +1256,9 @@ const CreateScreen = {
         CustomRikishi.saveAll(list.filter(x => x.id !== this.editingId));
         CustomRikishi.injectAll();
         this.toast(`${r.name} を削除しました`);
-        this.newRikishi();
-        this.renderList();
+        const rest = CustomRikishi.load();
+        if (rest.length) this.edit(rest[0].id); else this.newRikishi();
+        this.setMode('pick');
     },
 
     /**
@@ -1229,7 +1291,7 @@ const CreateScreen = {
                 b.className = 'create-list-item create-list-char' + (r.id === this.editingId ? ' active' : '');
                 const bgCss = charBgCss(d);
                 b.style.backgroundImage = bgCss ? `url('${r.face}'), ${bgCss}` : `url('${r.face}')`;
-                b.innerHTML = costBadgeHtml(d['コスト'], false);
+                b.innerHTML = costBadgeHtml(d['コスト'], false) + `<span class="create-list-name">${escapeHtml(r.name || '')}</span>`;
                 b.onclick = () => this.switchTo(r.id);
             } else {
                 const active = !this.editingId && !newMarked;
@@ -1261,7 +1323,8 @@ const CreateScreen = {
 
     /** 一覧のマスを押した時：保存していない変更があれば確認してから切り替える */
     async switchTo(id) {
-        if (id === this.editingId) return;
+        // 選ぶ画面で、選んでいる枠をもう一度押したら編集画面へ
+        if (id === this.editingId) { if (this.mode === 'pick') this.setMode('edit'); return; }
         if (!await this.confirmDiscard()) return;
         if (id) this.edit(id);
         else { this.newRikishi(); this.renderList(); }

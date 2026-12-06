@@ -492,7 +492,7 @@ class UIManager {
 
     /**
      * 下の欄：操作の説明（keys）と能力の数字（stats）を、プレイヤーごとに切り替える。
-     * その人の側（顔・欄のどこでも）を押すたびに入れ替わり、次からも覚えておく。名前の場所に「操作｜能力」の切り替え
+     * その人の側（顔・欄のどこでも）を押すたびに入れ替わり、次からも覚えておく。名前の場所に「コマンド｜パラメータ」の切り替え
      */
     controlsView(pid) { try { return localStorage.getItem('sumocham-controls-view-' + pid) === 'keys' ? 'keys' : 'stats'; } catch (e) { return 'stats'; } }
     toggleControlsView(pid) {
@@ -509,7 +509,7 @@ class UIManager {
             if (box.dataset.toggleReady) return;
             box.dataset.toggleReady = '1';
             const name = document.getElementById(pid + '-control-name');
-            const sw = '<span class="ctrl-switch"><span class="cs-keys">操作</span><span class="cs-stats">能力</span></span>';
+            const sw = '<span class="ctrl-switch"><span class="cs-keys">コマンド</span><span class="cs-stats">パラメータ</span></span>';
             if (name) {
                 // 名前（下の欄では出さない）の場所に置く：P1 は左端、P2 は右端（CPU の印の外側）
                 if (pid === 'p1') name.insertAdjacentHTML('beforebegin', sw);
@@ -764,13 +764,17 @@ class UIManager {
         }
 
         chBar.style.width = `${Math.max(0, chPct)}%`;
+        // 色の帯（0〜50 黄・50〜75 橙・75〜100 赤）はゲージ全体の位置で決まる。溜まった部分の幅に合わせて帯を広げる（css/ui.css）
+        chBar.style.backgroundSize = chPct > 0.5 ? `${(10000 / chPct).toFixed(1)}% 100%` : '';
 
         const setClass = (el, cls, on) => { if (el) on ? el.classList.add(cls) : el.classList.remove(cls); };
-        const isMax = chPct >= 100;
+        const isMax = chPct >= p.nageNeed();                 // 掴み投げが出せる（ふつう75）
+        const isBuchi = !isMax && chPct >= p.buchiNeed();    // ぶちかましが出せる（50）
         const isLock = p.chargeLock > 0;
         const outer = p.dom && p.dom.chargeOuter;
 
         setClass(chBar, 'max-charge', isMax);
+        setClass(chBar, 'buchi-charge', isBuchi);
         setClass(outer, 'max-charge', isMax);
         setClass(chBar, 'locked', isLock);
         setClass(outer, 'locked', isLock);
@@ -889,6 +893,7 @@ class UIManager {
     preparePoses(p, file, charId) {
         const box = p.el.querySelector('.rikishi-body');
         if (!box) return;
+        p._bodyFile = file; p._bodyChar = charId; p._bodyFace = null;   // recolorBody で使う
         ['sit', 'ready', 'win1', 'win2'].forEach(pose => {
             let img = box.querySelector(`img.body-img[data-pose="${pose}"]`);
             const pf = bodyPoseFile(file, pose);
@@ -904,6 +909,30 @@ class UIManager {
             if (img.getAttribute('src') !== src) img.src = src;
         });
         p._pose = null;
+    }
+
+    /**
+     * 取組の中で、体（立つ・座る・手をつく・勝ち）の肌を顔 faceSrc の色に塗り直す。null でいつもの色に戻す。
+     * 塗り直しができるまでは今の絵のまま（setBodySmooth）
+     */
+    recolorBody(p, faceSrc) {
+        const box = p.el && p.el.querySelector('.rikishi-body');
+        if (!box || !p._bodyFile || (p._bodyFace || null) === (faceSrc || null)) return;
+        p._bodyFace = faceSrc || null;
+        box.querySelectorAll('img.body-img').forEach(img => {
+            const pose = img.dataset.pose;
+            const file = pose ? bodyPoseFile(p._bodyFile, pose) : p._bodyFile;
+            Dressing.setBodySmooth(img, file, p._bodyChar, p.id, faceSrc || null);
+        });
+    }
+
+    /** 体の色を変える絵を、先に作っておく（取組の準備の時に） */
+    warmBody(p, faceSrc) {
+        if (!p._bodyFile) return;
+        ['stand', 'sit', 'ready', 'win1', 'win2'].forEach(pose => {
+            const file = pose === 'stand' ? p._bodyFile : bodyPoseFile(p._bodyFile, pose);
+            Dressing.bodySrc(file, p._bodyChar, p.id, faceSrc);
+        });
     }
 
     /**
@@ -1052,6 +1081,7 @@ class UIManager {
         if (victim.flightAnim) victim.flightAnim.cancel();
         victim.flightAnim = victim.el.animate(frames, { duration: ms, easing: 'linear' });
         victim.flightKind = 'throw';
+        victim.flightLandAt = performance.now() + flightMs;   // 着地する時刻（シーソーでは着地からそのまま落ちる：js/game/stages.js）
         const anim = victim.flightAnim;
         anim.onfinish = () => { if (victim.flightAnim === anim) victim.flightAnim = null; };
         return ms;

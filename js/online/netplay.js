@@ -137,7 +137,7 @@ const NetSim = {
     // 取組の状態の保存と復元
     // ---------------------------------------------------------------
     // 力士の中で、保存しない項目（見た目だけ・操作の割り当て・試合中に変わらない物）
-    SKIP_KEYS: new Set(['id', 'controls', 'poseTimer', 'flightKind', 'fallDir', 'animClass']),
+    SKIP_KEYS: new Set(['id', 'controls', 'poseTimer', 'flightKind', 'flightLandAt', 'fallDir', 'animClass']),
 
     /** 力士の「数値・文字・真偽」の項目だけを写し取る（画面の部品や能力表は写さない） */
     snapPlayer(p) {

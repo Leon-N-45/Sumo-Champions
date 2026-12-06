@@ -557,3 +557,67 @@
 /* 立ち合いが成立したら消す（js/game/game.js） */
 .player-tag.tag-gone { animation: tagOut 0.25s ease forwards; }
 @keyframes tagOut { from { opacity: var(--tag-from, 0.35); } to { opacity: 0; } }
+
+/* トランポリンの台：絵（gimic_1 ふだん・gimic_2 人が乗ってへこんだ時）。踏める幅は js/game/stages.js の PAD_WIDTH */
+.tramp-pad, #stage.stage-seesaw .tramp-pad {
+    background: none; border: none; border-radius: 0; box-shadow: none; overflow: visible;
+    top: auto; bottom: calc(100% - 30px); height: 0;
+}
+.tramp-pad::before {
+    content: ''; position: absolute; left: -20%; width: 140%; bottom: -16px;
+    aspect-ratio: 1053 / 416;
+    background: url('../assets/img/battle/gimic_1.png') center bottom / 100% auto no-repeat;
+}
+.tramp-pad.pressed::before { background-image: url('../assets/img/battle/gimic_2.png'); }
+/* 土俵の線にかからないよう、縦を薄く（下のふちを基準に） */
+.tramp-pad::before { transform: scaleY(0.42); transform-origin: center bottom; bottom: -9px; }   /* 輪の上の線（内側 約17px）と下の線（約40px）の間に収める */
+
+/* 座布団：絵（gimic3）にする。当たりの大きさ（66×30）はそのまま、絵は少し大きめに真ん中へ */
+.zabuton { background: none; border: none; border-radius: 0; box-shadow: none; }
+.zabuton::after {
+    width: 84px; height: auto; aspect-ratio: 1579 / 399; border-radius: 0;
+    background: url('../assets/img/battle/gimic3.png') center / 100% 100% no-repeat;
+    filter: drop-shadow(0 3px 3px rgba(0,0,0,0.35));
+}
+
+/* シーソー：板は境界線（俵の位置 --ring-l / --ring-r）で終わる。縄の絵は使わない */
+#stage.stage-seesaw .boundary-line { display: none; }
+#stage.stage-seesaw .ground-area { clip-path: inset(-30px calc(1200px - var(--ring-r, 1085px)) -30px var(--ring-l, 115px) round 3px); }
+/* 座布団の絵を縦に少し伸ばす */
+.zabuton::after { aspect-ratio: 1579 / 560; }
+/* シーソーの板の長さ：負けた時（足先が境界線を越えた時）には体の真ん中が板の外に出ているように、
+   境界線より一番大きい体の足先の長さ（54.4×1.2 ≒ 65px）だけ短く */
+#stage.stage-seesaw .ground-area { clip-path: inset(-30px calc(1200px - var(--ring-r, 1085px) + 65px) -30px calc(var(--ring-l, 115px) + 65px) round 3px); }
+/* シーソーの板を木目に（板の継ぎ目・木目の筋・上の面の明るい縁） */
+#stage.stage-seesaw .ground-area {
+    background:
+        linear-gradient(180deg, rgba(255,240,205,0.45) 0 2px, transparent 2px),
+        repeating-linear-gradient(90deg, transparent 0 158px, rgba(70,40,15,0.55) 158px 160px),
+        repeating-linear-gradient(180deg, rgba(110,65,25,0.0) 0 3px, rgba(110,65,25,0.22) 3px 4px, rgba(110,65,25,0.0) 4px 7px),
+        repeating-linear-gradient(93deg, rgba(255,230,180,0.12) 0 22px, rgba(120,70,30,0.12) 22px 31px, rgba(255,230,180,0.06) 31px 57px),
+        linear-gradient(180deg, #d9a766 0%, #c08a4c 55%, #9c6a35 100%);
+    border-top: none;
+    box-shadow: inset 0 -3px 0 rgba(60,35,15,0.5);
+}
+/* シーソー：画面の一番下の茶色い床の線は出さない */
+#stage.stage-seesaw::after { display: none; }
+/* 座布団の絵をもう少し縦に */
+.zabuton::after { aspect-ratio: 1579 / 700; }
+
+/* 氷：テカテカに。上の面に映り込みの筋と、ときどき流れる光（js/game/stages.js の .ice-shine） */
+.ice-shine { display: none; }
+#stage.stage-ice .ice-shine {
+    display: block; position: absolute; inset: 0; pointer-events: none;
+    background:
+        linear-gradient(105deg, transparent 0 44%, rgba(255, 255, 255, 0.95) 48%, rgba(255, 255, 255, 0.35) 51%, transparent 55% 100%) 0 0 / 250% 100% no-repeat,
+        repeating-linear-gradient(100deg, transparent 0 90px, rgba(255, 255, 255, 0.55) 90px 96px, transparent 96px 104px, rgba(255, 255, 255, 0.3) 104px 107px, transparent 107px 230px),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.65) 0, rgba(255, 255, 255, 0) 18px, rgba(255, 255, 255, 0) 38px, rgba(255, 255, 255, 0.5) 50px);
+    animation: iceGleam 4.5s ease-in-out infinite;
+}
+@keyframes iceGleam { 0% { background-position: 100% 0, 0 0, 0 0; } 55%, 100% { background-position: 0% 0, 0 0, 0 0; } }
+/* 側面にもつや */
+#stage.stage-ice .ice-shine::after {
+    content: ''; position: absolute; left: 22px; right: 22px; top: 53px; bottom: 0;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 60%);
+}
+#stage.stage-ice .ice-shine { clip-path: polygon(70px 0, calc(100% - 70px) 0, calc(100% - 22px) 52px, 100% 100%, 0 100%, 22px 52px); }

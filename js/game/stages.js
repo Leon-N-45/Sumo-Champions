@@ -6,7 +6,7 @@
  *   trampoline : トランポリン。土俵の左右に一つずつ置いてあり、踏むと大ジャンプする（寄りの最中も）。
  *             踏み切った時の勢いのまま空中を進み、相手の上に着地すると踏みつけてダメージ。
  *             土俵の外に着地すれば勇み足で負け
- *   seesaw  : シーソー。土俵が左右に傾き、重い方（力士がいる方）へ滑る
+ *   seesaw  : シーソー。土俵が左右に傾き、重い方（力士がいる方）へ滑る。体が大きい（体重×2＋身長）ほどよく傾ける
  *
  * 遠征（オンライン対戦）の巻き戻しでも同じ結果になるよう、取組中に変わる値は
  * game.stageFx（数値と配列だけ）と力士の数値の項目に置く。乱数は Stages.rand を使う。
@@ -21,6 +21,7 @@ const Stages = {
     ICE_SLIDE: 0.6,         // 氷：滑りで余分に進む割合
     ICE_FRICTION: 0.9,      // 氷：弾かれた時の止まりにくさ（ふつうは 0.85）
     ZABUTON_GRAVITY: 0.35,
+    ZABUTON_SLOW: 1.35,         // 座布団の飛ぶ遅さ（届くまでの時間を何倍にするか。軌道の形は同じ）
     ZABUTON_EVERY: [53, 113],   // 座布団が飛んでくる間隔（刻み）。前の1.5倍くらいの量
     ZABUTON_MAX: 4,             // 同時に飛んでいる座布団の数の上限
     ZABUTON_DMG: 4,
@@ -28,6 +29,7 @@ const Stages = {
     ZABUTON_STAGGER: 14,
     PAD_OFFSET: 260,        // トランポリン：土俵の真ん中から左右それぞれの台までの距離
     PAD_WIDTH: 90,          // トランポリン：台の幅
+    PAD_PRESS_FRAMES: 8,    // トランポリン：踏み切った台がへこんだ絵（gimic_2）のままでいる長さ（フレーム）
     JUMP_POWER: 9,          // トランポリン：大ジャンプの強さ（上向きの速さ）
     JUMP_GRAVITY: 0.3,      // トランポリン：落ちる強さ（9 / 0.3 で約60刻み・高さ約135）
     JUMP_CARRY_MAX: 3.5,    // トランポリン：踏み切った勢いで空中を進む速さの上限（1刻み）
@@ -376,7 +378,7 @@ const Stages = {
             this._lastRandom = kind;
         } else this._lastRandom = null;
         const fx = { kind, t: 0, tilt: 0, timer: 0, seq: 0, items: [], pads: [] };
-        if (kind === 'zabuton') fx.timer = 90 + Math.floor(this.rand(9002) * 60);
+        if (kind === 'zabuton') fx.timer = 1;   // 取組が始まったらすぐ1枚目を投げる
         if (kind === 'trampoline') {
             // 土俵の左右に一つずつ、真ん中からの距離をそろえて置く
             const c = cfg('SYSTEM.CENTER_X', 600);
@@ -457,8 +459,12 @@ const Stages = {
                 if (z.y > 150) return true;    // 頭より高いところを飛んでいる間は当たらない
                 for (const p of players) {
                     if (Math.abs(z.x - footX(p)) >= 55) continue;
-                    // いなしている力士は、座布団がすり抜ける
-                    if ((p.inashiTimer || 0) > 0) continue;
+                    // いなしている力士は、座布団をかわす（いなし成功の音。ダメージなし）
+                    if ((p.inashiTimer || 0) > 0) {
+                        if (!z.dodged && typeof SoundFX !== 'undefined') { SoundFX.updateInashi(p.id, false, true); SoundFX.playTone('parry'); }
+                        z.dodged = 1;
+                        continue;
+                    }
                     this.hitZabuton(game, p, z); return false;
                 }
                 return true;
@@ -472,10 +478,12 @@ const Stages = {
         else if (fx.kind === 'seesaw') {
             const c = cfg('SYSTEM.CENTER_X', 600);
             let torque = 0;
-            players.forEach(p => {
-                const w = p.getPhysiqueScale ? p.getPhysiqueScale().x : 1;
-                torque += w * (footX(p) - c) / 485;
-            });
+            // 体の表面積が大きいほど傾ける：体重スコア×2＋身長スコア×1（体重3・身長3の 9 で、前と同じ 0.96）
+            const area = p => {
+                const b = p.baseStats || {};
+                return ((b.weight || 3) * 2 + (b.height || 3)) / 9 * 0.96;
+            };
+            players.forEach(p => { torque += area(p) * (footX(p) - c) / 485; });
             // ゆらゆら揺れる（Math.sin はブラウザで答えがわずかに違うことがあるので、足し算・掛け算だけの波にする）
             const ph = (fx.t % 360) / 90;                       // 0〜4
             const tri = ph < 1 ? ph : ph < 3 ? 2 - ph : ph - 4; // -1〜1 の三角の波
@@ -506,11 +514,14 @@ const Stages = {
                 p.jz = p.jv;
             };
             const grounded = p => (p.jz || 0) <= 0;
+            // 台のへこみ（見た目だけ）：踏み切った台は少しの間へこんだ絵（gimic_2）にする
+            fx.padPress = (fx.padPress || fx.pads.map(() => 0)).map(n => Math.max(0, n - 1));
+            const press = p => { if (!usePads) return; fx.pads.forEach((s, k) => { if (Math.abs(footX(p) - s.x) < s.w / 2) fx.padPress[k] = this.PAD_PRESS_FRAMES; }); };
             const landed = [];
             // 寄りの最中：二人のどちらかが台を踏んだら、組んだまま二人で大ジャンプ（高さは二人のハヤサの平均）
             if (game.grapple.active && grounded(game.p1) && grounded(game.p2) && (onPad(game.p1) || onPad(game.p2))) {
                 const power = jumpPower((speedOf(game.p1) + speedOf(game.p2)) / 2);
-                players.forEach((p, i) => launch(p, p.x - x0[i], power));
+                players.forEach((p, i) => { press(p); launch(p, p.x - x0[i], power); });
             } else {
                 players.forEach((p, i) => {
                     const dx = p.x - x0[i];
@@ -529,6 +540,7 @@ const Stages = {
                         }
                         if (p.jz <= 0) { p.jz = 0; p.jv = 0; p.jvx = 0; p.airJumped = false; landed.push(i); }
                     } else if (!game.grapple.active && (onPad(p) || p.jumpReq)) {
+                        if (onPad(p)) press(p);
                         launch(p, dx, jumpPower(speedOf(p)));
                     }
                     p.jumpReq = false;
@@ -623,6 +635,7 @@ const Stages = {
         const fromLeft = r(3) < 0.5;
         const push = (tx, T, y0, yt, g, x0) => {
             if (fx.items.length >= this.ZABUTON_MAX) return;
+            T = Math.round(T * this.ZABUTON_SLOW); g = g / (this.ZABUTON_SLOW * this.ZABUTON_SLOW);
             const x = x0 !== undefined ? x0 : (fromLeft ? -60 : 1260);
             const vy = (yt - y0 + 0.5 * g * T * T) / T;
             // s：回る向きと速さ（見た目だけ）
@@ -646,6 +659,11 @@ const Stages = {
         if (p.stamina > 1) {
             p.stamina = Math.max(0.5, p.stamina - dmg);
             game.ui.showDamage(p, dmg);
+        }
+        // HP1 の時は、HP1 でいなしに失敗した時と同じだけひるむ（js/game/game.js の handleInashi の pendingStun）
+        if (p.stamina <= 1 && !game.grapple.active) {
+            p.stun = Math.max(p.stun || 0, 120);
+            p.isPushing = false; p.isCharging = false;
         }
         // 組み合っている間は崩れない（痛いだけ）
         if (!game.grapple.active && p.cooldown <= 0) {
@@ -671,6 +689,8 @@ const Stages = {
             ground.style.setProperty('--ring-l', cfg('GAME_RULES.RING_EDGE_LEFT', 115) + 'px');
             ground.style.setProperty('--ring-r', cfg('GAME_RULES.RING_EDGE_RIGHT', 1085) + 'px');
         }
+        // 氷の土俵のつや（css/battle.css の .ice-shine。氷の時だけ見える）
+        if (ground && !ground.querySelector('.ice-shine')) { const sh = document.createElement('div'); sh.className = 'ice-shine'; ground.prepend(sh); }
         const pivot = document.createElement('div'); pivot.className = 'seesaw-pivot';
         stage.appendChild(pivot);
         this.els = { stage, ground, pivot, zabuton: new Map(), pads: [] };
@@ -699,6 +719,12 @@ const Stages = {
             });
             e.padKey = padKey;
         }
+        // 人が乗っている（地上で台の上にいる）か、踏み切った直後はへこんだ絵、跳んだら元の絵
+        e.pads.forEach((el, k) => {
+            const s = pads[k];
+            const on = [game.p1, game.p2].some(p => (p.jz || 0) <= 0 && Math.abs(p.x + 65 - s.x) < s.w / 2);
+            el.classList.toggle('pressed', on || ((fx.padPress && fx.padPress[k]) || 0) > 0);
+        });
 
         // 座布団
         const alive = new Set();
@@ -735,7 +761,20 @@ const Stages = {
                 if (p._fallZ > 0) { p._fallV -= 0.5; p._fallZ = Math.max(0, p._fallZ + p._fallV); }
                 h = p._fallZ;
             }
-            const dy = (tilt ? ((p.x + 65) - c) * tan : 0) - h;
+            // シーソー：勝負がついた時に板の外（境界線の外）にいたら、下へ落ちていく（見た目だけ）
+            let drop = 0;
+            // 必殺技のとどめで飛ばされている間（p.flightAnim：js/ui/ui.js）は落とさず、着地して止まってから落とす
+            if (fx.kind === 'seesaw' && game.state.processingEnd && game.isOutOfRing && game.isOutOfRing(p)) {
+                // 投げのとどめは、着地の瞬間から止まらずにそのまま落ちる（落ちてきた勢いを引き継ぐ）
+                const landed = p.flightKind === 'throw' && p.flightLandAt && performance.now() >= p.flightLandAt;
+                if (!p.flightAnim || landed) {
+                    if (landed && !p._dropY) p._dropV = 6;
+                    p._dropV = (p._dropV || 0) + 0.6;
+                    p._dropY = Math.min(800, (p._dropY || 0) + p._dropV);   // 画面の下まで落ちたら止める
+                }
+                drop = p._dropY || 0;
+            } else { p._dropV = 0; p._dropY = 0; }
+            const dy = (tilt ? ((p.x + 65) - c) * tan : 0) - h + drop;
             p.el.style.translate = dy ? `0 ${dy}px` : '';
         });
     },

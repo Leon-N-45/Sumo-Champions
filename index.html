@@ -22,15 +22,15 @@
        更新する場合: node tools/build_fonts.js -->
   <link rel="stylesheet" href="css/webfonts.css?v=5cfbe90b">
 
-  <link rel="stylesheet" href="css/base.css?v=22e99689">
-  <link rel="stylesheet" href="css/ui.css?v=15d33e89">
-  <link rel="stylesheet" href="css/battle.css?v=0564cb71">
+  <link rel="stylesheet" href="css/base.css?v=238ffc1a">
+  <link rel="stylesheet" href="css/ui.css?v=0756a5f8">
+  <link rel="stylesheet" href="css/battle.css?v=d915eb19">
   <link rel="stylesheet" href="css/team.css?v=23308bd9">
-  <link rel="stylesheet" href="css/create.css?v=8f8a14e3">
+  <link rel="stylesheet" href="css/create.css?v=f00a1955">
   <link rel="stylesheet" href="css/online.css?v=22e1e1c7">
-  <link rel="stylesheet" href="css/dressing.css?v=7b5e7bef">
+  <link rel="stylesheet" href="css/dressing.css?v=9e181c3d">
   <link rel="stylesheet" href="css/touch.css?v=52839e4a">
-  <link rel="stylesheet" href="css/gachanko.css?v=007b4bb2">
+  <link rel="stylesheet" href="css/gachanko.css?v=41dd514d">
 </head>
 <body>
     <div id="sumo-frame"></div>
@@ -595,26 +595,35 @@
   </div>
 
   <div id="create-screen" class="screen">
-    <div id="create-scaling-wrapper" style="width: 1260px; height: 900px; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); transform-origin: center center;">
+    <!-- pick-mode：新弟子を選ぶ画面（一覧＋カード）／edit-mode：選んだ新弟子を作る画面（カード＋顔＋能力） -->
+    <div id="create-scaling-wrapper" class="pick-mode" style="width: 1260px; height: 900px; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); transform-origin: center center;">
       <button id="create-back" class="back-to-top-btn">戻る</button>
       <div class="create-title">入門</div>
 
       <div class="create-layout">
-        <!-- 左：作った力士の一覧（小さい箱）と、作りかけの力士カード -->
-        <div class="create-left">
-          <div class="create-panel create-list-panel">
-            <div class="create-heading">新弟子一覧 <span id="create-count" class="create-count"></span><div class="dc-balance create-dc"><span class="dc-mark">DC</span><span class="dc-balance-val">0</span></div></div>
-            <div id="create-list" class="create-list"></div>
-          </div>
+        <!-- 選ぶ画面：作った力士の一覧（押すと右のカードに出る。枠をドスコインで開ける） -->
+        <div class="create-panel create-list-panel pick-only">
+          <div class="create-heading">新弟子一覧 <span id="create-count" class="create-count"></span><div class="dc-balance create-dc"><span class="dc-mark">DC</span><span class="dc-balance-val">0</span></div></div>
+          <div id="create-list" class="create-list"></div>
+        </div>
+
+        <!-- 力士カード（選ぶ画面・編集画面の両方で見せる）と、その下のボタン -->
+        <div class="create-card-col">
           <div id="create-card-wrap" class="create-card-wrap">
             <div id="preview-create" class="preview-box create-card"></div>
-            <!-- カード右上の白い所：背景を単色にするパレット -->
-            <div id="create-bg-palette" class="create-bg-palette"></div>
+            <!-- カード右上の白い所：背景を単色にするパレット（編集画面だけ） -->
+            <div id="create-bg-palette" class="create-bg-palette edit-only"></div>
           </div>
         </div>
 
+        <!-- 編集画面の右の欄のタブ：パラメータ（強さと能力）／プロフ（四股名など）。カードと顔はいつも出す -->
+        <div class="create-tabs edit-only">
+          <button class="create-tab active" data-tab="param">パラメータ</button>
+          <button class="create-tab" data-tab="prof">プロフ</button>
+        </div>
+
         <!-- 中央：顔のお絵かき -->
-        <div id="create-center" class="create-panel create-center parts-mode">
+        <div id="create-center" class="create-panel create-center parts-mode edit-only">
           <!-- 顔の作り方：パーツを選んで組み立てる／自分で描く（パーツの顔に描き足すこともできる） -->
           <div class="create-heading create-mode-head">
             <div class="create-mode-switch">
@@ -670,29 +679,24 @@
           <!-- ズームの時だけ「太さ」が「縮尺」に変わる（真ん中が今の大きさ、右で大きく・左で小さく） -->
           <div class="create-size-row draw-only">
             <span id="create-size-label" class="create-size-label">太さ</span>
-            <input type="range" id="create-size" class="create-range" min="2" max="30" step="1" value="7">
+            <input type="range" id="create-size" class="create-range" min="1" max="30" step="0.5" value="3.5">
             <span class="create-size-dot-box"><span id="create-size-dot" class="create-size-dot"></span><span id="create-zoom-val" class="create-zoom-val"></span></span>
           </div>
           <div id="create-colors" class="create-colors draw-only"></div>
         </div>
 
         <!-- 右：名前と能力（保存・削除のボタンは箱の外の下） -->
-        <div class="create-right-col">
-        <div class="create-panel create-right">
-          <div class="create-field">
-            <label class="create-label" for="create-name">四股名</label>
-            <input id="create-name" class="create-name" type="text" maxlength="8" placeholder="※8文字以内" autocomplete="off">
-          </div>
-          <!-- よみがな（呼び上げの声で読む）。▶で聞ける。アクセントは別の画面で決める -->
-          <div class="create-field create-yomi-field">
-            <label class="create-label" for="create-yomi">読み</label>
-            <input id="create-yomi" class="create-name create-yomi" type="text" maxlength="12" placeholder="※ひらがなで入力" autocomplete="off">
-            <button id="create-yomi-accent" class="create-tool-btn create-yomi-btn">抑揚</button>
-          </div>
-
+        <div class="create-right-col edit-only">
+        <!-- 削除・保存：名前と能力の箱のすぐ上（右上） -->
+        <div class="create-actions create-edit-actions">
+          <button id="create-delete" class="btn create-delete-btn">削除</button>
+          <button id="create-save" class="btn create-save-btn">保存</button>
+        </div>
+        <!-- パラメータ：強さと6つの能力 -->
+        <div class="create-panel create-right create-tab-param">
           <div class="create-strength" id="create-strength">
             <div class="create-strength-head">
-              <span>強さ <b id="create-strength-val">30</b> / 50</span>
+              <span>つよさ <b id="create-strength-val">30</b> / 50</span>
               <button id="create-stats-random" class="create-tool-btn">能力おまかせ</button>
             </div>
             <div class="create-strength-bar"><div id="create-strength-fill" class="create-strength-fill"></div></div>
@@ -703,26 +707,40 @@
           </div>
 
           <div id="create-stats" class="create-stats"></div>
-
+        </div>
+        <!-- プロフ：四股名・読み・身長・体重・シコウ・ギノウ継承 -->
+        <div class="create-panel create-right create-tab-prof">
+          <div class="create-field prof-row">
+            <label class="create-label" for="create-name">シコナ</label>
+            <input id="create-name" class="create-name" type="text" maxlength="8" placeholder="※8文字以内" autocomplete="off">
+          </div>
+          <!-- よみがな（呼び上げの声で読む）。右の声のボタンで、声の高さ（抑揚）を決めて試せる -->
+          <div class="create-field prof-row create-yomi-field">
+            <label class="create-label" for="create-yomi">ヨミ</label>
+            <input id="create-yomi" class="create-name create-yomi" type="text" maxlength="12" placeholder="※ひらがなで入力" autocomplete="off">
+            <button id="create-yomi-accent" class="prof-voice-btn" title="抑揚（声の高さ）を決める" aria-label="抑揚">
+              <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z" class="fillme"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/></svg>
+            </button>
+          </div>
           <div class="create-body-rows">
-            <div class="create-field">
-              <span class="create-label">身長</span>
+            <div class="create-field prof-row">
+              <span class="create-label">タカサ</span>
               <input type="range" id="create-height" class="create-range" min="1" max="5" step="1" value="3">
               <span id="create-height-val" class="create-range-val">3</span>
             </div>
-            <div class="create-field">
-              <span class="create-label">体重</span>
+            <div class="create-field prof-row">
+              <span class="create-label">オモサ</span>
               <input type="range" id="create-weight" class="create-range" min="1" max="5" step="1" value="3">
               <span id="create-weight-val" class="create-range-val">3</span>
             </div>
-            <div class="create-field"><span class="create-label">思考</span><div id="create-ai" class="create-choices"></div></div>
-            <!-- ギノウ継承：現役の力士の技能を、同じように使えるようにする（js/room/custom_rikishi.js） -->
-            <div class="create-field"><button id="create-skill" class="btn create-skill-btn">ギノウ継承</button><span id="create-skill-cur" class="create-skill-cur">なし</span></div>
+            <div class="create-field prof-row"><span class="create-label">シコウ</span><div id="create-ai" class="create-choices"></div></div>
+            <!-- ギノウ継承：行ごと押すと、現役の力士の技能を選ぶ窓が開く（js/room/custom_rikishi.js） -->
+            <button id="create-skill" class="create-field prof-row prof-skill-row">
+              <span class="create-label">ギノウ</span>
+              <span id="create-skill-cur" class="create-skill-cur">なし</span>
+              <span class="prof-skill-go">継承<b>▶</b></span>
+            </button>
           </div>
-        </div>
-        <div class="create-actions">
-          <button id="create-delete" class="btn create-delete-btn">削除</button>
-          <button id="create-save" class="btn create-save-btn">保存</button>
         </div>
         </div>
       </div>
@@ -732,11 +750,17 @@
     <!-- アクセント：1音ずつの高さをグラフで決める -->
     <div id="create-accent" class="create-confirm">
       <div class="create-confirm-box create-accent-box">
-        <div class="create-accent-title">抑揚</div>
+        <!-- 見出しの右上の声のボタンで、今の抑揚で読み上げて試す -->
+        <div class="create-accent-head">
+          <div class="create-accent-title">抑揚</div>
+          <button id="create-accent-play" class="prof-voice-btn" title="試しに読み上げる" aria-label="試す">
+            <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z" class="fillme"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/></svg>
+          </button>
+        </div>
         <svg id="create-accent-graph" class="create-accent-graph"></svg>
         <div class="create-confirm-btns">
-          <button id="create-accent-play" class="btn">試す</button>
-          <button id="create-accent-close" class="btn">決定</button>
+          <button id="create-accent-cancel" class="btn">キャンセル</button>
+          <button id="create-accent-close" class="btn">更新</button>
         </div>
       </div>
     </div>
@@ -747,8 +771,8 @@
         <div class="create-accent-title">ギノウ継承</div>
         <div id="create-skill-grid" class="create-skill-grid"></div>
         <div class="create-confirm-btns">
-          <button id="create-skill-none" class="btn">継承しない</button>
-          <button id="create-skill-close" class="btn">閉じる</button>
+          <button id="create-skill-close" class="btn">キャンセル</button>
+          <button id="create-skill-ok" class="btn">継承</button>
         </div>
       </div>
     </div>
@@ -1092,13 +1116,13 @@
 
   <div id="transition-curtain"></div>
 
-  <script src="js/core/config.js?v=c20949cd"></script>
-  <script src="js/core/data_local.js?v=408c5b77"></script>
+  <script src="js/core/config.js?v=cfa82c82"></script>
+  <script src="js/core/data_local.js?v=4b3f95f2"></script>
   <script src="js/core/data.js?v=768b065a"></script>
   <script src="js/room/face_parts.js?v=855ea4e1"></script>
-  <script src="js/room/custom_rikishi.js?v=dc45d632"></script>
-  <script src="js/room/dressing.js?v=253d3151"></script>
-  <script src="js/room/gachanko.js?v=a1526e62"></script>
+  <script src="js/room/custom_rikishi.js?v=ec8f0512"></script>
+  <script src="js/room/dressing.js?v=9c86dce3"></script>
+  <script src="js/room/gachanko.js?v=f860eaae"></script>
   <script src="js/core/settings.js?v=d5259640"></script>
   <script src="js/core/coin.js?v=02ad9e14"></script>
   <script src="js/ui/idle.js?v=da5a5146"></script>
@@ -1106,14 +1130,14 @@
   <script src="js/ui/gamepad.js?v=c0e7a9cc"></script>
   <script src="js/core/audio.js?v=2b93ae5d"></script>
   <script src="js/room/yomi_voice.js?v=ed8cbbd0"></script>
-  <script src="js/game/skills.js?v=daf75b03"></script>
-  <script src="js/game/player.js?v=fc3fb8c9"></script>
-  <script src="js/game/ai.js?v=19f37366"></script>
-  <script src="js/online/netplay.js?v=2a791e2b"></script>
-  <script src="js/online/online.js?v=165128f4"></script>
-  <script src="js/ui/ui.js?v=6cbae706"></script>
-  <script src="js/game/stages.js?v=42d61a8c"></script>
-  <script src="js/game/game.js?v=d26b3070"></script>
+  <script src="js/game/skills.js?v=acd4a837"></script>
+  <script src="js/game/player.js?v=38002ea6"></script>
+  <script src="js/game/ai.js?v=86eaba04"></script>
+  <script src="js/online/netplay.js?v=41a6f60d"></script>
+  <script src="js/online/online.js?v=318538f8"></script>
+  <script src="js/ui/ui.js?v=d9aa3f12"></script>
+  <script src="js/game/stages.js?v=b900ec8e"></script>
+  <script src="js/game/game.js?v=04775ac2"></script>
   <script src="js/ui/team_ui.js?v=260f544b"></script>
   <script src="js/game/team_game.js?v=71ab8dfd"></script>
   <script src="js/ui/touch.js?v=890ddf12"></script>

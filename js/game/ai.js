@@ -298,13 +298,13 @@ class AIController {
         if (!opp.isPushing) this._clashRolled = false;
 
         // (d) 相手がその場で溜めている
-        //   組むと相手の溜めは半分になる。組んだ後の「溜め比べ」で勝てるなら詰めて組み止める。
+        //   組んでも相手の溜めは減らない（溜めていない間に少しずつ減るだけ）。組んだ後の「溜め比べ」で勝てるなら詰めて組み止める。
         //   勝てないなら（組んでも先に押し返される）こちらも溜めて、来たところをいなす／ぶつける
         const still = opp.isCharging && !opp.isPushing && g.dist < 340 && opp.inashiTimer <= 0;
         if (this.perceive('chargeStill', still, react, accuracy)) {
             const need = Math.max(0, g.dist - g.hitDist) / this.walkSpeed(me, false);
             const oppGain = this.chargeGain(opp);
-            const oppAtGrab = Math.min(100, opp.charge + oppGain * need) * cfg('ACTION.GRAPPLE_CHARGE_KEEP_RATE', 0.5);
+            const oppAtGrab = Math.min(100, opp.charge + oppGain * need);
             const winsRace = me.charge >= oppAtGrab + 8 && oppAtGrab < 45;
             if (winsRace && opp.charge + oppGain * need < 48) {
                 if (!this.plan || this.plan.type !== 'dash') { this.tacticState = null; this.startPlan('dash', Math.ceil(need) + 6); }
@@ -392,7 +392,7 @@ class AIController {
         const k = p.controls;
         const fwd = () => (p.x < other.x ? k.r : k.l);
         return {
-            throwAim: () => p.charge >= p.nageNeed() ? new Set([k.d, k.u]) : new Set([k.d]),               // 100まで溜めて投げ
+            throwAim: () => p.charge >= p.nageNeed() ? new Set([k.d, k.u]) : new Set([k.d]),               // 75まで溜めて投げ
             pushAim: () => p.charge >= p.nageNeed() ? new Set([k.d, k.u]) : p.charge >= p.buchiNeed() ? new Set([k.d, fwd()]) : new Set([k.d]), // 50で押し返し
             walk: () => new Set([fwd()]),                                                         // 溜めずに寄る
             hold: () => new Set()

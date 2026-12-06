@@ -237,10 +237,10 @@
    顔の下端（首の付け根）がずれないよう、大きくした分だけ上へ上げる。 */
 /*   以前は scale で大きくしていたが、中央寄せの translateX(-50%) まで1.2倍されて左に寄ったため、
      顔の枠そのものを2割大きくする方法に変えた（中央寄せはそのまま効く）。下端は大きくした分だけ上げる */
-.rikishi .head[style*="data:image"] { width: 96px !important; height: 96px !important; translate: 0 -16px; }          /* 戦闘（80px） */
-.preview-char-img .head[style*="data:image"] { width: 120px !important; height: 120px !important; translate: 0 -20px; } /* カード（100px） */
+.rikishi .head[style*="data:image"] { width: 96px !important; height: 96px !important; translate: 0 -14px; }          /* 戦闘（80px） */
+.preview-char-img .head[style*="data:image"] { width: 120px !important; height: 120px !important; translate: 0 -18px; } /* カード（100px） */
 .team-slot .head[style*="data:image"] {                                                                                   /* 団体戦の枠（100px） */
-    width: 120px !important; height: 120px !important; margin-left: -60px !important; translate: 0 -20px;
+    width: 120px !important; height: 120px !important; margin-left: -60px !important; translate: 0 -18px;
 }
 
 /* =========================================================
@@ -319,3 +319,435 @@
 .create-list-locked.next { opacity: 1; background: #fff6d8; }
 .create-lock { font-size: 1.3rem; line-height: 1; }
 .create-lock-cost { font-family: 'M PLUS Rounded 1c', sans-serif; font-weight: 800; font-size: 0.8rem; color: #8a6200; }
+
+/* =========================================================
+   入門の2つの画面（#create-scaling-wrapper の pick-mode / edit-mode）
+   pick：新弟子一覧＋カード（選ぶ・枠を開ける） ／ edit：カード＋顔＋名前と能力（作る）
+   ========================================================= */
+.pick-mode .edit-only, .edit-mode .pick-only { display: none !important; }
+.create-card-col { display: flex; flex-direction: column; align-items: center; min-height: 0; }
+.create-card-col .create-actions { width: 100%; justify-content: center; }
+
+
+/* --- 編集画面：カード・顔・名前と能力の3列を、カードと同じ高さにそろえる。
+       削除・保存は右の列の上（タイトルの右）に置き、作り終えた所ですぐ押せるように --- */
+.edit-mode .create-layout {
+    top: 160px; bottom: auto; height: 660px; left: 20px; right: 20px;
+    grid-template-columns: 440px 370px 370px; gap: 20px;
+}
+.edit-mode .create-layout > * { min-width: 0; min-height: 0; }
+.edit-mode .create-card-wrap { width: 440px; height: 660px; }
+.edit-mode #preview-create.create-card { transform: scale(1.1) !important; }
+.edit-mode .create-bg-palette { top: 7px; right: 20px; }
+
+/* 中央：顔 */
+.edit-mode .create-center { padding: 14px 14px; gap: 8px; justify-content: space-between; }
+.edit-mode .create-colors { gap: 5px; }
+
+/* 右：名前と能力（箱は列いっぱい） */
+.edit-mode .create-right-col { position: relative; gap: 0; }
+.edit-mode .create-right { padding: 16px 18px; gap: 8px; }
+.edit-mode .create-stats { gap: 7px; }
+.edit-mode .create-body-rows { gap: 8px; }
+.edit-mode .create-choice { font-size: 0.95rem; }
+
+/* 削除・保存：右の列の真上。保存は紫で目立たせ、削除は控えめに */
+.create-edit-actions {
+    position: absolute; right: 0; bottom: calc(100% + 16px);
+    display: flex; gap: 12px; justify-content: flex-end;
+}
+.create-edit-actions .btn { width: 150px !important; font-size: 1.3rem !important; padding: 8px 0 !important; }
+.create-edit-actions .create-save-btn { color: #fff; }
+.create-edit-actions .create-save-btn::after { background-color: #745399; }
+.create-edit-actions .create-save-btn:hover::after { background-color: #5b3f7c !important; }
+.create-edit-actions .create-delete-btn { width: 110px !important; }
+.create-mode-btn, .create-guide-label, .create-label { white-space: nowrap; }
+
+/* --- 選ぶ画面：カードは編集画面と同じ所・同じ大きさ（左）。右に新弟子一覧、その上に「編集する」 --- */
+.pick-mode .create-layout {
+    top: 160px; bottom: auto; height: 660px; left: 20px; right: 20px;
+    grid-template-columns: 440px 760px; gap: 20px;
+}
+.pick-mode .create-card-col { order: -1; }
+.pick-mode .create-card-wrap { width: 440px; height: 660px; }
+.pick-mode #preview-create.create-card { transform: scale(1.1) !important; }
+.pick-mode .create-list-panel { position: relative; padding: 16px 24px 20px; }
+.pick-mode .create-list { grid-template-columns: repeat(3, 172px); gap: 44px 40px; padding-bottom: 30px; }
+.pick-mode .create-list-item { width: 172px; height: 172px; border-width: 5px; }
+.pick-mode .create-list-plus { font-size: 3.6rem; }
+.pick-mode .create-lock { font-size: 2.8rem; }
+.pick-mode .create-lock-cost { font-size: 1.3rem; }
+.pick-mode .create-list-char .cost-badge { transform: scale(1.3); transform-origin: bottom right; }
+.create-list-name {
+    position: absolute; left: 50%; top: calc(100% + 8px); transform: translateX(-50%);
+    font-family: 'Yuji Syuku', serif; font-weight: bold; font-size: 1.25rem; color: #111; white-space: nowrap;
+}
+.create-edit-actions .create-go-edit { width: 200px !important; }
+.create-list-panel > .create-edit-actions { right: -4px; bottom: calc(100% + 20px); }   /* 箱の枠(4px)の分だけ外へ。編集画面の「保存」と同じ所に */
+
+/* 削除・保存：3列の下のあいている所に、画面の真ん中にそろえて置く */
+.edit-mode .create-right-col { position: static; }
+.edit-mode .create-right-col > .create-edit-actions {
+    left: 0; right: 0; top: calc(100% + 18px); bottom: auto; justify-content: center;
+}
+
+/* =========================================================
+   名前と能力の箱：カード・取組のパラメータ欄と同じ見た目
+   （見出しは赤 #a1231f に白い字＋黒ふち、値の欄は黒に近い茶 #200504、つよさは紫の地に黄色の数字）
+   ========================================================= */
+.create-right, .create-right input, .create-right .create-choice, .create-right .create-tool-btn {
+    font-family: 'M PLUS Rounded 1c', sans-serif;
+}
+.create-right { background: linear-gradient(180deg, #ffffff 0%, #eeeeee 100%); }
+.create-right .create-label {
+    width: 96px; padding: 5px 0; text-align: center;
+    font-family: 'M PLUS Rounded 1c', sans-serif; font-weight: 900; font-size: 0.95rem; letter-spacing: 0.08em;
+    background: #a1231f; color: #fff; -webkit-text-stroke: 3px #111; paint-order: stroke fill;
+    border: 2px solid #111; border-radius: 3px; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.3);
+}
+.create-right .create-name { border-radius: 3px; font-weight: 800; }
+
+/* 能力・身長・体重・シコウ・ギノウ継承の行：黒に近い茶の帯 */
+.create-right .create-stat-field,
+.create-right .create-body-rows .create-field {
+    background: #200504; border: 2px solid #111; border-radius: 4px; padding: 3px 10px 3px 3px;
+}
+.create-right .create-stat-field .create-label,
+.create-right .create-body-rows .create-label { border-width: 0; box-shadow: none; }
+.create-right .create-range { accent-color: #8a6bb0; }
+.create-right .create-range-val {
+    width: 34px; font-weight: 900; font-size: 1.45rem; line-height: 1;
+    color: #fff; -webkit-text-stroke: 4px #000; paint-order: stroke fill;
+}
+.create-right .create-stat-val.stat-high { color: #00bfff; }
+.create-right .create-stat-val.stat-low { color: #ff0000; }
+.create-right .create-choice { font-weight: 800; font-size: 0.85rem; padding: 5px 0; border-radius: 3px; }
+.create-right .create-choice.active { background: #745399; color: #fff; -webkit-text-stroke: 2px #2b1d3d; paint-order: stroke fill; }
+.create-right .create-skill-cur { color: #fff; font-weight: 800; -webkit-text-stroke: 3px #000; paint-order: stroke fill; }
+.create-right .create-skill-cur rt { color: #fff; -webkit-text-stroke: 0; }
+.create-right .create-skill-btn { font-size: 0.95rem; padding: 4px 14px; margin: 0; }
+
+/* 強さ：つよさの欄と同じ紫の地、黄色に黒ふちの数字 */
+.create-right .create-strength {
+    background: #745399; color: #fff; border: 2px solid #111; border-radius: 4px; padding: 8px 14px;
+    box-shadow: inset 0 0 0 3px #5b3f7e, inset 0 0 0 5px #8a6bb0, 0 3px 0 rgba(0, 0, 0, 0.35);
+}
+.create-right .create-strength-head > span,
+.create-right .create-strength-foot > span {
+    font-weight: 900; letter-spacing: 0.06em; -webkit-text-stroke: 3px #2b1d3d; paint-order: stroke fill;
+}
+.create-right .create-strength-head b {
+    font-size: 2.1rem; color: #fffb02; -webkit-text-stroke: 5px #000; paint-order: stroke fill; font-weight: 900;
+}
+.create-right .create-strength-foot b { color: #fffb02; -webkit-text-stroke: 4px #000; paint-order: stroke fill; font-size: 1.2rem; }
+.create-right .create-type { color: #ffd27a; }
+.create-right .create-strength-bar { background: #2b1d3d; border-color: #111; }
+.create-right .create-strength-fill { background: linear-gradient(90deg, #fff7a0, #fffb02); }
+/* 箱に収まるよう、行を詰める */
+.edit-mode .create-right { gap: 6px; padding: 14px 16px; }
+.create-right .create-field { min-width: 0; }
+.create-right .create-name { min-width: 0; width: 0; padding: 5px 10px; font-size: 1.2rem; }
+.create-right .create-label { padding: 3px 0; font-size: 0.88rem; width: 92px; }
+.edit-mode .create-right .create-stats { gap: 5px; }
+.edit-mode .create-right .create-body-rows { gap: 5px; }
+.create-right .create-stat-field, .create-right .create-body-rows .create-field { padding: 2px 8px 2px 2px; gap: 8px; }
+.create-right .create-range-val { font-size: 1.3rem; width: 28px; }
+.create-right .create-range { height: 16px; min-width: 0; }
+.create-right .create-choices { gap: 4px; min-width: 0; }
+.create-right .create-choice { font-size: 0.72rem; letter-spacing: 0; white-space: nowrap; padding: 4px 0; min-width: 0; }
+.create-right .create-strength { padding: 6px 12px; }
+.create-right .create-strength-head b { font-size: 1.8rem; }
+/* ギノウ継承のボタンも、見出しと同じ赤い札に（押せるので少し浮かせる） */
+.create-right .create-skill-btn {
+    width: 92px; flex: none; padding: 3px 0 !important; margin: 0; cursor: pointer;
+    font-family: 'M PLUS Rounded 1c', sans-serif; font-weight: 900; font-size: 0.82rem !important; letter-spacing: 0.04em;
+    background: #a1231f !important; color: #fff; -webkit-text-stroke: 3px #111; paint-order: stroke fill;
+    border: 2px solid #fff; border-radius: 3px; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.5);
+}
+.create-right .create-skill-btn::before, .create-right .create-skill-btn::after { display: none; }
+.create-right .create-skill-btn:hover { background: #c22d28 !important; }
+
+/* =========================================================
+   編集画面：カードと顔（ガンメン）はいつも出し、右の欄だけタブで切り替える
+   パラメータ（強さと能力）／プロフ（四股名・読み・身長・体重・シコウ・ギノウ継承）
+   ========================================================= */
+.edit-mode .create-layout { grid-template-rows: auto minmax(0, 1fr); row-gap: 0; }
+.edit-mode .create-card-col { grid-column: 1; grid-row: 1 / span 2; }
+.edit-mode .create-center { grid-column: 2; grid-row: 1 / span 2; }
+.edit-mode .create-tabs { grid-column: 3; grid-row: 1; }
+.edit-mode .create-right-col { grid-column: 3; grid-row: 2; display: flex; flex-direction: column; }
+.edit-mode .create-right-col > .create-right { flex: 1; }
+
+/* タブ：パラメータ欄の見出しと同じ赤い札。選んでいるタブは欄とつながる */
+.create-tabs { display: flex; gap: 6px; padding-left: 10px; position: relative; z-index: 1; }
+.create-tab {
+    min-width: 140px; padding: 7px 16px 5px; cursor: pointer;
+    font-family: 'M PLUS Rounded 1c', sans-serif; font-weight: 900; font-size: 1.1rem; letter-spacing: 0.08em;
+    background: #6b1714; color: #ddd; -webkit-text-stroke: 3px #111; paint-order: stroke fill;
+    border: 4px solid #111; border-bottom: none; border-radius: 8px 8px 0 0;
+}
+.create-tab:hover { background: #8a1d19; }
+.create-tab.active { background: #a1231f; color: #fff; margin-bottom: -4px; padding-bottom: 9px; }
+
+/* 見せるのは選んだタブの欄だけ */
+.edit-mode:not(.tab-param) .create-tab-param { display: none !important; }
+.edit-mode:not(.tab-prof) .create-tab-prof { display: none !important; }
+
+/* 1つの欄に入る行が減った分、少しゆったり */
+.edit-mode .create-tab-param, .edit-mode .create-tab-prof { justify-content: flex-start; gap: 14px; padding: 18px 18px; }
+.edit-mode .create-tab-param .create-stats { gap: 12px; }
+.edit-mode .create-tab-param .create-stat-field, .edit-mode .create-tab-prof .create-body-rows .create-field { padding: 4px 10px 4px 3px; }
+.edit-mode .create-tab-param .create-label, .edit-mode .create-tab-prof .create-label { padding: 4px 0; font-size: 0.95rem; }
+.edit-mode .create-tab-param .create-range-val, .edit-mode .create-tab-prof .create-range-val { font-size: 1.5rem; }
+.edit-mode .create-tab-param .create-strength { padding: 10px 14px; }
+.edit-mode .create-tab-param .create-strength-head b { font-size: 2.2rem; }
+.edit-mode .create-tab-prof .create-body-rows { gap: 12px; }
+.edit-mode .create-tab-prof .create-choice { font-size: 0.78rem; padding: 6px 0; }
+/* シコウの4つは2段に（文字がつぶれないように） */
+.edit-mode .create-tab-prof .create-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.edit-mode .create-tab-prof .create-choice { font-size: 0.9rem; }
+
+/* =========================================================
+   プロフ：どの行も同じ「濃い茶の帯＋赤い見出しの札」にそろえる（カードの能力欄と同じ色）
+   ========================================================= */
+.edit-mode .create-tab-prof { gap: 12px; padding: 18px 16px; }
+.edit-mode .create-tab-prof .create-body-rows { gap: 12px; }
+.create-tab-prof .prof-row {
+    display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; align-items: center; column-gap: 10px;
+    min-height: 56px; padding: 6px 10px 6px 6px !important; margin: 0; width: 100%;
+    background: #200504; border: 2px solid #111; border-radius: 6px;
+    box-shadow: inset 0 0 0 2px #3a0d0b, 0 3px 0 rgba(0, 0, 0, 0.35);
+    font-family: 'M PLUS Rounded 1c', sans-serif; text-align: left;
+}
+.create-tab-prof .prof-row > .create-label {
+    width: 92px !important; padding: 6px 0 !important; font-size: 0.95rem !important;
+    border: 2px solid #111 !important; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.5) !important;
+}
+/* 入力欄：帯の中のくぼみ */
+.create-tab-prof .create-name {
+    width: auto; min-width: 0; height: 40px; padding: 0 12px; border: none; border-radius: 4px;
+    background: #fffdf5; box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.35);
+    font-weight: 900; font-size: 1.25rem; color: #111;
+}
+.create-tab-prof .prof-row:not(.create-yomi-field) > .create-name { grid-column: 2 / span 2; }
+/* 読み：声のボタン（押すと抑揚を決める窓） */
+.prof-voice-btn {
+    width: 40px; height: 40px; padding: 7px; border-radius: 50%; cursor: pointer;
+    background: #745399; border: 2px solid #fff; box-shadow: 0 0 0 2px #111, 0 3px 0 2px rgba(0, 0, 0, 0.4);
+}
+.prof-voice-btn svg { display: block; width: 100%; height: 100%; fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.prof-voice-btn svg .fillme { fill: #fff; }
+.prof-voice-btn:hover { background: #8a6bb0; }
+.prof-voice-btn:active { transform: translateY(2px); }
+/* 身長・体重 */
+.create-tab-prof .prof-row > .create-range { width: 100%; }
+.create-tab-prof .prof-row > .create-range-val { width: 32px; font-size: 1.6rem !important; }
+/* シコウ：帯の中の札。選んだのは紫 */
+.create-tab-prof .prof-row > .create-choices { grid-column: 2 / span 2; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.create-tab-prof .create-choice {
+    background: #3a0d0b; color: #e8d9d6; border: 2px solid #5c1a16; border-radius: 4px;
+    font-size: 0.92rem !important; font-weight: 900; padding: 6px 0 !important; -webkit-text-stroke: 0;
+}
+.create-tab-prof .create-choice:hover { border-color: #a1231f; }
+.create-tab-prof .create-choice.active {
+    background: #745399; color: #fff; border-color: #fff; box-shadow: 0 0 0 2px #111;
+    -webkit-text-stroke: 3px #2b1d3d; paint-order: stroke fill;
+}
+/* ギノウ継承：行ごとボタン。右に「えらぶ ▶」 */
+.create-tab-prof .prof-skill-row { cursor: pointer; color: inherit; }
+.create-tab-prof .prof-skill-row:hover { background: #3a0d0b; }
+.create-tab-prof .prof-skill-row:active { transform: translateY(2px); }
+.create-tab-prof .create-skill-cur { display: flex; flex-direction: column; justify-content: center; min-width: 0; line-height: 1.15; -webkit-text-stroke: 0; }
+.create-tab-prof .sk-ruby { font-size: 0.68rem; font-weight: 700; color: #ffd27a; letter-spacing: 0.06em; white-space: nowrap; }
+.create-tab-prof .sk-name { font-size: 1.2rem; font-weight: 900; color: #fff; -webkit-text-stroke: 3px #000; paint-order: stroke fill; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.create-tab-prof .sk-name.sk-none { font-size: 0.9rem; color: #bba; -webkit-text-stroke: 0; }
+.prof-skill-go {
+    display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px; border-radius: 4px;
+    background: #745399; border: 2px solid #fff; box-shadow: 0 0 0 2px #111;
+    color: #fff; font-weight: 900; font-size: 0.85rem; white-space: nowrap;
+}
+.prof-skill-go b { font-size: 0.7rem; }
+/* 欄の高さを使い切るよう、行を高く */
+.create-tab-prof .prof-row { min-height: 66px; }
+.edit-mode .create-tab-prof, .edit-mode .create-tab-prof .create-body-rows { gap: 14px; }
+.create-tab-prof .create-name { height: 44px; }
+.create-tab-prof .prof-voice-btn { width: 44px; height: 44px; padding: 8px; }
+
+/* =========================================================
+   パラメータ・プロフの欄：行をすき間なくつないだ「表」にして、欄の高さいっぱいに広げる
+   見出しは行の左の赤い列（カードの能力欄と同じ）。
+   パラメータは濃い表（カード・取組の能力欄と同じ）、プロフは入力しやすい白い表
+   ========================================================= */
+#create-scaling-wrapper .create-tab-param, #create-scaling-wrapper .create-tab-prof { gap: 14px; padding: 16px; }
+
+/* --- パラメータ：6つの能力を1つの表に --- */
+#create-scaling-wrapper .create-tab-param .create-stats {
+    flex: 1; display: flex; flex-direction: column; gap: 2px;
+    background: #111; border: 2px solid #111; border-radius: 6px; overflow: hidden;
+    box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
+}
+#create-scaling-wrapper .create-tab-param .create-stat-field {
+    flex: 1; display: grid; grid-template-columns: 112px minmax(0, 1fr) 44px; align-items: center; column-gap: 12px;
+    padding: 0 12px 0 0 !important; border: none; border-radius: 0; background: #200504;
+}
+#create-scaling-wrapper .create-tab-param .create-stat-field > .create-label {
+    align-self: stretch; display: flex; align-items: center; justify-content: center;
+    width: auto !important; padding: 0 !important; border: none !important; border-radius: 0; box-shadow: none !important;
+    font-size: 1rem !important;
+}
+#create-scaling-wrapper .create-tab-param .create-range-val { width: 44px; font-size: 1.7rem !important; }
+
+/* --- プロフ：白い表 --- */
+#create-scaling-wrapper .create-tab-prof { gap: 0; }
+#create-scaling-wrapper .create-tab-prof .create-body-rows { display: contents; }
+#create-scaling-wrapper .create-tab-prof .prof-row {
+    flex: 1; min-height: 0; display: grid; grid-template-columns: 112px minmax(0, 1fr) auto; align-items: center; column-gap: 12px;
+    padding: 8px 12px 8px 0 !important; margin: 0;
+    background: #fff; border: 2px solid #111; border-top-width: 0; border-radius: 0; box-shadow: none;
+}
+#create-scaling-wrapper .create-tab-prof > .prof-row:first-child { border-top-width: 2px; border-radius: 6px 6px 0 0; }
+#create-scaling-wrapper .create-tab-prof .prof-skill-row { border-radius: 0 0 6px 6px; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35); }
+/* 見出しの赤い列（上下の線まで届かせる） */
+#create-scaling-wrapper .create-tab-prof .prof-row > .create-label {
+    align-self: stretch; margin: -8px 0; display: flex; align-items: center; justify-content: center;
+    width: auto !important; padding: 0 !important; border: none !important; border-right: 2px solid #111 !important;
+    border-radius: 0; box-shadow: none !important; font-size: 1rem !important;
+}
+#create-scaling-wrapper .create-tab-prof > .prof-row:first-child > .create-label { border-top-left-radius: 4px; }
+#create-scaling-wrapper .create-tab-prof .prof-skill-row > .create-label { border-bottom-left-radius: 4px; }
+/* 入力欄 */
+#create-scaling-wrapper .create-tab-prof .create-name {
+    height: 42px; background: #fff; border: 2px solid #111; border-radius: 4px; box-shadow: none; font-size: 1.2rem;
+}
+/* 身長・体重の数字 */
+#create-scaling-wrapper .create-tab-prof .create-range-val { color: #111; -webkit-text-stroke: 0; font-size: 1.6rem !important; }
+/* シコウ：白い札、選んだのは紫 */
+#create-scaling-wrapper .create-tab-prof .create-choice { background: #fff; color: #111; border: 2px solid #111; }
+#create-scaling-wrapper .create-tab-prof .create-choice:hover { background: #f1ecf8; }
+#create-scaling-wrapper .create-tab-prof .create-choice.active { background: #745399; color: #fff; border-color: #111; box-shadow: none; }
+/* ギノウ継承 */
+#create-scaling-wrapper .create-tab-prof .prof-skill-row:hover { background: #f7f3fc; }
+#create-scaling-wrapper .create-tab-prof .sk-ruby { color: #a1231f; }
+#create-scaling-wrapper .create-tab-prof .sk-name { color: #111; -webkit-text-stroke: 0; }
+#create-scaling-wrapper .create-tab-prof .sk-name.sk-none { color: #888; }
+#create-scaling-wrapper .create-tab-prof .prof-skill-go { border-color: #111; box-shadow: none; }
+#create-scaling-wrapper .create-tab-prof .prof-voice-btn { border-color: #111; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35); }
+
+/* プロフ：表の外枠はなくして、欄の枠そのものを表の枠にする（行の区切りの線だけ残す） */
+#create-scaling-wrapper .create-tab-prof { padding: 0; overflow: hidden; }
+#create-scaling-wrapper .create-tab-prof .prof-row,
+#create-scaling-wrapper .create-tab-prof > .prof-row:first-child,
+#create-scaling-wrapper .create-tab-prof .prof-skill-row {
+    border: none; border-bottom: 2px solid #111; border-radius: 0; box-shadow: none;
+}
+#create-scaling-wrapper .create-tab-prof .prof-skill-row { border-bottom: none; }
+#create-scaling-wrapper .create-tab-prof .prof-row > .create-label { border-radius: 0 !important; }
+/* ギノウ継承：読みが長くても「えらぶ」に重ならないよう、読みは小さく詰め、はみ出す分は切る */
+#create-scaling-wrapper .create-tab-prof .create-skill-cur { overflow: hidden; }
+#create-scaling-wrapper .create-tab-prof .sk-ruby { font-size: 0.6rem; letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; }
+#create-scaling-wrapper .create-tab-prof .prof-skill-go { padding: 5px 8px; }
+/* 声のボタンは四角に */
+#create-scaling-wrapper .create-tab-prof .prof-voice-btn { border-radius: 6px; }
+
+/* =========================================================
+   顔（パーツで作る／自分で描く）の欄も、カード・プロフと同じ作りに
+   上は濃い茶の帯に「パーツで作る｜自分で描く」の札（選んでいるのは赤）、
+   見出しは赤い札、選んでいる物は紫
+   ========================================================= */
+#create-scaling-wrapper .create-center { padding: 0 0 12px; overflow: hidden; font-family: 'M PLUS Rounded 1c', sans-serif; }
+#create-scaling-wrapper .create-center > :not(.create-mode-head) { margin-left: 14px; margin-right: 14px; }
+#create-scaling-wrapper .create-center > .create-canvas-wrap { margin-left: auto; margin-right: auto; }
+#create-scaling-wrapper .create-mode-head {
+    margin: 0; padding: 8px 10px; border: none; border-bottom: 2px solid #111; background: #200504;
+}
+#create-scaling-wrapper .create-mode-switch { border: 2px solid #111; border-radius: 4px; gap: 0; }
+#create-scaling-wrapper .create-mode-btn {
+    font-family: 'M PLUS Rounded 1c', sans-serif; font-weight: 900; font-size: 0.9rem; letter-spacing: 0.04em;
+    padding: 6px 12px; background: #5a1512; color: #d8c8c6; border: none; cursor: pointer;
+}
+#create-scaling-wrapper .create-mode-btn + .create-mode-btn { border-left: 2px solid #111; }
+#create-scaling-wrapper .create-mode-btn.active { background: #a1231f; color: #fff; -webkit-text-stroke: 3px #111; paint-order: stroke fill; }
+#create-scaling-wrapper .create-guide-label { color: #fff; font-weight: 800; font-size: 0.85rem; }
+
+/* 道具のボタン：選んでいるのは紫 */
+#create-scaling-wrapper .create-icon-btn { border-radius: 4px; background: #fff; }
+#create-scaling-wrapper .create-icon-btn:hover { background: #f1ecf8; }
+#create-scaling-wrapper .create-icon-btn.active { background: #745399; }
+/* 「太さ」「幅」などの見出しは赤い札 */
+#create-scaling-wrapper .create-size-label,
+#create-scaling-wrapper .parts-slider span {
+    width: 52px; flex: none; padding: 3px 0; text-align: center; border-radius: 3px;
+    background: #a1231f; color: #fff; font-weight: 900; font-size: 0.8rem;
+    -webkit-text-stroke: 3px #111; paint-order: stroke fill; border: 2px solid #111;
+}
+/* パーツの種類（輪郭・髪…）：白い札、選んでいるのは紫 */
+#create-scaling-wrapper .parts-cat {
+    font-family: 'M PLUS Rounded 1c', sans-serif; font-weight: 900; border: 2px solid #111; border-radius: 3px; background: #fff; color: #111;
+}
+#create-scaling-wrapper .parts-cat:hover { background: #f1ecf8; }
+#create-scaling-wrapper .parts-cat.active { background: #745399; color: #fff; -webkit-text-stroke: 3px #2b1d3d; paint-order: stroke fill; }
+#create-scaling-wrapper .parts-type { border-radius: 4px; }
+#create-scaling-wrapper .parts-type.active { border-color: #745399; box-shadow: 0 0 0 2px #745399; }
+#create-scaling-wrapper .parts-actions .create-tool-btn { font-weight: 900; border-radius: 4px; }
+#create-scaling-wrapper .parts-actions .create-tool-btn:hover { background: #f1ecf8; }
+
+/* 抑揚の窓：見出しの右上に声のボタン */
+.create-accent-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 10px; }
+.create-accent-head .create-accent-title { margin: 0; }
+.create-accent-head .prof-voice-btn { width: 44px; height: 44px; padding: 8px; border-radius: 6px; border-color: #111; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35); }
+
+/* 顔の欄は赤を使わない（赤はパラメータ・プロフの見出しだけ）。選んでいる札は白、見出しの札は濃い茶 */
+#create-scaling-wrapper .create-mode-btn.active { background: #fff; color: #111; -webkit-text-stroke: 0; }
+#create-scaling-wrapper .create-mode-btn { background: #3a0d0b; color: #cbb8b5; }
+#create-scaling-wrapper .create-size-label,
+#create-scaling-wrapper .parts-slider span { background: #200504; -webkit-text-stroke: 0; }
+/* 下書き線：「自分で描く」と右の線の間の真ん中に */
+#create-scaling-wrapper .create-mode-head { display: flex; justify-content: flex-start; }
+#create-scaling-wrapper .create-mode-head .create-guide-label { margin: 0 auto; }
+
+/* プロフ：境界線はどこも同じ黒（赤い見出しの列の中の区切りも、白い所と同じ線に見えるよう、見出しは線の内側まで） */
+#create-scaling-wrapper .create-tab-prof .prof-row { border-bottom: 2px solid #111 !important; }
+#create-scaling-wrapper .create-tab-prof .prof-skill-row { border-bottom: none !important; }
+#create-scaling-wrapper .create-tab-prof .prof-row > .create-label { border-right: 2px solid #111 !important; }
+/* 赤い見出しの列は行の背景として塗る（見出しの札を引き伸ばすと、拡大縮小で区切りの線の所に白いすき間が出るため） */
+#create-scaling-wrapper .create-tab-prof .prof-row {
+    background: linear-gradient(90deg, #a1231f 0 112px, #111 112px 114px, #fff 114px) !important;
+}
+#create-scaling-wrapper .create-tab-prof .prof-skill-row:hover { background: linear-gradient(90deg, #a1231f 0 112px, #111 112px 114px, #f7f3fc 114px) !important; }
+#create-scaling-wrapper .create-tab-prof .prof-row > .create-label {
+    background: none !important; margin: 0 !important; border: none !important; align-self: center;
+}
+
+/* 保存：変更がない間はふつうのボタン。変更があると紫で目立たせる */
+.create-edit-actions .create-save-btn:not(.is-dirty) { color: #111; }
+.create-edit-actions .create-save-btn:not(.is-dirty)::after { background-color: #fdfbf5; }
+
+/* パラメータ・プロフのタブは、欄の幅いっぱいに2つ並べる */
+#create-scaling-wrapper .create-tabs { padding: 0 6px; gap: 6px; }
+#create-scaling-wrapper .create-tab { flex: 1; min-width: 0; }
+
+/* 顔の欄：上の帯は明るく。「パーツで作る｜自分で描く」は切り替えのボタン（選んでいる方は紫） */
+#create-scaling-wrapper .create-mode-head { background: #f3eee2; border-bottom: 2px solid #111; }
+#create-scaling-wrapper .create-mode-switch {
+    border: 2px solid #111; border-radius: 6px; overflow: hidden; background: #fff;
+    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.3);
+}
+#create-scaling-wrapper .create-mode-btn { background: #fff; color: #777; padding: 7px 14px; }
+#create-scaling-wrapper .create-mode-btn:hover { background: #f1ecf8; color: #111; }
+#create-scaling-wrapper .create-mode-btn.active {
+    background: #745399; color: #fff; -webkit-text-stroke: 3px #2b1d3d; paint-order: stroke fill;
+    box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.25);
+}
+#create-scaling-wrapper .create-guide-label { color: #111; }
+/* 「太さ」「幅」はふつうの太字（札にしない） */
+#create-scaling-wrapper .create-size-label,
+#create-scaling-wrapper .parts-slider span {
+    background: none; border: none; color: #111; padding: 0; width: auto; min-width: 36px; font-size: 0.9rem;
+}
+
+/* ギノウの窓：技能名を上に大きく太く、四股名は下に小さく */
+.create-skill-icon .csk-skill { font-size: 0.85rem; font-weight: 900; color: #111; }
+.create-skill-icon .csk-name { font-size: 0.72rem; font-weight: 500; color: #666; }
+
+/* シコナとヨミは一組なので、間の境界線は引かない */
+#create-scaling-wrapper .create-tab-prof .prof-row:has(+ .create-yomi-field) { border-bottom: none !important; }

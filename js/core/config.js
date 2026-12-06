@@ -140,14 +140,15 @@ const CONFIG = {
         // ぶちかまし後のダウンタイム（攻撃側が動き出せるまでの操作不能フレーム）。
         // ハヤサに反比例して決まる: cooldown = BASE * REF_SPEED / speed
         // ハヤサ=REF_SPEED のとき BASE フレーム。ハヤサが下がるほど長くなる。
-        BUCHI_DOWNTIME_BASE: 20,        // 通常ぶちかましの基準フレーム（現状の値）
+        BUCHI_DOWNTIME_BASE: 30,        // 通常ぶちかましの基準フレーム（20 → 30：撃った後の隙を長く）
+        THROW_COOLDOWN: 30,             // 掴み投げを投げた側の動けない時間（20 → 30）
+        THROW_WHIFF_COOLDOWN: 50,       // 掴み投げが届かなかった時（40 → 50）
         BUCHI_CLASH_DOWNTIME_BASE: 40,  // 相打ち（大激突）の基準フレーム（現状の値）
         BUCHI_DOWNTIME_REF_SPEED: 10,   // 基準となるハヤサ
         BUCHI_DOWNTIME_MAX: 120,        // ダウンタイム上限（低ハヤサ時の暴走防止）
 
         // 溜めながら横に動いている間のゲージの増え方（1で減速なし、0.5で半分）
         CHARGE_MOVE_GAIN_RATE: 0.5,
-        GRAPPLE_CHARGE_KEEP_RATE: 0.5,  // 組み止められた時に残るチャージの割合（0.5で半分）
 
         SWAP_DIST_NORMAL: 120,
         SWAP_DIST_SUPER: 250   // ACTION_SWAP_DIST_SUPER
@@ -198,8 +199,12 @@ const CONFIG = {
     // ■ チャージ設定 (CHARGE_...)
     CHARGE: {
         // シートの CHARGE_THRESHOLDS_SUPER_PUSH / _SUPER_SWAP がここへ入る
-        THRESHOLDS: { SUPER_PUSH: 50, SUPER_SWAP: 100 },
-        BASE_GAIN: 0.5             // CHARGE_BASE_GAIN
+        THRESHOLDS: { SUPER_PUSH: 50, SUPER_SWAP: 75 },
+        TRICK_SWAP: 50,            // 変幻自在（雷雨）は、掴み投げをこの量で出せる
+        BASE_GAIN: 0.5,            // CHARGE_BASE_GAIN
+        // 溜めていない間に、ゲージが毎フレーム減る量（0.2で、満タンから約8秒で空になる）。
+        // 逃げながら溜めておく戦い方が強くなりすぎないように（寄られた時の半減はやめた）
+        DECAY: 0.2
     },
 
     // ■ AIパラメータ (LV1=幕下 〜 LV7=横綱)
@@ -324,12 +329,12 @@ function bodyPoseFile(file, pose) {
     return m ? `body/${m[1]}_${pose}.png` : file;
 }
 /** ポーズで顔を下げる量（体の絵 478×489 の中の画素。ready は絵の上の端が 101 下がる） */
-const POSE_HEAD_DROP = { stand: 0, sit: 0, ready: 113, win1: 0, win2: 0 };
+const POSE_HEAD_DROP = { stand: 0, sit: 0, ready: 113, win1: 0, win2: 0, win3: 0 };
 /** ポーズ・身長スコアごとの顔の位置の手直し（取組の画面の px。マイナスで上へ） */
-const POSE_HEAD_ADJUST = { sit: { 3: -3 }, win1: { 3: -3 }, win2: { 3: -3 } };   // win1・win2 は sit を元にした絵なので sit と同じ。ready は顔を少しだけ下げる（絵の上の空き 101 より 12 多く）
+const POSE_HEAD_ADJUST = { sit: { 3: -3 }, win1: { 3: -3 }, win2: { 3: -3 }, win3: { 3: -3 } };   // win1〜win3 は sit を元にした絵なので sit と同じ。ready は顔を少しだけ下げる（絵の上の空き 101 より 12 多く）
 /** 取組の画面でのポーズごとの体の大きさ [横, 縦]（足元を中心に縮める。当たりの判定は変えない） */
 //   力士が小さいとの声で、比はそのまま 1.1 倍に（stand 0.9・sit 0.8×0.7・ready 0.8×0.85 から）
-const POSE_BODY_SCALE = { stand: [0.99, 0.99], sit: [0.88, 0.77], ready: [0.88, 0.935], win1: [0.88, 0.77], win2: [0.88, 0.77] };
+const POSE_BODY_SCALE = { stand: [0.99, 0.99], sit: [0.88, 0.77], ready: [0.88, 0.935], win1: [0.88, 0.77], win2: [0.88, 0.77], win3: [0.88, 0.77] };
 /** 仕切りで二人とも手をついてから立ち合うまでの刻み（1/60 秒）。後から手をついた方の構えも少し見せる */
 const TACHIAI_GO_FRAMES = 15;
 /** 寄り（組んでいる間）に、見た目だけ相手の方へ寄せる量（px・一人分）。位置・当たりの判定は変えない */

@@ -2344,3 +2344,40 @@ body::before {
 .ctrl-who span { background: #0050f1; color: #fff; font-size: 0.62rem; letter-spacing: 0.12em; padding: 3px 0 2px; -webkit-text-stroke: 2px #0a1a3a; paint-order: stroke; }
 .ctrl-who b { background: #200504; color: #fff; font-size: 0.95rem; padding: 3px 0 2px; }
 #p1-cpu-badge, #p2-cpu-badge { display: none !important; }   /* CPU は顔の下の「そうさ」に出す */
+/* 数字の間は桁の窓の幅で詰めるので、字の間隔（letter-spacing）は0に。
+   マイナスにすると字の右側だけが削られ、窓の中で字が右に寄って見えるため */
+.sr-num, .sr-total .sr-num { letter-spacing: 0; }
+/* 桁の窓より字の方が広い時、text-align:center は効かず字が右へはみ出す（窓の左端から書き始める）。
+   flex の真ん中寄せなら、はみ出した分も左右に同じだけ出るので、字が窓の真ん中に来る */
+.sr-strip > span { display: flex; justify-content: center; }
+
+/* 溜めゲージ：50%（ぶちかまし）・75%（掴み投げ）に縦線。超えたら色を変える（js/ui/ui.js の updateBar）
+   黄 → 50%を超えたら橙 → 75%を超えたら赤く光る。P2 のゲージは左右反転しているので、線も P2 の溜まる向きに合う */
+.charge-outer { position: relative; background: #e5e5e5; }
+.charge-outer::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background:
+        linear-gradient(#111, #111) 50% 0 / 2px 100% no-repeat,
+        linear-gradient(#111, #111) 75% 0 / 2px 100% no-repeat;
+}
+.charge-inner.buchi-charge { background-color: #f97316; }
+
+/* 溜めゲージの色：位置で決まる帯（0〜50% 黄・50〜75% 橙・75〜100% 赤）。帯の幅は js/ui/ui.js の updateBar で合わせる */
+.charge-inner, .charge-inner.buchi-charge, .charge-inner.max-charge {
+    background-color: transparent !important;
+    background-image: linear-gradient(to right, #fbbf24 0 50%, #f97316 50% 75%, #dc2626 75% 100%);
+    background-repeat: no-repeat;
+    background-position: left top;
+}
+.charge-inner.locked { background-image: none; background-color: #777 !important; }
+
+/* 「コマンド｜パラメータ」の2つの箱は同じ大きさ（広い方のパラメータに合わせる） */
+.ctrl-switch { display: inline-grid; grid-template-columns: 1fr 1fr; }
+.ctrl-switch span { text-align: center; }
+/* 少し小さく、文字に黒いふち */
+.ctrl-switch { font-size: 0.75rem; }
+.ctrl-switch span { padding: 4px 10px; color: #fff; background: #bbb; paint-order: stroke fill; -webkit-text-stroke: 3px #111; }
+.control-box:not(.view-stats) .ctrl-switch .cs-keys,
+.control-box.view-stats .ctrl-switch .cs-stats { background: #111; color: #fff; -webkit-text-stroke: 0; }
+/* パラメータの能力名（チカラ〜ギャクテン）にも黒いふち */
+.sr-stat .sr-label { -webkit-text-stroke: 3px #111; paint-order: stroke fill; }

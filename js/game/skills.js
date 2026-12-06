@@ -199,8 +199,17 @@ const Skills = {
                 if (!idle) this.show(game, p, name, tone);
             }
         });
+        this.paintFaceIcons(game);
+    },
+
+    /**
+     * 下の欄の顔アイコン：技能で能力が上がっていれば赤く燃える（sk-up）、下がっていれば青ざめる（sk-down）。
+     * 取組の準備（暗転の間）に塗っておき、暗転が明けた時にはもう変わっているように（game.startMatch）
+     */
+    paintFaceIcons(game) {
+        if (!game || game.sandbox) return;
         [game.p1, game.p2].forEach(p => {
-            const v = this.toneOf(p);
+            const v = this.on ? this.toneOf(p) : 'neutral';
             const face = document.getElementById(p.id + '-control-face');
             if (face) { face.classList.toggle('sk-up', v === 'up'); face.classList.toggle('sk-down', v === 'down'); }
         });
@@ -306,18 +315,18 @@ const Skills = {
     /** 直前の張り合いで、その力士の張り手が何回分当たったか（高速張り手は2。ダメージの数字を分けて出すのに使う） */
     hits: { p1: 1, p2: 1 },
 
-    /** ぶちかまし・掴み投げに要る溜めの量（変幻自在は、掴み投げも 50 で出せる。ぶちかましはいつもどおり） */
+    /** ぶちかまし・掴み投げに要る溜めの量（変幻自在は、掴み投げを 50 で出せる。ぶちかましはいつもどおり） */
     buchiNeed(p) {
         return cfg('CHARGE.THRESHOLDS.SUPER_PUSH', 50);
     },
     nageNeed(p) {
         const v = cfg('CHARGE.THRESHOLDS.SUPER_SWAP', 100);
-        return this.has(p, '変幻自在') ? cfg('CHARGE.THRESHOLDS.SUPER_PUSH', 50) : v;
+        return this.has(p, '変幻自在') ? cfg('CHARGE.TRICK_SWAP', 50) : v;
     },
     /** 変幻自在で、いつもなら出せない量で必殺技を出した時に名前を出す */
     noteSpecial(game, p, kind) {
         if (!this.has(p, '変幻自在')) return;
-        if (kind === 'throw' && p.charge < cfg('CHARGE.THRESHOLDS.SUPER_SWAP', 100)) this.show(game, p, '変幻自在');
+        if (kind === 'throw' && p.charge < cfg('CHARGE.THRESHOLDS.SUPER_SWAP', 75)) this.show(game, p, '変幻自在');
     },
 
     /** 寄り（組み）に入れるか（逃げ足：お互いに寄りができない） */
