@@ -63,8 +63,10 @@ const AppHeader = {
     /** 名簿から届いた番付を覚えて、帯に出す（js/online/online.js の paintProfile から） */
     saveRanks(profile) {
         if (!profile) return;
-        const single = (profile.single || profile).rank, team = (profile.team && profile.team.rank) || '前相撲';
-        try { localStorage.setItem(this.RANK_KEY, JSON.stringify({ single: single || '前相撲', team })); } catch (e) { /* 覚えられなくても出せる */ }
+        // 番付とレートを「前相撲：1500」の形で出す（団体戦をまだしていない時は 前相撲・1500）
+        const fmt = r => `${(r && r.rank) || '前相撲'}：${r && Number.isFinite(+r.rating) ? Math.round(+r.rating) : 1500}`;
+        const single = fmt(profile.single || profile), team = fmt(profile.team);
+        try { localStorage.setItem(this.RANK_KEY, JSON.stringify({ single, team })); } catch (e) { /* 覚えられなくても出せる */ }
         this.refresh();
     },
 
@@ -85,9 +87,10 @@ const AppHeader = {
         // 番付（部屋名を登録していなければ「－」）
         let ranks = null;
         try { ranks = JSON.parse(localStorage.getItem(this.RANK_KEY) || 'null'); } catch (e) { ranks = null; }
-        const clean = s => String(s || '').replace(/[<>&"'`]/g, '').slice(0, 8);
-        h.querySelector('.ah-rank-single').textContent = name && ranks ? clean(ranks.single) : (name ? '前相撲' : '－');
-        h.querySelector('.ah-rank-team').textContent = name && ranks ? clean(ranks.team) : (name ? '前相撲' : '－');
+        // 前の形（番付だけ）で覚えていた時は、レートを 1500 として出す
+        const clean = s => { s = String(s || '').replace(/[<>&"'`]/g, '').slice(0, 12); return s.includes('：') ? s : `${s || '前相撲'}：1500`; };
+        h.querySelector('.ah-rank-single').textContent = name && ranks ? clean(ranks.single) : (name ? '前相撲：1500' : '－');
+        h.querySelector('.ah-rank-team').textContent = name && ranks ? clean(ranks.team) : (name ? '前相撲：1500' : '－');
         if (typeof DosuCoin !== 'undefined') DosuCoin.paint();
         if (typeof Gachanko !== 'undefined') {
             try { h.querySelector('.gc-moto-val').textContent = Gachanko.motoText(Gachanko.motoCount()); } catch (e) { /* まだ読めない時は 0 のまま */ }

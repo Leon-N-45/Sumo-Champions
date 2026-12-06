@@ -2551,11 +2551,12 @@ body.touch-mode.has-header #sumo-frame { top: calc(max(8px, env(safe-area-inset-
     filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.5));
 }
 /* ちゃんこの素の印は、どこでも新しい絵（chankonomoto_s.png。元の大きな絵は chankonomoto.png） */
-.gc-moto-icon, .gc-trade-go .gc-moto-icon {
+body .gc-moto-icon, body .gc-trade-go .gc-moto-icon {   /* body を付けて css/gachanko.css の茶色い袋より強く */
     display: inline-block; vertical-align: middle; flex: none; width: 18px; height: 25px; border: none; border-radius: 0;
     background: url('../assets/img/ui/chankonomoto_s.png') center / contain no-repeat;
 }
-.gc-moto-icon::after { display: none; }
+body .gc-moto-icon::after { display: none; }
+body .gc-trade-go .gc-moto-icon { width: 16px; height: 16px; }   /* 交換所のボタンの中は今までどおり小さく */
 
 /* 帯は外枠の黒と分かれるよう、えんじ色の漆に、下へ金の線（金の線の下から外枠の黒が始まる） */
 .app-header, body:not(.touch-mode) .app-header {
@@ -2767,3 +2768,74 @@ body.touch-mode.has-header #sumo-frame { top: calc(max(8px, env(safe-area-inset-
 body.terms-open .net-ask-pop, body.terms-open #toast { z-index: 100004 !important; }
 /* 公開しているゲームでは、デバッグルームのボタンは hino と打つまで隠す（js/dev/debug.js） */
 body.debug-hidden .title-debug-btn { display: none !important; }
+/* ログインボーナス：「受け取る」はヒントの文と下の枠のちょうど真ん中に（上下とも 26px） */
+.hs-box .hs-hint { margin-bottom: 0; }
+.hs-box .dc-login-ok { display: block; margin: 26px auto 0; }
+/* 細く小さい字はギザギザに見えるので、お手紙・利用規約の本文は見出しに近い大きさ・太さに */
+.mail-d-text { font-size: 1.3rem; font-weight: 700; line-height: 1.75; }
+.terms-body p { font-size: 1.15rem; font-weight: 700; line-height: 1.75; }
+.terms-lead { font-size: 1.15rem; }
+/* お手紙：本文は少し小さく。日付・一覧・プレゼントの字も、細く小さいとギザギザに見えるので太く大きめに */
+.mail-d-text { font-size: 1.12rem; }
+.mail-d-date { font-size: 0.95rem; font-weight: 700; color: #777; }
+.mail-item-title { font-size: 1.05rem; font-weight: 700; }
+.mail-item-date { font-size: 0.9rem; font-weight: 700; }
+.mail-gift-row { font-size: 1.12rem; font-weight: 800; }
+/* お手紙のプレゼント：名前の幅をそろえて「×」の位置を合わせる */
+.mail-gift-name { display: inline-block; min-width: 6.3em; }
+
+/* =========================================================
+   番付表（タイトルの「遠隔」→「番付」。js/online/banzuke_list.js）
+   ========================================================= */
+.banzuke-box { display: none; position: fixed; inset: 0; z-index: 9200; background: rgba(0, 0, 0, 0.6); align-items: center; justify-content: center; }
+.banzuke-box.active { display: flex; }
+.banzuke-panel {
+    position: relative; width: min(760px, 94vw); height: min(680px, 88vh); display: flex; flex-direction: column;
+    background: #fdfbf5; border: 6px solid #111; box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.3);
+    font-family: 'M PLUS Rounded 1c', sans-serif;
+}
+.banzuke-panel::after { content: ''; position: absolute; inset: 3px; border: 2px solid #111; pointer-events: none; }
+.banzuke-head { display: flex; align-items: baseline; gap: 16px; padding: 14px 22px 10px; background: #3a3047; color: #fff; }
+.banzuke-title { font-family: 'Yuji Syuku', serif; font-weight: bold; font-size: 1.9rem; letter-spacing: 0.15em; }
+.banzuke-season { flex: 1; font-family: 'Yuji Syuku', serif; font-weight: bold; font-size: 1rem; color: #d9cde8; }
+.banzuke-close { align-self: center; font-size: 1.2rem; padding: 10px 28px; }
+.banzuke-tabs { display: flex; gap: 0; padding: 14px 22px 0; border-bottom: 3px solid #111; }
+.banzuke-tab {
+    flex: 1; padding: 10px 0; font-family: 'Yuji Syuku', serif; font-weight: bold; font-size: 1.3rem; letter-spacing: 0.2em;
+    background: #e9e2d2; color: #777; border: 3px solid #111; border-bottom: none; cursor: pointer; margin-bottom: -3px;
+}
+.banzuke-tab + .banzuke-tab { margin-left: -3px; }
+.banzuke-tab.active { background: #fdfbf5; color: #111; position: relative; z-index: 1; padding-bottom: 13px; }
+.banzuke-tab:not(.active):hover { color: #3a3047; }
+.banzuke-cols, .banzuke-row { display: grid; grid-template-columns: 130px 1fr 110px; align-items: center; }
+.banzuke-cols { padding: 10px 34px 6px; font-weight: 800; font-size: 0.95rem; color: #745399; border-bottom: 2px solid #745399; margin: 0 22px; padding-left: 12px; padding-right: 12px; }
+.banzuke-cols span:last-child, .banzuke-row .bz-rate { text-align: right; }
+.banzuke-body { position: relative; flex: 1; min-height: 0; overflow-y: auto; padding: 0 22px 14px; }
+.banzuke-row { padding: 9px 12px; border-bottom: 1px solid #e2d9c6; font-weight: 700; font-size: 1.1rem; color: #222; }
+.banzuke-row .bz-rank { font-family: 'Yuji Syuku', serif; font-weight: bold; font-size: 1.15rem; color: #888; }
+.banzuke-row.first .bz-rank { color: #111; }   /* 番付が変わる所だけ、番付の字を濃く */
+.banzuke-row.first { border-top: 2px solid #3a3047; }
+.banzuke-row:first-child { border-top: none; }
+.banzuke-row .bz-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.banzuke-row .bz-rate { font-variant-numeric: tabular-nums; }
+.banzuke-row[data-rank="横綱"] .bz-rank { color: #b8860b; }
+.banzuke-row.me { background: #ece4f5; box-shadow: inset 5px 0 0 #745399; color: #3a3047; }
+.banzuke-msg { padding: 60px 0; text-align: center; color: #777; font-weight: 700; font-size: 1.1rem; line-height: 1.8; }
+/* 番付表の二重線：外の太い線（パネル）と内の細い線（.banzuke-inner）の間に地の色。中身は内の線の内側だけに。影はなし */
+.banzuke-panel { padding: 3px; box-shadow: none; }
+.banzuke-panel::after { display: none; }
+.banzuke-inner { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 2px solid #111; overflow: hidden; }
+.banzuke-tabs { padding: 14px 20px 0; }
+.banzuke-cols, .banzuke-row { grid-template-columns: 100px 76px 1fr 120px 80px; }
+.banzuke-cols span:nth-child(2), .banzuke-row .bz-place,
+.banzuke-cols span:nth-child(4), .banzuke-row .bz-rec { text-align: center; }
+.banzuke-row .bz-place, .banzuke-row .bz-rec { font-variant-numeric: tabular-nums; }
+.banzuke-row .bz-place { color: #555; }
+/* いちばん下：自分の番付 */
+.banzuke-mine { border-top: 3px solid #111; background: #f3eee2; padding: 8px 22px 12px; }
+.banzuke-mine-head { font-family: 'Yuji Syuku', serif; font-weight: bold; font-size: 0.95rem; color: #745399; padding: 0 12px 4px; }
+.banzuke-mine .banzuke-row { border-bottom: none; border-top: none; }
+.banzuke-mine-none { padding: 9px 12px; font-weight: 700; color: #777; }
+/* 番付表：選ばれていないタブにも下線。外の線はもっと太く */
+.banzuke-tab:not(.active) { border-bottom: 3px solid #111; }
+.banzuke-panel { border-width: 10px; padding: 4px; }

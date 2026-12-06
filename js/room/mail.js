@@ -155,8 +155,8 @@ const Mail = {
             });
             const m = this.list.find(x => x.id === this.current) || this.list[0];
             const gifts = [];
-            if (m.dc) gifts.push(`<div class="mail-gift-row"><span class="dc-mark" aria-label="DC"></span>ドスコイン ×${m.dc.toLocaleString('ja-JP')}</div>`);
-            if (m.moto) gifts.push(`<div class="mail-gift-row"><span class="gc-moto-icon"></span>ちゃんこの素 ×${m.moto.toLocaleString('ja-JP')}</div>`);
+            if (m.dc) gifts.push(`<div class="mail-gift-row"><span class="dc-mark" aria-label="DC"></span><span class="mail-gift-name">ドスコイン</span>×${m.dc.toLocaleString('ja-JP')}</div>`);
+            if (m.moto) gifts.push(`<div class="mail-gift-row"><span class="gc-moto-icon"></span><span class="mail-gift-name">ちゃんこの素</span>×${m.moto.toLocaleString('ja-JP')}</div>`);
             if (m.goods) {
                 const it = this.goodsItem(m.goods);
                 gifts.push(`<div class="mail-gift-row">${it && it.img ? `<img class="mail-goods-img" src="${this.esc(it.img)}" alt="">` : ''}${it ? this.esc(it.name) : '景品'}</div>`);

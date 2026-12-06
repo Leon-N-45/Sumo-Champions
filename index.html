@@ -13,7 +13,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="assets/img/ui/icon_192.png">
   <meta name="apple-mobile-web-app-title" content="スモチャン">
   <meta name="theme-color" content="#111111">
-  <title>スモチャン -Sumo Champions- Ver.202612061655</title>
+  <title>スモチャン -Sumo Champions- Ver.202612061808</title>
   <script>
     // 遠隔から読み込み直した時は、幕を閉じたまま始める（読み込み中のタイトル画面を見せない）
     try { if (sessionStorage.getItem('sumocham-open') === 'expedition') document.documentElement.classList.add('net-resume'); } catch (e) {}
@@ -23,12 +23,12 @@
   <link rel="stylesheet" href="css/webfonts.css?v=5cfbe90b">
 
   <link rel="stylesheet" href="css/base.css?v=238ffc1a">
-  <link rel="stylesheet" href="css/ui.css?v=f067f3b8">
+  <link rel="stylesheet" href="css/ui.css?v=c8da77ce">
   <link rel="stylesheet" href="css/battle.css?v=d915eb19">
   <link rel="stylesheet" href="css/team.css?v=23308bd9">
   <link rel="stylesheet" href="css/create.css?v=b296c03e">
-  <link rel="stylesheet" href="css/online.css?v=c464d774">
-  <link rel="stylesheet" href="css/dressing.css?v=9e181c3d">
+  <link rel="stylesheet" href="css/online.css?v=d9461615">
+  <link rel="stylesheet" href="css/dressing.css?v=a6aec278">
   <link rel="stylesheet" href="css/touch.css?v=52839e4a">
   <link rel="stylesheet" href="css/gachanko.css?v=41dd514d">
 </head>
@@ -187,13 +187,13 @@
                 
                 <div style="display: flex; gap: 30px;">
       <button class="btn main-start-btn" onclick="TitleMenu.toggle('taimen', this)">対面</button>
-<button class="btn main-start-btn" onclick="Online.openExpedition()">遠隔</button>
+<button class="btn main-start-btn" onclick="TitleMenu.toggle('enkaku', this)">遠隔</button>
 <button class="btn main-start-btn" onclick="TitleMenu.toggle('heya', this)">部屋</button>
   </div>
             </div>
         </div>
     </div>
-    <div class="version-info">© 2026 Okami-chan All Rights Reserved. Ver.202612061655</div>
+    <div class="version-info">© 2026 Okami-chan All Rights Reserved. Ver.202612061808</div>
   </div>
 
   <!-- 遠隔（オンライン対戦）の入口。中身の動きは js/online/online.js -->
@@ -201,6 +201,8 @@
     <div class="net-scaling-wrapper">
       <button class="back-to-top-btn net-back" onclick="Online.backToTitle()">戻る</button>
       <div class="net-title">遠隔</div>
+      <!-- 見出しの下の小さな文：公式戦は場所の名前と期間、非公式戦は説明（js/online/online.js の setLobbyMode・paintSeason） -->
+      <div id="net-subtitle" class="net-subtitle"></div>
       <!-- 自分の部屋名（登録した後は「編集」で変えられる） -->
       <div class="net-profile">
         <!-- 部屋名（名前は js/online/online.js の paintSign で書く） -->
@@ -238,37 +240,35 @@
       <div id="net-rules" class="net-register-overlay" onclick="if (event.target === this) this.classList.remove('active')">
         <div class="net-register-box net-rules-box">
           <div class="popover-close-btn net-rules-close" onclick="document.getElementById('net-rules').classList.remove('active')">✕</div>
-          <div class="net-register-title">取組要項</div>
+          <div id="net-rules-title" class="net-register-title">取組要綱</div>
           <div class="net-rules-cols">
             <div class="net-rules-col">
               <div class="net-rules-head">個人戦</div>
               <ul>
-                <li>強さ50以下の力士で戦う</li>
-                <li>入門で作った新弟子・ランダムも使える</li>
-                <li>三番勝負（先に二勝した方の勝ち）</li>
-                <li>パワーバランス調整はなし</li>
-                <li>相手の力士は取組が始まるまで分からない</li>
+                <li>強さ50以下の力士のみ選出可能</li>
+                <li>入門機能で作った力士が使用可能</li>
+                <li>ランダム選出で戦うことが可能</li>
+                <li>相撲形式
+                  <dl class="net-rules-format"><dt>取組数</dt><dd>2</dd><dt>優勝決定戦</dt><dd>あり</dd><dt>ギノウ</dt><dd>適用</dd><dt>ステージ</dt><dd>「文化的」</dd></dl></li>
               </ul>
             </div>
             <div class="net-rules-col">
               <div class="net-rules-head">団体戦</div>
               <ul>
-                <li>コスト合計9以下の3人で組む</li>
-                <li>力士の重複はなし</li>
-                <li>入門で作った新弟子・ランダムも使える</li>
-                <li>勝ち抜き戦（出場順は取組の前に決める）</li>
-                <li>相手の組は取組が始まるまで分からない</li>
+                <li>入門機能で作った力士が使用可能</li>
+                <li>ランダム選出で戦うことが可能</li>
+                <li>相撲形式
+                  <dl class="net-rules-format"><dt>コスト制限</dt><dd>9</dd><dt>取組方式</dt><dd>勝ち抜き</dd><dt>力士の重複</dt><dd>なし</dd><dt>ギノウ</dt><dd>適用</dd><dt>ステージ</dt><dd>「文化的」</dd></dl></li>
               </ul>
             </div>
           </div>
           <div class="net-rules-head">レートと番付</div>
           <ul class="net-rules-common">
-            <li>個人戦と団体戦は、それぞれ別のレート（はじめは1500）</li>
-            <li>勝つと上がり、負けると下がる（強い相手に勝つほど大きく上がる）</li>
-            <li>番付はレートの順位で決まる：横綱 上位1%／大関 3%／関脇 6%／小結 10%／前頭 35%／十両 45%／幕下 60%／三段目 75%／序二段 90%／序ノ口</li>
-            <li>まだ一度も戦っていない間は「前相撲」</li>
+            <li>個人戦と団体戦は、それぞれ別のレート</li>
+            <li>相手とのレート差が大きいほど、レートの変動幅も大きい</li>
+            <li>レートの順位をもとに番付が決まる</li>
+            <li>番付の近い相手とマッチングしやすい</li>
             <li>取組の途中で抜けると負けになる</li>
-            <li>二人の結果の報告が食い違った時は、その勝負はレートに入らない</li>
           </ul>
         </div>
       </div>
@@ -1116,7 +1116,7 @@
 
   <div id="transition-curtain"></div>
 
-  <script src="js/core/config.js?v=8ecb3f1d"></script>
+  <script src="js/core/config.js?v=f5427df3"></script>
   <script src="js/core/data_local.js?v=1954e4f5"></script>
   <script src="js/core/data.js?v=768b065a"></script>
   <script src="js/room/face_parts.js?v=855ea4e1"></script>
@@ -1126,7 +1126,7 @@
   <script src="js/core/settings.js?v=d5259640"></script>
   <script src="js/core/coin.js?v=d670239a"></script>
   <script src="js/ui/idle.js?v=da5a5146"></script>
-  <script src="js/ui/navigation.js?v=fcdf42e2"></script>
+  <script src="js/ui/navigation.js?v=f5151276"></script>
   <script src="js/ui/gamepad.js?v=c0e7a9cc"></script>
   <script src="js/core/audio.js?v=2b93ae5d"></script>
   <script src="js/room/yomi_voice.js?v=ed8cbbd0"></script>
@@ -1134,7 +1134,7 @@
   <script src="js/game/player.js?v=38002ea6"></script>
   <script src="js/game/ai.js?v=86eaba04"></script>
   <script src="js/online/netplay.js?v=41a6f60d"></script>
-  <script src="js/online/online.js?v=9feaa38d"></script>
+  <script src="js/online/online.js?v=0ab91957"></script>
   <script src="js/ui/ui.js?v=d9aa3f12"></script>
   <script src="js/game/stages.js?v=b900ec8e"></script>
   <script src="js/ui/terms.js?v=f740e6e4"></script>
@@ -1142,9 +1142,10 @@
   <script src="js/ui/team_ui.js?v=260f544b"></script>
   <script src="js/game/team_game.js?v=71ab8dfd"></script>
   <script src="js/ui/touch.js?v=890ddf12"></script>
-  <script src="js/room/mail.js?v=0e64ccb0"></script>
-  <script src="js/ui/header.js?v=a86e30cd"></script>
-  <script src="js/dev/debug.js?v=0b7a2927"></script>
+  <script src="js/online/banzuke_list.js?v=71d2cbc3"></script>
+  <script src="js/room/mail.js?v=a68250b8"></script>
+  <script src="js/ui/header.js?v=8c1005c7"></script>
+  <script src="js/dev/debug.js?v=7dae97d4"></script>
   
   <script>
     // タイトル画面の「ゲーム終了」ボタン。アプリ版はウィンドウを閉じて終了する
@@ -1163,8 +1164,15 @@
     const TitleMenu = {
         MENUS: {
             taimen: [
-                { label: '個人戦', run: () => game.goToCharSelect('2P') },
-                { label: '団体戦', run: () => startTeamMode() }
+                { label: '個人戦', cap: '一対一の真剣勝負', run: () => game.goToCharSelect('2P') },
+                { label: '団体戦', cap: 'チームの団結力で戦う', run: () => startTeamMode() }
+            ],
+            // 遠隔：押すと 非公式戦・公式戦 が出る（遠隔の画面は、選んだ方のボタンだけを出す。js/online/online.js の openExpedition）
+            enkaku: [
+                { label: '非公式戦', cap: '離れた知人や見知らぬ人と', run: () => Online.openExpedition('free') },
+                // 番付表（参加している全員の番付・部屋名・レート。js/online/banzuke_list.js）。真ん中（真上）に
+                { label: '番付', cap: '強さを知る', run: () => BanzukeList.open() },
+                { label: '公式戦', cap: 'レートをかけて戦う', run: () => Online.openExpedition('official') }
             ],
             heya: [
                 // 4つの時は 左・左上・右上・右 の順に並ぶ
@@ -1174,7 +1182,7 @@
                 { label: '音楽', cap: '曲を聴く', run: () => game.ui.openMusicPlayer() },
                 { label: 'ガチャんこ', cap: '装飾を引く', run: () => Gachanko.open() },
                 // 設定は弧には入れず、部屋のボタンの真下にひとつだけ
-                { label: '設定', cap: 'スモチャンの設定', below: true, run: () => settings.openMenu() }
+                { label: '設定', cap: '困ったときはこちら', below: true, run: () => settings.openMenu() }
             ]
         },
         kind: null,
@@ -1217,7 +1225,7 @@
                 const j = arc.indexOf(it);
                 const rad = (angles[j] || 0) * Math.PI / 180;
                 const dx = it.below ? 0 : arc.length === 5 ? FIVE[j][0] * K : Math.cos(rad) * RX;
-                const dy = it.below ? 150 * K : arc.length === 5 ? FIVE[j][1] * K : Math.sin(rad) * R;
+                const dy = it.below ? 150 * K : arc.length === 5 ? FIVE[j][1] * K : Math.sin(rad) * R - (arc.length === 2 ? 40 * K : 0);   // 2つの時は少し上へ（下の説明が対面・遠隔のボタンにかからないように）
                 html += `<div class="pop-item-wrap pop-item-fly" style="left:${cx}px; top:${cy}px; --dx:${dx}px; --dy:${dy}px; transition-delay:${i * 55}ms;">`
                     + `<button class="btn main-start-btn pop-item${it.label.length > 4 ? ' pop-long' : ''}" data-i="${i}">${it.label}</button>`
                     + (it.cap ? `<div class="pop-cap">${it.cap}</div>` : '') + '</div>';
@@ -1230,6 +1238,29 @@
             });
             this.kind = kind;
             pop.classList.add('active');
+            // 出してから測る（出す前はボタンの幅が 0）。窓の横幅が狭いと、扇の端のボタンが外の二重線にかかる。かかる時は、扇全体を枠の内側へずらす
+            // （両側ともかかる時は、はみ出すボタンだけ内側へ寄せる）
+            const frame = document.getElementById('sumo-frame');
+            if (frame) {
+                const fr = frame.getBoundingClientRect();
+                const M = 34;   // 二重線の分（画面の px）
+                const minX = (fr.left + M - wr.left) / scale, maxX = (fr.right - M - wr.left) / scale;
+                const fly = [...pop.querySelectorAll('.pop-item-fly')].map(w => {
+                    const half = Math.max(w.querySelector('.pop-item').offsetWidth, w.querySelector('.pop-cap')?.offsetWidth || 0) / 2;
+                    const below = !!items[+w.querySelector('.pop-item').dataset.i].below;
+                    return { w, half, below, x: cx + parseFloat(w.style.getPropertyValue('--dx')) };
+                });
+                const ring = fly.filter(f => !f.below);   // 真下の物（設定）はずらさず、押したボタンの真下のまま
+                if (ring.length) {
+                    const over = Math.max(0, ...ring.map(f => f.x + f.half - maxX));
+                    const under = Math.max(0, ...ring.map(f => minX - (f.x - f.half)));
+                    const shift = over && !under ? -over : under && !over ? under : 0;
+                    fly.forEach(f => {
+                        const x = Math.min(maxX - f.half, Math.max(minX + f.half, f.x + (f.below ? 0 : shift)));
+                        f.w.style.setProperty('--dx', `${x - cx}px`);
+                    });
+                }
+            }
             void pop.offsetWidth;   // 飛び出す前の位置を一度描いてから動かす
             pop.classList.add('open');
         },

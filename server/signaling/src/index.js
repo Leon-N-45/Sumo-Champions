@@ -181,26 +181,34 @@ export class Lobby {
         this.state.acceptWebSocket(server);
 
         // 公式戦は、登録した力士名簿（レート）の本人であることを確かめてから待合室に入れる
+        let ok = null;
         if (official) {
-            const ok = await this.ranking('/rank/verify', { id: pid, secret });
+            ok = await this.ranking('/rank/verify', { id: pid, secret, kind });
             if (!ok || !ok.ok) {
                 server.send(JSON.stringify({ t: 'need-login' }));
                 server.close(4001, 'need-login');
                 return new Response(null, { status: 101, webSocket: client });
             }
         }
-        server.serializeAttachment({ mode, pid, matched: false, since: Date.now() });
+        // 公式戦はレートも覚えておく（番付の近い相手と組みやすくするため）
+        const rating = official && ok && Number.isFinite(ok.rating) ? ok.rating : null;
+        server.serializeAttachment({ mode, pid, rating, matched: false, since: Date.now() });
 
-        // 先に待っている人がいれば、一番長く待っている人と組む（公式戦は自分自身とは組まない）
+        // 先に待っている人がいれば組む（公式戦は自分自身とは組まない）。
+        // 公式戦は、待っている人の中でレートが一番近い人と（同じくらいなら長く待っている人）。非公式戦は一番長く待っている人と
+        const gap = ws => {
+            const r = ws.deserializeAttachment().rating;
+            return official && rating !== null && Number.isFinite(r) ? Math.abs(r - rating) : 0;
+        };
         const others = this.waiting(mode, server)
             .filter(ws => !official || ws.deserializeAttachment().pid !== pid)
-            .sort((a, b) => a.deserializeAttachment().since - b.deserializeAttachment().since);
+            .sort((a, b) => (gap(a) - gap(b)) || (a.deserializeAttachment().since - b.deserializeAttachment().since));
         if (others.length) {
             const host = others[0];
             const room = this.newRoomCode();
             const hostPid = host.deserializeAttachment().pid;
             host.serializeAttachment({ ...host.deserializeAttachment(), matched: true });
-            server.serializeAttachment({ mode, pid, matched: true, since: Date.now() });
+            server.serializeAttachment({ mode, pid, rating, matched: true, since: Date.now() });
             // 公式戦は、どの2人がこの部屋で戦うかを名簿に記録する（結果の報告を確かめるため）
             if (official) await this.ranking('/rank/room', { room, a: hostPid, b: pid, kind });
             try { host.send(JSON.stringify({ t: 'match', room, role: 'host' })); } catch (e) {}
@@ -349,9 +357,30 @@ export class Ranking {
                 const rows = this.sql.exec(`SELECT * FROM players WHERE ${c.games} > 0 ORDER BY ${c.rating} DESC LIMIT 30`).toArray();
                 return this.json(rows.map(p => this.profile(p)));
             }
+            // 番付表（参加している全員。上から横綱→…→前相撲。遠隔の「番付」の画面）
+            //   一度でも戦った人はレートの高い順に、まだ戦っていない人（前相撲）はその後ろに部屋名の順で。
+            //   番付の決め方は rankOf と同じ（自分より上の人数で上位何％かを出す）。多すぎないよう 1000 人まで
+            case '/rank/list': {
+                const kind = url.searchParams.get('kind') === 'team' ? 'team' : 'single';
+                const c = this.cols(kind);
+                const played = this.sql.exec(`SELECT id, name, ${c.rating} AS rating, ${c.games} AS games, ${c.wins} AS wins FROM players WHERE ${c.games} > 0 ORDER BY ${c.rating} DESC LIMIT 1000`).toArray();
+                const total = this.sql.exec(`SELECT COUNT(*) AS n FROM players WHERE ${c.games} > 0`).one().n;
+                const rest = this.sql.exec(`SELECT id, name, ${c.rating} AS rating FROM players WHERE ${c.games} = 0 ORDER BY name LIMIT ?`, Math.max(0, 1000 - played.length)).toArray();
+                let above = 0;
+                const list = played.map((p, i) => {
+                    if (i > 0 && p.rating < played[i - 1].rating) above = i;   // 同じレートの人は同じ順位
+                    const top = Math.max(0.1, Math.round((above + 1) / total * 1000) / 10);
+                    const rank = (BANZUKE.find(([, pct]) => top <= pct) || BANZUKE[BANZUKE.length - 1])[0];
+                    return { name: p.name, rating: Math.round(p.rating), rank, place: above + 1, wins: p.wins, losses: p.games - p.wins };   // id は合言葉の代わりにもなるので出さない（自分の行は部屋名で見分ける）
+                }).concat(rest.map(p => ({ name: p.name, rating: Math.round(p.rating), rank: '前相撲', place: null, wins: 0, losses: 0 })));
+                return this.json({ kind, total, list });
+            }
             // 待合室から：本人確認
-            case '/rank/verify':
-                return this.json({ ok: !!this.auth(body.id, body.secret) });
+            case '/rank/verify': {
+                const me = this.auth(body.id, body.secret);
+                if (!me) return this.json({ ok: false });
+                return this.json({ ok: true, rating: Math.round(me[this.cols(body.kind === 'team' ? 'team' : 'single').rating]) });
+            }
             // 待合室から：この部屋で戦う2人を記録
             case '/rank/room':
                 this.sql.exec('INSERT OR REPLACE INTO rooms (room, a, b, created, kind) VALUES (?, ?, ?, ?, ?)',

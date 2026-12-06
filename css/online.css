@@ -587,3 +587,77 @@ input[type="range"].nav-focus { accent-color: #f59e0b; filter: drop-shadow(0 0 3
 .debug-switch.on .debug-switch-knob { left: calc(100% - 29px); }
 .debug-switch.on .debug-switch-text { right: auto; left: 14px; color: #fff; }
 .debug-switch.nav-focus, .debug-switch:focus-visible { outline: 3px solid #c9b3e6; outline-offset: 2px; }
+/* 部屋名の入力の下線と「登録」の間を少しあける */
+.net-intro-btn { margin-top: 10px; }
+
+/* --- 遠隔の画面：タイトルで選んだ方（非公式戦／公式戦）だけを出す（js/online/online.js の setLobbyMode） --- */
+#expedition-screen.net-free .net-group:nth-child(2),
+#expedition-screen.net-official .net-group:nth-child(1) { display: none; }
+/* 右上の「〇〇部屋」の札は、上の帯に部屋名が出るので出さない */
+#expedition-screen .net-sign { display: none !important; }
+/* 公式戦：取組要項はボタンの下にいつも出しておく（閉じるボタン・「取組要項を見る」は出さない） */
+#expedition-screen.net-official .net-menu.net-menu-groups { top: 190px; }
+#expedition-screen.net-official .net-rules-link { display: none; }
+#expedition-screen.net-official #net-rules {
+    display: flex; inset: auto; left: 0; right: 0; top: 420px; z-index: auto; background: none; pointer-events: none;
+}
+#expedition-screen.net-official #net-rules .net-rules-box { pointer-events: auto; padding: 18px 36px 20px; }
+#expedition-screen.net-official #net-rules .net-rules-close { display: none; }
+#expedition-screen.net-official #net-rules .net-register-title { font-size: 1.8rem; }
+/* 公式戦：レート・番付は上の帯に出るので、ボタンの下には出さない。取組要項は二重線の枠で */
+#expedition-screen.net-official .net-rate-under { display: none; }
+#expedition-screen.net-official #net-rules { top: 360px; }
+#expedition-screen.net-official #net-rules .net-rules-box { border: 6px double #111; border-radius: 8px; padding: 20px 40px 24px; }
+.net-rules-box ul ul { padding-left: 1.2em; font-size: 0.95em; color: #555; list-style: circle; line-height: 1.6; }
+/* 取組要綱の「相撲形式」：項目名の幅をそろえて「：」の位置を合わせる */
+.net-rules-format { display: grid; grid-template-columns: auto 1fr; margin: 0 0 0 1.2em; font-size: 0.95em; color: #555; line-height: 1.6; }
+.net-rules-format dt::before { content: '◦'; margin-right: 0.5em; }
+.net-rules-format dt::after { content: '：'; }
+.net-rules-format dd { margin: 0; }
+.net-rules-format dt { display: flex; }
+.net-rules-format dt::after { margin-left: auto; padding-left: 0.3em; }
+/* 取組要綱の枠：外の枠と同じく、外が太く内が細い角ばった二重線 */
+#expedition-screen.net-official #net-rules .net-rules-box { border: 6px solid #111; border-radius: 0; box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.18); }
+#expedition-screen.net-official #net-rules .net-rules-box::after {
+    content: ''; position: absolute; inset: 3px; border: 2px solid #111; pointer-events: none;
+}
+/* 公式戦：見出し・ボタン・取組要綱の間をゆったり。ボタンと要綱の間に細い飾りの線（◆） */
+#expedition-screen.net-official .net-title { top: 40px; }
+#expedition-screen.net-official .net-menu.net-menu-groups { top: 160px; }
+#expedition-screen.net-official #net-rules { top: 384px; }
+#expedition-screen.net-official #net-rules .net-rules-box { padding: 16px 40px 18px; gap: 6px; }
+#expedition-screen.net-official #net-rules .net-rules-box ul { line-height: 1.6; }
+#expedition-screen.net-official #net-rules .net-rules-format { line-height: 1.45; }
+#expedition-screen.net-official .net-menu-groups::after {
+    content: '◆'; position: absolute; left: 50%; top: 186px; transform: translateX(-50%);
+    width: 520px; text-align: center; font-size: 0.8rem; color: #745399; line-height: 1;
+    background: linear-gradient(#745399, #745399) left center / 230px 1px no-repeat,
+                linear-gradient(#745399, #745399) right center / 230px 1px no-repeat;
+}
+#expedition-screen.net-official #net-rules .net-rules-box { width: 900px; max-width: 900px; box-sizing: border-box; padding: 18px 48px 20px; }
+#expedition-screen.net-official #net-rules .net-rules-cols { gap: 56px; }
+
+/* --- 遠隔の画面の見出しは「公式戦」「非公式戦」。下に小さく場所の名前と期間（非公式戦は説明）。
+       ボタンの上の「公式戦」「非公式戦」の見出しは、上の大きな見出しと同じなので出さない --- */
+#expedition-screen .net-title { top: 36px; }
+.net-subtitle {
+    position: absolute; top: 128px; width: 100%; text-align: center;
+    font-family: 'Yuji Syuku', serif; font-weight: bold; font-size: 1.15rem; color: #745399; letter-spacing: 0.06em;
+}
+#expedition-screen.net-official .net-title, #expedition-screen.net-free .net-title { top: 36px; }
+#expedition-screen .net-group-title { display: none; }
+#expedition-screen.net-free .net-menu.net-menu-groups { top: 300px; }
+#expedition-screen.net-official .net-menu.net-menu-groups { top: 186px; }
+#expedition-screen.net-official .net-menu-groups::after { top: 128px; }
+#expedition-screen.net-official #net-rules { top: 356px; }
+/* 空いた分、取組要綱の字を少し大きく */
+#expedition-screen.net-official #net-rules .net-rules-box > ul,
+#expedition-screen.net-official #net-rules .net-rules-col > ul { font-size: 1.08rem; }
+/* 取組要綱：影はなし。見出しと「個人戦」「団体戦」の間をあける */
+#expedition-screen.net-official #net-rules .net-rules-box { box-shadow: none; }
+#expedition-screen.net-official #net-rules .net-register-title { margin-bottom: 10px; }
+#expedition-screen.net-official #net-rules .net-rules-head { margin-bottom: 6px; }
+#expedition-screen.net-official #net-rules { top: 340px; }
+#expedition-screen.net-official .net-menu-groups::after { top: 120px; }
+#expedition-screen.net-official #net-rules .net-rules-box > ul,
+#expedition-screen.net-official #net-rules .net-rules-col > ul { font-size: 1rem; }

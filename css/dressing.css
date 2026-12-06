@@ -118,3 +118,7 @@
 }
 @keyframes mawRainbow { from { filter: hue-rotate(0deg); } to { filter: hue-rotate(360deg); } }
 
+/* カードと所持品の欄は、枠（1260）の左右に 10px ずつはみ出していて、窓の幅によっては外の二重線にかかる。
+   少しだけ小さくして（95%）枠の内側へ入れる（真ん中の力士の一覧にはかからない） */
+body:not(.touch-mode) #dressing-screen #preview-dress { left: 8px; scale: 0.95; transform-origin: left center; }
+body:not(.touch-mode) #dressing-screen .dr-parts { right: 8px; scale: 0.95; transform-origin: right center; }

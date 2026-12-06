@@ -50,9 +50,20 @@ const Online = {
     paintSeason() {
         const el = document.getElementById('net-season');
         if (el && typeof RANK_SEASON !== 'undefined') el.textContent = `${RANK_SEASON.name} ${RANK_SEASON.basho}　期間：${RANK_SEASON.start}～${RANK_SEASON.end}`;
+        // 取組要綱の見出し：「12月オープニング場所の取組要綱」
+        // 見出し「公式戦」の下に小さく：場所の名前と期間
+        const sub = document.getElementById('net-subtitle');
+        if (sub && typeof RANK_SEASON !== 'undefined' && this.lobbyMode === 'official') sub.textContent = `${RANK_SEASON.name} ${RANK_SEASON.basho}　期間：${RANK_SEASON.start}～${RANK_SEASON.end}`;
+        const head = document.getElementById('net-rules-title');
+        if (head && typeof RANK_SEASON !== 'undefined') head.textContent = `${RANK_SEASON.basho}の取組要綱`;
     },
 
-    openExpedition() {
+    /**
+     * 遠隔の画面を開く。mode：'free'（非公式戦：友人と・誰かと）／'official'（公式戦：個人・団体と取組要項）。
+     * タイトルの「遠隔」から選んだ方だけを出す（取組から戻った時は、前に選んだ方のまま）
+     */
+    openExpedition(mode) {
+        this.setLobbyMode(mode || this.lobbyMode || 'free');
         this.useExpeditionBgm();
         this.paintSeason();
         // タイトルの個人戦・団体戦と同じく、押した時に掛け声を鳴らす
@@ -459,6 +470,21 @@ const Online = {
 
     ICON_PENCIL: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zm17.71-10.21a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" fill="currentColor"/></svg>',
     ICON_CHECK: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" fill="currentColor"/></svg>',
+
+    lobbyMode: 'free',
+    setLobbyMode(mode) {
+        this.lobbyMode = mode === 'official' ? 'official' : 'free';
+        const scr = document.getElementById('expedition-screen');
+        if (!scr) return;
+        scr.classList.toggle('net-official', this.lobbyMode === 'official');
+        scr.classList.toggle('net-free', this.lobbyMode === 'free');
+        // 見出しを「公式戦」「非公式戦」に。その下の小さな文（公式戦は paintSeason で場所の名前と期間）
+        const title = scr.querySelector('.net-title');
+        if (title) title.textContent = this.lobbyMode === 'official' ? '公式戦' : '非公式戦';
+        const sub = document.getElementById('net-subtitle');
+        if (sub) sub.textContent = this.lobbyMode === 'official' ? '' : '離れた知人や見知らぬ人と';
+        if (this.lobbyMode === 'official') this.paintSeason();
+    },
 
     /** 公式戦（レート戦）の取組要項 */
     showRules() {
