@@ -294,7 +294,7 @@ const CreateScreen = {
         document.getElementById('create-skill-close').onclick = () => skillPop.classList.remove('active');
         // 継承：窓の中で選んだ力士の技能にする（選んでいなければ、受け継がない）
         document.getElementById('create-skill-ok').onclick = () => this.setSkillFrom(this._skillPick ?? null);
-        skillPop.onclick = (e) => { if (e.target === skillPop) skillPop.classList.remove('active'); };
+        // 窓の外を押しても閉じない（閉じるのは「閉じる」か「継承」だけ）
 
         document.getElementById('create-name').addEventListener('input', (e) => {
             this.form.name = e.target.value;
@@ -306,6 +306,17 @@ const CreateScreen = {
             this.form.yomi = e.target.value;
             this.fitAccent();
             this.markDirty();
+        });
+        // 入れ終わった時（確定して欄を離れた時）に、ひらがな以外・長すぎを注意して、使える分だけ残す
+        document.getElementById('create-yomi').addEventListener('change', (e) => {
+            const v = e.target.value;
+            if (this.yomiOk(v)) return;
+            const fixed = v.replace(/[^ぁ-んゔヴー]/g, '').slice(0, this.YOMI_MAX);
+            e.target.value = fixed;
+            this.form.yomi = fixed;
+            this.fitAccent();
+            this.markDirty();
+            this.notice(`ヨミは${this.YOMI_MAX}文字以内のひらがなで入力してください。`);
         });
         // 左のカードを押すと、よみがなを読み上げる
         const card = document.getElementById('preview-create');
@@ -1162,6 +1173,10 @@ const CreateScreen = {
         ov.addEventListener('click', () => ov.remove());
     },
 
+    /** ヨミは8文字以内のひらがな */
+    YOMI_MAX: 8,
+    yomiOk(v) { v = String(v || ''); return v.length <= this.YOMI_MAX && /^[ぁ-んゔヴー]*$/.test(v); },
+
     /** お知らせだけの小さな画面（ボタンは「OK」だけ） */
     notice(message) {
         return this.ask(message, 'OK', { single: true });
@@ -1199,6 +1214,7 @@ const CreateScreen = {
         const errors = [];
         if (!name) errors.push('四股名を入れてください');
         else if (name.length > CustomRikishi.NAME_MAX) errors.push(`四股名は${CustomRikishi.NAME_MAX}文字までです`);
+        if (!this.yomiOk(this.form.yomi)) errors.push(`ヨミは${this.YOMI_MAX}文字以内のひらがなで入力してください`);
         if (this.isCanvasEmpty()) errors.push('顔を描いてください');
         if (this.strength() > CustomRikishi.STRENGTH_LIMIT) errors.push(`強さが${CustomRikishi.STRENGTH_LIMIT}を超えています`);
         if (!this.editingId && list.length >= CustomRikishi.slotCount()) {
@@ -1246,6 +1262,8 @@ const CreateScreen = {
         this.refresh();
         this.renderList();
         this.dirty = false;
+        // 保存したら新弟子一覧へ（保存した力士を選んだまま）
+        this.setMode('pick');
     },
 
     async remove() {
@@ -1326,7 +1344,11 @@ const CreateScreen = {
         // 選ぶ画面で、選んでいる枠をもう一度押したら編集画面へ
         if (id === this.editingId) { if (this.mode === 'pick') this.setMode('edit'); return; }
         if (!await this.confirmDiscard()) return;
-        if (id) this.edit(id);
+        if (id) {
+            this.edit(id);
+            // 新弟子一覧で力士を押したら、シコナを呼び上げる（ヨミがあれば）
+            if (this.mode === 'pick') this.playYomi();
+        }
         else { this.newRikishi(); this.renderList(); }
     },
 

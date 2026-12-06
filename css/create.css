@@ -774,3 +774,45 @@
 /* 窓の幅に4人ちょうど収める（横のスクロールは出さない） */
 .create-skill-grid { grid-template-columns: repeat(4, 152px); gap: 10px; overflow-x: hidden; }
 .create-skill-icon .csk-face { width: 118px; height: 118px; }
+/* 入門：似顔絵・パラメータなどの欄の影はなし */
+.create-panel { box-shadow: none; }
+/* 新弟子一覧の欄：外の枠と同じく、外が太く内が細い角ばった二重線 */
+.pick-mode .create-list-panel { border: 8px solid #111; border-radius: 0; }
+.pick-mode .create-list-panel::after { content: ''; position: absolute; inset: 3px; border: 2px solid #111; pointer-events: none; }
+/* ヨミ：入力欄は1行目いっぱい、声のボタンは2行目（欄が狭くて「※ひらがなで入力」が切れるため） */
+#create-scaling-wrapper .create-tab-prof .create-yomi-field { grid-template-rows: auto auto; row-gap: 8px; }
+#create-scaling-wrapper .create-tab-prof .create-yomi-field > .create-label { grid-row: 1 / span 2; }
+#create-scaling-wrapper .create-tab-prof .create-yomi-field > .create-yomi { grid-column: 2 / span 2; grid-row: 1; }
+#create-scaling-wrapper .create-tab-prof .create-yomi-field > .prof-voice-btn { grid-column: 2; grid-row: 2; justify-self: start; }
+/* 声のボタン・ギノウ継承のボタン：ふだんは白。かざした時・選んだ時（継承した技能がある時）だけ紫 */
+#create-scaling-wrapper .create-tab-prof .prof-voice-btn { background: #fffdf5; }
+#create-scaling-wrapper .create-tab-prof .prof-voice-btn svg { stroke: #745399; }
+#create-scaling-wrapper .create-tab-prof .prof-voice-btn svg .fillme { fill: #745399; }
+#create-scaling-wrapper .create-tab-prof .prof-voice-btn:hover,
+#create-scaling-wrapper .create-tab-prof .prof-voice-btn:focus-visible,
+#create-scaling-wrapper .create-tab-prof .prof-voice-btn.nav-focus { background: #745399; }
+#create-scaling-wrapper .create-tab-prof .prof-voice-btn:hover svg,
+#create-scaling-wrapper .create-tab-prof .prof-voice-btn:focus-visible svg,
+#create-scaling-wrapper .create-tab-prof .prof-voice-btn.nav-focus svg { stroke: #fff; }
+#create-scaling-wrapper .create-tab-prof .prof-voice-btn:hover svg .fillme,
+#create-scaling-wrapper .create-tab-prof .prof-voice-btn:focus-visible svg .fillme,
+#create-scaling-wrapper .create-tab-prof .prof-voice-btn.nav-focus svg .fillme { fill: #fff; }
+#create-scaling-wrapper .create-tab-prof .prof-skill-go { background: #fffdf5; color: #745399; }
+#create-scaling-wrapper .create-tab-prof .prof-skill-row:hover .prof-skill-go,
+#create-scaling-wrapper .create-tab-prof .prof-skill-row.nav-focus .prof-skill-go,
+#create-scaling-wrapper .create-tab-prof .prof-skill-row:has(.sk-name:not(.sk-none)) .prof-skill-go { background: #745399; color: #fff; }
+/* ヨミの行は2段なので、ほかの行より高く（ボタンが行の外にはみ出さないように）。声のボタンは2段目の右に */
+#create-scaling-wrapper .create-tab-prof .create-yomi-field { flex: 1.8 1 auto; min-height: auto; }
+#create-scaling-wrapper .create-tab-prof .create-yomi-field > .prof-voice-btn { grid-column: 2 / span 2; justify-self: end; }
+/* ギノウ継承の技能名：白い字に黒い縁取り */
+#create-scaling-wrapper .create-tab-prof .sk-name:not(.sk-none) { color: #fff; -webkit-text-stroke: 4px #000; paint-order: stroke fill; }
+#create-scaling-wrapper .create-tab-prof .create-yomi-field { flex: 1.45 1 auto; align-content: center; row-gap: 6px; }
+/* ヨミ：1行目に入力欄、2行目に「ハツオン▷」と声のボタン。行は控えめな高さに */
+#create-scaling-wrapper .create-tab-prof .create-yomi-field { flex: 1.25 1 0; min-height: 0; row-gap: 4px; padding-top: 6px !important; padding-bottom: 6px !important; }
+#create-scaling-wrapper .create-tab-prof .create-yomi-field > .yomi-voice-cap { grid-column: 2; grid-row: 2; justify-self: end; font-size: 0.95rem; font-weight: 900; color: #745399; white-space: nowrap; }
+#create-scaling-wrapper .create-tab-prof .create-yomi-field > .prof-voice-btn { grid-column: 3; grid-row: 2; justify-self: end; width: 36px; height: 36px; padding: 6px; }
+/* ギノウ継承の窓：各力士のギノウ名も白文字に黒ふち */
+#create-skill-pop .create-skill-icon .csk-skill { color: #fff; -webkit-text-stroke: 3px #000; paint-order: stroke fill; }
+/* ハツオン▶：ボタンと同じ高さの中で上下の真ん中に */
+#create-scaling-wrapper .create-tab-prof .create-yomi-field > .yomi-voice-cap { align-self: center; height: 36px; display: flex; align-items: center; gap: 4px; line-height: 1; }
+#create-scaling-wrapper .create-tab-prof .create-yomi-field > .yomi-voice-cap b { font-size: 0.8em; }
