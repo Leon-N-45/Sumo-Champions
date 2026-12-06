@@ -142,7 +142,9 @@ const NetSim = {
     /** 力士の「数値・文字・真偽」の項目だけを写し取る（画面の部品や能力表は写さない） */
     snapPlayer(p) {
         const o = {};
-        for (const k of Object.keys(p)) {
+        // 項目の並びは名前順にそろえる（力士を入れ替えた団体戦などで、項目の増えた順が端末ごとに違うと、
+        // 中身が同じでも要約 checksum が食い違い「ずれた」と見なされるため）
+        for (const k of Object.keys(p).sort()) {
             if (this.SKIP_KEYS.has(k) || k[0] === '_') continue;
             const v = p[k];
             if (v === null || v === undefined || (typeof v !== 'object' && typeof v !== 'function')) o[k] = v;

@@ -734,8 +734,8 @@
    （シャッター越しに、何がダブったかは見える） --- */
 .gc-result-in .gc-card.dupe::before {
     background:
-        repeating-linear-gradient(to bottom, rgba(70, 48, 30, 0.62) 0 13px, rgba(30, 18, 10, 0.72) 13px 15px, rgba(255, 230, 190, 0.18) 15px 16px);
-    border-bottom: 3px solid rgba(30, 18, 10, 0.85);
+        repeating-linear-gradient(to bottom, rgba(60, 40, 24, 0.6) 0 14px, rgba(30, 18, 10, 0.6) 14px 16px);
+    border-bottom: 3px solid rgba(30, 18, 10, 0.6);
     transform-origin: top; transform: scaleY(0);
     animation: gcShutter 0.45s cubic-bezier(.5, 0, .7, 1) calc(var(--d) + 0.7s) forwards;
 }
