@@ -161,7 +161,7 @@
 
 /* 左向きにのけぞる */
 .throw-posture-left .rikishi-body {
-    transform: rotate(-45deg) scale(1.2) !important;
+    transform: translateY(-27%) rotate(-45deg) scale(1.2) !important;   /* 傾けて沈んだ足を土俵の上に戻す（-27%） */
     filter: brightness(1.3) !important;
 
     /* 複雑なベジェ曲線をやめて、シンプルな ease-out に */
@@ -174,7 +174,7 @@
 
 /* 右向きにのけぞる */
 .throw-posture-right .rikishi-body {
-    transform: rotate(45deg) scale(1.2) !important;
+    transform: translateY(-27%) rotate(45deg) scale(1.2) !important;
     filter: brightness(1.3) !important;
 
     /* 同上 */
@@ -621,3 +621,10 @@
     background: linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 60%);
 }
 #stage.stage-ice .ice-shine { clip-path: polygon(70px 0, calc(100% - 70px) 0, calc(100% - 22px) 52px, 100% 100%, 0 100%, 22px 52px); }
+
+/* 立ち合いのじゃんけん：「手を着いて」の下の、手の選び方 */
+/* 寄りの綱引きゲージ（左右の力士の寄る力の割合。js/game/game.js の showYori） */
+#grapple-indicator { text-align: center; }
+#grapple-indicator .yori-text { line-height: 1.1; }
+#grapple-indicator .yori-gauge { display: none; width: 26rem; height: 1.6rem; margin: 0.3rem auto 0; border: 3px solid #000; border-radius: 0.6rem; overflow: hidden; box-shadow: 3px 3px 0 #000; }
+#grapple-indicator .yori-left { height: 100%; width: 50%; border-right: 3px solid #fff; transition: width 0.15s linear; }

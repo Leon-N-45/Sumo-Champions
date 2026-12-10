@@ -550,7 +550,12 @@ const Stages = {
             let stomped = false;
             if (!game.grapple.active) landed.forEach(i => {
                 const p = players[i], opp = players[1 - i];
-                if ((opp.jz || 0) < this.NO_CONTACT_HEIGHT / 2 && Math.abs(p.x - opp.x) < this.STOMP_RANGE) { this.stomp(game, p, opp); stomped = true; }
+                if ((opp.jz || 0) < this.NO_CONTACT_HEIGHT / 2 && Math.abs(p.x - opp.x) < this.STOMP_RANGE) {
+                    // 下の相手がいなしを構えていれば、踏まれずにいなす
+                    if ((opp.inashiTimer || 0) > 0 && !((p.inashiTimer || 0) > 0) && game.triggerInashiSuccess) { game.triggerInashiSuccess(opp, p); if (game.checkWin) game.checkWin(); }
+                    else this.stomp(game, p, opp);
+                    stomped = true;
+                }
             });
             // 空中でぶつかったら、互いにはじかれる
             players.forEach(p => { if ((p.bumpCd || 0) > 0) p.bumpCd--; });
@@ -570,6 +575,15 @@ const Stages = {
         if ((a.bumpCd || 0) > 0 || (b.bumpCd || 0) > 0) return;
         const hit = contactDist(a, b);
         if (Math.abs(a.x - b.x) >= hit || Math.abs(za - zb) >= this.NO_CONTACT_HEIGHT) return;
+        // 宙でぶつかった時も、いなしを構えている側がいれば、はじき合わずにいなしが決まる（地上の game.physics と同じ）
+        const inaA = (a.inashiTimer || 0) > 0, inaB = (b.inashiTimer || 0) > 0;
+        if (inaA !== inaB && game.triggerInashiSuccess) {
+            const [d, o] = inaA ? [a, b] : [b, a];
+            a.bumpCd = b.bumpCd = this.BUMP_COOLDOWN;
+            game.triggerInashiSuccess(d, o);
+            if (game.checkWin) game.checkWin();
+            return;
+        }
         const dir = (b.x - a.x) >= 0 ? 1 : -1;                            // a から見た b の向き
         // 重なった分を離す
         const mid = (a.x + b.x) / 2;

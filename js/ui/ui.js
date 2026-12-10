@@ -435,7 +435,7 @@ class UIManager {
         const p1 = settings.current.controls.p1;
         const p2 = settings.current.controls.p2;
         const fmt = k => {
-            const code = k.replace('Key', '');
+            const code = String(k || '').replace('Key', '').replace('ShiftRight', '右Shift').replace('ShiftLeft', '左Shift');
             if (code === 'ArrowUp' || code === 'Up') return '↑';
             if (code === 'ArrowDown' || code === 'Down') return '↓';
             if (code === 'ArrowLeft' || code === 'Left') return '←';
@@ -453,7 +453,7 @@ class UIManager {
         if (p1Container && !usesPad('p1')) p1Container.innerHTML = `
             <div class="control-layout p1-layout">
                 <div class="key-visual-grid">
-                    <div class="key-row-top"><span class="key block-key" data-code="${p1.u}">${fmt(p1.u)}</span></div>
+                    <div class="key-row-top"><span class="key-gap"></span><span class="key block-key" data-code="${p1.u}">${fmt(p1.u)}</span>${p1.g ? `<span class="key block-key" data-code="${p1.g}">${fmt(p1.g)}</span>` : '<span class="key-gap"></span>'}</div>
                     <div class="key-row-bottom">
                         <span class="key block-key" data-code="${p1.l}">${fmt(p1.l)}</span>
                         <span class="key block-key" data-code="${p1.d}">${fmt(p1.d)}</span>
@@ -463,6 +463,7 @@ class UIManager {
                 <div class="key-desc-list">
                     <div><span class="key-area"><span class="key mini-key" data-code="${p1.d}">${fmt(p1.d)}</span></span> 溜め</div>
                     <div><span class="key-area"><span class="key mini-key" data-code="${p1.u}">${fmt(p1.u)}</span></span> いなし</div>
+                    ${p1.g ? `<div><span class="key-area"><span class="key mini-key" data-code="${p1.g}">${fmt(p1.g)}</span></span> 掴む</div>` : ''}
                     <div><span class="key-area"><span class="key mini-key" data-code="${p1.l}">${fmt(p1.l)}</span><span class="key mini-key" data-code="${p1.r}">${fmt(p1.r)}</span></span> 移動</div>
                 </div>
             </div>
@@ -473,10 +474,11 @@ class UIManager {
                 <div class="key-desc-list">
                     <div><span class="key-area"><span class="key mini-key" data-code="${p2.d}">${fmt(p2.d)}</span></span> 溜め</div>
                     <div><span class="key-area"><span class="key mini-key" data-code="${p2.u}">${fmt(p2.u)}</span></span> いなし</div>
+                    ${p2.g ? `<div><span class="key-area"><span class="key mini-key" data-code="${p2.g}">${fmt(p2.g)}</span></span> 掴む</div>` : ''}
                     <div><span class="key-area"><span class="key mini-key" data-code="${p2.l}">${fmt(p2.l)}</span><span class="key mini-key" data-code="${p2.r}">${fmt(p2.r)}</span></span> 移動</div>
                 </div>
                 <div class="key-visual-grid">
-                    <div class="key-row-top"><span class="key block-key" data-code="${p2.u}">${fmt(p2.u)}</span></div>
+                    <div class="key-row-top"><span class="key-gap"></span><span class="key block-key" data-code="${p2.u}">${fmt(p2.u)}</span>${p2.g ? `<span class="key block-key" data-code="${p2.g}">${fmt(p2.g)}</span>` : '<span class="key-gap"></span>'}</div>
                     <div class="key-row-bottom">
                         <span class="key block-key" data-code="${p2.l}">${fmt(p2.l)}</span>
                         <span class="key block-key" data-code="${p2.d}">${fmt(p2.d)}</span>
@@ -543,6 +545,8 @@ class UIManager {
                 if (pid === 'p1') name.insertAdjacentHTML('beforebegin', sw);
                 else (document.getElementById('p2-cpu-badge') || name).insertAdjacentHTML('afterend', sw);
             }
+            // 技能のバッジの入れ物を最初から置いておく。後から置くと行の並べ方が変わって欄の高さが縮み、取組の画面が少し動くため
+            if (typeof Skills !== 'undefined' && Skills.badgeBox) Skills.badgeBox(pid);
             box.addEventListener('click', () => this.toggleControlsView(pid));
         });
     }
@@ -577,6 +581,7 @@ class UIManager {
             spirit: (b.spirit || 5) + (p.sk_spirit || 0) + dyn,
             reversal: (b.reversal || 5) + (p.sk_reversal || 0) + dyn
         };
+        if (!this._srHidShown && typeof Skills !== 'undefined' && Skills.hiddenMod) STAT_KEYS.forEach(k => { v[k] -= Skills.hiddenMod(p, k); });
         STAT_KEYS.forEach(k => { v[k] = Math.max(0, Math.min(99, Math.round(v[k]))); });
         v.total = Math.max(0, Math.min(999, calcStrength(v)));
         return v;
@@ -586,13 +591,15 @@ class UIManager {
      * 取組の始め（技能の上下を決めた時）は元の値を出しておき、「手を着いて」で技能のバッジが出たら少し後に
      * 技能を入れた値へ回す（revealStatRoll）。変わった能力の欄は光って、数字が跳ねる（sr-pop-up / sr-pop-down）
      */
-    holdStatRoll() { this._srHold = true; clearTimeout(this._srRevealT); }
+    holdStatRoll() { this._srHold = true; this._srHidShown = false; clearTimeout(this._srRevealT); }
     revealStatRoll(delay = 500) {
         clearTimeout(this._srRevealT);
         this._srRevealT = setTimeout(() => { this._srHold = false; }, delay);
     }
 
-    updateStatRoll(p1, p2) {
+    updateStatRoll(p1, p2, revealHidden) {
+        // 暴走列車（隠す技能）の上下は、じゃんけんが終わってから入れる（一度出したら取組の終わりまで出したまま）
+        if (revealHidden) this._srHidShown = true;
         [[p1, p2], [p2, p1]].forEach(([p, opp]) => {
             const box = document.getElementById(p.id + '-stat-roll');
             if (!box || !p.baseStats || !opp) return;
@@ -830,8 +837,9 @@ class UIManager {
         if (b) this.applyPose(p);
         if (h) {
             // 顔の大きさ（あごの位置は変えずに縮める：config.js の BATTLE_HEAD_SCALE・headSizeMul）
-            const hs = BATTLE_HEAD_SCALE * headSizeMul((p.baseStats && p.baseStats.height) || 3);
-            h.style.transform = `translateX(-50%) scale(${hs.toFixed(3)})`;
+            const hs = BATTLE_HEAD_SCALE * headSizeMul((p.baseStats && p.baseStats.height) || 3) * (POSE_HEAD_SCALE[p._pose] || 1);
+            const tilt = (POSE_HEAD_TILT[p._pose] || 0) * (p._face === -1 ? -1 : 1);   // 寄りの体では顔を前へ少し倒す
+            h.style.transform = `translateX(-50%) scale(${hs.toFixed(3)})${tilt ? ` rotate(${tilt}deg)` : ""}`;
             h.style.transformOrigin = 'center bottom';
 
             // 修正: 試合画面もプレビューと全く同じ数値を直接指定する
@@ -860,7 +868,7 @@ class UIManager {
             if (p.fallDir === 'left') classStr += ' fall-left';
             if (p.fallDir === 'right') classStr += ' fall-right';
         } else {
-            if (p.charge >= 100) classStr += ' charge-max';
+            if (p.charge >= p.nageNeed()) classStr += ' charge-max';
             else if (p.charge >= 50) classStr += ' charge-mid';
             else if (p.isCharging) classStr += ' charge-active';
 
@@ -876,13 +884,17 @@ class UIManager {
 
         // 何もしていない時は、カード画面と同じように呼吸で上下に揺れる（スピードが高いほど速い）
         //   動いている・溜めている・技や状態の見た目が付いている時は揺らさない（それらの動きを優先）
-        const moved = Math.abs(p.x - (p._lastDrawX ?? p.x)) > 0.2;
+        // 画面の書き換えが 1/60 秒より多い時は、動いていても位置が変わらない回があるので、少しの間は「動いている」とみなす
+        //   （そうしないと歩いている間に呼吸の揺れが付いたり消えたりして、体がぶれて見える）
+        const now = performance.now();
+        if (Math.abs(p.x - (p._lastDrawX ?? p.x)) > 0.2) p._movedAt = now;
         p._lastDrawX = p.x;
+        const moved = now - (p._movedAt || -1e9) < 120;
         const grappled = this.game && this.game.grapple && this.game.grapple.active;
         // 溜め終わって光っているだけ（charge-mid / charge-max）なら揺らしてよい
         const calm = classStr.replace(/ charge-(mid|max)/, '') === 'rikishi' && !p.isCharging;
         if (calm && !moved && !grappled && !p.animClass && !p.isPushing
-            && !(p.stun > 0) && !(p.cooldown > 0)) {
+            && !(p.stun > 0) && !(p.cooldown > 0) && !(p.inashiStumble > 0) && !(p.grabT > 0)) {   // おっとっと・掴みの最中は揺らさない（体を傾ける動きが消えてぶれるため）
             classStr += ' idle-breath';
             if (p._breathSpeed !== p.baseStats?.speed) {
                 p._breathSpeed = p.baseStats?.speed;
@@ -922,7 +934,7 @@ class UIManager {
         const box = p.el.querySelector('.rikishi-body');
         if (!box) return;
         p._bodyFile = file; p._bodyChar = charId; p._bodyFace = null;   // recolorBody で使う
-        ['sit', 'ready', 'win1', 'win2'].forEach(pose => {
+        ['sit', 'ready', 'win1', 'win2', 'yori', 'yori_front', 'inashi2', 'harite', 'buchikamashi'].forEach(pose => {
             let img = box.querySelector(`img.body-img[data-pose="${pose}"]`);
             const pf = bodyPoseFile(file, pose);
             if (pf === file) { if (img) img.remove(); return; }
@@ -931,11 +943,46 @@ class UIManager {
                 img.className = 'body-img';
                 img.dataset.pose = pose;
                 img.style.cssText = 'position:absolute; left:0; top:0; opacity:0;';
+                // 横に広い絵（寄り）は、同じ縮め方になるよう箱より広く置き、真ん中をそろえる（POSE_FRAME_W）
+                const fw = POSE_FRAME_W[pose];
+                if (fw) { const w = 100 * fw / 478; img.style.width = w + '%'; img.style.left = (-(w - 100) / 2) + '%'; }
+                // 縦に高い絵（いなし）は、同じ縮め方で足の裏の高さをそろえ、上に伸びた分を箱の上にはみ出させる（POSE_FRAME_H）。
+                //   ふつうの絵（478×489）は箱（130×160）の中で横いっぱい・上下まん中なので、足の裏は箱の下から (160 − 130×489/478)/2 の所
+                const fh = POSE_FRAME_H[pose];
+                if (fh) {
+                    const k = 130 / 478, pad = (160 - 489 * k) / 2, h = fh * k;
+                    img.style.height = (100 * h / 160) + '%';
+                    img.style.top = (100 * (160 - pad - h) / 160) + '%';
+                }
                 box.insertBefore(img, box.querySelector('.head'));
             }
             const src = Dressing.bodySrc(pf, charId, p.id);
             if (img.getAttribute('src') !== src) img.src = src;
         });
+        // 片方だけの寄りで、相手の後ろに回す所（向こうの腕・前の足。body/p1_yori_back.png など）。
+        //   力士の箱の外に、相手より奥（z-index 9）の層として置き、位置・大きさは applyPose で力士に合わせる
+        const backFile = bodyPoseFile(file, 'yori_back');
+        if (backFile !== file) {
+            if (!p._backEl) {
+                const el = document.createElement('div');
+                el.className = 'rikishi-yori-back';
+                el.style.cssText = 'position:absolute; width:130px; height:160px; left:0; bottom:35px; z-index:9; pointer-events:none; display:none;';
+                const img = document.createElement('img');
+                img.className = 'body-img'; img.dataset.pose = 'yori_back';
+                const w = 100 * POSE_FRAME_W.yori / 478;
+                img.style.cssText = `position:absolute; top:0; width:${w}%; left:${-(w - 100) / 2}%; height:100%; transform-origin:bottom center;`;
+                el.appendChild(img);
+                // がっぷり四つの時は、寄りの体まるごとを奥の層にも出す（手前は真ん中の線で切る：applyPose）
+                const full = img.cloneNode(); full.dataset.pose = 'yori';
+                el.appendChild(full);
+                p.el.parentNode.insertBefore(el, p.el);
+                p._backEl = el; p._backImg = img; p._backFull = full;
+            }
+            const src = Dressing.bodySrc(backFile, charId, p.id);
+            if (p._backImg.getAttribute('src') !== src) p._backImg.src = src;
+            const fsrc = Dressing.bodySrc(bodyPoseFile(file, 'yori'), charId, p.id);
+            if (p._backFull.getAttribute('src') !== fsrc) p._backFull.src = fsrc;
+        } else if (p._backEl) { p._backEl.remove(); p._backEl = p._backImg = p._backFull = null; }
         p._pose = null;
     }
 
@@ -952,12 +999,14 @@ class UIManager {
             const file = pose ? bodyPoseFile(p._bodyFile, pose) : p._bodyFile;
             Dressing.setBodySmooth(img, file, p._bodyChar, p.id, faceSrc || null);
         });
+        if (p._backImg) Dressing.setBodySmooth(p._backImg, bodyPoseFile(p._bodyFile, 'yori_back'), p._bodyChar, p.id, faceSrc || null);
+        if (p._backFull) Dressing.setBodySmooth(p._backFull, bodyPoseFile(p._bodyFile, 'yori'), p._bodyChar, p.id, faceSrc || null);
     }
 
     /** 体の色を変える絵を、先に作っておく（取組の準備の時に） */
     warmBody(p, faceSrc) {
         if (!p._bodyFile) return;
-        ['stand', 'sit', 'ready', 'win1', 'win2'].forEach(pose => {
+        ['stand', 'sit', 'ready', 'win1', 'win2', 'yori', 'yori_front', 'yori_back', 'inashi2', 'harite', 'buchikamashi'].forEach(pose => {
             const file = pose === 'stand' ? p._bodyFile : bodyPoseFile(p._bodyFile, pose);
             Dressing.bodySrc(file, p._bodyChar, p.id, faceSrc);
         });
@@ -975,7 +1024,9 @@ class UIManager {
         imgs.forEach(img => {
             const ip = img.dataset.pose || 'stand';
             const [ix, iy] = POSE_BODY_SCALE[ip] || [1, 1];
-            const t = `scale(${s.x * ix}, ${s.y * iy})`;
+            // 寄りの体は向きのある絵（右向き）。左を向く時は左右を返す（p._face：updatePoses）
+            const fl = (POSE_HEAD_SHIFT[ip] && p._face === -1) ? -1 : 1;
+            const t = `scale(${s.x * ix * fl}, ${s.y * iy})`;
             if (img.style.transform !== t) img.style.transform = t;
             img.style.transformOrigin = 'bottom center';
             const o = ip === pose ? '1' : '0';
@@ -992,7 +1043,81 @@ class UIManager {
         const adj = (POSE_HEAD_ADJUST[pose] && POSE_HEAD_ADJUST[pose][hv]) || 0;   // ポーズ・身長ごとの手直し
         const drop = Math.round(s.y * (146.5 * (1 - py) + (POSE_HEAD_DROP[pose] || 0) * (130 / 478) * py)) + adj;
         const m = drop ? drop + 'px' : '';
-        ['.head', '.net-plate', '.player-tag'].forEach(q => { const e = p.el.querySelector(q); if (e && e.style.marginTop !== m) e.style.marginTop = m; });
+        // 顔を前へずらす（寄りの体は前かがみで、頭が向いている方に出る）
+        const shift = Math.round(s.x * (POSE_HEAD_SHIFT[pose] || 0) * (130 / 478)) * (p._face === -1 ? -1 : 1);
+        const ml = shift ? shift + 'px' : '';
+        ['.head', '.net-plate', '.player-tag'].forEach(q => { const e = p.el.querySelector(q); if (e && e.style.marginTop !== m) e.style.marginTop = m; if (e && e.style.marginLeft !== ml) e.style.marginLeft = ml; });
+        // がっぷり四つ：二人とも寄りの体。手前の体は二人の真ん中の線で切って自分の側だけ出し、
+        //   まるごとの体は相手より奥の層に出す → 胸は真ん中で合わさり、相手の側へ伸びた腕は相手の体の後ろに回る
+        const gm = this.game, opp = gm && gm.p1 && gm.p2 ? (p === gm.p1 ? gm.p2 : gm.p1) : null;
+        const mutual = pose === 'yori' && !p.isDefeated && !!(gm && gm.grapple && gm.grapple.active && gm.grapple.mutual) && !!(opp && opp.el);
+        const frontImg = p.el.querySelector('img.body-img[data-pose="yori"]');
+        if (frontImg) {
+            let clip = '';
+            if (mutual && p._backFull) {
+                const myL = parseFloat(p.el.style.left) || 0, opL = parseFloat(opp.el.style.left) || 0;
+                const mb = (opL - myL) / 2 + 65;                         // 真ん中の線（自分の箱の中の x）
+                const [ix] = POSE_BODY_SCALE.yori;
+                const sxf = s.x * ix * (p._face === -1 ? -1 : 1);
+                const iw = 130 * POSE_FRAME_W.yori / 478;
+                const L = (iw / 2 + (mb - 65) / sxf).toFixed(1);         // その線の、絵の中の x（縮め・左右返しの前）
+                const low = (opL >= myL) === (sxf > 0);
+                // 足は切らない（真ん中で切ると、前に出した足どうしがくっついて見える）。腰（MUTUAL_CLIP_WAIST）より下はまるごと出す
+                const Y = (13.5 + MUTUAL_CLIP_WAIST * 130 / 478).toFixed(1);   // 絵の中の y（絵は箱の中で上下に 13.5 ずつ空く）
+                clip = low ? `polygon(-999px -999px, ${L}px -999px, ${L}px ${Y}px, 999px ${Y}px, 999px 999px, -999px 999px)`
+                           : `polygon(${L}px -999px, 999px -999px, 999px 999px, -999px 999px, -999px ${Y}px, ${L}px ${Y}px)`;
+            }
+            if (frontImg.style.clipPath !== clip) frontImg.style.clipPath = clip;
+        }
+        // 相手の後ろに回す所（片方だけの寄り：腕・前の足／がっぷり四つ：体まるごと）：力士と同じ位置・大きさ・向きにそろえる
+        if (p._backEl) {
+            const half = pose === 'yori_front', on = half || (mutual && !!p._backFull);
+            const d = on ? '' : 'none';
+            if (p._backEl.style.display !== d) p._backEl.style.display = d;
+            if (on) {
+                p._backEl.style.left = p.el.style.left;
+                p._backEl.style.bottom = p.el.style.bottom;
+                const [ix, iy] = POSE_BODY_SCALE.yori;
+                const t = `scale(${s.x * ix * (p._face === -1 ? -1 : 1)}, ${s.y * iy})`;
+                const shown = half ? p._backImg : p._backFull, hidden = half ? p._backFull : p._backImg;
+                if (shown.style.transform !== t) shown.style.transform = t;
+                if (shown.style.display !== '') shown.style.display = '';
+                if (hidden && hidden.style.display !== 'none') hidden.style.display = 'none';
+            }
+        }
+    }
+
+    /**
+     * いなされた後の「おっとっと」：寄りの体で、流された向き（dir：1 右・-1 左）へ前かがみになり、つんのめってから戻る。
+     * 見た目だけ（向き・時刻は game.js の updatePoses が使う）
+     */
+    ottoto(p, dir, moveMs = OTTOTO_MS * 0.6, totalMs = OTTOTO_MS) {
+        if (!p || !p.el) return;
+        // 流れている間（moveMs）につんのめり、そのあと体を起こして戻る。動けるようになる時（totalMs）にちょうど起き終わる
+        //   （起き終わる前に歩き出すと、前かがみのまま後ろへ動いてぶれて見えるため）
+        const dur = Math.max(moveMs + 120, totalMs);
+        p._ottoAt = performance.now(); p._ottoDir = dir; p._ottoMs = dur;
+        const body = p.el.querySelector('.rikishi-body');
+        if (!body || !body.animate) return;
+        if (p._ottoAnim) p._ottoAnim.cancel();
+        // つんのめる（ぐっと前へ傾く）→ 2歩よろけて（小さく揺れながら傾きが戻っていく）→ 体を起こす。足元を軸に回す
+        const a = dir, end = Math.min(0.85, moveMs / dur);
+        const k = (o, x, r, y, e) => ({ transform: `translateX(${a * x}px) translateY(${y}px) rotate(${a * r}deg)`, offset: o, easing: e });
+        p._ottoAnim = body.animate([
+            k(0, 0, 0, 0, 'cubic-bezier(.2,.8,.3,1)'),
+            k(end * 0.28, 10, 18, 0, 'ease-in-out'),
+            k(end * 0.55, 13, 12, -5, 'ease-in-out'),
+            k(end * 0.78, 15, 15, 0, 'ease-in-out'),
+            k(end, 14, 9, -3, 'cubic-bezier(.3,0,.2,1)'),
+            k(1, 0, 0, 0, 'linear')
+        ], { duration: dur, fill: 'none' });
+    }
+
+    /** おっとっとを途中でやめる（勝負がついた時。倒れる動きを邪魔しないように） */
+    stopOttoto(p) {
+        if (!p) return;
+        if (p._ottoAnim) { p._ottoAnim.cancel(); p._ottoAnim = null; }
+        p._ottoAt = 0;
     }
 
     triggerSlowMotion(loser, winner) {
@@ -1077,6 +1202,7 @@ class UIManager {
         const LAND = flightMs / ms;   // 着地するまでの割合
         const HEIGHT = cfg('UI.THROW_HEIGHT', 190);    // 山なりの高さ(px)
         const STEPS = 16;
+        const u0 = Math.min(0.8, cfg('UI.SPECIAL_POSE_MS', 600) * slow * THROW_GRAB_RATIO / flightMs);   // 手を放すまでの、飛ぶ動きの中の割合
 
         // 投げ始めから着地まで、ぶちかましと同じくコマのように横回転しながら、山なりに背後へ飛ばす。
         // 回転と横移動は時間に比例させ、高さだけ放物線にする（全体の easing は linear）。
@@ -1088,7 +1214,9 @@ class UIManager {
             const x = dx * (1 - u);
             const y = -HEIGHT * 4 * u * (1 - u);
             // とどめの時だけは、前の回り方（頭が下になるように縦に一回転＝でんぐり返し）
-            const spin = finisher ? `rotateY(0deg) rotateZ(${flip * 360 * u}deg)` : `rotateY(${360 * turns * u}deg) rotateZ(0deg)`;
+            // 投げる側が掴んでいる間（THROW_GRAB_RATIO。そのあと手を放していなしの体になる）は回らず、離れてから着地までに回り切る
+            const v = Math.max(0, (u - u0) / (1 - u0));
+            const spin = finisher ? `rotateY(0deg) rotateZ(${flip * 360 * v}deg)` : `rotateY(${360 * turns * v}deg) rotateZ(0deg)`;
             frames.push({ transform: `translate(${x}px, ${y}px) ${spin} scale(1, 1)`, offset: LAND * u });
         }
         if (finisher) {
@@ -1337,6 +1465,22 @@ class UIManager {
         const turns = cfg('UI.THRUST_SPIN_TURNS', 2);
         const spinEnd = spinMs / ms;
         const STEPS = 16;
+
+        // とどめでない時は回らずに、押されて後ろへ流れながら「おっとっと」とよろけて踏みとどまる
+        if (!finisher) {
+            const slide = [];
+            for (let i = 0; i <= STEPS; i++) {
+                const u = i / STEPS;
+                slide.push({ transform: `translateX(${dx * Math.pow(1 - u, 2)}px)`, offset: u });
+            }
+            if (victim.flightAnim) victim.flightAnim.cancel();
+            victim.flightAnim = victim.el.animate(slide, { duration: spinMs * 1.6, easing: 'linear' });
+            victim.flightKind = 'thrust';
+            const anim = victim.flightAnim;
+            anim.onfinish = () => { if (victim.flightAnim === anim) victim.flightAnim = null; };
+            this.ottoto(victim, dx < 0 ? 1 : -1, spinMs * 1.6, ms);   // 流れる向き（相手から離れる方）へよろける
+            return ms;
+        }
 
         // ① 飛ばされる：横移動と回転を一緒に、勢いよく出て止まる
         const frames = [];

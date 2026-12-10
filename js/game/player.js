@@ -27,6 +27,7 @@ class Player {
         // --- 3. 物理・移動 ---
         this.rebound = 0;      // はじき飛ばされる速度
         this.cooldown = 0;     // 再衝突・操作不能時間
+        this.clashBounce = false;   // ぶつかり合って弾かれている（張り手の体。cooldown が切れたら false）
         this.wantsFwd = false; // 前進しようとしている意志（いなし判定に使用）
 
         // --- 4. フラグ管理 ---
@@ -41,6 +42,9 @@ class Player {
         this.inashiTimer = 0;    // いなし受付時間
         this.inashiStumble = 0;  // いなされた時のよろけ時間
         this.stumbleDir = 0;     // よろける方向
+
+        // --- 7. 組む・寄りの中・立ち合いのじゃんけん（js/game/game.js） ---
+        this.clearGrabState();
 
         // --- 6. 表示 ---
         // DOM要素の生成
@@ -179,7 +183,7 @@ class Player {
     }
     /** ぶちかまし・掴み投げに要る溜めの量（技能「変幻自在」は逆になる） */
     buchiNeed() { return typeof Skills !== 'undefined' ? Skills.buchiNeed(this) : 50; }
-    nageNeed() { return typeof Skills !== 'undefined' ? Skills.nageNeed(this) : 100; }
+    nageNeed() { return typeof Skills !== 'undefined' ? Skills.nageNeed(this) : 75; }
 
     /** 体の上の顔の高さ（身長 1〜5 ごと。カードの絵と同じ。縦に大きく見せた分だけ上げる：config.js の bodyHeadLift） */
     headTop() {
@@ -205,6 +209,24 @@ class Player {
         };
     }
 
+    /** 組む・寄りの中・立ち合いのじゃんけんの状態を空にする（取組の始めごと） */
+    clearGrabState() {
+        this.grabT = 0;            // 組む（シュッと前に出て戻る）の経過刻み。0 は組みに行っていない
+        this.grabHomeX = 0;        // 組みに出る前の位置（戻る先）
+        this.gLock = false;        // 組むボタンを押しっぱなしの間は続けて出さない
+        this.escape = 0;           // 寄りを振りほどくゲージ（0〜100）
+        this.backLock = false;     // 後ろの連打を数えるため、押しっぱなしを1回にする
+        this.tachiaiPick = null;   // 立ち合いで選んだ手：'grab' / 'inashi' / 'buchi' / 'none'（10秒何も押さなかった）
+        this.tachiaiRun = null;    // 立ち合いで相手に向かって走っている間の手（当たったら null）
+        this.tachiaiT = 0;         // 「手を着いて」からの刻み
+        this.inashiFree = false;   // 空振りしても罰の無いいなし（立ち合いのいなし同士）
+        this.gripPause = 0;        // 組んだ直後に止まる残りの刻み（game.js の startGrapple）
+        this.fwdLock = false;
+        this.grabMove = false;
+        this.grabBan = 0;          // 振りほどかれた後、掴めるようになるまでの残り刻み
+        this.tapGap = 0;           // 振りほどきの連打：次の1回を数えるまでの残り刻み（連打の上限）     // 歩きながら組みに出た（外すと前へ流れる）      // 組んだ時に押していた前を、一度放すまで数えない
+    }
+
     resetState(){
         this.x = this.initialX;
 
@@ -219,16 +241,17 @@ class Player {
         this.spiritActive = false;
         this.reversalActive = false;
 
-        this.charge = 0;
+        this.charge = (typeof cfg === 'function') ? cfg('CHARGE.START', 50) : 50;   // 取組の始めは溜めが半分ある
         this.isDefeated = false;
         this.isThrown = false;
         this.isPushing = false;
         this.isCharging = false;
         this.rebound = 0;
-        this.cooldown = 0;
+        this.cooldown = 0; this.clashBounce = false;
         this.miss = 0;
         this.stun = 0;
         this.chargeLock = 0;
+        this.clearGrabState();
         this.el.classList.remove('stunned');
         this.elBody.style.transform = 'rotate(0deg)';
 

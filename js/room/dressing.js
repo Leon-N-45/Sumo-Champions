@@ -307,7 +307,7 @@ const Dressing = {
     _bodies: new Map(),      // 'body/p1.png|maw_gold|顔の場所' → 塗り替えた画像の場所（blob URL）
     _making: new Map(),      // 作っている途中（Promise）
     _waitIds: new Map(),     // 作っている途中の印（画面の img に付けておき、できたら差しかえる）
-    SKIN_FILES: /^body\/(p1|p2|cpu)(_sit|_ready|_win1|_win2|_win3)?\.png$/,   // ポーズの体（_sit・_ready・_win1〜_win3）も
+    SKIN_FILES: /^body\/(p1|p2|cpu)(_sit|_ready|_win1|_win2|_win3|_yori|_yori_front|_yori_back|_inashi2|_harite|_buchikamashi)?\.png$/,   // ポーズの体（_sit・_ready・_win1〜_win3）も
 
     /** その力士の肌の色の元：スプシの「肌の色」（#rrggbb）か、顔の絵の場所（特殊スキンを選んでいればその顔） */
     faceSrcOf(charId, side) {
@@ -324,7 +324,7 @@ const Dressing = {
      */
     bodySrc(file, charId, side, faceOverride = null) {
         // CPU の体（body/cpu.png）は、肌はグレー・まわしは濃いグレーの絵のまま（塗り替えない）
-        if (file === 'body/cpu.png') return `assets/img/${file}`;
+        if (file === 'body/cpu.png' || /^body\/cpu_(yori(_front|_back)?|inashi2|harite|buchikamashi)\.png$/.test(file)) return `assets/img/${file}`;
         const eq = this.equipFor(charId, side);
         // faceOverride：取組の中で顔を変えた時（鬼の形相の takanohana2 など）に、肌をその顔の色にする
         const face = (charId !== null && charId !== undefined && this.SKIN_FILES.test(file)) ? (faceOverride || this.faceSrcOf(charId, side)) : null;

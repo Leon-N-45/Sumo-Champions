@@ -239,6 +239,13 @@ const Skills = {
         return 0.9;
     },
 
+    /** 隠す技能（暴走列車）が、この力士の能力 k に足している量（下の欄の数字で、じゃんけんが終わるまで隠す） */
+    hiddenMod(p, k) {
+        const list = (this._bout && this._bout.fx) || [];
+        return list.filter(e => e.tgt === p && (e.stat === k || e.stat === 'all') && this.HIDDEN.includes(this.name(e.src)))
+            .reduce((t, e) => t + e.d, 0);
+    },
+
     /**
      * 押しの専門家：寄り（組み）の間は全能力−2、それ以外（立ち合い・離れている時）は全能力＋1。
      * 取組の計算の中で寄りの有無が決まるので、能力を使う時に毎回決める（Player.getStats）。
@@ -320,7 +327,7 @@ const Skills = {
         return cfg('CHARGE.THRESHOLDS.SUPER_PUSH', 50);
     },
     nageNeed(p) {
-        const v = cfg('CHARGE.THRESHOLDS.SUPER_SWAP', 100);
+        const v = cfg('CHARGE.THRESHOLDS.SUPER_SWAP', 75);
         return this.has(p, '変幻自在') ? cfg('CHARGE.TRICK_SWAP', 50) : v;
     },
     /** 変幻自在で、いつもなら出せない量で必殺技を出した時に名前を出す */

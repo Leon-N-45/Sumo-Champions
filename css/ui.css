@@ -1402,8 +1402,9 @@ input:checked + .slider:before {
     align-items: center;
     gap: 5px;
 }
-.key-row-top { display: flex; justify-content: center; }
-.key-row-bottom { display: flex; justify-content: center; gap: 5px; }
+/* 凸の形（上：いなし・右上：組む／下：左・溜め・右）。3列にそろえる */
+.key-visual-grid { display: grid; grid-template-columns: repeat(3, auto); justify-content: center; align-items: center; }
+.key-row-top, .key-row-bottom { display: contents; }
 
 /* 立体感のあるキーブロック */
 .key.block-key {
@@ -2839,3 +2840,6 @@ body.debug-hidden .title-debug-btn { display: none !important; }
 /* 番付表：選ばれていないタブにも下線。外の線はもっと太く */
 .banzuke-tab:not(.active) { border-bottom: 3px solid #111; }
 .banzuke-panel { border-width: 10px; padding: 4px; }
+
+/* 組むのキー（Enter など幅の広いキー）が凸に入って説明の欄が狭くなっても、「いなし」などを折り返さない */
+.control-layout .key-desc-list { white-space: nowrap; flex-shrink: 0; }

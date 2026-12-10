@@ -168,7 +168,7 @@ const NetSim = {
         return {
             p1: this.snapPlayer(game.p1),
             p2: this.snapPlayer(game.p2),
-            grapple: { active: !!g.active, master: g.master ? g.master.id : null, slave: g.slave ? g.slave.id : null },
+            grapple: { active: !!g.active, master: g.master ? g.master.id : null, slave: g.slave ? g.slave.id : null, mutual: !!g.mutual },
             state: { active: game.state.active, tachiai: game.state.tachiai },
             lastHit: game.lastHit || null,
             // ステージの仕掛け（座布団の位置・シーソーの傾きなど。数値と配列だけ）
@@ -185,6 +185,7 @@ const NetSim = {
         game.grapple.active = s.grapple.active;
         game.grapple.master = byId(s.grapple.master);
         game.grapple.slave = byId(s.grapple.slave);
+        game.grapple.mutual = !!s.grapple.mutual;
         game.state.active = s.state.active;
         game.state.tachiai = s.state.tachiai;
         if ('lastHit' in s) game.lastHit = s.lastHit;
@@ -385,8 +386,8 @@ const NetSim = {
         for (const k of b.snaps.keys()) if (k < this.frame) b.snaps.delete(k);
     },
 
-    // ボタンの4ビット： 上=1 下=2 左=4 右=8
-    BTN: { u: 1, d: 2, l: 4, r: 8 },
+    // ボタンの5ビット： 上=1 下=2 左=4 右=8 組む=16
+    BTN: { u: 1, d: 2, l: 4, r: 8, g: 16 },
 
     /** 自分のキーボード・コントローラの入力をボタンの4ビットにする（1P用・2P用どちらのキーでも操作できる） */
     readLocalButtons(game) {

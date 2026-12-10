@@ -331,16 +331,34 @@ function bodyPoseFile(file, pose) {
     return m ? `body/${m[1]}_${pose}.png` : file;
 }
 /** ポーズで顔を下げる量（体の絵 478×489 の中の画素。ready は絵の上の端が 101 下がる） */
-const POSE_HEAD_DROP = { stand: 0, sit: 0, ready: 113, win1: 0, win2: 0, win3: 0 };
+const POSE_HEAD_DROP = { stand: 0, sit: 0, ready: 113, win1: 0, win2: 0, win3: 0, yori: 50, yori_front: 50, inashi2: 0, harite: 63, buchikamashi: 72 };
+/** 寄りの体（body/p1_yori.png など。tools/make_yori_body.ps1 で yori.png から作る）は腕が長いので横に広い絵（590×489）。
+ *  POSE_FRAME_W：ポーズの絵の横幅（ふつうは 478）。POSE_HEAD_SHIFT：顔を前（向いている方）へずらす量（絵の画素） */
+const POSE_FRAME_W = { yori: 590, yori_front: 590, harite: 540 };
+/** いなしの体（body/p1_inashi2.png など。tools/make_pose_body.ps1 で inashi2.png から作る。張り手・ぶちかましも同じ）は腕を上げているので縦に高い絵（478×640）。
+ *  POSE_FRAME_H：ポーズの絵の縦（ふつうは 489）。足の裏をそろえて、上に伸びた分は箱の上にはみ出して出す */
+const POSE_FRAME_H = { inashi2: 640 };
+const POSE_HEAD_SHIFT = { yori: 50, yori_front: 50, harite: 8, buchikamashi: 196 };
+/** ポーズごとの顔の傾き（度。向いている方へ倒す） */
+const POSE_HEAD_TILT = { yori: 8, yori_front: 8, buchikamashi: 55 };
+/** ポーズごとの顔の大きさの倍率（あごの位置を軸に縮める）。ぶちかましは体が丸まって小さく見えるので顔も小さめに */
+/** 掴み投げで、投げる側が掴みの体（寄り）でいる割合（構えの長さ UI.SPECIAL_POSE_MS に対して）。
+ *  そのあとはいなしの体。投げられる側は、この間は回らずに運ばれ、手を放されてから回り始める（js/ui/ui.js の animateThrowFlight） */
+const THROW_GRAB_RATIO = 0.3;
+const POSE_HEAD_SCALE = { buchikamashi: 1 };
+/** いなされた後の「おっとっと」（寄りの体で前かがみによろける）の長さ（ミリ秒。js/ui/ui.js の ottoto） */
+const OTTOTO_MS = 700;
 /** ポーズ・身長スコアごとの顔の位置の手直し（取組の画面の px。マイナスで上へ） */
 const POSE_HEAD_ADJUST = { sit: { 3: -3 }, win1: { 3: -3 }, win2: { 3: -3 }, win3: { 3: -3 } };   // win1〜win3 は sit を元にした絵なので sit と同じ。ready は顔を少しだけ下げる（絵の上の空き 101 より 12 多く）
 /** 取組の画面でのポーズごとの体の大きさ [横, 縦]（足元を中心に縮める。当たりの判定は変えない） */
 //   力士が小さいとの声で、比はそのまま 1.1 倍に（stand 0.9・sit 0.8×0.7・ready 0.8×0.85 から）
-const POSE_BODY_SCALE = { stand: [0.99, 0.99], sit: [0.88, 0.77], ready: [0.88, 0.935], win1: [0.88, 0.77], win2: [0.88, 0.77], win3: [0.88, 0.77] };
+const POSE_BODY_SCALE = { stand: [0.99, 0.99], sit: [0.88, 0.77], ready: [0.88, 0.935], win1: [0.88, 0.77], win2: [0.88, 0.77], win3: [0.88, 0.77], yori: [0.99, 0.99], yori_front: [0.99, 0.99], inashi2: [0.99, 0.99], harite: [1.15, 1.15], buchikamashi: [1.25, 1.25] };   // 張り手は腰を落として小さく見えるので大きめに
 /** 仕切りで二人とも手をついてから立ち合うまでの刻み（1/60 秒）。後から手をついた方の構えも少し見せる */
 const TACHIAI_GO_FRAMES = 15;
 /** 寄り（組んでいる間）に、見た目だけ相手の方へ寄せる量（px・一人分）。位置・当たりの判定は変えない */
 const GRAPPLE_VISUAL_PULL = 7;
+/** がっぷり四つの重ね方：寄りの体（590×489）のこの行より上だけ、二人の真ん中の線で切る（腕・胸）。下（足）は切らない */
+const MUTUAL_CLIP_WAIST = 330;
 
 // ============================================================
 // ■ 画像の置き場所（assets/img の中）

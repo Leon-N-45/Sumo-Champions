@@ -47,7 +47,8 @@ class AIController {
         this.inashiCooldown = 0;
         this.persona = null;
         // 相手の癖（取組をまたいで残す。reset では薄めるだけ）
-        this.habit = { inashi: 0, buchi: 0, dash: 0, chargeStill: 0, grabThrow: 0, grabPush: 0, total: 0 };
+        // tGrab・tInashi・tBuchi は立ち合いのじゃんけんで相手が選んだ手の数（noteTachiai）
+        this.habit = { inashi: 0, buchi: 0, dash: 0, chargeStill: 0, grabThrow: 0, grabPush: 0, total: 0, tGrab: 0, tInashi: 0, tBuchi: 0 };
         this.resetBoutState();
         this.rollPersona();
     }
@@ -72,6 +73,9 @@ class AIController {
         this.watch = {};            // 「相手が◯◯している」と気づくまでの経過フレーム
         this.noticed = {};          // その出来事に気づけたか（1回ごとに抽選）
         this.grab = null;           // 組み合い中の作戦
+        this.grabRoll = 0;          // 組みに行くかを次に考えるまでの刻み
+        this.pinned = null;         // 寄られて俵が近い時の作戦（'escape' 振りほどく／'resist' 寄り返す）
+        this.mashT = 0;             // 振りほどきの連打の拍子
     }
 
     rollPersona() {
@@ -271,8 +275,12 @@ class AIController {
             else this.startPlan('dash', Math.ceil(Math.max(0, g.dist - g.hitDist) / this.walkSpeed(me, false)) + 4);
         }
 
-        // (b) 相手が動けない（スタン・空振り硬直・弾かれ中）→ 届くうちに詰めて組み、押し出す
-        const helpless = Math.max(opp.stun || 0, opp.miss || 0, opp.inashiStumble || 0, (opp.cooldown || 0) > 12 ? opp.cooldown : 0);
+        // (g) 組む：届く間合いで、相手が前に出てくる・止まっている・いなしを構えている・動けない時に掴みにいく
+        if (this.tryGrab(ctx, g)) return true;
+
+        // (b) 相手が動けない（スタン・空振り硬直・弾かれ中・組みに出た後の戻り）→ 届くうちに詰めて、ぶつかってはじく
+        const grabRecover = (opp.grabT > 0 && typeof game !== 'undefined' && !game.isGrabbing(opp)) ? 20 : 0;
+        const helpless = Math.max(opp.stun || 0, opp.miss || 0, opp.inashiStumble || 0, (opp.cooldown || 0) > 12 ? opp.cooldown : 0, grabRecover);
         const reachFrames = Math.max(0, g.dist - g.hitDist) / this.walkSpeed(me, false);
         if (this.perceive('helpless', helpless > 0, Math.ceil(react * 0.6), accuracy) && helpless > reachFrames + 4) {
             this.plan = null; this.tacticState = null;
@@ -315,6 +323,64 @@ class AIController {
             }
         }
         return false;
+    }
+
+    // 組みに行く（掴み＞ぶつかり・いなし。外すと戻りの間にぶつかられる）
+    tryGrab(ctx, g) {
+        const { me, opp, think, ptype, accuracy } = ctx;
+        const gm = (typeof game !== 'undefined') ? game : null;
+        if (!gm || !gm.grabSpec || !me.controls.g) return false;
+        if (me.grabT > 0 || me.cooldown > 0 || me.inashiTimer > 0 || opp.isThrown) return false;
+        if (this.grabRoll > 0) { this.grabRoll--; return false; }
+        const L = gm.grabSpec(me, me.getStats(opp));
+        // 前に出る分も入れて届く距離（相手が近づいてくるなら少し先でも）
+        const reach = g.hitDist + L.reach + L.dist * 0.8 + (opp.isPushing ? 12 : 0);
+        if (g.dist > reach) return false;
+        this.grabRoll = 20 + Math.floor(Math.random() * 20);   // 一度考えたら、しばらく考え直さない
+        let prob = (think === '技狙い' || ptype === 'テクニック') ? 0.5 : (think === '力押し' || ptype === 'パワー') ? 0.25 : 0.38;
+        prob *= 0.5 + accuracy * 0.7;
+        if (opp.inashiTimer > 0) prob += 0.35 * accuracy;               // いなしを構えている → 掴める
+        if ((opp.stun || 0) > 0 || (opp.cooldown || 0) > 12) prob += 0.25;
+        if (opp.isPushing) prob += 0.12;                                // 前に出てくる → 掴める
+        prob += this.habitRate('dash') * 0.5 * accuracy;               // よく突っ込んでくる相手
+        if (Math.random() >= Math.min(0.85, prob)) return false;
+        this.plan = null; this.tacticState = null;
+        this.aiKeys.clear();
+        this.aiKeys.add(me.controls.g);
+        return true;
+    }
+
+    // ---------------------------------------------------------------
+    // 立ち合いのじゃんけん（js/game/game.js の cpuTachiaiPick から）
+    //   r は 0〜1 の乱数（遠征では二人の端末で同じ値）。useHabit の時だけ相手の癖を読む
+    // ---------------------------------------------------------------
+    pickTachiai(me, opp, r, useHabit) {
+        const bs = me.baseStats || {};
+        const w = { grab: 1, inashi: 1, buchi: 1 };
+        if (bs.aiType === '技狙い' || bs.playType === 'テクニック') w.grab += 0.8;
+        if (bs.aiType === '力押し' || bs.playType === 'パワー') w.buchi += 0.8;
+        if (bs.playType === 'スピード') w.inashi += 0.8;
+        if (useHabit) {
+            const h = this.habit, n = h.tGrab + h.tInashi + h.tBuchi;
+            const A = this.getAIParam(this.clampLevel(me.cpuLevel), 'ACCURACY');
+            // 相手がよく選ぶ手に勝つ手を増やす（つかみ←ぶちかまし、いなし←つかみ、ぶちかまし←いなし）
+            if (n > 0) {
+                w.buchi += 3 * A * h.tGrab / (n + 2);
+                w.grab += 3 * A * h.tInashi / (n + 2);
+                w.inashi += 3 * A * h.tBuchi / (n + 2);
+            }
+        }
+        const total = w.grab + w.inashi + w.buchi;
+        let x = r * total;
+        if ((x -= w.grab) < 0) return 'grab';
+        if ((x -= w.inashi) < 0) return 'inashi';
+        return 'buchi';
+    }
+
+    /** 相手が立ち合いで選んだ手を覚える */
+    noteTachiai(pick) {
+        const key = { grab: 'tGrab', inashi: 'tInashi', buchi: 'tBuchi' }[pick];
+        if (key) this.habit[key]++;
     }
 
     // 相手の突進にタイミングを合わせていなす
@@ -680,6 +746,31 @@ class AIController {
         // 決着間際は押し切る
         if (me.stamina <= 1.1 || opp.stamina <= 1.1) { this.aiKeys.add(g.keyFwd); return; }
 
+        // 組まれて（がっぷり四つも）俵が近い → 振りほどく（後ろの連打）か、寄り返す（前）。HPが多いほど振りほどきを選ぶ
+        if ((!isMaster || grapple.mutual) && g.myBackEdge < 90 + A * 80) {
+            if (!this.pinned) {
+                const hpRate = me.initialMaxStamina > 0 ? me.stamina / me.initialMaxStamina : 0.5;
+                this.pinned = Math.random() < 0.3 + hpRate * 0.4 ? 'escape' : 'resist';
+                // 連打しながら踏ん張るか（組まれるたびに決める。上の番付ほど踏ん張る）
+                this.pinBrake = Math.random() < 0.4 + A * 0.6;
+            }
+            // 前だけで押せる（がっぷり四つ・二人ともばてている）か、溜めを使って押し返せるか
+            const freePush = grapple.mutual || (me.maxStamina <= 20 && opp.maxStamina <= 20);
+            // 寄り返す作戦で、押せる間は押し返す。押せなくなったら（溜めが尽きた）振りほどきに切り替える
+            if (this.pinned === 'resist' && !freePush && me.charge <= 2) { this.pinned = 'escape'; this.mashT = 0; }
+            if (this.pinned === 'escape') {
+                this.mashT++;
+                // 3刻みごとに押す・放すをくり返す（連打）。上の番付ほど速く
+                const beat = A >= 0.6 ? 2 : 3;
+                if (Math.floor(this.mashT / beat) % 2 === 0) this.aiKeys.add(g.keyBack);
+                // 連打しながら、相手の方へ入れて踏ん張る（ブレーキ。溜めがあれば押し返す）。がっぷり四つは連打だけ。
+                //   下の番付ほど、踏ん張るのを忘れがち
+                if (!grapple.mutual && this.pinBrake) this.aiKeys.add(g.keyFwd);
+            } else this.aiKeys.add(g.keyFwd);
+            return;
+        }
+        this.pinned = null;
+
         // ③ 先読み：組み合いの作戦を、少し先まで試し計算して選ぶ（上の番付ほど）
         ctx.isMaster = isMaster;
         if (this.grappleByLookahead(me, opp, grapple, ctx)) return;
@@ -699,8 +790,8 @@ class AIController {
         plan.startFrames++;
 
         const myGain = this.chargeGain(me), oppGain = this.chargeGain(opp);
-        const myTo100 = (100 - me.charge) / myGain;
-        const oppTo100 = (100 - opp.charge) / oppGain;
+        const myTo100 = (me.nageNeed() - me.charge) / myGain;
+        const oppTo100 = (opp.nageNeed() - opp.charge) / oppGain;
         const oppTo50 = Math.max(0, 50 - opp.charge) / oppGain;
         const sees = plan.startFrames >= react; // 組んですぐは状況が読めない
 
@@ -715,7 +806,6 @@ class AIController {
 
         // 常にチャージを握る（投げ・押し返しの威力源）
         this.aiKeys.add(k.d);
-        if (me.stamina < 6) return;
 
         // 投げられる → 必ず投げる
         if (me.charge >= me.nageNeed()) { this.aiKeys.add(k.u); return; }

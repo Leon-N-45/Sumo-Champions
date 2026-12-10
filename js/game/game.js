@@ -76,20 +76,78 @@ class GameManager {
                 if (settings.handleKeyDown(e)) return;
                 if (e.code === 'Escape') { this.togglePauseMenu(); }
                 if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
+                // 2P の「掴む」（はじめは Enter）：取組中は、選ばれているボタンを押してしまわないように
+                if (this.inBoutInput() && (e.code === 'Enter' || e.code === 'NumpadEnter')) e.preventDefault();
                 this.keys.add(e.code);
+                (this._real || (this._real = new Set())).add(e.code);
                 // 押した瞬間の操作（いなし等）は、ここでは実行せず次の刻みで処理する（sampleInput）。
                 // 取組中以外（中断メニューの操作など）の押下は、取組の入力として数えない
-                if (!e.repeat && this.state.active && !this.state.paused) this.tapped.add(e.code);
+                if (!e.repeat && this.inBoutInput()) this.tapped.add(e.code);
+                // キーボード・マウス：Space は溜め（マウスで遊ぶ力士の溜めのキーとして押す）
+                if (e.code === 'Space') this.pressAlias('Space', 'd', !e.repeat);
             });
-        window.addEventListener('keyup', e=>this.keys.delete(e.code));
+        window.addEventListener('keyup', e=>{ this.keys.delete(e.code); if (this._real) this._real.delete(e.code); if (this._alias && Object.values(this._alias).includes(e.code)) this.keys.add(e.code); if (e.code === 'Space') this.releaseAlias('Space'); });
+        // キーボード・マウス：左クリック＝組む、右クリック＝いなす（取組の画面の中だけ。ボタンなどの上は除く）
+        const onField = e => {
+            const gw = this.ui.els.wrapper;
+            if (!gw || gw.style.display === 'none' || !gw.contains(e.target)) return false;
+            return !e.target.closest('button, a, input, select, textarea, .ctrl-switch, .control-box');
+        };
+        window.addEventListener('mousedown', e => {
+            if (!onField(e) || (e.button !== 0 && e.button !== 2)) return;
+            this.pressAlias('Mouse' + e.button, e.button === 0 ? 'g' : 'u', true);
+        });
+        window.addEventListener('mouseup', e => this.releaseAlias('Mouse' + e.button));
+        window.addEventListener('contextmenu', e => { if (onField(e)) e.preventDefault(); });
         window.addEventListener('blur', () => {
-                this.keys.clear(); this.tapped.clear();
+                this.keys.clear(); this.tapped.clear(); this._alias = {}; if (this._real) this._real.clear();
                 this.p1.isCharging = false; this.p2.isCharging = false;
                 SoundFX.updateCharge('p1', false, 0); SoundFX.updateCharge('p2', false, 0);
                 SoundFX.updateInashi('p1', false); SoundFX.updateInashi('p2', false);
             });
         window.addEventListener('resize', ()=>this.ui.resize());
     }
+
+    /** 取組の入力として数える時か（取組中・立ち合いの手を選ぶ間。中断メニューを開いている時は除く） */
+    inBoutInput() {
+        return (this.state.active || this.state.tachiai) && !this.state.paused;
+    }
+
+    /**
+     * キーボード・マウスで遊ぶ力士の操作キー（遠征では自分の側。1P・2Pのどちらのキーでも自分を動かせる）。
+     * マウスは1つなので、「キーボード・マウス」の人のうち先の力士（CPU を除く）だけ
+     */
+    mouseControls() {
+        if (typeof NetSim !== 'undefined' && NetSim.online) return settings.current.controls.p1;
+        for (const pid of ['p1', 'p2']) {
+            const p = this[pid];
+            if (p && !p.isCPU && settings.inputModeOf(pid) === 'kbmouse') return p.controls;
+        }
+        return null;
+    }
+
+    /** マウスのボタン・Space を、その力士の操作キー（組む g・いなす u・溜め d）として押す */
+    pressAlias(src, action, fresh) {
+        if (!this._alias) this._alias = {};
+        if (this._alias[src]) { if (!fresh) return; this.keys.delete(this._alias[src]); }
+        const c = this.mouseControls();
+        const code = c && c[action];
+        if (!code) return;
+        this._alias[src] = code;
+        this.keys.add(code);
+        if (fresh && this.inBoutInput()) this.tapped.add(code);
+    }
+
+    releaseAlias(src) {
+        const code = this._alias && this._alias[src];
+        if (!code) return;
+        delete this._alias[src];
+        // 同じキーを本物のキーボードでも押している時は放さない
+        if (!Object.values(this._alias).includes(code) && !this._realHeld(code)) this.keys.delete(code);
+    }
+
+    /** 本物のキーとして押されているか（Space やマウスで足したキーと見分ける） */
+    _realHeld(code) { return !!(this._real && this._real.has(code)); }
 
     /**
      * 「押した瞬間」に発生する操作（いなし・組み合い中の入力）を処理する。
@@ -99,6 +157,8 @@ class GameManager {
     handleActionPress(code) {
         if (!this.state.active || this.state.paused) return;
 
+        // 立ち合いで走っている間は操作できない
+        if (this.p1.tachiaiRun || this.p2.tachiaiRun) return;
         if (this.grapple.active) {
             this.handleGrappleInput(code);
             return;
@@ -820,8 +880,8 @@ class GameManager {
         await this.waitForPause();
         if (this.state.aborted) return;
 
-        this.p1.tachiaiReady = false; this.p2.tachiaiReady = false;
-        this.p1.tachiaiIdle = 0;
+        // 立ち合いのじゃんけん：選んだ手・経過を空にする
+        this.p1.clearGrabState(); this.p2.clearGrabState();
         this.state.tachiai = true;
         this.state.active = false;
         this.ui.draw(this.p1, this.p2);
@@ -1008,7 +1068,8 @@ class GameManager {
         }
         // 立ち合い中(tachiai=true)は入力待ちで画面更新の必要がないため描画スキップ（元の挙動準拠）
         this.updatePoses();
-        this.ui.updateStatRoll(this.p1, this.p2);   // 下の欄の能力の数字（技能・キモチ・ギャクテンで動く）
+        // 下の欄の能力の数字（技能・キモチ・ギャクテンで動く）。暴走列車の上下は、立ち合いのじゃんけんが終わる（当たって手が決まる）まで隠す
+        this.ui.updateStatRoll(this.p1, this.p2, this.state.active && !this.p1.tachiaiRun && !this.p2.tachiaiRun);
         // ステージの仕掛け（座布団・シーソーの傾きなど）の見た目
         if (this.stageFx) Stages.render(this);
     }
@@ -1035,34 +1096,31 @@ class GameManager {
             [this.p1, this.p2].forEach(p => { p.maxStamina = p.initialMaxStamina; p.stamina = p.initialMaxStamina; });
         }
         if (this.state.tachiai) {
-            let p1Ready = [...this.frameKeys].some(k => Object.values(this.p1.controls).includes(k));
-            if(this.p1.isCPU) p1Ready = true;
-            let p2Ready = [...this.frameKeys].some(k => Object.values(this.p2.controls).includes(k));
-            if(this.p2.isCPU) p2Ready = true;
-            // 遠征：通信の遅れで二人の入力の時が少しずれても始まるよう、一度押したら「仕切り済み」として覚えておく
-            if (typeof NetSim !== 'undefined' && NetSim.online) {
-                if (p1Ready) this.p1.tachiaiReady = true;
-                if (p2Ready) this.p2.tachiaiReady = true;
-                p1Ready = !!this.p1.tachiaiReady;
-                p2Ready = !!this.p2.tachiaiReady;
-                // 友人戦以外：仕切り（構えて！）から60秒、何も押さなかった方の負け（二人とも押さなければ引き分け）
-                if (typeof Online !== 'undefined' && Online.mode !== 'friend' && !(p1Ready && p2Ready)) {
-                    this.p1.tachiaiIdle = (this.p1.tachiaiIdle || 0) + 1;
-                    if (this.p1.tachiaiIdle >= this.TACHIAI_IDLE_FRAMES) {
-                        if (!p1Ready && !p2Ready) this.resolveDraw();
-                        else if (!p1Ready) this.resolveMatch(this.p2, this.p1, 'idle');
-                        else this.resolveMatch(this.p1, this.p2, 'idle');
-                        if (this.state.processingEnd) this.state.tachiai = false;
-                        return;
-                    }
+            // 立ち合いのじゃんけん：「手を着いて」の後、掴む（つかみ：掴むキー・クリック）・かわす（変化：↑。中では 'inashi'）・ぶつかる（ぶつかり：相手の方へ。ぶちかましの体）から1つ選ぶと手をつく。
+            //   ぶつかりは中では 'buchi' のまま（CPU・遠征の記録と同じ名前）
+            // 選んだ手は相手には見せない。10秒何も選ばなかった力士は 'none'（相手に向かって歩くだけで、どの手にも負ける）。
+            // 選んだ手は力士に覚えておくので、遠征で入力が少し遅れて届いても同じになる
+            [[this.p1, this.p2], [this.p2, this.p1]].forEach(([p, opp]) => {
+                p.tachiaiT = (p.tachiaiT || 0) + 1;
+                if (p.tachiaiPick) return;
+                if (p.isCPU) {
+                    // CPU は少し間をおいて選ぶ（相手の選んだ手は見ない）
+                    if (p.tachiaiT >= (p.id === 'p1' ? 40 : 55)) p.tachiaiPick = this.cpuTachiaiPick(p, opp);
+                } else {
+                    const c = p.controls, k = this.frameKeys;
+                    const fwd = p.x < opp.x ? c.r : c.l;   // 相手の方へのキー
+                    if (c.g && k.has(c.g)) p.tachiaiPick = 'grab';
+                    else if (k.has(c.u)) p.tachiaiPick = 'inashi';
+                    else if (k.has(fwd)) p.tachiaiPick = 'buchi';
                 }
-            }
-
-            // 体のポーズ：キーを押している間は手をつく（updatePoses）
-            this.p1.tachiaiHeld = p1Ready; this.p2.tachiaiHeld = p2Ready;
-            // 二人とも手をついたら、TACHIAI_GO_FRAMES だけ構えを見せてから立ち合う（その間はキーを離しても構えたまま）
+                if (!p.tachiaiPick && p.tachiaiT >= this.TACHIAI_PICK_FRAMES) p.tachiaiPick = 'none';
+            });
+            let p1Ready = !!this.p1.tachiaiPick, p2Ready = !!this.p2.tachiaiPick;
+            // 体のポーズ：手を選んだら手をつく（何も選ばなかった力士は手をつかない。updatePoses）
+            this.p1.tachiaiHeld = p1Ready && this.p1.tachiaiPick !== 'none';
+            this.p2.tachiaiHeld = p2Ready && this.p2.tachiaiPick !== 'none';
+            // 二人とも決まったら、TACHIAI_GO_FRAMES だけ構えを見せてから立ち合う
             if (this.p1.tachiaiGo > 0 || (p1Ready && p2Ready)) {
-                this.p1.tachiaiHeld = true; this.p2.tachiaiHeld = true;
                 this.p1.tachiaiGo = (this.p1.tachiaiGo || 0) + 1;
                 p1Ready = p2Ready = this.p1.tachiaiGo > TACHIAI_GO_FRAMES;
             }
@@ -1071,6 +1129,11 @@ class GameManager {
                 this.state.tachiai = false;
                 this.state.shikiri = false;
                 this.state.active = true;
+                // お互いに向かって走っていき、当たったところで選んだ手を使う（tachiaiRunStep）
+                this.p1.tachiaiRun = this.p1.tachiaiPick;
+                this.p2.tachiaiRun = this.p2.tachiaiPick;
+                // 手を選んだボタンを押したままでも、取組が始まってすぐ組む・いなすが出ないように（一度放してから）
+                [this.p1, this.p2].forEach(p => { p.gLock = true; p.uLock = true; });
                 this.boutFace('start');
                 // 立ち合いが成立したら、頭の上の P1・P2・CPU の印を消す（次の取組の始めにまた出す）
                 //   今の濃さから消していく（いったん濃く戻らないように）
@@ -1112,6 +1175,9 @@ class GameManager {
         const c0 = [this.p1.charge, this.p2.charge];   // この刻みの始めの溜めゲージ（溜めなかった方は後で少し減らす）
         if (this.grapple.active) {
             this.updateGrappleState(p1AIKeys, p2AIKeys);
+        } else if (this.p1.tachiaiRun || this.p2.tachiaiRun) {
+            // 立ち合い：お互いに向かって走り、当たったら選んだ手で決める（この間は操作できない）
+            this.tachiaiRunStep();
         } else {
             this.updatePlayer(this.p1, this.p2, this.p1.controls, p1AIKeys);
             this.updatePlayer(this.p2, this.p1, this.p2.controls, p2AIKeys);
@@ -1189,13 +1255,16 @@ class GameManager {
         const isTouching = Math.abs(p.x - opp.x) <= hitDist && !Stages.heightApart(p, opp);
         const facingRight = p.x < opp.x;
         const dir = facingRight ? 1 : -1;
+        if (p.grabBan > 0) p.grabBan--;   // 振りほどかれた後、掴めるようになるまでの残り
 
         // --- 2. クールタイム・物理リバウンド処理 (気絶中も実行される必要がある) ---
         if (p.cooldown > 0) {
+            p.grabT = 0;   // はじかれたら組みに出ていた動きもやめる
             const friction = Stages.friction(this, cfg('PHYSICS.FRICTION', 0.85));
             p.x += p.rebound;
             p.rebound *= friction;
             p.cooldown--;
+            if (p.cooldown <= 0) p.clashBounce = false;
             SoundFX.updateCharge(p.id, 0);
             if (Math.abs(p.rebound) < 0.1) p.rebound = 0;
             return; // 物理挙動中なので、ここで入力処理は打ち切り
@@ -1204,6 +1273,11 @@ class GameManager {
         // 【重要】入力状態の監視とロック更新を「硬直チェックの前」に行う
         // これにより、硬直中であっても「キーが押され続けている」状態を追跡し続けられるため、
         // 硬直明けに「新規の入力」と誤認して暴発するのを防ぐことができる。
+
+        // 組む：押した瞬間だけ（押しっぱなしで続けて出さない）
+        const rawG = !!(k.g && press(k.g));
+        const triggerG = rawG && !p.gLock;
+        p.gLock = rawG;
 
         const rawInputU = p.isCPU ? false : press(k.u);
         let triggerU = false;
@@ -1220,22 +1294,29 @@ class GameManager {
         // --- 3. 気絶・ミス硬直中の入力ブロック ---
         // ここで初めてリターンする
         if (p.stun > 0 || p.miss > 0) {
+            p.grabT = 0;
             return;
         }
 
-        if (p.isCPU && p.inashiStumble > 0) {
-            p.inashiStumble--;
+        // いなされた後のよろけ（人も CPU も。よろけている間は動けない）
+        if (p.inashiStumble > 0) {
             // 上の番付ほど、俵の手前で踏ん張ってよろけを止める（踏ん張れるかは、いなされた時に決めてある）
             if (p.stumbleBrake && this.edgeRoom(p, p.stumbleDir) < 12) {
                 p.inashiStumble = 0;
-            } else {
-                p.x += (2.8 * 1.5) * p.stumbleDir;
+                if (!this.sandbox && !(typeof NetSim !== 'undefined' && NetSim.online && NetSim.resim)) this.ui.stopOttoto(p);
+                return;
             }
-            p.el.classList.add('stunned'); return;
+            // 流れる速さは、はじめ速く、だんだん止まる（最初の stumbleMoveN 刻みで stumbleDist px。残りはその場で立て直す間）
+            const i = (p.stumbleLen || p.inashiStumble) - p.inashiStumble, n = p.stumbleMoveN || p.stumbleLen || 1;
+            if (i < n) p.x += (2 * (p.stumbleDist || 0) / n) * (1 - (i + 0.5) / n) * p.stumbleDir;
+            p.inashiStumble--;
+            p.isPushing = false; p.isCharging = false; p.wantsFwd = false;
+            return;
         }
 
         if (p.inashiTimer > 0) {
-            if (p.inashiTimer === 1) {
+            if (p.inashiTimer === 1 && p.inashiFree) p.inashiFree = false;   // 立ち合いのいなし同士：空振りの罰は無し
+            else if (p.inashiTimer === 1) {
                 const missPenalty = cfg('STAMINA.MISS_PENALTY', 20);
 
                 // 修正: HPが1より大きい時のみダメージ計算・表示を行う
@@ -1261,6 +1342,17 @@ class GameManager {
             SoundFX.updateInashi(p.id, false);
         }
 
+        // --- 組む：シュッと前に出て掴みにいき、届かなければシュッと戻る（その戻りが後隙） ---
+        if (p.grabT > 0) { this.updateGrabLunge(p, opp, stats, dir); return; }
+        if (triggerG && !Stages.heightApart(p, opp) && !(p.grabBan > 0) && !(p.inashiTimer > 0)) {   // いなしの間は掴めない
+            // 溜め満タンで溜めボタンを押しながらなら、組まずに投げ（掴み投げ。届かなければ空振り）
+            if (p.charge >= p.nageNeed() && p.holdingCharge) { this.handleInashi(p, opp); return; }
+            // 歩きながら出したか（外した時：止まって出した→シュッと戻る／歩きながら→おっとっとと前へ流れる）
+            p.grabMove = press(k.r) || press(k.l);
+            this.updateGrabLunge(p, opp, stats, dir);
+            return;
+        }
+
         let wantsFwd = false; let wantsBack = false;
         if (p.isCPU) {
             const keyFwd = facingRight ? k.r : k.l; const keyBack = facingRight ? k.l : k.r;
@@ -1277,7 +1369,8 @@ class GameManager {
         // 技能「走り幅跳び」：いなしの代わりにジャンプ。いなしの受付・空振りの自傷ダメージは無し
         const longJumper = Skills.has(p, '走り幅跳び');
         if (triggerU && longJumper) this.handleInashi(p, opp);
-        if (triggerU && !longJumper && p.cooldown <= 0 && !p.isPushing && !p.isCharging) {
+        const nageReady = p.charge >= p.nageNeed() && p.holdingCharge;   // 掴み投げを出す時は、HP が少なくてもミスにしない
+        if (triggerU && !longJumper && !nageReady && p.cooldown <= 0 && !p.isPushing && !p.isCharging) {
             // ミスになるスタミナ閾値（設定値またはデフォルト15）
             const missThresh = 15;
 
@@ -1309,8 +1402,8 @@ class GameManager {
             if (p.inashiTimer > 0) return;
         }
 
-        const chargeThreshold = p.isCharging ? 0.0 : 3.0;
-        const canCharge = p.stamina > chargeThreshold && p.chargeLock === 0;
+        // HP が少なくても溜められる（HP が 1 まで減ったら、それ以上は減らさずに溜める）
+        const canCharge = p.chargeLock === 0;
         let charging = press(k.d) && canCharge;
 
         if (charging) {
@@ -1322,11 +1415,7 @@ class GameManager {
             p.charge = Math.min(100, p.charge + gain);
 
             const costVal = cfg('STAMINA.CHARGE_COST', 0.5);
-            p.stamina = Math.max(0, p.stamina - (isTouching ? costVal : costVal * 0.5));
-
-            if (p.stamina <= 0.0) {
-                p.stamina = 0; p.charge = 0; p.chargeLock = 40; charging = false;
-            }
+            if (p.stamina > 1) p.stamina = Math.max(1, p.stamina - (isTouching ? costVal : costVal * 0.5));
         }
         // 溜めボタンを放しても、ゲージは0に戻さずその量のまま残す
         // （ぶちかまし・掴み投げで使った時や、スタミナ切れの時だけ減る）
@@ -1360,8 +1449,320 @@ class GameManager {
         }
     }
 
+    // ---------------------------------------------------------------
+    // 組む（つかみ）
+    //   押すと、シュッと前に出て手を伸ばし、届けば掴んで寄りになる。届かなければシュッと戻る（戻りと少しの間が後隙）。
+    //   ハヤサ：前に出るのが速い／ギジュツ：手の届く距離が長い／チカラ：掴んだ後の寄る力（掴めるかには効かない）
+    //   掴み＞ぶつかり（前に出てくる相手も掴める）、掴み＞いなし（いなしを構えている相手も掴める）。
+    //   ぶつかりは、組みに出た後の戻り（後隙）を狙ってはじく
+    // ---------------------------------------------------------------
+    /** その力士の組む動きの長さ（刻み）と距離。数値はスプレッドシートの GRAB で変えられる */
+    grabSpec(p, stats) {
+        // ハヤサが高いほど、出る・戻る・戻ってからの間がみな短い（1 上がるごとに GRAB.SPEED_TIME_RATE ずつ短く）
+        const k = Math.max(0.35, Math.min(1.6, 1 - (stats.speed - 5) * cfg('GRAB.SPEED_TIME_RATE', 0.12)));
+        const fr = (v, lo) => Math.max(lo, Math.round(v * k));
+        return {
+            out: fr(cfg('GRAB.OUT_BASE', 9), 3),       // 前に出る
+            hold: fr(cfg('GRAB.ACTIVE', 6), 3),        // 手を伸ばしている（ここまでに届けば掴める）
+            back: fr(cfg('GRAB.BACK', 10), 4),         // シュッと戻る
+            // 届かなかった（空振り）時、戻ってから動けない間。大きなスキ（ハヤサが高いほど少し短い）
+            rest: fr(cfg('GRAB.WHIFF_RECOVER', 32), 12),
+            // 前に出る距離（px）。ギジュツが高いほど遠くまで出る
+            dist: Math.max(20, cfg('GRAB.LUNGE_DIST', 45) + (stats.tech - 5) * cfg('GRAB.LUNGE_TECH_RATE', 8)),
+            reach: Math.max(3, cfg('GRAB.REACH_BASE', 15) + (stats.tech - 5) * cfg('GRAB.REACH_TECH_RATE', 3))   // 体が触れる所からさらに届く距離
+        };
+    }
+
+    /**
+     * おっとっと（いなされた時・歩きながらつかみを外した時の共通）。dir の向きへ moveN 刻みで dist px 流れ（はじめ速く、だんだん止まる）、
+     * そのあと rest 刻みその場で立て直す。その間は動けない。見た目（体を傾ける）は ui.ottoto で、流れる長さに合わせる
+     */
+    startStumble(p, dir, moveN, dist, rest) {
+        moveN = Math.max(1, Math.round(moveN));
+        p.stumbleDir = dir; p.stumbleMoveN = moveN; p.stumbleDist = dist;
+        p.stumbleLen = moveN + Math.max(0, Math.round(rest || 0));
+        p.inashiStumble = p.stumbleLen; p.stumbleBrake = false;
+        if (!this.sandbox && !(typeof NetSim !== 'undefined' && NetSim.online && NetSim.resim)) this.ui.ottoto(p, dir, moveN * 1000 / 60, p.stumbleLen * 1000 / 60);
+    }
+
+    /** 組みに出ている（手を伸ばしている）最中か。この間に届けば掴める */
+    isGrabbing(p) {
+        if (!(p.grabT > 0)) return false;
+        const L = this.grabSpec(p, p.getStats(p === this.p1 ? this.p2 : this.p1));
+        return p.grabT <= L.out + L.hold;
+    }
+
+    /** 組む動きを1刻み進める（押した刻みから。updatePlayer） */
+    updateGrabLunge(p, opp, stats, dir) {
+        const L = this.grabSpec(p, stats);
+        p.grabT++;
+        p.isPushing = false; p.isCharging = false; p.wantsFwd = false;
+        SoundFX.updateCharge(p.id, false, p.charge);
+        const t = p.grabT, reachEnd = L.out + L.hold;
+        // 掴み損ねた（手を伸ばし終えても届かなかった）：自分に GRAB.WHIFF_DAMAGE のダメージ（HP は 1 より下げない）
+        if (t === reachEnd + 1) {
+            const dmg = cfg('GRAB.WHIFF_DAMAGE', 10);
+            if (dmg > 0 && p.stamina > 1) {
+                p.stamina = Math.max(1, p.stamina - dmg);
+                p.recoveryDelay = cfg('STAMINA.RECOVERY_DELAY', 200);
+                if (!this.sandbox && !(typeof NetSim !== 'undefined' && NetSim.online && NetSim.resim)) this.ui.showDamage(p, dmg);
+            }
+        }
+        if (t <= L.out) p.x += (L.dist / L.out) * dir;                         // シュッと前へ
+        else if (t > reachEnd && p.grabMove) {
+            // 歩きながら外した：戻らずに、いなされた時と同じ「おっとっと」で前へ流れる（GRAB.WHIFF_STUMBLE_DIST px を GRAB.WHIFF_STUMBLE_FRAMES 刻みで）。
+            //   流れ終わってからも、戻る＋後隙の分だけ動けない
+            p.grabT = 0;
+            this.startStumble(p, dir, cfg('GRAB.WHIFF_STUMBLE_FRAMES', 30), cfg('GRAB.WHIFF_STUMBLE_DIST', 70), L.back + L.rest - cfg('GRAB.WHIFF_STUMBLE_FRAMES', 30));
+            return;
+        }
+        else if (t > reachEnd && t <= reachEnd + L.back) p.x -= (L.dist / L.back) * dir;   // シュッと戻る
+        if (t <= reachEnd) { if (this.tryGrab(p, opp, L.reach)) return; }
+
+        if (t >= reachEnd + L.back + L.rest) p.grabT = 0;
+    }
+
+    /** physics の最初：組みに出ている力士が届いていれば掴む（二人同時ならがっぷり四つ） */
+    checkGrabs() {
+        for (const [p, o] of [[this.p1, this.p2], [this.p2, this.p1]]) {
+            if (!this.isGrabbing(p)) continue;
+            if (this.tryGrab(p, o, this.grabSpec(p, p.getStats(o)).reach)) return true;
+        }
+        return false;
+    }
+
+    /** ぶちかましの構え（physics でぶつかった時にぶちかましが出る状態）か */
+    isBuchiStance(p) {
+        return p.charge >= p.buchiNeed() && p.holdingCharge && p.isPushing && !(p.cooldown > 0) && !(p.stun > 0) && !(p.grabT > 0);
+    }
+
+    /** 届いていれば掴んで寄りにする。掴んだら true */
+    tryGrab(p, opp, reach) {
+        if (opp.isDefeated || opp.isThrown || this.state.processingEnd || Stages.heightApart(p, opp)) return false;
+        if (Math.abs(p.x - opp.x) > contactDist(p, opp) + reach) return false;
+        // ぶちかましを構えて（溜め十分・溜めボタンを押しながら前へ）来る相手は掴めない。そのままぶつかって、ぶちかましを受ける
+        if (this.isBuchiStance(opp)) return false;
+        // 歩きながらの掴みは、いなしを構えた相手にいなされる（止まって出した掴みは、いなしにも勝つ）
+        if (p.grabMove && opp.inashiTimer > 0 && !opp.isDefeated) {
+            p.grabT = 0;
+            this.triggerInashiSuccess(opp, p);
+            this.checkWin();
+            return true;
+        }
+        const mutual = this.isGrabbing(opp);   // 相手も組みに出ていた → がっぷり四つ
+        // 技能「逃げ足」の力士がいる時は組まずに、押してはじく
+        if (!Skills.canGrapple(this, p, opp)) { p.grabT = 0; this.pushOpponent(p, opp); return true; }
+        // 掴まれた側の構え（いなし）・よろけ・弾かれ中の動きは、ここで止める
+        [p, opp].forEach(x => {
+            x.grabT = 0; x.cooldown = 0; x.rebound = 0; x.stun = 0; x.miss = 0; x.inashiStumble = 0;
+            x.inashiTimer = 0; x.inashiFree = false; SoundFX.updateInashi(x.id, false);
+        });
+        this.ui.msg(p, mutual ? 'がっぷり四つ！' : 'つかみ！');
+        this.startGrapple(p, opp, mutual);
+        return true;
+    }
+
+    // ---------------------------------------------------------------
+    // 寄りの中：寄る・寄り返す・膠着・振りほどき（updateGrappleState から）
+    // ---------------------------------------------------------------
+    /** 前を押している力士の「寄る力」（1刻みに動かす量）。前の寄りの速さと同じ式 */
+    yoriForce(p, st, other) {
+        const spdBase = cfg('ACTION.SPEED_BASE', 2.8);
+        const grpSpdRate = cfg('STATUS.GRAPPLE_SPD_RATE', 0.5);
+        // 寄る力は、自分と相手のチカラの差で決める（同じなら 1 倍。差 1 ごとに GRAB.YORI_DIFF_RATE。GRAB.YORI_MIN〜YORI_MAX 倍）
+        const oppPower = other.getStats(p).power;
+        const mul = Math.max(cfg('GRAB.YORI_MIN', 0.3), Math.min(cfg('GRAB.YORI_MAX', 2.0), 1 + (st.power - oppPower) * cfg('GRAB.YORI_DIFF_RATE', 0.15)));
+        let v = (p.isCharging ? spdBase * 0.3 : spdBase * grpSpdRate) * mul;
+        // 相手が溜めていても、こちらの寄る力は変わらない（溜めは無防備になる代わりに、あとで強く押すのに使う：updateGrappleState）
+        // 技能：重戦車（押す側）・低重心（押される側）
+        v *= Skills.pushMul(this, p) * Skills.knockMul(this, other);
+        if (p.maxStamina <= 20 && !p.isCharging && other.maxStamina <= 20 && !other.isCharging) v = Math.max(v * 3.0, 2.5);
+        return v;
+    }
+
+    /** 膠着の間、スタミナが減るほど寄る力が落ちる（先にばてた方が寄られる） */
+    yoriStaminaRate(p) {
+        const r = p.initialMaxStamina > 0 ? p.stamina / p.initialMaxStamina : 1;
+        return 0.6 + 0.4 * Math.max(0, Math.min(1, r));
+    }
+
+    /**
+     * 「寄り！」の下の綱引きゲージ：左右の力士の寄る力（ばて具合こみ）の割合を、それぞれの色で出す。
+     *   文字は、いま前に出ている方の色（動いていなければ白）。画面だけ（取組の計算には使わない）
+     */
+    showYori(m, s, mStats, sStats, move) {
+        const box = this.ui.els.grappleInd;
+        if (!box) return;
+        const fill = box.querySelector('.yori-left'), gauge = box.querySelector('.yori-gauge'), text = box.querySelector('.yori-text');
+        if (!fill || !gauge || !text) return;
+        const powM = this.yoriForce(m, mStats, s) * this.yoriStaminaRate(m);
+        const powS = this.yoriForce(s, sStats, m) * this.yoriStaminaRate(s);
+        const left = m.x < s.x ? m : s, right = left === m ? s : m;
+        const powL = left === m ? powM : powS, powR = left === m ? powS : powM;
+        const share = powL + powR > 0 ? powL / (powL + powR) : 0.5;
+        const col = p => p.id === 'p1' ? 'var(--p1-color)' : 'var(--p2-color)';
+        fill.style.width = (Math.round(share * 1000) / 10) + '%';
+        fill.style.background = col(left);
+        gauge.style.background = col(right);
+        // 前に出ている方：右へ動いていれば左の力士、左へ動いていれば右の力士
+        text.style.color = Math.abs(move) < 0.05 ? '#fff' : (move > 0 ? col(left) : col(right));
+    }
+
+    /**
+     * 振りほどきの連打を1刻み分数える（組まれた側。がっぷり四つなら二人とも）。満タンで離れたら true。
+     *   1回押すごとに GRAB.ESCAPE_TAP_BASE ＋ HP × GRAB.ESCAPE_TAP_HP_RATE たまり、毎刻み GRAB.ESCAPE_DECAY 減る。
+     *   組んだ直後の止まる間（pause）も数える（離れるのは止まり終わってから）
+     */
+    escapeTap(p, wantsBack, m, pause = false) {
+        let tap = wantsBack && !p.backLock;
+        p.backLock = wantsBack;
+        if (p === m && !this.grapple.mutual) return false;
+        // 連打の上限：数えた連打から GRAB.ESCAPE_TAP_GAP 刻みの間の連打は数えない（1秒に 60÷GAP 回まで。連射機能でも同じ）
+        if (p.tapGap > 0) { p.tapGap--; tap = false; }
+        if (tap) p.tapGap = Math.max(0, cfg('GRAB.ESCAPE_TAP_GAP', 6) - 1);
+        if (tap) p.escape = (p.escape || 0) + cfg('GRAB.ESCAPE_TAP_BASE', 8) + Math.max(0, p.stamina) * cfg('GRAB.ESCAPE_TAP_HP_RATE', 0.08);
+        if (pause) { p.escape = Math.min(p.escape || 0, 99); return false; }
+        p.escape = Math.max(0, (p.escape || 0) - cfg('GRAB.ESCAPE_DECAY', 0.25));
+        if (p.escape >= 100) { this.breakGrapple(p); return true; }
+        return false;
+    }
+
+    /** 振りほどいて離れる（p が振りほどいた側） */
+    breakGrapple(p) {
+        const other = this.grapple.master === p ? this.grapple.slave : this.grapple.master;
+        this.endGrapple();
+        const away = (p.x < other.x) ? -1 : 1;
+        const rb = cfg('GRAB.ESCAPE_REBOUND', 7);
+        p.rebound = away * rb; other.rebound = -away * rb * 0.6;
+        p.cooldown = other.cooldown = cfg('GRAB.ESCAPE_COOLDOWN', 14);
+        // 振りほどかれた側は、しばらく掴みに行けない（抜けてもすぐ掴み直される繰り返しを防ぐ）
+        other.grabBan = cfg('GRAB.ESCAPED_NO_GRAB', 75);
+        p.escape = 0; other.escape = 0;
+        SoundFX.playHit(false);
+    }
+
+    // ---------------------------------------------------------------
+    // 立ち合いのじゃんけん
+    //   つかみ＞いなし（構えた所を掴む）／ぶちかまし＞つかみ（掴みに来た所を弾き飛ばし、硬直させる）／いなし＞ぶちかまし（かわす）
+    //   何も選ばなかった（'none'）は、どの手にも負ける。あいこ：つかみ同士＝がっぷり四つ、ぶちかまし同士＝大激突、
+    //   いなし同士＝二人ともいなしの動きをしてから取組、何も選ばない同士＝ぶつかってはじき合う
+    // ---------------------------------------------------------------
+    /** CPU の立ち合いの手（遠征では二人の端末で同じになる乱数で選ぶ） */
+    cpuTachiaiPick(p, opp) {
+        const ai = p === this.p1 ? this.aiP1 : this.aiP2;
+        const online = typeof NetSim !== 'undefined' && NetSim.online;
+        const r = online ? NetSim.detRandom(p.id === 'p1' ? 11 : 12) : Math.random();
+        if (ai && ai.pickTachiai) return ai.pickTachiai(p, opp, r, !online);
+        return ['grab', 'inashi', 'buchi'][Math.min(2, Math.floor(r * 3))];
+    }
+
+    /** 立ち合い：お互いに向かって走り、当たったら選んだ手で決める */
+    tachiaiRunStep() {
+        const a = this.p1, b = this.p2;
+        // 変化（'inashi'）を選んだ力士は走らずにその場で待ち、相手が来たところでかわす。二人とも変化なら、すぐその場でいなす
+        const bothInashi = a.tachiaiRun === 'inashi' && b.tachiaiRun === 'inashi';
+        if (!bothInashi && Math.abs(a.x - b.x) > contactDist(a, b) + cfg('GRAB.TACHIAI_MEET', 12)) {
+            [[a, b], [b, a]].forEach(([p, o]) => {
+                if (p.tachiaiRun === 'inashi') { p.isPushing = false; p.wantsFwd = false; p.isCharging = false; return; }
+                const st = p.getStats(o);
+                const run = cfg('ACTION.SPEED_BASE', 2.8) * (p.tachiaiRun === 'none' ? 1 : 1.5);   // 何も選ばなかった力士は歩くだけ
+                p.x += run * (1 + (st.speed - 5) * 0.15) * (p.x < o.x ? 1 : -1);
+                p.isPushing = false; p.wantsFwd = false; p.isCharging = false;
+            });
+            return;
+        }
+        const pa = a.tachiaiRun, pb = b.tachiaiRun;
+        a.tachiaiRun = b.tachiaiRun = null;
+        // 相手の手をここで見せる（勝った方は技の名前が出る）
+        const name = { grab: 'つかみ', inashi: '変化', buchi: 'ぶつかり' };   // 立ち合いで横へかわすのは「変化」（中では 'inashi' のまま）
+        // 他の思考（CPU）の癖読み：相手が立ち合いで何を選んだか
+        if (this.aiP1 && this.aiP1.noteTachiai) this.aiP1.noteTachiai(pb);
+        if (this.aiP2 && this.aiP2.noteTachiai) this.aiP2.noteTachiai(pa);
+        if (pa === pb) {
+            if (pa === 'grab') { this.tachiaiWin(a, b, 'grab', true); return; }
+            if (pa === 'buchi') { this.buchiClash('ぶつかり！'); return; }   // ぶつかり同士：二人とも張り手で弾かれる
+            if (pa === 'inashi') {
+                // 二人ともいなしの動きをしてから取組（空振りの罰は無し）
+                [a, b].forEach(p => { p.inashiTimer = cfg('GRAB.TACHIAI_INASHI_FRAMES', 24); p.inashiFree = true; p.wantsFwd = false; this.ui.msg(p, name.inashi, false, true); });
+                this.ui.fx(a, b, 'parry');
+                SoundFX.playTone('parry');
+                return;
+            }
+            // 何も選ばなかった同士：ぶつかってはじき合う
+            a.isPushing = b.isPushing = true; a.wantsFwd = b.wantsFwd = true;
+            this.physics();
+            return;
+        }
+        const beats = { grab: 'inashi', buchi: 'grab', inashi: 'buchi' };
+        const aWins = pb === 'none' || beats[pa] === pb;
+        const [w, l, how] = aWins ? [a, b, pa] : [b, a, pb];
+        if (name[l.tachiaiPick]) this.ui.msg(l, name[l.tachiaiPick]);
+        this.tachiaiWin(w, l, how, false);
+    }
+
+    /** 立ち合いのじゃんけんで勝った手を出す */
+    tachiaiWin(w, l, how, mutual) {
+        const dir = (w.x < l.x) ? 1 : -1;
+        if (how === 'grab') {
+            if (!Skills.canGrapple(this, w, l)) { this.pushOpponent(w, l); return; }
+            this.ui.msg(w, mutual ? 'がっぷり四つ！' : 'つかみ！');
+            this.startGrapple(w, l, mutual);
+        } else if (how === 'buchi') {
+            this.superPush(w, l, dir, true, 'ぶつかり！');
+            w._tachiaiHarite = true;   // 見た目だけ：片方だけのぶつかりは、当たった時に張り手の体（updatePoses）   // ぶつかり（ぶちかましの体）：掴みに来た相手は弾き飛ばされて硬直（superPush のスタン）
+        } else if (how === 'inashi') {
+            this.triggerInashiSuccess(w, l, '変化！');
+            this.checkWin();
+        }
+    }
+
+    /**
+     * ぶちかまし同士の大激突（二人とも弾き飛ぶ）。溜めの消費は呼ぶ側で行う
+     * （取組中は physics、立ち合いのじゃんけんのあいこは tachiaiRunStep。立ち合いは溜めを使わない）
+     */
+    buchiClash(label = 'ぶちかまし！') {
+        const dir = (this.p1.x < this.p2.x) ? 1 : -1;
+        Skills.takeFirst(this);   // 最初のダメージが張り合いでない（王の先制は不発）
+
+        this.ui.fx(this.p1, this.p2, 'super'); // ド派手なエフェクト
+        SoundFX.playThud();   // ぶちかましどうし：低い「ドッ」
+        SoundFX.playShout('dosukoi');
+
+        this.ui.msg(this.p1, label);
+        this.ui.msg(this.p2, label);
+
+        // ダメージ計算（superPushの計算式を流用して両者に適用）
+        const s1 = this.p1.getStats(this.p2);
+        const s2 = this.p2.getStats(this.p1);
+        const baseDmg = cfg('DAMAGE.BASE_THRUST', 5);
+        const pwrRate = cfg('DAMAGE.THRUST_PWR_RATE', 1.0);
+
+        const dmgToP2 = baseDmg + (s1.power * pwrRate);
+        const dmgToP1 = baseDmg + (s2.power * pwrRate);
+
+        this.p1.maxStamina -= dmgToP1; this.p1.stamina -= dmgToP1;
+        this.p2.maxStamina -= dmgToP2; this.p2.stamina -= dmgToP2;
+
+        this.ui.showDamage(this.p1, dmgToP1, 'crit');
+        this.ui.showDamage(this.p2, dmgToP2, 'crit');
+
+        // 強烈なリバウンド（相打ちなので両方弾き飛ぶ）
+        const rbVel = 20; // 通常の衝突より強い
+        this.p1.rebound = -dir * rbVel * Skills.knockMul(this, this.p1); // 相手と反対へ（低重心は少なく）
+        this.p2.rebound = dir * rbVel * Skills.knockMul(this, this.p2);
+        this.p1.clashBounce = this.p2.clashBounce = 2;   // 弾かれて下がる間も、ぶちかましの体のまま（2。ふつうのぶつかり合いの張り手は true）
+        // 相打ちのダウンタイムも各力士のハヤサに応じて変動（基準フレームは通常より長い）
+        const clashBase = cfg('ACTION.BUCHI_CLASH_DOWNTIME_BASE', 40);
+        this.p1.cooldown = Math.round(this.getBuchiDowntime(s1.speed, clashBase) * Skills.stunMul(this, this.p1));
+        this.p2.cooldown = Math.round(this.getBuchiDowntime(s2.speed, clashBase) * Skills.stunMul(this, this.p2));
+
+        this.checkWin();
+    }
+
     physics() {
         if (this.grapple.active || this.state.processingEnd) return;
+        // 組みに出ている（シュッと前に出ている）力士は、届けば何より先に掴む（掴み＞ぶつかり・いなし）
+        if (this.checkGrabs()) return;
 
         const d = Math.abs(this.p1.x - this.p2.x);
         const hitDist = contactDist(this.p1, this.p2);
@@ -1390,40 +1791,7 @@ class GameManager {
                 // ■ パターン1: 両者とも条件達成 -> 相打ち（大激突）
                 this.p1.charge -= p1Need;
                 this.p2.charge -= p2Need;
-                Skills.takeFirst(this);   // 最初のダメージが張り合いでない（王の先制は不発）
-
-                this.ui.fx(this.p1, this.p2, 'super'); // ド派手なエフェクト
-                SoundFX.playThud();   // ぶちかましどうし：低い「ドッ」
-                SoundFX.playShout('dosukoi');
-
-                this.ui.msg(this.p1, "ぶちかまし！");
-                this.ui.msg(this.p2, "ぶちかまし！");
-
-                // ダメージ計算（superPushの計算式を流用して両者に適用）
-                const s1 = this.p1.getStats(this.p2);
-                const s2 = this.p2.getStats(this.p1);
-                const baseDmg = cfg('DAMAGE.BASE_THRUST', 5);
-                const pwrRate = cfg('DAMAGE.THRUST_PWR_RATE', 1.0);
-
-                const dmgToP2 = baseDmg + (s1.power * pwrRate);
-                const dmgToP1 = baseDmg + (s2.power * pwrRate);
-
-                this.p1.maxStamina -= dmgToP1; this.p1.stamina -= dmgToP1;
-                this.p2.maxStamina -= dmgToP2; this.p2.stamina -= dmgToP2;
-
-                this.ui.showDamage(this.p1, dmgToP1, 'crit');
-                this.ui.showDamage(this.p2, dmgToP2, 'crit');
-
-                // 強烈なリバウンド（相打ちなので両方弾き飛ぶ）
-                const rbVel = 20; // 通常の衝突より強い
-                this.p1.rebound = -1 * rbVel * Skills.knockMul(this, this.p1); // P1は左へ（低重心は少なく）
-                this.p2.rebound = 1 * rbVel * Skills.knockMul(this, this.p2);  // P2は右へ
-                // 相打ちのダウンタイムも各力士のハヤサに応じて変動（基準フレームは通常より長い）
-                const clashBase = cfg('ACTION.BUCHI_CLASH_DOWNTIME_BASE', 40);
-                this.p1.cooldown = Math.round(this.getBuchiDowntime(s1.speed, clashBase) * Skills.stunMul(this, this.p1));
-                this.p2.cooldown = Math.round(this.getBuchiDowntime(s2.speed, clashBase) * Skills.stunMul(this, this.p2));
-
-                this.checkWin();
+                this.buchiClash();
                 return;
             }
             else if (p1Buchi) {
@@ -1439,14 +1807,14 @@ class GameManager {
                 return;
             }
 
-            // 【最優先】相手がスタン中なら、接触した瞬間に「寄り（Grapple）」に移行する
-            // ※自分のクールタイムだけチェックし、相手のクールタイム(被弾硬直など)は無視して掴む
+            // 【最優先】相手がスタン中なら、ぶつかった瞬間にはじく（寄りに入るのは「組む」だけ）
+            // ※自分のクールタイムだけチェックし、相手のクールタイム(被弾硬直など)は無視する
             if (this.p2.stun > 0 && this.p1.isPushing && this.p1.cooldown <= 0) {
-                this.grappleOrBounce(this.p1, this.p2);
+                this.pushOpponent(this.p1, this.p2);
                 return;
             }
             if (this.p1.stun > 0 && this.p2.isPushing && this.p2.cooldown <= 0) {
-                this.grappleOrBounce(this.p2, this.p1);
+                this.pushOpponent(this.p2, this.p1);
                 return;
             }
 
@@ -1466,6 +1834,7 @@ class GameManager {
                 const kp2 = firstClash && Skills.has(this.p2, '王の先制') ? Math.max(s2.power, 10) : s2.power;
                 this.p1.rebound = -dir * ((kp2 + k) / (s1.power + k)) * rbVel * Skills.knockMul(this, this.p1);
                 this.p2.rebound =  dir * ((kp1 + k) / (s2.power + k)) * rbVel * Skills.knockMul(this, this.p2);
+                this.p1.clashBounce = this.p2.clashBounce = true;   // 弾かれて下がる間は張り手の体（updatePoses）
 
                 // スプシから倍率を取得（設定がない場合はデフォルト0.5）
                 const rate = cfg('DAMAGE.CLASH_POWER_RATE', 0.5);
@@ -1509,11 +1878,12 @@ class GameManager {
                 this.checkWin(); return;
             }
 
+            // 片方だけが前に出てぶつかった時も、はじく（組むのは「組む」ボタンだけ。止まっている・組みに出た後の戻りを狙ってはじく）
             if (this.p1.isPushing && !this.p2.isPushing && this.p1.cooldown <= 0 && this.p2.cooldown <= 0) {
-                this.grappleOrBounce(this.p1, this.p2);
+                this.pushOpponent(this.p1, this.p2);
                 return;
             } else if (this.p2.isPushing && !this.p1.isPushing && this.p1.cooldown <= 0 && this.p2.cooldown <= 0) {
-                this.grappleOrBounce(this.p2, this.p1);
+                this.pushOpponent(this.p2, this.p1);
                 return;
             }
 
@@ -1594,14 +1964,15 @@ class GameManager {
         this.ui.showDamage(p, one, 'normal hit2');
     }
 
-    triggerInashiSuccess(p, opp) {
+    triggerInashiSuccess(p, opp, label = 'いなし！') {
         SoundFX.updateInashi(p.id, false, true);
         p.inashiTimer = 0;
+        p._inashiHold = true;   // 見た目だけ：いなされた相手が動けるようになるまで、いなしの体のままにする（updatePoses）
         // 時計の時刻は端末ごとに違うため使わない（オンライン対戦で両者の計算がずれる）。どこからも読まれていない印
         p.lastParry = 1;
         this.ui.fx(p, opp, 'parry');
         SoundFX.playTone('parry');
-        this.ui.msg(p, "いなし！", false, true);
+        this.ui.msg(p, label, false, true);   // 立ち合いのじゃんけんで勝った時は「変化！」
 
         // 追加: いなされた側はチャージリセット
         opp.charge = 0;
@@ -1626,10 +1997,9 @@ class GameManager {
 
         this.ui.showDamage(opp, inashiDamage);
 
+        // よろけ：人も CPU も、しばらく動けずに流された向きへ進む（前は CPU だけで、人はおっとっと中も歩けていた）
+        this.startStumble(opp, (opp.x < p.x) ? -1 : 1, cfg('ACTION.STUMBLE_DURATION', 40), cfg('ACTION.STUMBLE_DIST', 126), cfg('ACTION.STUMBLE_REST', 12));
         if (opp.isCPU) {
-            const stumbleDur = cfg('ACTION.STUMBLE_DURATION', 40);
-            opp.inashiStumble = stumbleDur;
-            opp.stumbleDir = (opp.x < p.x) ? -1 : 1;
             // 俵で踏ん張れるか（判断の正確さ＝上の番付ほど踏ん張れる。横綱はほぼ必ず）
             const acc = (CONFIG.AI && CONFIG.AI['LV' + (opp.cpuLevel || 3) + '_ACCURACY']) ?? 0.5;
             // 遠征では二人の端末で同じ結果になる乱数を使う
@@ -1640,6 +2010,21 @@ class GameManager {
 
     updateGrappleState(p1AIKeys, p2AIKeys) {
         const m = this.grapple.master; const s = this.grapple.slave;
+        // 組んだ直後の、ほんの少し止まる間
+        if (m.gripPause > 0) {
+            m.gripPause--; s.gripPause = m.gripPause;
+            // 止まっている間に前を放したら、止まり終わってすぐ押せるように。振りほどきの連打はこの間も数える
+            for (const p of [m, s]) {
+                const right = p.x < (p === m ? s.x : m.x);
+                const keys = p.isCPU ? (p === this.p1 ? p1AIKeys : p2AIKeys) : this.frameKeys;
+                const fwdKey = right ? p.controls.r : p.controls.l, backKey = right ? p.controls.l : p.controls.r;
+                if (p.isCPU || !this.frameKeys.has(fwdKey)) p.fwdLock = false;
+                this.escapeTap(p, !!(keys && keys.has(backKey)), m, true);
+            }
+            m.isCharging = s.isCharging = false;
+            SoundFX.updateCharge(m.id, false, m.charge); SoundFX.updateCharge(s.id, false, s.charge);
+            return;
+        }
         const mStats = m.getStats(s); const sStats = s.getStats(m);
 
         const moveCost = cfg('STAMINA.MOVE_COST', 0.15);
@@ -1654,31 +2039,34 @@ class GameManager {
             const facing = (p.x < (p===m?s.x:m.x)) ? 1 : -1;
             return {
                 wantsFwd: facing===1 ? source.has(keys.r) : source.has(keys.l),
+                wantsBack: facing===1 ? source.has(keys.l) : source.has(keys.r),
                 wantsCharge: source.has(keys.d),
-                wantsTech: source.has(keys.u)
+                // 投げは「溜め満タン＋組む」でも「溜め満タン＋いなし（上）」でも出る
+                wantsTech: source.has(keys.u) || (!!keys.g && source.has(keys.g))
             };
         };
 
         const mInput = getInput(m, m.controls, m.isCPU, m === this.p1 ? p1AIKeys : p2AIKeys);
         const sInput = getInput(s, s.controls, s.isCPU, s === this.p1 ? p1AIKeys : p2AIKeys);
+        // 組んだ時から押しっぱなしの前は、一度放すまで寄る・押し返すに使わない（CPU は毎刻み考え直すので除く）
+        for (const [p, inp] of [[m, mInput], [s, sInput]]) {
+            if (p.isCPU || !inp.wantsFwd) p.fwdLock = false;
+            if (p.fwdLock) inp.wantsFwd = false;
+        }
 
         // master/slave 共通のチャージ処理（挙動は従来と完全に同一）
         const applyGrappleCharge = (p, pStats, input) => {
             p.holdingCharge = input.wantsCharge;
-            const thresh = p.isCharging ? 0.0 : 3.0;
-            if (input.wantsCharge && p.stamina > thresh && p.chargeLock === 0) {
+            // 寄られている側は前（ブレーキ）を押しながらでも溜められる（押し返しは無い。溜めはがっぷり四つに持ち込むのに使う）
+            if (input.wantsCharge && p.chargeLock === 0) {
                 const baseGain = cfg('CHARGE.BASE_GAIN', 0.3);
                 const techRate = cfg('STATUS.TECH_CHARGE_RATE', 0.25);
                 const gain = baseGain * (1 + (pStats.tech - 5) * techRate);
                 p.charge = Math.min(100, p.charge + gain);
                 const chgCost = cfg('STAMINA.CHARGE_COST', 0.1);
 
-                p.stamina = Math.max(0, p.stamina - chgCost);
+                if (p.stamina > 1) p.stamina = Math.max(1, p.stamina - chgCost);   // HP 1 からは減らさずに溜める
                 p.isCharging = true;
-
-                if (p.stamina <= 0.0) {
-                    p.charge = 0; p.chargeLock = 40; p.isCharging = false;
-                }
             } else {
                 // 寄り中も、溜めボタンを放したらゲージはその量のまま残す
                 p.isCharging = false;
@@ -1718,71 +2106,101 @@ class GameManager {
                 else { SoundFX.updateInashi(p.id, false); }
             });
 
-        if (m.isCPU && mInput.wantsTech) {
-            if (m.charge >= m.nageNeed() && mInput.wantsCharge) { this.handleGrappleCounter(m, s, 'throw'); return; }
+        // CPU（組んだ側）：下＋上（溜め75%）で掴み投げ、下＋前（溜め50%）でぶちかまし、がっぷり四つで掴み（溜め50%）なら寄りに移行
+        if (m.isCPU) {
+            const k = m === this.p1 ? p1AIKeys : p2AIKeys;
+            if (k.has(m.controls.u) && mInput.wantsCharge && m.charge >= m.nageNeed()) { this.handleGrappleCounter(m, s, 'throw'); return; }
+            if (mInput.wantsFwd && mInput.wantsCharge && m.charge >= m.buchiNeed()) { this.handleGrappleCounter(m, s, 'push'); return; }
+            if (m.controls.g && k.has(m.controls.g) && this.grappleGrip(m)) return;
         }
-        // CPUが組んだ側でも、プレイヤーと同じく「溜め＋前（50%以上）」で押し返し（ぶちかまし）を出せる
-        else if (m.isCPU && mInput.wantsFwd && mInput.wantsCharge && m.charge >= m.buchiNeed()) {
-            this.handleGrappleCounter(m, s, 'push'); return;
+
+        // 寄る・寄り返す：前を押している方の「寄る力」がかかり、差の分だけ二人ごと動く。
+        //   組まれた側も前で寄り返せる。二人とも前なら膠着（力の差の分だけじわじわ動き、二人とも消耗。ばてた方の力が落ちる）
+        let fM = mInput.wantsFwd ? this.yoriForce(m, mStats, s) : 0;
+        // 寄られている側（片側の寄り）は押し返せない。相手の方へ入れると、踏ん張って寄りを遅くするだけ（ブレーキ。GRAB.BRAKE_RATE 倍）
+        if (!this.grapple.mutual && sInput.wantsFwd) fM *= cfg('GRAB.BRAKE_RATE', 0.5);
+        // がっぷり四つ（二人とも組んでいる）は今までどおり前だけで押し合う
+        let fS = (this.grapple.mutual && sInput.wantsFwd) ? this.yoriForce(s, sStats, m) : 0;
+        // がっぷり四つで前（下は押さない）：溜めがあれば勝手に使いながら、より強く押す（GRAB.CHARGE_PUSH_RATE 倍。1刻みに GRAB.CHARGE_PUSH_COST 使う）
+        if (this.grapple.mutual) {
+            const boost = (p, inp, f) => {
+                if (!(f > 0 && !inp.wantsCharge && p.charge > 0)) return f;
+                p.charge = Math.max(0, p.charge - cfg('GRAB.CHARGE_PUSH_COST', 0.8));
+                return f * cfg('GRAB.CHARGE_PUSH_RATE', 1.6);
+            };
+            fM = boost(m, mInput, fM); fS = boost(s, sInput, fS);
         }
-
-        if (mInput.wantsFwd) {
-            const spdBase = cfg('ACTION.SPEED_BASE', 2.8);
-            const grpSpdRate = cfg('STATUS.GRAPPLE_SPD_RATE', 0.5);
-            const baseSpeed = m.isCharging ? spdBase * 0.3 : spdBase * grpSpdRate;
-
-            let pushSpeed = baseSpeed * Math.max(0.2, (1 + (mStats.power - 5) * 0.6));
-
-            if (s.isCharging) { pushSpeed *= 0.5; }
-            // 技能：重戦車（押す側）・低重心（押される側）
-            pushSpeed *= Skills.pushMul(this, m) * Skills.knockMul(this, s);
-
-            if (m.maxStamina <= 20 && !m.isCharging && s.maxStamina <= 20 && !s.isCharging) {
-                pushSpeed *= 3.0;
-                pushSpeed = Math.max(pushSpeed, 2.5);
-            }
-
+        let net = fM - fS;
+        if (fM > 0 && fS > 0) {
+            const cost = cfg('STAMINA.GRAPPLE_CLINCH_COST', 0.12);
+            m.stamina = Math.max(1, m.stamina - cost);
+            s.stamina = Math.max(1, s.stamina - cost);
+            net = (fM * this.yoriStaminaRate(m) - fS * this.yoriStaminaRate(s)) * cfg('GRAB.CLINCH_RATE', 0.5);
+        }
+        if (net !== 0) {
             const hitDist = contactDist(this.p1, this.p2);
-            m.x += pushSpeed * mFacing; s.x = m.x + (hitDist * mFacing);
+            m.x += net * mFacing; s.x = m.x + (hitDist * mFacing);
+        }
+        // 寄りの綱引きゲージ（showYori）は、いったん出さない
+
+        // 振りほどき：組まれた側（がっぷり四つなら二人とも）が後ろを連打するとゲージがたまり、満タンで離れる。
+        //   HP が多いほど1回でたくさんたまる（タイリョクの多い力士は抜けやすい）。何もしないと少しずつ減る
+        for (const [p, input] of [[s, sInput], [m, mInput]]) {
+            if (this.escapeTap(p, input.wantsBack, m)) return;
         }
 
         if (s.isCPU) {
             const k = s === this.p1 ? p1AIKeys : p2AIKeys;
 
-            // ■ 上キー (Tech) は「投げ (100%)」専用
-            // 必殺技は、溜めボタンを押している時だけ出る
-            const holding = sInput.wantsCharge;
-            if (k.has(s.controls.u)) {
-                if(s.charge >= s.nageNeed() && holding) {
-                    this.handleGrappleCounter(s, m, 'throw');
-                }
-                // いなし(else)は削除済みなので、100%未満で上キーを押しても何も起きない
-            }
-            // ■ 溜め＋前キーで「ぶちかまし (50%)」
-            else if (s.x < m.x ? k.has(s.controls.r) : k.has(s.controls.l)) {
-                if (s.charge >= s.buchiNeed() && holding) this.handleGrappleCounter(s, m, 'push');
-            }
+            // 下＋上（溜め75%）で掴み投げ、下＋前（溜め50%）でぶちかまし、掴み（溜め50%）で組み替え（寄られている→がっぷり四つ、がっぷり四つ→寄り）
+            if (k.has(s.controls.u)) { if (sInput.wantsCharge && s.charge >= s.nageNeed()) this.handleGrappleCounter(s, m, 'throw'); }
+            else if (sInput.wantsFwd && sInput.wantsCharge && s.charge >= s.buchiNeed()) this.handleGrappleCounter(s, m, 'push');
+            else if (s.controls.g && k.has(s.controls.g)) this.grappleGrip(s);
         }
     }
     handleGrappleInput(code) {
         const s = this.grapple.slave; const m = this.grapple.master;
-        // 必殺技は、溜めボタンを押している時だけ出る（ゲージは放しても残るため）
+        if (m && m.gripPause > 0) return;   // 組んだ直後の止まる間は、投げなども出ない
+        // 組んでいる時の技（寄っている・寄られている・がっぷり四つ、みな同じ）
+        //   下＋上（溜め75%）：掴み投げ（下を押しながら上を押した瞬間）。寄られている側は、そうでなければいなし
+        //   下＋前（溜め50%）：ぶちかまし（下を押しながら前を押した瞬間）
+        //   掴み（溜め50%）：寄られている→がっぷり四つ、がっぷり四つ→自分が寄る側に（grappleGrip）
         const holding = (p) => this.frameKeys.has(p.controls.d);
-        if(!m.isCPU) {
-            if (this.isPlayerControl(m, code, 'u')) { if (m.charge >= m.nageNeed() && holding(m)) this.handleGrappleCounter(m, s, 'throw'); }
-            if (this.isPlayerControl(m, code, 'fwd')) { if (m.charge >= m.buchiNeed() && holding(m)) this.handleGrappleCounter(m, s, 'push'); }
-        }
-        if (s && !s.isCPU) {
-            if (this.isPlayerControl(s, code, 'u')) {
-                if (s.charge >= s.nageNeed() && holding(s)) this.handleGrappleCounter(s, m, 'throw');
-                else this.handleInashi(s, m);
+        for (const [p, o] of [[m, s], [s, m]]) {
+            if (!p || p.isCPU || !this.grapple.active) continue;
+            if (this.isPlayerControl(p, code, 'u')) {
+                if (p.charge >= p.nageNeed() && holding(p)) this.handleGrappleCounter(p, o, 'throw');
+                else if (p === s) this.handleInashi(s, m);
+                return;
             }
-            if (this.isPlayerControl(s, code, 'fwd')) { if (s.charge >= s.buchiNeed() && holding(s)) this.handleGrappleCounter(s, m, 'push'); }
+            if (this.isPlayerControl(p, code, 'fwd')) { if (p.charge >= p.buchiNeed() && holding(p)) this.handleGrappleCounter(p, o, 'push'); return; }
+            if (this.isPlayerControl(p, code, 'g')) { this.grappleGrip(p); return; }
         }
+    }
+
+    /**
+     * 組んでいる時の「掴み（溜め GRAB.GRIP_CHARGE ＝50%）」：溜めを使って組み手を変える
+     *   寄られている側 → がっぷり四つ／がっぷり四つ → 押した側が寄る側（片側の寄り）。寄っている側は何も起きない
+     */
+    grappleGrip(p) {
+        const g = this.grapple;
+        if (!g.active || (p.gripPause || 0) > 0) return false;
+        const need = cfg('GRAB.GRIP_CHARGE', 50);
+        if (p.charge < need) return false;
+        const other = g.master === p ? g.slave : g.master;
+        if (!g.mutual && g.slave === p) { g.mutual = true; this.ui.msg(p, 'がっぷり四つ！'); }
+        else if (g.mutual) { g.master = p; g.slave = other; g.mutual = false; this.ui.msg(p, '寄り！'); }
+        else return false;
+        p.charge = Math.max(0, p.charge - need);
+        [p, other].forEach(x => { x.escape = 0; x.backLock = true; x.fwdLock = true; });
+        p.isCharging = false; SoundFX.updateCharge(p.id, false, p.charge);
+        SoundFX.playGrip();
+        return true;
     }
 
     handleInashi(p, opp) {
         if(p.isDefeated || p.cooldown>0 || p.stun > 0 || p.inashiTimer > 0) return;
+        if (p.grabT > 0) return;   // 掴みに出ている間（戻りの間も）は、いなしを出せない
 
         // 修正: スタミナ1以下の時は「後でスタン」する予約を入れる
         p.pendingStun = 0; // リセット
@@ -1795,10 +2213,9 @@ class GameManager {
         // 掴み投げは、ゲージが満タンで溜めボタンを押しながら、いなしを入れた時だけ出る
         if(p.charge >= superSwapThresh && p.holdingCharge) {
             // ... (スーパー入れ替えの処理はそのまま) ...
+            // HP が少なくても出せる（溜めと同じく、HP は 1 より下には減らさない）
             const swapCost = cfg('STAMINA.SUPER_SWAP_COST', 50);
-            if(p.stamina < swapCost) return;
-
-            p.stamina = Math.max(0, p.stamina - swapCost);
+            if (p.stamina > 1) p.stamina = Math.max(1, p.stamina - swapCost);
             p.charge = Math.max(0, p.charge - superSwapThresh);   // 使うのは要る量だけ（残りは残る）
             p.swapPaid = true;   // superSwap でもう一度引かないように
 
@@ -1897,7 +2314,7 @@ class GameManager {
         return Math.min(maxFrames, Math.round(baseFrames * refSpeed / spd));
     }
 
-    superPush(atk, def, dir){
+    superPush(atk, def, dir, free = false, label = 'ぶちかまし！'){
         const aStats = atk.getStats(def);
         this.ui.fx(atk, def, 'super');
         SoundFX.playThud();   // ぶちかまし：低い「ドッ」
@@ -1915,7 +2332,7 @@ class GameManager {
         const cost = cfg('STAMINA.SUPER_PUSH_COST', 5);
         const thresh = atk.buchiNeed();
         atk.stamina = Math.max(1, atk.stamina - cost);
-        atk.charge -= thresh;
+        if (!free) atk.charge -= thresh;   // 立ち合いのぶちかまし（free）は溜めを使わない
 
         const recoveryWait = cfg('STAMINA.RECOVERY_DELAY', 200);
         atk.recoveryDelay = recoveryWait;
@@ -1923,7 +2340,7 @@ class GameManager {
         // ぶちかまし後の操作不能ダウンタイムをハヤサに応じて設定（遅い力士ほど長い）
         atk.cooldown = this.getBuchiDowntime(aStats.speed);
 
-        this.ui.msg(atk,"ぶちかまし！");
+        this.ui.msg(atk, label);   // 立ち合いのじゃんけんで勝った時は「ぶつかり！」
         this.lastHit = 'thrust';
 
         const baseDmg = cfg('DAMAGE.BASE_THRUST', 5);
@@ -2009,6 +2426,7 @@ class GameManager {
     isPlayerControl(p, code, action) {
         if (p.isCPU) return false;
         if (action === 'u') return code === p.controls.u;
+        if (action === 'g') return !!p.controls.g && code === p.controls.g;
         if (action === 'fwd') { const opp = (p === this.p1 ? this.p2 : this.p1); const facingRight = p.x < opp.x; if (facingRight) return code === p.controls.r; else return code === p.controls.l; }
         return false;
     }
@@ -2052,6 +2470,7 @@ class GameManager {
         if (this.sandbox) return;
         if (typeof NetSim !== 'undefined' && NetSim.defer(this, 'showSpecialPose', arguments)) return;
         p.animClass = poseClass;
+        p._poseAt = performance.now(); p._poseMs = cfg('UI.SPECIAL_POSE_MS', 600) * slow;   // 見た目だけ：掴み投げの体の切り替え（updatePoses）
         if (p.poseTimer) clearTimeout(p.poseTimer);
         p.poseTimer = setTimeout(() => {
                 p.poseTimer = null;
@@ -2094,8 +2513,15 @@ class GameManager {
         this.ui.fx(atk, def, 'col');
     }
 
-    startGrapple(master, slave) {
+    startGrapple(master, slave, mutual = false) {
         this.grapple.active = true; this.grapple.master = master; this.grapple.slave = slave;
+        // がっぷり四つ（二人同時に組んだ）：どちらも振りほどける
+        this.grapple.mutual = !!mutual;
+        [master, slave].forEach(p => { p.escape = 0; p.backLock = true; p.grabT = 0; p.isPushing = false; });
+        // 組んだ瞬間、二人ともほんの少し止まる（GRAB.CLINCH_PAUSE 刻み）。この間は寄る・振りほどく・投げるができない
+        master.gripPause = slave.gripPause = cfg('GRAB.CLINCH_PAUSE', 18);
+        // 歩きながら組んで、前を押しっぱなしのまま連れて行けないように、組んだ時に押していた前は一度放すまで数えない（人だけ）
+        master.fwdLock = slave.fwdLock = true;
         if (typeof Skills !== 'undefined') Skills.onGrapple(this);   // 押しの専門家のバッジ
         this.ui.els.grappleInd.style.display = 'block'; SoundFX.playGrip();   // 寄り：「ギュッ」
 
@@ -2109,7 +2535,7 @@ class GameManager {
     }
     endGrapple() {
         const was = this.grapple.active;
-        this.grapple.active = false; this.grapple.master = null; this.grapple.slave = null;
+        this.grapple.active = false; this.grapple.master = null; this.grapple.slave = null; this.grapple.mutual = false;
         if (was && typeof Skills !== 'undefined') Skills.onGrapple(this);   // 押しの専門家のバッジ
         this.ui.els.grappleInd.style.display = 'none';
     }
@@ -2416,8 +2842,8 @@ class GameManager {
         SoundFX.updateInashi('p2', false);
     }
 
-    // 遠征（友人戦以外）で、仕切りから何も押さずに負けになるまでの刻み（60秒）
-    get TACHIAI_IDLE_FRAMES() { return 60 * 60; }
+    // 立ち合いで手を選ぶまでの刻み（10秒）。過ぎたら何も選ばなかったことにする（相手に向かって歩くだけ）
+    get TACHIAI_PICK_FRAMES() { return cfg('GRAB.TACHIAI_PICK_FRAMES', 600); }
 
     resolveMatch(winner, loser, reason) {
         if(this.state.processingEnd) return;
@@ -2477,9 +2903,48 @@ class GameManager {
         if (!this.p1 || !this.p2) return;
         [this.p1, this.p2].forEach(p => {
             let pose = 'stand';
+            if (p._inashiHold && !((p === this.p1 ? this.p2 : this.p1).inashiStumble > 0)) p._inashiHold = false;   // 相手のおっとっとが終わったら、いなしの体はやめる
+            if (p._tachiaiHarite && !(p.animClass && p.animClass.indexOf('thrust-attack') === 0)) p._tachiaiHarite = false;   // 突っ込みが終わったら張り手の体はやめる
             if (this.state.shikiri) pose = (this.state.tachiai && p.tachiaiHeld) ? 'ready' : 'sit';
             else if (p.sonkyo && !p.isDefeated) pose = (performance.now() - (p._winAt || 0) < 500) ? 'win1' : 'win2';   // 勝った方は win1 を 0.5 秒、そのあと win2 のまま
+            else if (!p.isDefeated && this.grapple.active && (this.grapple.master === p || this.grapple.mutual)) {
+                // 寄り：組んだ側（がっぷり四つなら二人とも）は寄りの体で相手の方を向く。組まれた側はそのまま
+                const opp = p === this.p1 ? this.p2 : this.p1;
+                // 片方だけの寄りは、向こうの腕・前の足を相手の後ろに回す（yori_front ＋ 奥の層。js/ui/ui.js の applyPose）
+                pose = this.grapple.mutual ? 'yori' : 'yori_front'; p._face = opp.x >= p.x ? 1 : -1;
+            }
+            else if (!p.isDefeated && p.grabT > 0) {
+                // 組みに出ている間（シュッと出て戻るまで）も寄りの体で相手の方を向く
+                const opp = p === this.p1 ? this.p2 : this.p1;
+                pose = 'yori'; p._face = opp.x >= p.x ? 1 : -1;
+            }
+            else if (!p.isDefeated && p.inashiStumble > 0) { pose = 'yori'; p._face = p._ottoDir || 1; }   // いなされた後のおっとっと
+            else if (!p.isDefeated && (p.inashiTimer > 0 || (p._inashiHold && (p === this.p1 ? this.p2 : this.p1).inashiStumble > 0))) {
+                pose = 'inashi2';   // いなしを構えている間と、いなしが決まってから相手が動けるようになるまで
+            }
+            else if (!p.isDefeated && p.animClass && p.animClass.indexOf('throw-posture') === 0) {
+                // 掴み投げ：はじめは掴み（寄りの体で投げる前の向き。THROW_GRAB_RATIO）、そのあとはいなしの体
+                const half = performance.now() - (p._poseAt || 0) < (p._poseMs || 600) * THROW_GRAB_RATIO;
+                pose = half ? 'yori' : 'inashi2'; p._face = p.animClass === 'throw-posture-left' ? 1 : -1;
+            }
+            else if (!p.isDefeated && ((p.animClass && p.animClass.indexOf('thrust-attack') === 0)
+                    || p.tachiaiRun === 'buchi' || (p.clashBounce === 2 && p.cooldown > 0))) {
+                // ぶちかまし：突っ込んでいる間（showSpecialPose）、立ち合いでぶつかりを選んで相手へ向かっていく間、
+                // ぶちかまし同士で弾き合って動けない間。顔は前へ傾ける（POSE_HEAD_TILT）
+                const opp = p === this.p1 ? this.p2 : this.p1;
+                const thrust = p.animClass && p.animClass.indexOf('thrust-attack') === 0;
+                pose = (thrust && p._tachiaiHarite) ? 'harite' : 'buchikamashi'; p._face = opp.x >= p.x ? 1 : -1;
+            }
+            else if (!p.isDefeated && p.clashBounce && p.cooldown > 0) {
+                // 張り手：ぶつかり合って弾かれ、動けない間だけ。動けるようになったら立ち姿勢に戻す。相手の方を向く
+                const opp = p === this.p1 ? this.p2 : this.p1;
+                pose = 'harite'; p._face = opp.x >= p.x ? 1 : -1;
+            }
             this.ui.setPose(p, pose);
+            // 片方だけの寄りは、寄っている側を手前（上の重なり）に出す。がっぷり四つ・寄りでない時はいつもの重なり
+            const front = this.grapple.active && !this.grapple.mutual && this.grapple.master === p && !p.isDefeated;
+            const z = front ? '12' : '';
+            if (p.el && p.el.style.zIndex !== z) p.el.style.zIndex = z;
         });
     }
 
@@ -2488,6 +2953,8 @@ class GameManager {
         this.state.active = false;
         this.ui.stopGyojiCalls();
         this.endGrapple();
+        // おっとっと（いなされた後のよろけ）の動きが残っていると、倒れる回転（1.5秒）を上書きして一瞬で横になるので止める
+        this.ui.stopOttoto(this.p1); this.ui.stopOttoto(this.p2);
         loser.isDefeated = true;
         if(kimarite.includes('投げ')) loser.isThrown = true;
         const winner = (loser === this.p1) ? this.p2 : this.p1;

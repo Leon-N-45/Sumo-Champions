@@ -105,7 +105,9 @@ const GamepadInput = {
             l: ax <= -dz || this._btn(pad, 14) || hat.l,
             r: ax >= dz || this._btn(pad, 15) || hat.r,
             u: stickU || faceU,
-            d: ay >= dz || this._btn(pad, 13) || hat.d || faceD
+            d: ay >= dz || this._btn(pad, 13) || hat.d || faceD,
+            // 組む：肩のボタン（L・R・ZL・ZR のどれでも）。画面操作中は使わない
+            g: !menuMode && (this._btn(pad, 4) || this._btn(pad, 5) || this._btn(pad, 6) || this._btn(pad, 7))
         };
     },
 
@@ -268,10 +270,10 @@ const GamepadInput = {
             if (!controls) return;
 
             // パッドが繋がっていない場合は、押しっぱなしの状態だけ解除する
-            const dirs = pad ? this.readDirections(pad, onMenu || onSecret) : { l: false, r: false, u: false, d: false };
+            const dirs = pad ? this.readDirections(pad, onMenu || onSecret) : { l: false, r: false, u: false, d: false, g: false };
             const held = this._held[playerId];
 
-            ['l', 'r', 'u', 'd'].forEach(dir => this._apply(held, dir, dirs[dir], controls[dir]));
+            ['l', 'r', 'u', 'd', 'g'].forEach(dir => { if (controls[dir]) this._apply(held, dir, dirs[dir], controls[dir]); });
             this._highlightFace(playerId, pad);
 
             // スタートボタンは Esc と同じ（取組中の中断メニュー、団体戦の力士選択では詳細カードを開閉する）
@@ -293,7 +295,7 @@ const GamepadInput = {
                 const controls = settings.current.controls[playerId];
                 const held = this._held[playerId];
                 if (!controls) return;
-                ['l', 'r', 'u', 'd'].forEach(dir => this._apply(held, dir, false, controls[dir]));
+                ['l', 'r', 'u', 'd', 'g'].forEach(dir => { if (controls[dir]) this._apply(held, dir, false, controls[dir]); });
                 this._apply(held, 'confirm', false, MenuNav.confirmKeys[playerId][0]);
                 this._apply(held, 'cancel',  false, MenuNav.cancelKeys[playerId][0]);
                 this._apply(held, 'start',   false, 'Escape');

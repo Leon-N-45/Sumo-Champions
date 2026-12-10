@@ -6,15 +6,16 @@ class SettingsManager {
     constructor() {
         this.defaultSettings = {
             volume: { bgm: 80, se: 100, voice: 100 },
-            bgmDefault80: true,   // 曲の音量のはじめの値を 80 にした印（前に保存した人も一度だけ 80 にそろえる）
+            bgmDefault80: true,
+            p2GrabEnter: true,    // 2P の「掴む」のはじめのキーを 右Shift → Enter にした印（前に保存した人も、右Shift のままなら一度だけ Enter に）   // 曲の音量のはじめの値を 80 にした印（前に保存した人も一度だけ 80 にそろえる）
             display: { screenSize: 'responsive' },
             // 操作方法。'kbmouse'=キーボードとマウス / 'keyboard'=キーボードのみ / 'gamepad'=コントローラ
             inputMode: { p1: 'kbmouse', p2: 'kbmouse' },
             // 遠征（オンライン）の入力の遅らせ方。'reaction'=反応優先 / 'smooth'=見た目優先
             netDelay: 'reaction',
             controls: {
-                p1: { l: 'KeyA', r: 'KeyD', u: 'KeyW', d: 'KeyS' },
-                p2: { l: 'ArrowLeft', r: 'ArrowRight', u: 'ArrowUp', d: 'ArrowDown' }
+                p1: { l: 'KeyA', r: 'KeyD', u: 'KeyW', d: 'KeyS', g: 'KeyE' },
+                p2: { l: 'ArrowLeft', r: 'ArrowRight', u: 'ArrowUp', d: 'ArrowDown', g: 'Enter' }
             }
         };
         this.current = JSON.parse(JSON.stringify(this.defaultSettings));
@@ -42,6 +43,11 @@ class SettingsManager {
                 if (!parsed.bgmDefault80) {
                     if (this.current.volume.bgm === 100) this.current.volume.bgm = 80;
                     this.current.bgmDefault80 = true;
+                    try { localStorage.setItem(this.saveKey, JSON.stringify(this.current)); } catch (e) {}
+                }
+                if (!parsed.p2GrabEnter) {
+                    if (this.current.controls.p2.g === 'ShiftRight') this.current.controls.p2.g = 'Enter';
+                    this.current.p2GrabEnter = true;
                     try { localStorage.setItem(this.saveKey, JSON.stringify(this.current)); } catch (e) {}
                 }
             } catch(e) { console.error(e); }
@@ -184,9 +190,10 @@ class SettingsManager {
 
         this.updateKeyBtn('p1', 'u'); this.updateKeyBtn('p1', 'd'); this.updateKeyBtn('p1', 'l'); this.updateKeyBtn('p1', 'r');
         this.updateKeyBtn('p2', 'u'); this.updateKeyBtn('p2', 'd'); this.updateKeyBtn('p2', 'l'); this.updateKeyBtn('p2', 'r');
+        this.updateKeyBtn('p1', 'g'); this.updateKeyBtn('p2', 'g');
 
         ['p1','p2'].forEach(p => {
-                ['u','d','l','r'].forEach(k => {
+                ['u','d','l','r','g'].forEach(k => {
                         const btn = document.getElementById(`key-${p}-${k}`);
                         if(btn) btn.onclick = () => this.startKeyConfig(p, k, btn);
                     });

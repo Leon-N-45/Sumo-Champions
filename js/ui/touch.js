@@ -18,6 +18,7 @@ const TouchPad = {
     BUTTONS: [
         { id: 'l', label: '◀', cls: 'tp-left', group: 'move' },
         { id: 'r', label: '▶', cls: 'tp-right', group: 'move' },
+        { id: 'grab', label: '掴む', cls: 'tp-grab', group: 'act' },
         { id: 'nage', label: '掴み投げ', cls: 'tp-nage', group: 'act' },
         { id: 'buchi', label: 'ぶちかまし', cls: 'tp-buchi', group: 'act' },
         { id: 'inashi', label: 'いなし', cls: 'tp-inashi', group: 'act' },
@@ -128,6 +129,7 @@ const TouchPad = {
             if (right) want.add(c.r);
             if (this.on('inashi')) want.add(c.u);
             if (this.on('charge')) want.add(c.d);
+            if (this.on('grab') && c.g) want.add(c.g);
         }
         this.tapped = {};
         // 前の刻みに指で押していて、今は押していないキーを放す（キーボードで押しているキーは触らない）
