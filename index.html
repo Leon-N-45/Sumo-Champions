@@ -13,7 +13,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="assets/img/ui/icon_192.png">
   <meta name="apple-mobile-web-app-title" content="スモチャン">
   <meta name="theme-color" content="#111111">
-  <title>スモチャン -Sumo Champions- Ver.202612110107</title>
+  <title>スモチャン -Sumo Champions- Ver.202612110124</title>
   <script>
     // 遠隔から読み込み直した時は、幕を閉じたまま始める（読み込み中のタイトル画面を見せない）
     try { if (sessionStorage.getItem('sumocham-open') === 'expedition') document.documentElement.classList.add('net-resume'); } catch (e) {}
@@ -29,8 +29,8 @@
   <link rel="stylesheet" href="css/create.css?v=8dc167be">
   <link rel="stylesheet" href="css/online.css?v=4b2c26ad">
   <link rel="stylesheet" href="css/dressing.css?v=a6aec278">
-  <link rel="stylesheet" href="css/touch.css?v=52839e4a">
-  <link rel="stylesheet" href="css/gachanko.css?v=19b5adba">
+  <link rel="stylesheet" href="css/touch.css?v=9d0a6650">
+  <link rel="stylesheet" href="css/gachanko.css?v=1b2b6666">
 </head>
 <body>
     <div id="sumo-frame"></div>
@@ -189,11 +189,12 @@
       <button class="btn main-start-btn" onclick="TitleMenu.toggle('taimen', this)">対面</button>
 <button class="btn main-start-btn" onclick="TitleMenu.toggle('enkaku', this)">遠隔</button>
 <button class="btn main-start-btn" onclick="TitleMenu.toggle('heya', this)">部屋</button>
+<button class="btn main-start-btn" onclick="TitleMenu.toggle('hoka', this)">他</button>
   </div>
             </div>
         </div>
     </div>
-    <div class="version-info">© 2026 Okami-chan All Rights Reserved. Ver.202612110107</div>
+    <div class="version-info">© 2026 Okami-chan All Rights Reserved. Ver.202612110124</div>
   </div>
 
   <!-- 遠隔（オンライン対戦）の入口。中身の動きは js/online/online.js -->
@@ -454,64 +455,64 @@
 </defs>
 <!-- コンロ：天板・バーナー（真ちゅう）・火・五徳（鍋を乗せる4本の爪） -->
 <g class="gc-stove">
-  <rect x="116" y="450" width="368" height="58" rx="10" fill="url(#gcMetal)" stroke="#000" stroke-width="3"/>
-  <rect x="140" y="462" width="44" height="30" rx="6" fill="#111" stroke="#555" stroke-width="2"/><circle cx="162" cy="477" r="9" fill="#c9c9cf" stroke="#333" stroke-width="2"/><path d="M162 469 L162 477" stroke="#333" stroke-width="3" stroke-linecap="round"/>
-  <rect x="416" y="462" width="44" height="30" rx="6" fill="#111" stroke="#555" stroke-width="2"/><circle cx="438" cy="477" r="5" class="gc-lamp"/>
-  <path d="M116 452 L484 452 L458 418 L142 418 Z" fill="#1d1d22" stroke="#000" stroke-width="3" stroke-linejoin="round"/>
-  <ellipse cx="300" cy="433" rx="104" ry="13" fill="#2c2c33" stroke="#5a5a64" stroke-width="2"/>
-  <ellipse cx="300" cy="432" rx="70" ry="9" fill="#9da0a8" stroke="#55575e" stroke-width="2"/>
-  <ellipse cx="300" cy="429" rx="54" ry="7.5" fill="url(#gcBrass)" stroke="#7a5a10" stroke-width="2"/>
+  <rect x="116" y="450" width="368" height="58" rx="10" fill="url(#gcMetal)" stroke="#000" stroke-width="1.5"/>
+  <rect x="140" y="462" width="44" height="30" rx="6" fill="#111" stroke="#555" stroke-width="1.1"/><circle cx="162" cy="477" r="9" fill="#c9c9cf" stroke="#333" stroke-width="1.1"/><path d="M162 469 L162 477" stroke="#333" stroke-width="1.5" stroke-linecap="round"/>
+  <rect x="416" y="462" width="44" height="30" rx="6" fill="#111" stroke="#555" stroke-width="1.1"/><circle cx="438" cy="477" r="5" class="gc-lamp"/>
+  <path d="M116 452 L484 452 L458 418 L142 418 Z" fill="#1d1d22" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/>
+  <ellipse cx="300" cy="433" rx="104" ry="13" fill="#2c2c33" stroke="#5a5a64" stroke-width="1.1"/>
+  <ellipse cx="300" cy="432" rx="70" ry="9" fill="#9da0a8" stroke="#55575e" stroke-width="1.1"/>
+  <ellipse cx="300" cy="429" rx="54" ry="7.5" fill="url(#gcBrass)" stroke="#7a5a10" stroke-width="1.1"/>
   <ellipse cx="300" cy="428" rx="22" ry="3.5" fill="#6e5108" opacity=".8"/>
   <g fill="#7a5a10"><circle cx="256" cy="431" r="1.6"/><circle cx="270" cy="430" r="1.6"/><circle cx="285" cy="430" r="1.6"/><circle cx="300" cy="429" r="1.6"/><circle cx="315" cy="430" r="1.6"/><circle cx="330" cy="430" r="1.6"/><circle cx="344" cy="431" r="1.6"/></g>
 </g>
 <g class="gc-flames-wrap"><g class="gc-flames"><path class="gc-flame" style="--i:0" d="M252 430 C246 422 249 414 252 406 C255 414 258 422 252 430 Z"/><path class="gc-flame" style="--i:1" d="M264 430 C258 422 261 414 264 406 C267 414 270 422 264 430 Z"/><path class="gc-flame" style="--i:2" d="M276 429 C270 421 273 413 276 405 C279 413 282 421 276 429 Z"/><path class="gc-flame" style="--i:3" d="M288 429 C282 421 285 413 288 405 C291 413 294 421 288 429 Z"/><path class="gc-flame" style="--i:4" d="M300 428 C294 420 297 412 300 404 C303 412 306 420 300 428 Z"/><path class="gc-flame" style="--i:5" d="M312 429 C306 421 309 413 312 405 C315 413 318 421 312 429 Z"/><path class="gc-flame" style="--i:6" d="M324 429 C318 421 321 413 324 405 C327 413 330 421 324 429 Z"/><path class="gc-flame" style="--i:7" d="M336 430 C330 422 333 414 336 406 C339 414 342 422 336 430 Z"/><path class="gc-flame" style="--i:8" d="M348 430 C342 422 345 414 348 406 C351 414 354 422 348 430 Z"/></g></g>
-<g class="gc-gotoku" fill="#141418" stroke="#000" stroke-width="2" stroke-linejoin="round">
+<g class="gc-gotoku" fill="#141418" stroke="#000" stroke-width="1.1" stroke-linejoin="round">
   <!-- 奥の2本（鍋の後ろ）：立ち上がって、内側へ真横に -->
   <path d="M170 424 L196 386 L246 386 L246 395 L201 395 L180 426 Z"/>
   <path d="M430 424 L404 386 L354 386 L354 395 L399 395 L420 426 Z"/>
   <!-- 手前の2本：天板の角から立ち上がり、上で曲がって真横へ。鍋はこの横の部分に乗る -->
   <path d="M122 450 L176 386 L246 386 L246 396 L182 396 L140 452 Z"/>
   <path d="M478 450 L424 386 L354 386 L354 396 L418 396 L460 452 Z"/>
-  <g fill="none" stroke="#5a5a64" stroke-width="1.6" opacity=".8"><path d="M130 448 L178 390 L244 390"/><path d="M470 448 L422 390 L356 390"/></g>
+  <g fill="none" stroke="#5a5a64" stroke-width="1.1" opacity=".8"><path d="M130 448 L178 390 L244 390"/><path d="M470 448 L422 390 L356 390"/></g>
 </g>
 <g class="gc-potlift" transform="translate(0 -46)">
 <!-- 鍋 -->
 <g class="gc-potbody">
-  <path d="M108 270 C88 266 72 274 72 288 C72 302 88 308 108 304 Z" fill="#3a1a0c" stroke="#1a0b05" stroke-width="3" stroke-linejoin="round"/>
-  <path d="M492 270 C512 266 528 274 528 288 C528 302 512 308 492 304 Z" fill="#3a1a0c" stroke="#1a0b05" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M108 270 C88 266 72 274 72 288 C72 302 88 308 108 304 Z" fill="#3a1a0c" stroke="#1a0b05" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M492 270 C512 266 528 274 528 288 C528 302 512 308 492 304 Z" fill="#3a1a0c" stroke="#1a0b05" stroke-width="1.5" stroke-linejoin="round"/>
   <path d="M104 276 C88 274 80 280 80 287" fill="none" stroke="#8a5130" stroke-width="2.4" stroke-linecap="round" opacity=".8"/>
   <path d="M496 276 C512 274 520 280 520 287" fill="none" stroke="#8a5130" stroke-width="2.4" stroke-linecap="round" opacity=".8"/>
-  <path d="M206 418 L394 418 L386 434 L214 434 Z" fill="#2a1209" stroke="#120703" stroke-width="3" stroke-linejoin="round"/>
-  <path d="M104 256 C102 320 112 376 152 402 Q176 416 214 420 L386 420 Q424 416 448 402 C488 376 498 320 496 256 Z" fill="url(#gcPotBody)" stroke="#1a0b05" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M206 418 L394 418 L386 434 L214 434 Z" fill="#2a1209" stroke="#120703" stroke-width="1.5" stroke-linejoin="round"/>
+  <path d="M104 256 C102 320 112 376 152 402 Q176 416 214 420 L386 420 Q424 416 448 402 C488 376 498 320 496 256 Z" fill="url(#gcPotBody)" stroke="#1a0b05" stroke-width="2" stroke-linejoin="round"/>
   <path d="M104 256 C102 320 112 376 152 402 Q176 416 214 420 L386 420 Q424 416 448 402 C488 376 498 320 496 256 Z" fill="url(#gcPotShine)"/>
   <path d="M112 268 Q300 318 488 268 L486 300 Q300 350 114 300 Z" fill="url(#gcSpeck)"/>
   <path d="M114 300 Q300 350 486 300" fill="none" stroke="#e8c79c" stroke-width="3" opacity=".7"/>
-  <ellipse cx="300" cy="256" rx="194" ry="38" fill="#2a140b" stroke="#120703" stroke-width="3"/>
+  <ellipse cx="300" cy="256" rx="194" ry="38" fill="#2a140b" stroke="#120703" stroke-width="1.5"/>
   <ellipse cx="300" cy="256" rx="194" ry="38" fill="none" stroke="#8a5130" stroke-width="2" opacity=".6"/>
 </g>
 <!-- だし・具（ふたが開くと見える） -->
 <g class="gc-broth">
   <ellipse cx="300" cy="258" rx="178" ry="29" fill="url(#gcBroth)"/>
-  <path d="M150 256 C170 236 214 238 226 254 C210 268 168 270 150 256 Z" fill="#f4f8e6" stroke="#a9c38a" stroke-width="2"/>
-  <path d="M152 256 C180 250 205 251 224 254" stroke="#cfe3b4" stroke-width="2" fill="none"/>
-  <rect x="258" y="238" width="30" height="22" rx="3" fill="#fffdf4" stroke="#d9d2bb" stroke-width="2" transform="rotate(-8 273 249)"/>
-  <rect x="330" y="252" width="26" height="20" rx="3" fill="#fffdf4" stroke="#d9d2bb" stroke-width="2" transform="rotate(10 343 262)"/>
-  <circle cx="380" cy="246" r="13" fill="#9b6a43" stroke="#6b4527" stroke-width="2"/><circle cx="376" cy="242" r="4" fill="#c79a6f" opacity=".7"/>
-  <circle cx="236" cy="268" r="11" fill="#9b6a43" stroke="#6b4527" stroke-width="2"/>
-  <g transform="translate(424 258)"><ellipse rx="22" ry="12" fill="#6b3f22" stroke="#3e2313" stroke-width="2"/><path d="M-10 -5 L10 5 M-10 5 L10 -5" stroke="#f1e4cf" stroke-width="3" stroke-linecap="round"/></g>
+  <path d="M150 256 C170 236 214 238 226 254 C210 268 168 270 150 256 Z" fill="#f4f8e6" stroke="#a9c38a" stroke-width="1.4"/>
+  <path d="M152 256 C180 250 205 251 224 254" stroke="#cfe3b4" stroke-width="1.4" fill="none"/>
+  <rect x="258" y="238" width="30" height="22" rx="3" fill="#fffdf4" stroke="#d9d2bb" stroke-width="1.4" transform="rotate(-8 273 249)"/>
+  <rect x="330" y="252" width="26" height="20" rx="3" fill="#fffdf4" stroke="#d9d2bb" stroke-width="1.4" transform="rotate(10 343 262)"/>
+  <circle cx="380" cy="246" r="13" fill="#9b6a43" stroke="#6b4527" stroke-width="1.1"/><circle cx="376" cy="242" r="4" fill="#c79a6f" opacity=".7"/>
+  <circle cx="236" cy="268" r="11" fill="#9b6a43" stroke="#6b4527" stroke-width="1.1"/>
+  <g transform="translate(424 258)"><ellipse rx="22" ry="12" fill="#6b3f22" stroke="#3e2313" stroke-width="1.1"/><path d="M-10 -5 L10 5 M-10 5 L10 -5" stroke="#f1e4cf" stroke-width="3" stroke-linecap="round"/></g>
   <g fill="none" stroke="#3f9b3a" stroke-width="3"><circle cx="300" cy="270" r="6"/><circle cx="316" cy="244" r="5"/><circle cx="200" cy="244" r="5"/><circle cx="408" cy="272" r="5"/></g>
-  <path d="M460 246 l6 -8 l6 8 l9 1 l-6 7 l2 9 l-11 -4 l-11 4 l2 -9 l-6 -7 Z" fill="#ff8a3d" stroke="#c4541a" stroke-width="1.6" transform="translate(-20 4) scale(.9)"/>
-  <g class="gc-bubs" fill="#fff6dd" fill-opacity=".85" stroke="#e2a849" stroke-width="1.5"><circle class="gc-bub" style="--i:0" cx="170" cy="246" r="5"/><circle class="gc-bub" style="--i:1" cx="207" cy="252" r="7"/><circle class="gc-bub" style="--i:2" cx="244" cy="258" r="9"/><circle class="gc-bub" style="--i:3" cx="281" cy="246" r="5"/><circle class="gc-bub" style="--i:4" cx="318" cy="252" r="7"/><circle class="gc-bub" style="--i:5" cx="355" cy="258" r="9"/><circle class="gc-bub" style="--i:6" cx="392" cy="246" r="5"/><circle class="gc-bub" style="--i:7" cx="429" cy="252" r="7"/><circle class="gc-bub" style="--i:8" cx="206" cy="258" r="9"/></g>
+  <path d="M460 246 l6 -8 l6 8 l9 1 l-6 7 l2 9 l-11 -4 l-11 4 l2 -9 l-6 -7 Z" fill="#ff8a3d" stroke="#c4541a" stroke-width="1.1" transform="translate(-20 4) scale(.9)"/>
+  <g class="gc-bubs" fill="#fff6dd" fill-opacity=".85" stroke="#e2a849" stroke-width="1.1"><circle class="gc-bub" style="--i:0" cx="170" cy="246" r="5"/><circle class="gc-bub" style="--i:1" cx="207" cy="252" r="7"/><circle class="gc-bub" style="--i:2" cx="244" cy="258" r="9"/><circle class="gc-bub" style="--i:3" cx="281" cy="246" r="5"/><circle class="gc-bub" style="--i:4" cx="318" cy="252" r="7"/><circle class="gc-bub" style="--i:5" cx="355" cy="258" r="9"/><circle class="gc-bub" style="--i:6" cx="392" cy="246" r="5"/><circle class="gc-bub" style="--i:7" cx="429" cy="252" r="7"/><circle class="gc-bub" style="--i:8" cx="206" cy="258" r="9"/></g>
 </g>
 <!-- ふた -->
 <g id="gc-lid" class="gc-lid">
-  <path d="M104 258 Q112 168 300 156 Q488 168 496 258 Q300 296 104 258 Z" fill="url(#gcLid)" stroke="#1a0b05" stroke-width="4"/>
+  <path d="M104 258 Q112 168 300 156 Q488 168 496 258 Q300 296 104 258 Z" fill="url(#gcLid)" stroke="#1a0b05" stroke-width="2"/>
   <path d="M104 258 Q300 296 496 258" fill="none" stroke="#a8683f" stroke-width="3" opacity=".8"/>
   <path d="M160 214 Q230 180 300 176" fill="none" stroke="#ffd9b0" stroke-width="7" stroke-linecap="round" opacity=".28"/>
   <path d="M140 236 Q300 270 460 236" fill="none" stroke="url(#gcSpeck)" stroke-width="18" opacity=".8"/>
   <circle cx="404" cy="200" r="5" fill="#1a0b05"/>
-  <path d="M270 160 Q268 134 300 132 Q332 134 330 160 Z" fill="#5a2c18" stroke="#1a0b05" stroke-width="3"/>
-  <ellipse cx="300" cy="134" rx="34" ry="11" fill="#8a5130" stroke="#1a0b05" stroke-width="3"/>
+  <path d="M270 160 Q268 134 300 132 Q332 134 330 160 Z" fill="#5a2c18" stroke="#1a0b05" stroke-width="1.5"/>
+  <ellipse cx="300" cy="134" rx="34" ry="11" fill="#8a5130" stroke="#1a0b05" stroke-width="1.5"/>
   <ellipse cx="292" cy="131" rx="12" ry="3" fill="#ffd9b0" opacity=".35"/>
 </g>
 </g>
@@ -1137,7 +1138,7 @@
   <script src="js/core/settings.js?v=869196f3"></script>
   <script src="js/core/coin.js?v=d670239a"></script>
   <script src="js/ui/idle.js?v=da5a5146"></script>
-  <script src="js/ui/navigation.js?v=f5151276"></script>
+  <script src="js/ui/navigation.js?v=8b6c86b9"></script>
   <script src="js/ui/gamepad.js?v=ea792acf"></script>
   <script src="js/core/audio.js?v=2b93ae5d"></script>
   <script src="js/room/yomi_voice.js?v=ed8cbbd0"></script>
@@ -1145,11 +1146,11 @@
   <script src="js/game/player.js?v=d8509d1b"></script>
   <script src="js/game/ai.js?v=37f47f41"></script>
   <script src="js/online/netplay.js?v=27fdbfb8"></script>
-  <script src="js/online/online.js?v=392d9f35"></script>
+  <script src="js/online/online.js?v=d4f4dce2"></script>
   <script src="js/ui/ui.js?v=72a2f3f3"></script>
   <script src="js/game/stages.js?v=ef78bf09"></script>
   <script src="js/ui/terms.js?v=f740e6e4"></script>
-  <script src="js/game/game.js?v=ee871f49"></script>
+  <script src="js/game/game.js?v=8aa1bd23"></script>
   <script src="js/ui/team_ui.js?v=260f544b"></script>
   <script src="js/game/team_game.js?v=877410fa"></script>
   <script src="js/ui/touch.js?v=67f976ad"></script>
@@ -1168,8 +1169,8 @@
 
     // タイトル画面の「団体戦」ボタンから呼ばれる入口
     // ---------------------------------------------------------------
-    // タイトルの入口：対面（個人戦・団体戦）・遠隔（オンライン）・部屋（入門・座学・音楽）
-    //   対面・部屋を押すと背景が暗くなり、押したボタンから選択肢が弧を描いて飛び出す。
+    // タイトルの入口：対面（個人戦・団体戦）・遠隔（オンライン）・部屋（入門・身支度・ガチャんこ）・他（座学・設定・音楽）
+    //   入口のボタンを押すと背景が暗くなり、押したボタンから選択肢が弧を描いて飛び出す。
     //   暗いところ・同じボタン・Esc（コントローラの取消）で閉じる
     // ---------------------------------------------------------------
     const TitleMenu = {
@@ -1186,14 +1187,16 @@
                 { label: '公式戦', cap: 'レートをかけて戦う', run: () => Online.openExpedition('official') }
             ],
             heya: [
-                // 4つの時は 左・左上・右上・右 の順に並ぶ
-                { label: '座学', cap: '遊び方', run: () => window.open('manual.html', '_blank') },
+                // 3つの時は 左・上・右 の順に並ぶ
                 { label: '入門', cap: 'オリジナル力士を作成', run: () => CreateScreen.open() },
                 { label: '身支度', cap: 'おしゃれをする', run: () => Dressing.open() },
-                { label: '音楽', cap: '曲を聴く', run: () => game.ui.openMusicPlayer() },
-                { label: 'ガチャんこ', cap: '装飾を引く', run: () => Gachanko.open() },
-                // 設定は弧には入れず、部屋のボタンの真下にひとつだけ
-                { label: '設定', cap: '困ったときはこちら', below: true, run: () => settings.openMenu() }
+                { label: 'ガチャんこ', cap: '装飾を引く', run: () => Gachanko.open() }
+            ],
+            // 他：部屋から行き先が多すぎたので分けた
+            hoka: [
+                { label: '座学', cap: '遊び方', run: () => window.open('manual.html', '_blank') },
+                { label: '設定', cap: '困ったときはこちら', run: () => settings.openMenu() },
+                { label: '音楽', cap: '曲を聴く', run: () => game.ui.openMusicPlayer() }
             ]
         },
         kind: null,
@@ -1220,7 +1223,7 @@
             const arc = items.filter(it => !it.below);   // 弧に並べる物（below の物は真下に）
             // 押したボタンの上に、弧の形で並べる（2つなら左上・右上、3つなら左・上・右、4つなら扇に4つ）
             // 4つの時は、押したボタンを中心にした円の上へ等しい間隔で（下のボタンに重ならない高さから）
-            const angles = arc.length === 2 ? [-145, -35] : items.length === 3 ? [-150, -90, -30]
+            const angles = arc.length === 2 ? [-145, -35] : arc.length === 3 ? [-150, -90, -30]
                 : arc.length === 5 ? [-160, -128, -96, -64, -32] : [-153, -111, -69, -27];
             // スマホではボタンを大きくする分（css/touch.css の .pop-item）、円も大きく
             const K = document.body.classList.contains('touch-mode') ? 1.4 : 1;

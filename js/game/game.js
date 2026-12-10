@@ -1624,16 +1624,18 @@ class GameManager {
     /**
      * 振りほどきの連打を1刻み分数える（組まれた側。がっぷり四つなら二人とも）。満タンで離れたら true。
      *   1回押すごとに GRAB.ESCAPE_TAP_BASE ＋ HP × GRAB.ESCAPE_TAP_HP_RATE たまり、毎刻み GRAB.ESCAPE_DECAY 減る。
+     *   寄られている最中（相手が前を押している）は、たまる量が GRAB.ESCAPE_PUSHED_RATE 倍（寄りに来た側が有利に）。
+     *   真ん中から寄られた時、HP が多ければ土俵際（約1.6秒）でぎりぎり抜けられ、ばてている（HP 40 ほど）と抜けられない
      *   組んだ直後の止まる間（pause）も数える（離れるのは止まり終わってから）
      */
-    escapeTap(p, wantsBack, m, pause = false) {
+    escapeTap(p, wantsBack, m, pause = false, pushed = false) {
         let tap = wantsBack && !p.backLock;
         p.backLock = wantsBack;
         if (p === m && !this.grapple.mutual) return false;
         // 連打の上限：数えた連打から GRAB.ESCAPE_TAP_GAP 刻みの間の連打は数えない（1秒に 60÷GAP 回まで。連射機能でも同じ）
         if (p.tapGap > 0) { p.tapGap--; tap = false; }
         if (tap) p.tapGap = Math.max(0, cfg('GRAB.ESCAPE_TAP_GAP', 6) - 1);
-        if (tap) p.escape = (p.escape || 0) + cfg('GRAB.ESCAPE_TAP_BASE', 8) + Math.max(0, p.stamina) * cfg('GRAB.ESCAPE_TAP_HP_RATE', 0.08);
+        if (tap) p.escape = (p.escape || 0) + (cfg('GRAB.ESCAPE_TAP_BASE', 6) + Math.max(0, p.stamina) * cfg('GRAB.ESCAPE_TAP_HP_RATE', 0.06)) * (pushed ? cfg('GRAB.ESCAPE_PUSHED_RATE', 0.8) : 1);
         if (pause) { p.escape = Math.min(p.escape || 0, 99); return false; }
         p.escape = Math.max(0, (p.escape || 0) - cfg('GRAB.ESCAPE_DECAY', 0.25));
         if (p.escape >= 100) { this.breakGrapple(p); return true; }
@@ -2071,13 +2073,15 @@ class GameManager {
         }
 
         // master/slave 共通のチャージ処理（挙動は従来と完全に同一）
+        const held = p => !this.grapple.mutual && p === s;   // 片側の寄りで、寄られている側
         const applyGrappleCharge = (p, pStats, input) => {
             p.holdingCharge = input.wantsCharge;
             // 寄られている側は前（ブレーキ）を押しながらでも溜められる（押し返しは無い。溜めはがっぷり四つに持ち込むのに使う）
             if (input.wantsCharge && p.chargeLock === 0) {
                 const baseGain = cfg('CHARGE.BASE_GAIN', 0.3);
                 const techRate = cfg('STATUS.TECH_CHARGE_RATE', 0.25);
-                const gain = baseGain * (1 + (pStats.tech - 5) * techRate);
+                // 寄られている側は体勢が崩れているので、溜まる速さが GRAB.HELD_CHARGE_RATE 倍
+                const gain = baseGain * (1 + (pStats.tech - 5) * techRate) * (held(p) ? cfg('GRAB.HELD_CHARGE_RATE', 0.7) : 1);
                 p.charge = Math.min(100, p.charge + gain);
                 const chgCost = cfg('STAMINA.CHARGE_COST', 0.1);
 
@@ -2134,7 +2138,15 @@ class GameManager {
         //   組まれた側も前で寄り返せる。二人とも前なら膠着（力の差の分だけじわじわ動き、二人とも消耗。ばてた方の力が落ちる）
         let fM = mInput.wantsFwd ? this.yoriForce(m, mStats, s) : 0;
         // 寄られている側（片側の寄り）は押し返せない。相手の方へ入れると、踏ん張って寄りを遅くするだけ（ブレーキ。GRAB.BRAKE_RATE 倍）
-        if (!this.grapple.mutual && sInput.wantsFwd) fM *= cfg('GRAB.BRAKE_RATE', 0.5);
+        if (!this.grapple.mutual && sInput.wantsFwd) fM *= cfg('GRAB.BRAKE_RATE', 0.65);
+        // 片側の寄りで前を押している間（寄りに来た側の有利）：
+        //   寄っている側は、溜めを押していなくても溜めが GRAB.YORI_CHARGE_GAIN ずつたまる（投げ・ぶちかましに早く行ける）
+        //   寄られている側は、HP が GRAB.HELD_DRAIN ずつ減る（1 より下げない。減っている間は回復しない）
+        const yoriPushing = !this.grapple.mutual && fM > 0;
+        if (yoriPushing) {
+            if (!mInput.wantsCharge) m.charge = Math.min(100, m.charge + cfg('GRAB.YORI_CHARGE_GAIN', 0.15));
+            if (s.stamina > 1) { s.stamina = Math.max(1, s.stamina - cfg('GRAB.HELD_DRAIN', 0.1)); s.recoveryDelay = Math.max(s.recoveryDelay || 0, cfg('STAMINA.RECOVERY_DELAY', 60)); }
+        }
         // がっぷり四つ（二人とも組んでいる）は今までどおり前だけで押し合う
         let fS = (this.grapple.mutual && sInput.wantsFwd) ? this.yoriForce(s, sStats, m) : 0;
         // がっぷり四つで前（下は押さない）：溜めがあれば勝手に使いながら、より強く押す（GRAB.CHARGE_PUSH_RATE 倍。1刻みに GRAB.CHARGE_PUSH_COST 使う）
@@ -2162,7 +2174,7 @@ class GameManager {
         // 振りほどき：組まれた側（がっぷり四つなら二人とも）が後ろを連打するとゲージがたまり、満タンで離れる。
         //   HP が多いほど1回でたくさんたまる（タイリョクの多い力士は抜けやすい）。何もしないと少しずつ減る
         for (const [p, input] of [[s, sInput], [m, mInput]]) {
-            if (this.escapeTap(p, input.wantsBack, m)) return;
+            if (this.escapeTap(p, input.wantsBack, m, false, yoriPushing)) return;
         }
 
         if (s.isCPU) {

@@ -89,7 +89,7 @@
 .gc-moto b { font-size: 1.05rem; margin-left: 2px; }
 .gc-moto-icon {   /* ちゃんこの素：小さな茶色い袋 */
     width: 22px; height: 22px; border-radius: 40% 40% 46% 46%; position: relative;
-    background: radial-gradient(circle at 40% 35%, #f6d08a, #c4842f 70%); border: 2px solid #6b4318;
+    background: radial-gradient(circle at 40% 35%, #f6d08a, #c4842f 70%); border: 1.5px solid #6b4318;
 }
 .gc-moto-icon::after { content: ''; position: absolute; left: 5px; right: 5px; top: -4px; height: 5px; background: #6b4318; border-radius: 3px; }
 
@@ -192,13 +192,13 @@
 .gc-gu { position: absolute; opacity: 0; }
 .gc-fx.go .gc-gu { animation: gcGu 1s cubic-bezier(.2, .6, .4, 1) forwards; }
 @keyframes gcGu { 0% { transform: translate(0, 0) rotate(0); opacity: 1; } 75% { opacity: 1; } 100% { transform: translate(var(--dx), var(--dy)) rotate(var(--r)); opacity: 0; } }
-.gu-hakusai { width: 46px; height: 26px; left: -23px; top: -13px; background: linear-gradient(90deg, #fbfff0, #d7ecb8); border: 2px solid #a9c38a; border-radius: 60% 40% 60% 40%; }
+.gu-hakusai { width: 46px; height: 26px; left: -23px; top: -13px; background: linear-gradient(90deg, #fbfff0, #d7ecb8); border: 1.5px solid #a9c38a; border-radius: 60% 40% 60% 40%; }
 .gu-negi { width: 20px; height: 20px; left: -10px; top: -10px; border: 5px solid #4caf50; border-radius: 50%; background: #e6f6d6; }
-.gu-tofu { width: 28px; height: 22px; left: -14px; top: -11px; background: #fffdf4; border: 2px solid #d9d2bb; border-radius: 4px; }
-.gu-tsumire { width: 26px; height: 26px; left: -13px; top: -13px; background: radial-gradient(circle at 35% 30%, #c79a6f, #8a5a35); border-radius: 50%; border: 2px solid #5e3a1f; }
-.gu-shiitake { width: 40px; height: 24px; left: -20px; top: -12px; background: #6b3f22; border: 2px solid #3e2313; border-radius: 50% 50% 40% 40%;
+.gu-tofu { width: 28px; height: 22px; left: -14px; top: -11px; background: #fffdf4; border: 1.5px solid #d9d2bb; border-radius: 4px; }
+.gu-tsumire { width: 26px; height: 26px; left: -13px; top: -13px; background: radial-gradient(circle at 35% 30%, #c79a6f, #8a5a35); border-radius: 50%; border: 1.5px solid #5e3a1f; }
+.gu-shiitake { width: 40px; height: 24px; left: -20px; top: -12px; background: #6b3f22; border: 1.5px solid #3e2313; border-radius: 50% 50% 40% 40%;
     background-image: linear-gradient(35deg, transparent 45%, #f1e4cf 45% 55%, transparent 55%), linear-gradient(-35deg, transparent 45%, #f1e4cf 45% 55%, transparent 55%); }
-.gu-ninjin { width: 26px; height: 26px; left: -13px; top: -13px; background: #ff8a3d; border: 2px solid #c4541a; clip-path: polygon(50% 0, 63% 32%, 98% 35%, 70% 57%, 79% 92%, 50% 72%, 21% 92%, 30% 57%, 2% 35%, 37% 32%); }
+.gu-ninjin { width: 26px; height: 26px; left: -13px; top: -13px; background: #ff8a3d; border: 1.5px solid #c4541a; clip-path: polygon(50% 0, 63% 32%, 98% 35%, 70% 57%, 79% 92%, 50% 72%, 21% 92%, 30% 57%, 2% 35%, 37% 32%); }
 
 /* --- ボタン --- */
 .gc-controls { position: absolute; left: 0; right: 0; bottom: 34px; display: flex; justify-content: center; align-items: flex-end; gap: 22px; z-index: 20; }
@@ -371,9 +371,10 @@
 .gc-reel-track { position: absolute; left: 0; top: 55px; height: 150px; display: flex; will-change: transform; }
 .gc-mini { width: 150px; height: 150px; flex: none; display: flex; align-items: center; justify-content: center; transition: transform 0.3s; }
 .gc-mini svg { width: 120px; height: 110px; overflow: visible; filter: drop-shadow(0 6px 4px rgba(0, 0, 0, 0.5)); }
-.gc-mini .gm-ear, .gc-mini .gm-body { stroke: #1a0b05; stroke-width: 3; stroke-linejoin: round; }
-.gc-mini .gm-lid { stroke: #1a0b05; stroke-width: 3; stroke-linejoin: round; }
-.gc-mini .gm-knob { stroke: #1a0b05; stroke-width: 2.5; }
+/* 黒い輪郭は、力士の体や顔の線（画面で 1.5px くらい）に合わせて細く */
+.gc-mini .gm-ear, .gc-mini .gm-body { stroke: #1a0b05; stroke-width: 1.6; stroke-linejoin: round; }
+.gc-mini .gm-lid { stroke: #1a0b05; stroke-width: 1.6; stroke-linejoin: round; }
+.gc-mini .gm-knob { stroke: #1a0b05; stroke-width: 1.4; }
 .gc-mini .gm-band { fill: none; stroke: rgba(255, 240, 210, 0.55); stroke-width: 4; stroke-dasharray: 2 6; stroke-linecap: round; }
 .gc-mini .gm-shine { fill: none; stroke: rgba(255, 255, 255, 0.4); stroke-width: 4; stroke-linecap: round; }
 .gc-mini.tier-nami .gm-ear, .gc-mini.tier-nami .gm-body { fill: #5a2d17; }

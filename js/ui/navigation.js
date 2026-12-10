@@ -172,7 +172,7 @@ const MenuNav = {
     buttonsOf(screen) {
         if (screen === 'title') {
             // 押せないボタン（座学など）はカーソルで止まらないよう飛ばす
-            // 対面・遠隔・部屋 を先に（はじめは対面を選んだ状態）、設定は部屋の中（index.html の TitleMenu）
+            // 対面・遠隔・部屋・他 を先に（はじめは対面を選んだ状態）、設定は他の中（index.html の TitleMenu）
             return [...document.querySelectorAll('#start-btn-group button'), ...document.querySelectorAll('#start-screen .title-mail-btn, #start-screen .title-debug-btn')]
                 .filter(b => b.offsetParent !== null && !b.disabled);
         }

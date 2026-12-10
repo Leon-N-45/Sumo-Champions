@@ -95,8 +95,8 @@ body.touch-mode #expedition-screen .net-profile { zoom: 1.6; top: 12px; right: 1
 body.touch-mode #title-pop .pop-origin { zoom: 1; font-size: 3.4rem; }
 body.touch-mode #title-pop .pop-item { zoom: 1.4; }
 body.touch-mode #title-pop .pop-cap { zoom: 1.7; }
-/* タイトルの3つのボタンは、さらに大きく */
-body.touch-mode #start-btn-group .main-start-btn { zoom: 1.65; }
+/* タイトルの4つのボタン（対面・遠隔・部屋・他）は、さらに大きく（4つ並んでも外の二重線にかからない大きさ） */
+body.touch-mode #start-btn-group .main-start-btn { zoom: 1.3; }
 
 /* 入門：スライダーは、つまみの上下も指で触れるように当たりを広く */
 body.touch-mode .create-range { height: 30px; }
