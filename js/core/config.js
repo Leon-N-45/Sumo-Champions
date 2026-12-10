@@ -345,6 +345,8 @@ const POSE_HEAD_TILT = { yori: 8, yori_front: 8, buchikamashi: 55 };
 /** 掴み投げで、投げる側が掴みの体（寄り）でいる割合（構えの長さ UI.SPECIAL_POSE_MS に対して）。
  *  そのあとはいなしの体。投げられる側は、この間は回らずに運ばれ、手を放されてから回り始める（js/ui/ui.js の animateThrowFlight） */
 const THROW_GRAB_RATIO = 0.3;
+/** 立ち合いで片方だけぶつかった時、ぶつかった側が張り手の体でいる長さ（ミリ秒。当たってから） */
+const TACHIAI_HARITE_MS = 1000;
 const POSE_HEAD_SCALE = { buchikamashi: 1 };
 /** いなされた後の「おっとっと」（寄りの体で前かがみによろける）の長さ（ミリ秒。js/ui/ui.js の ottoto） */
 const OTTOTO_MS = 700;

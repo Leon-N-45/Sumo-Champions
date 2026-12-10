@@ -1709,7 +1709,7 @@ class GameManager {
             this.startGrapple(w, l, mutual);
         } else if (how === 'buchi') {
             this.superPush(w, l, dir, true, 'ぶつかり！');
-            w._tachiaiHarite = true;   // 見た目だけ：片方だけのぶつかりは、当たった時に張り手の体（updatePoses）   // ぶつかり（ぶちかましの体）：掴みに来た相手は弾き飛ばされて硬直（superPush のスタン）
+            w._tachiaiHarite = true; w._tachiaiHariteAt = performance.now();   // 見た目だけ：片方だけのぶつかりは、当たった時に張り手の体（updatePoses）   // ぶつかり（ぶちかましの体）：掴みに来た相手は弾き飛ばされて硬直（superPush のスタン）
         } else if (how === 'inashi') {
             this.triggerInashiSuccess(w, l, '変化！');
             this.checkWin();
@@ -2904,7 +2904,9 @@ class GameManager {
         [this.p1, this.p2].forEach(p => {
             let pose = 'stand';
             if (p._inashiHold && !((p === this.p1 ? this.p2 : this.p1).inashiStumble > 0)) p._inashiHold = false;   // 相手のおっとっとが終わったら、いなしの体はやめる
-            if (p._tachiaiHarite && !(p.animClass && p.animClass.indexOf('thrust-attack') === 0)) p._tachiaiHarite = false;   // 突っ込みが終わったら張り手の体はやめる
+            // 立ち合いで片方だけぶつかった時の張り手の体は、当たってから TACHIAI_HARITE_MS は見せる（突っ込みが短くても、はっきり分かるように）
+            if (p._tachiaiHarite && !(p.animClass && p.animClass.indexOf('thrust-attack') === 0)
+                && (p.isDefeated || performance.now() - (p._tachiaiHariteAt || 0) > TACHIAI_HARITE_MS)) p._tachiaiHarite = false;
             if (this.state.shikiri) pose = (this.state.tachiai && p.tachiaiHeld) ? 'ready' : 'sit';
             else if (p.sonkyo && !p.isDefeated) pose = (performance.now() - (p._winAt || 0) < 500) ? 'win1' : 'win2';   // 勝った方は win1 を 0.5 秒、そのあと win2 のまま
             else if (!p.isDefeated && this.grapple.active && (this.grapple.master === p || this.grapple.mutual)) {
@@ -2928,12 +2930,12 @@ class GameManager {
                 pose = half ? 'yori' : 'inashi2'; p._face = p.animClass === 'throw-posture-left' ? 1 : -1;
             }
             else if (!p.isDefeated && ((p.animClass && p.animClass.indexOf('thrust-attack') === 0)
-                    || p.tachiaiRun === 'buchi' || (p.clashBounce === 2 && p.cooldown > 0))) {
+                    || p.tachiaiRun === 'buchi' || (p.clashBounce === 2 && p.cooldown > 0) || p._tachiaiHarite)) {
                 // ぶちかまし：突っ込んでいる間（showSpecialPose）、立ち合いでぶつかりを選んで相手へ向かっていく間、
                 // ぶちかまし同士で弾き合って動けない間。顔は前へ傾ける（POSE_HEAD_TILT）
                 const opp = p === this.p1 ? this.p2 : this.p1;
                 const thrust = p.animClass && p.animClass.indexOf('thrust-attack') === 0;
-                pose = (thrust && p._tachiaiHarite) ? 'harite' : 'buchikamashi'; p._face = opp.x >= p.x ? 1 : -1;
+                pose = p._tachiaiHarite ? 'harite' : 'buchikamashi'; p._face = opp.x >= p.x ? 1 : -1;
             }
             else if (!p.isDefeated && p.clashBounce && p.cooldown > 0) {
                 // 張り手：ぶつかり合って弾かれ、動けない間だけ。動けるようになったら立ち姿勢に戻す。相手の方を向く
