@@ -704,7 +704,7 @@ class GameManager {
         if(stage) stage.classList.remove('danger-left', 'danger-right');
 
         [this.p1, this.p2].forEach(p => {
-                if(p.el) p.el.classList.remove('aura-yellow', 'aura-blue', 'stunned', 'is-defeated', 'fall-left', 'fall-right');
+                if(p.el) p.el.classList.remove('aura-yellow', 'aura-blue', 'stunned', 'stunned-plain', 'is-defeated', 'fall-left', 'fall-right');
                 const body = p.el.querySelector('.rikishi-body');
                 if(body) { body.style.filter = ''; body.style.transform = ''; }
             });
@@ -1215,7 +1215,8 @@ class GameManager {
         // --- 1. スタン（気絶）のカウント処理 ---
         if (p.stun > 0) {
             p.stun--;
-            p.el.classList.add('stunned');
+            // HP1 で技を外した時のスキ（plainStun）は、色を変えずに揺らすだけ
+            p.el.classList.add(p.plainStun ? 'stunned-plain' : 'stunned');
             SoundFX.updateCharge(p.id, 0);
 
             // 追加: スタン中は「いなし音」を確実に止める
@@ -1229,7 +1230,8 @@ class GameManager {
             // 修正: ここで return せず、下の「クールタイム処理」へ進ませます！
             // これにより、気絶中もクールタイムが正しく消化されます。
         } else {
-            p.el.classList.remove('stunned');
+            p.el.classList.remove('stunned', 'stunned-plain');
+            p.plainStun = false;
         }
 
         // ミス硬直（操作不能）の処理
@@ -1311,6 +1313,7 @@ class GameManager {
             if (i < n) p.x += (2 * (p.stumbleDist || 0) / n) * (1 - (i + 0.5) / n) * p.stumbleDir;
             p.inashiStumble--;
             p.isPushing = false; p.isCharging = false; p.wantsFwd = false;
+            if (p.inashiStumble === 0 && p.grabPendingStun > 0) { p.stun = p.grabPendingStun; p.plainStun = true; p.grabPendingStun = 0; }
             return;
         }
 
@@ -1330,7 +1333,7 @@ class GameManager {
 
                 // 修正: メッセージ削除 & スタン適用
                 if (p.pendingStun > 0) {
-                    p.stun = p.pendingStun;
+                    p.stun = p.pendingStun; p.plainStun = true;
                     p.pendingStun = 0;
                     // メッセージ表示 (this.ui.msg) は削除
                 }
@@ -1349,6 +1352,7 @@ class GameManager {
             if (p.charge >= p.nageNeed() && p.holdingCharge) { this.handleInashi(p, opp); return; }
             // 歩きながら出したか（外した時：止まって出した→シュッと戻る／歩きながら→おっとっとと前へ流れる）
             p.grabMove = press(k.r) || press(k.l);
+            p.grabPendingStun = 0;
             this.updateGrabLunge(p, opp, stats, dir);
             return;
         }
@@ -1501,6 +1505,9 @@ class GameManager {
         const t = p.grabT, reachEnd = L.out + L.hold;
         // 掴み損ねた（手を伸ばし終えても届かなかった）：自分に GRAB.WHIFF_DAMAGE のダメージ（HP は 1 より下げない）
         if (t === reachEnd + 1) {
+            SoundFX.playTone('miss');   // 掴みの空振りの音
+            // HP1 で外した時は、いなしを外した時と同じ大きなスキ（動き終わってから 120 刻み動けない）
+            p.grabPendingStun = p.stamina <= 1 ? 120 : 0;
             const dmg = cfg('GRAB.WHIFF_DAMAGE', 10);
             if (dmg > 0 && p.stamina > 1) {
                 p.stamina = Math.max(1, p.stamina - dmg);
@@ -1519,7 +1526,10 @@ class GameManager {
         else if (t > reachEnd && t <= reachEnd + L.back) p.x -= (L.dist / L.back) * dir;   // シュッと戻る
         if (t <= reachEnd) { if (this.tryGrab(p, opp, L.reach)) return; }
 
-        if (t >= reachEnd + L.back + L.rest) p.grabT = 0;
+        if (t >= reachEnd + L.back + L.rest) {
+            p.grabT = 0;
+            if (p.grabPendingStun > 0) { p.stun = p.grabPendingStun; p.plainStun = true; p.grabPendingStun = 0; }
+        }
     }
 
     /** physics の最初：組みに出ている力士が届いていれば掴む（二人同時ならがっぷり四つ） */
@@ -1595,6 +1605,9 @@ class GameManager {
         if (!box) return;
         const fill = box.querySelector('.yori-left'), gauge = box.querySelector('.yori-gauge'), text = box.querySelector('.yori-text');
         if (!fill || !gauge || !text) return;
+        // 文字：がっぷり四つの時は「がっぷり四つ！」、片方だけの寄りは「寄り！」
+        const word = this.grapple.mutual ? 'がっぷり四つ！' : '寄り！';
+        if (text.textContent !== word) text.textContent = word;
         const powM = this.yoriForce(m, mStats, s) * this.yoriStaminaRate(m);
         const powS = this.yoriForce(s, sStats, m) * this.yoriStaminaRate(s);
         const left = m.x < s.x ? m : s, right = left === m ? s : m;
@@ -1673,17 +1686,24 @@ class GameManager {
         }
         const pa = a.tachiaiRun, pb = b.tachiaiRun;
         a.tachiaiRun = b.tachiaiRun = null;
-        // 相手の手をここで見せる（勝った方は技の名前が出る）
-        const name = { grab: 'つかみ', inashi: '変化', buchi: 'ぶつかり' };   // 立ち合いで横へかわすのは「変化」（中では 'inashi' のまま）
+        // 初手じゃんけんでは、選んだ手や技の名前の文字は出さない（がっぷり四つになった時は上の「寄り！」の欄が「がっぷり四つ！」になる）
         // 他の思考（CPU）の癖読み：相手が立ち合いで何を選んだか
         if (this.aiP1 && this.aiP1.noteTachiai) this.aiP1.noteTachiai(pb);
         if (this.aiP2 && this.aiP2.noteTachiai) this.aiP2.noteTachiai(pa);
         if (pa === pb) {
             if (pa === 'grab') { this.tachiaiWin(a, b, 'grab', true); return; }
-            if (pa === 'buchi') { this.buchiClash('ぶつかり！'); return; }   // ぶつかり同士：二人とも張り手で弾かれる
+            if (pa === 'buchi') { this.buchiClash(null, true); return; }   // ぶつかり同士：二人とも張り手で弾かれる
             if (pa === 'inashi') {
                 // 二人ともいなしの動きをしてから取組（空振りの罰は無し）
-                [a, b].forEach(p => { p.inashiTimer = cfg('GRAB.TACHIAI_INASHI_FRAMES', 24); p.inashiFree = true; p.wantsFwd = false; this.ui.msg(p, name.inashi, false, true); });
+                [a, b].forEach(p => { p.inashiTimer = cfg('GRAB.TACHIAI_INASHI_FRAMES', 24); p.inashiFree = true; p.wantsFwd = false; });   // 初手じゃんけんでは文字を出さない
+                // 変化のあいこは、お互いに TACHIAI_HENKA_DRAW_DMG のダメージ（いなしと同じく、減った分は回復しない）
+                const dd = TACHIAI_HENKA_DRAW_DMG;
+                [a, b].forEach(p => {
+                    if (p.stamina <= 1) return;
+                    p.maxStamina = Math.max(1, p.maxStamina - dd); p.stamina = Math.max(1, Math.min(p.stamina - dd, p.maxStamina));
+                    p.recoveryDelay = cfg('STAMINA.RECOVERY_DELAY', 200);
+                    this.ui.showDamage(p, dd);
+                });
                 this.ui.fx(a, b, 'parry');
                 SoundFX.playTone('parry');
                 return;
@@ -1696,7 +1716,6 @@ class GameManager {
         const beats = { grab: 'inashi', buchi: 'grab', inashi: 'buchi' };
         const aWins = pb === 'none' || beats[pa] === pb;
         const [w, l, how] = aWins ? [a, b, pa] : [b, a, pb];
-        if (name[l.tachiaiPick]) this.ui.msg(l, name[l.tachiaiPick]);
         this.tachiaiWin(w, l, how, false);
     }
 
@@ -1705,13 +1724,15 @@ class GameManager {
         const dir = (w.x < l.x) ? 1 : -1;
         if (how === 'grab') {
             if (!Skills.canGrapple(this, w, l)) { this.pushOpponent(w, l); return; }
-            this.ui.msg(w, mutual ? 'がっぷり四つ！' : 'つかみ！');
             this.startGrapple(w, l, mutual);
         } else if (how === 'buchi') {
-            this.superPush(w, l, dir, true, 'ぶつかり！');
-            w._tachiaiHarite = true;   // 見た目だけ：片方だけのぶつかりは、当たった時に張り手の体（updatePoses）   // ぶつかり（ぶちかましの体）：掴みに来た相手は弾き飛ばされて硬直（superPush のスタン）
+            // 王の先制（カチ・アゲ）：初手のぶつかりで勝つと、ぶちかまし2回分のダメージ
+            const kachi = Skills.has(w, '王の先制');
+            if (kachi) Skills.show(this, w, '王の先制');
+            this.superPush(w, l, dir, true, null, kachi ? 2 : 1);   // 初手じゃんけんでは文字を出さない
+            // ぶつかり（ぶちかましの体）：掴みに来た相手は弾き飛ばされて硬直（superPush のスタン）
         } else if (how === 'inashi') {
-            this.triggerInashiSuccess(w, l, '変化！');
+            this.triggerInashiSuccess(w, l, null);   // 初手じゃんけんでは文字を出さない
             this.checkWin();
         }
     }
@@ -1720,7 +1741,7 @@ class GameManager {
      * ぶちかまし同士の大激突（二人とも弾き飛ぶ）。溜めの消費は呼ぶ側で行う
      * （取組中は physics、立ち合いのじゃんけんのあいこは tachiaiRunStep。立ち合いは溜めを使わない）
      */
-    buchiClash(label = 'ぶちかまし！') {
+    buchiClash(label = 'ぶちかまし！', tachiai = false) {
         const dir = (this.p1.x < this.p2.x) ? 1 : -1;
         Skills.takeFirst(this);   // 最初のダメージが張り合いでない（王の先制は不発）
 
@@ -1728,8 +1749,7 @@ class GameManager {
         SoundFX.playThud();   // ぶちかましどうし：低い「ドッ」
         SoundFX.playShout('dosukoi');
 
-        this.ui.msg(this.p1, label);
-        this.ui.msg(this.p2, label);
+        if (label) { this.ui.msg(this.p1, label); this.ui.msg(this.p2, label); }
 
         // ダメージ計算（superPushの計算式を流用して両者に適用）
         const s1 = this.p1.getStats(this.p2);
@@ -1737,14 +1757,14 @@ class GameManager {
         const baseDmg = cfg('DAMAGE.BASE_THRUST', 5);
         const pwrRate = cfg('DAMAGE.THRUST_PWR_RATE', 1.0);
 
-        const dmgToP2 = baseDmg + (s1.power * pwrRate);
-        const dmgToP1 = baseDmg + (s2.power * pwrRate);
+        // 立ち合いのじゃんけんのあいこ（ぶつかり同士）はお互いダメージなし。ただし王の先制（カチ・アゲ）はぶちかまし1回分を与える
+        const hurts = p => !tachiai || Skills.has(p, '王の先制');
+        const dmgToP2 = hurts(this.p1) ? baseDmg + (s1.power * pwrRate) : 0;
+        const dmgToP1 = hurts(this.p2) ? baseDmg + (s2.power * pwrRate) : 0;
+        if (tachiai) [this.p1, this.p2].forEach(p => { if (Skills.has(p, '王の先制')) Skills.show(this, p, '王の先制'); });
 
-        this.p1.maxStamina -= dmgToP1; this.p1.stamina -= dmgToP1;
-        this.p2.maxStamina -= dmgToP2; this.p2.stamina -= dmgToP2;
-
-        this.ui.showDamage(this.p1, dmgToP1, 'crit');
-        this.ui.showDamage(this.p2, dmgToP2, 'crit');
+        if (dmgToP1 > 0) { this.p1.maxStamina -= dmgToP1; this.p1.stamina -= dmgToP1; this.ui.showDamage(this.p1, dmgToP1, 'crit'); }
+        if (dmgToP2 > 0) { this.p2.maxStamina -= dmgToP2; this.p2.stamina -= dmgToP2; this.ui.showDamage(this.p2, dmgToP2, 'crit'); }
 
         // 強烈なリバウンド（相打ちなので両方弾き飛ぶ）
         const rbVel = 20; // 通常の衝突より強い
@@ -1828,12 +1848,8 @@ class GameManager {
                 const rbVel = cfg('ACTION.REBOUND_VELOCITY', 8);
                 const dir = (this.p1.x < this.p2.x) ? 1 : -1;
 
-                // 王の先制（カチ・アゲ）：この取組の最初のぶつかり合いでは、チカラ10の力士と同じだけ相手を飛ばす
-                const firstClash = !this.p1.skFirst && !this.p2.skFirst && !(this.p1.stamina <= 1 && this.p2.stamina <= 1);
-                const kp1 = firstClash && Skills.has(this.p1, '王の先制') ? Math.max(s1.power, 10) : s1.power;
-                const kp2 = firstClash && Skills.has(this.p2, '王の先制') ? Math.max(s2.power, 10) : s2.power;
-                this.p1.rebound = -dir * ((kp2 + k) / (s1.power + k)) * rbVel * Skills.knockMul(this, this.p1);
-                this.p2.rebound =  dir * ((kp1 + k) / (s2.power + k)) * rbVel * Skills.knockMul(this, this.p2);
+                this.p1.rebound = -dir * ((s2.power + k) / (s1.power + k)) * rbVel * Skills.knockMul(this, this.p1);
+                this.p2.rebound =  dir * ((s1.power + k) / (s2.power + k)) * rbVel * Skills.knockMul(this, this.p2);
                 this.p1.clashBounce = this.p2.clashBounce = true;   // 弾かれて下がる間は張り手の体（updatePoses）
 
                 // スプシから倍率を取得（設定がない場合はデフォルト0.5）
@@ -1845,7 +1861,7 @@ class GameManager {
                 if (this.p1.stamina <= 1 && this.p2.stamina <= 1) {
                     p1Dmg = 0; p2Dmg = 0;
                 }
-                // 技能：高速張り手（50%で2回分）・王の先制（この取組の最初のダメージなら2倍）
+                // 技能：高速張り手（50%で2回分）
                 const firstHit = (p1Dmg > 0 || p2Dmg > 0) && Skills.takeFirst(this);
                 p2Dmg = Skills.clashDamage(this, this.p1, p2Dmg, firstHit);
                 p1Dmg = Skills.clashDamage(this, this.p2, p1Dmg, firstHit);
@@ -1972,7 +1988,7 @@ class GameManager {
         p.lastParry = 1;
         this.ui.fx(p, opp, 'parry');
         SoundFX.playTone('parry');
-        this.ui.msg(p, label, false, true);   // 立ち合いのじゃんけんで勝った時は「変化！」
+        if (label) this.ui.msg(p, label, false, true);   // 初手じゃんけん（label なし）では出さない
 
         // 追加: いなされた側はチャージリセット
         opp.charge = 0;
@@ -2096,7 +2112,7 @@ class GameManager {
 
                         // 予約されていたスタンを発動（メッセージなし）
                         if (p.pendingStun > 0) {
-                            p.stun = p.pendingStun;
+                            p.stun = p.pendingStun; p.plainStun = true;
                             p.pendingStun = 0;
                         }
                     }
@@ -2314,7 +2330,7 @@ class GameManager {
         return Math.min(maxFrames, Math.round(baseFrames * refSpeed / spd));
     }
 
-    superPush(atk, def, dir, free = false, label = 'ぶちかまし！'){
+    superPush(atk, def, dir, free = false, label = 'ぶちかまし！', dmgMul = 1){
         const aStats = atk.getStats(def);
         this.ui.fx(atk, def, 'super');
         SoundFX.playThud();   // ぶちかまし：低い「ドッ」
@@ -2340,12 +2356,12 @@ class GameManager {
         // ぶちかまし後の操作不能ダウンタイムをハヤサに応じて設定（遅い力士ほど長い）
         atk.cooldown = this.getBuchiDowntime(aStats.speed);
 
-        this.ui.msg(atk, label);   // 立ち合いのじゃんけんで勝った時は「ぶつかり！」
+        if (label) this.ui.msg(atk, label);   // 初手じゃんけん（label なし）では出さない
         this.lastHit = 'thrust';
 
         const baseDmg = cfg('DAMAGE.BASE_THRUST', 5);
         const pwrRate = cfg('DAMAGE.THRUST_PWR_RATE', 1.0);
-        const damage = baseDmg + (aStats.power * pwrRate);
+        const damage = (baseDmg + (aStats.power * pwrRate)) * dmgMul;   // 立ち合いのぶつかりで勝った王の先制（カチ・アゲ）は2倍
 
         def.maxStamina -= damage;
         // 追加: 現在HPもしっかり減らす
@@ -2353,7 +2369,7 @@ class GameManager {
 
         this.ui.showDamage(def, damage, 'crit');
         def.stamina = Math.min(def.stamina, def.maxStamina);
-        def.stun = Math.round(cfg('ACTION.STUN_TIME_PUSH', 100) * Skills.stunMul(this, def));
+        def.stun = Math.round(cfg('ACTION.STUN_TIME_PUSH', 100) * Skills.stunMul(this, def)); def.plainStun = false;
         atk.chargeLock = def.stun;
 
         // 不屈の闘志：とどめの演出（スロー・勝負あり待ち）を始める前に、耐えたかを決める
@@ -2412,7 +2428,7 @@ class GameManager {
 
         this.ui.showDamage(victim, damage, 'crit');
         victim.stamina = Math.min(victim.stamina, victim.maxStamina);
-        victim.stun = Math.round(cfg('ACTION.STUN_TIME_THROW', 150) * Skills.stunMul(this, victim));
+        victim.stun = Math.round(cfg('ACTION.STUN_TIME_THROW', 150) * Skills.stunMul(this, victim)); victim.plainStun = false;
         thrower.chargeLock = victim.stun;
 
         // 不屈の闘志：とどめの演出（スロー・勝負あり待ち）を始める前に、耐えたかを決める
@@ -2521,9 +2537,10 @@ class GameManager {
         [master, slave].forEach(p => { p.escape = 0; p.backLock = true; p.grabT = 0; p.isPushing = false; });
         // 組んだ瞬間、二人ともほんの少し止まる（GRAB.CLINCH_PAUSE 刻み）。この間は寄る・振りほどく・投げるができない
         master.gripPause = slave.gripPause = cfg('GRAB.CLINCH_PAUSE', 18);
-        // 歩きながら組んで、前を押しっぱなしのまま連れて行けないように、組んだ時に押していた前は一度放すまで数えない（人だけ）
-        master.fwdLock = slave.fwdLock = true;
+        // 歩きながら組んだら、前を押しっぱなしのまま（止まる間 CLINCH_PAUSE が過ぎたら）そのまま運べる
+        master.fwdLock = slave.fwdLock = false;
         if (typeof Skills !== 'undefined') Skills.onGrapple(this);   // 押しの専門家のバッジ
+        { const t = this.ui.els.grappleInd.querySelector('.yori-text'); if (t) t.textContent = this.grapple.mutual ? 'がっぷり四つ！' : '寄り！'; }
         this.ui.els.grappleInd.style.display = 'block'; SoundFX.playGrip();   // 寄り：「ギュッ」
 
         // 組み止められても溜めゲージは減らさない（溜めていない間に少しずつ減るので）
@@ -2905,7 +2922,6 @@ class GameManager {
         [this.p1, this.p2].forEach(p => {
             let pose = 'stand';
             if (p._inashiHold && !((p === this.p1 ? this.p2 : this.p1).inashiStumble > 0)) p._inashiHold = false;   // 相手のおっとっとが終わったら、いなしの体はやめる
-            if (p._tachiaiHarite && !(p.animClass && p.animClass.indexOf('thrust-attack') === 0)) p._tachiaiHarite = false;   // 突っ込みが終わったら張り手の体はやめる
             if (this.state.shikiri) pose = (this.state.tachiai && p.tachiaiHeld) ? 'ready' : 'sit';
             else if (p.sonkyo && !p.isDefeated) pose = (performance.now() - (p._winAt || 0) < 500) ? 'win1' : 'win2';   // 勝った方は win1 を 0.5 秒、そのあと win2 のまま
             else if (!p.isDefeated && this.grapple.active && (this.grapple.master === p || this.grapple.mutual)) {
@@ -2933,8 +2949,7 @@ class GameManager {
                 // ぶちかまし：突っ込んでいる間（showSpecialPose）、立ち合いでぶつかりを選んで相手へ向かっていく間、
                 // ぶちかまし同士で弾き合って動けない間。顔は前へ傾ける（POSE_HEAD_TILT）
                 const opp = p === this.p1 ? this.p2 : this.p1;
-                const thrust = p.animClass && p.animClass.indexOf('thrust-attack') === 0;
-                pose = (thrust && p._tachiaiHarite) ? 'harite' : 'buchikamashi'; p._face = opp.x >= p.x ? 1 : -1;
+                pose = 'buchikamashi'; p._face = opp.x >= p.x ? 1 : -1;
             }
             else if (!p.isDefeated && ((p.clashBounce && p.cooldown > 0) || performance.now() - (p._pushHariteAt || 0) < PUSH_HARITE_MS)) {
                 // 張り手：ぶつかり合って弾かれ、動けない間だけ。動けるようになったら立ち姿勢に戻す。相手の方を向く

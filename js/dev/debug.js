@@ -23,7 +23,7 @@ const DebugRoom = {
         { label: '身支度を全部外す', desc: 'すべての力士の装飾・まわし・スキンを外す',
           confirm: 'すべての力士の身支度を外します。\nよろしいですか？',
           run: () => DebugRoom.dressing('clear') },
-        { label: '所持品を全部持っている', desc: '装飾・まわし・特殊スキンを全部持っている状態にする',
+        { label: '所持品を全部持っている', desc: '装飾・まわし・化粧まわし・特殊スキンを全部持っている状態にする',
           confirm: '所持品を全部持っている状態にします。\nよろしいですか？',
           run: () => DebugRoom.dressing('all') },
         { label: '所持品を全部なくす', desc: 'ガチャ・報酬を試す時用。紫のまわしだけ残る',
@@ -186,7 +186,7 @@ const DebugRoom = {
         const st = Dressing.state();
         if (mode === 'clear') { st.equip = {}; this.toast('身支度を全部外しました'); }
         if (mode === 'all') {
-            st.owned = [...Dressing.ACCESSORIES, ...Dressing.MAWASHI].map(i => i.id)
+            st.owned = [...Dressing.ACCESSORIES, ...Dressing.MAWASHI, ...Dressing.KESHO].map(i => i.id)
                 .concat(RIKISHI_DATA.filter(c => Dressing.hasSkin(c)).map(c => Dressing.skinId(c.id)));
             this.toast('所持品を全部持っている状態にしました');
         }

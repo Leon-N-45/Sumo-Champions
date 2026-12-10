@@ -581,6 +581,7 @@
     padding: 1px 10px; border-radius: 999px; font-size: 0.72rem; font-weight: 800; color: #fff; background: rgba(0, 0, 0, 0.62);
 }
 .gc-kind.kind-maw { background: rgba(120, 60, 20, 0.85); }
+.gc-kind.kind-kesho { background: rgba(30, 50, 120, 0.85); }
 .gc-kind.kind-skin { background: rgba(120, 40, 150, 0.85); }
 .gc-art-skin .gc-skin-label { display: none; }
 /* NEW!・ダブり */

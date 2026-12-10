@@ -17,25 +17,29 @@ const Dressing = {
 
     // ---------------------------------------------------------------
     // 装飾：顔の箱（100×100。顔は下ぞろえ）に重ねる絵（assets/img/goods の画像）。
-    //   はじめに置く場所と大きさは ACC_PLACE（スプシの ID ごと）：
+    //   はじめに置く場所と大きさは ACC_PLACE（装飾名ごと）：
     //     at   … 絵の真ん中（顔の箱の中の位置。ドラッグで置く時の基準）
     //     size … 絵が収まる四角の一辺（顔の箱の幅を 100 として）。横長の絵は横幅、縦長の絵は高さがこの大きさ
-    //   ID か装飾名で引く。どちらも無ければ、顔の真ん中に 40 の大きさで置く（身支度で動かせる）
+    //   表に無い装飾は、顔の真ん中に 40 の大きさで置く（身支度で動かせる）
     // ---------------------------------------------------------------
     ACC_PLACE: {
-        0: { at: [50, 53], size: 62 },   // サングラスA
-        1: { at: [50, 53], size: 60 },   // サングラスB
-        2: { at: [50, 52], size: 68 },   // サイバーグラス
-        3: { at: [50, 68], size: 84 },   // 猫ひげ
-        4: { at: [50, 10], size: 76 },   // 猫耳
-        5: { at: [50, 6], size: 26 },    // 葉っぱ
-        6: { at: [50, 75], size: 52 },   // マスク
-        7: { at: [50, 53], size: 60 },   // 眼鏡A
-        8: { at: [83, 28], size: 28 },   // 椿
-        9: { at: [83, 28], size: 28 },   // 薔薇
-        'シルクハット': { at: [50, 0], size: 52 },
+        'サングラスA': { at: [50, 53], size: 62 },
+        'サングラスB': { at: [50, 53], size: 60 },
+        'サイバーグラス': { at: [50, 52], size: 68 },
+        '眼鏡A': { at: [50, 53], size: 60 },
+        'おめめ': { at: [50, 53], size: 58 },
         '眼帯': { at: [53, 50], size: 50 },     // 絵の右寄りの当て布が、右目（見て右）に来るように
-        'おめめ': { at: [50, 53], size: 58 }
+        '猫ひげ': { at: [50, 68], size: 84 },
+        'マスク': { at: [50, 75], size: 52 },
+        'ちょび髭A': { at: [50, 70], size: 34 },
+        'ちょび髭B': { at: [50, 70], size: 30 },
+        '狐面': { at: [50, 55], size: 70 },
+        '猫耳': { at: [50, 10], size: 76 },
+        'シルクハット': { at: [50, 0], size: 52 },
+        'ねじり鉢巻き': { at: [50, 30], size: 78 },
+        '葉っぱ': { at: [50, 6], size: 26 },
+        '椿': { at: [83, 28], size: 28 },
+        '薔薇': { at: [83, 28], size: 28 }
     },
     ACC_PLACE_DEFAULT: { at: [50, 50], size: 40 },
 
@@ -48,7 +52,7 @@ const Dressing = {
         if (this._accList && this._accSrc === rows) return this._accList;
         this._accSrc = rows;
         this._accList = rows.filter(g => g.kind === 'acc' && g.img).map(g => {
-            const p = this.ACC_PLACE[g.key] || this.ACC_PLACE[g.name] || this.ACC_PLACE_DEFAULT, [x, y] = p.at, s = p.size;
+            const p = this.ACC_PLACE[g.name] || this.ACC_PLACE_DEFAULT, [x, y] = p.at, s = p.size;
             return {
                 id: 'acc_' + g.key, name: g.name, desc: g.desc, anchor: [x, y],
                 svg: `<image href="${this.goodsImg(g.img)}" x="${x - s / 2}" y="${y - s / 2}" width="${s}" height="${s}" preserveAspectRatio="xMidYMid meet"/>`
@@ -113,6 +117,35 @@ const Dressing = {
         return list;
     },
     MAWASHI_BASE: [119, 85, 154],   // 体の画像のまわしの紫
+
+    // ---------------------------------------------------------------
+    // 化粧まわし：スプシの Goods シートの「化粧まわし」。体の絵（ポーズごと）に重ねて焼き込む（makeBody）。
+    //   絵（assets/img/goods）は背景を透明にした前垂れ。上の帯の真ん中が、絵の 横 50%・縦 KESHO_ANCHOR_Y の所、
+    //   絵の横幅が帯の長さになるように、帯の傾きに合わせて置く。
+    //   下がりは先に消し、残った帯の色は化粧まわしの帯の色に塗る（はみ出しても紫が見えないように）
+    // ---------------------------------------------------------------
+    get KESHO() {
+        const rows = (typeof GOODS_DATA !== 'undefined' ? GOODS_DATA : []);
+        if (this._keshoList && this._keshoSrc === rows) return this._keshoList;
+        this._keshoSrc = rows;
+        this._keshoList = rows.filter(g => g.kind === 'kesho' && g.img)
+            .map(g => ({ id: 'kesho_' + g.key, name: g.name, desc: g.desc, img: this.goodsImg(g.img) }));
+        return this._keshoList;
+    },
+    kesho(id) { return this.KESHO.find(i => i.id === id) || null; },
+    KESHO_ANCHOR_Y: 0.2,
+    /** ポーズの絵ごとの帯：[真ん中 x, 真ん中 y, 傾き（度）, 帯の長さ]（絵の画素。p1・p2 は同じ形）。無いポーズには付けない */
+    KESHO_PLACE: {
+        '': [239, 251, 0, 269], _ready: [236, 343, 0, 200], _sit: [238, 251, 0, 269],
+        _win1: [235, 250, 0, 268], _win2: [236, 250, 0, 264], _win3: [236, 250, 0, 264],
+        _yori: [251, 261, 19.6, 238], _yori_front: [251, 261, 19.6, 238],
+        _inashi2: [239, 387, 0, 289], _harite: [239, 285, 18.4, 217], _buchikamashi: [262, 218, 55, 215]
+    },
+    /** 化粧まわしを付けられる体の絵なら、その帯の場所（ふつうの 1P・2P の体だけ） */
+    keshoPlace(file) {
+        const m = /^body\/(p1|p2)(_[a-z0-9_]+)?\.png$/.exec(file || '');
+        return m ? (this.KESHO_PLACE[m[2] || ''] || null) : null;
+    },
 
     // ---------------------------------------------------------------
     // 保存
@@ -181,6 +214,7 @@ const Dressing = {
         return {
             accs: this.rawAccs(e).filter(x => this.isOwned(x.id)),
             maw: e.maw && this.maw(e.maw) && this.isOwned(e.maw) && e.maw !== 'maw_purple' ? e.maw : null,
+            kesho: e.kesho && this.kesho(e.kesho) && this.isOwned(e.kesho) ? e.kesho : null,
             skin: !!e.skin && this.skinOwned(charId)
         };
     },
@@ -193,14 +227,15 @@ const Dressing = {
         if (!('accs' in part)) e.accs = this.rawAccs(old);
         delete e.acc; delete e.pos; delete e.size; delete e.rot;   // 前の版の書き方は消す
         if (!e.accs || !e.accs.length) delete e.accs;
-        if (!e.accs && !e.maw && !e.skin) delete this.state().equip[key];
+        if (!e.kesho) delete e.kesho;
+        if (!e.accs && !e.maw && !e.kesho && !e.skin) delete this.state().equip[key];
         else this.state().equip[key] = e;
         this.save();
     },
 
     /** 画面に出す時の身支度。遠隔では相手の側の力士にはつけない（side: 'p1' | 'p2'） */
     equipFor(charId, side) {
-        const none = { accs: [], maw: null, skin: false };
+        const none = { accs: [], maw: null, kesho: null, skin: false };
         if (charId === null || charId === undefined) return none;
         // 遠隔の相手の側：相手が力士を選んだ時に送ってきた身支度（無ければ何もつけない）
         if (this.onlineOther(side)) return this.remoteEquip.get(charId) || none;
@@ -213,7 +248,7 @@ const Dressing = {
     /** 相手に送る身支度（その力士の今の身支度） */
     shareEquip(charId) {
         const e = this.equipOf(charId);
-        return { accs: e.accs, maw: e.maw, skin: e.skin };
+        return { accs: e.accs, maw: e.maw, kesho: e.kesho, skin: e.skin };
     },
 
     /** 相手から届いた身支度を、確かめてから覚える（知らない装飾・まわしは付けない） */
@@ -223,6 +258,7 @@ const Dressing = {
         this.remoteEquip.set(charId, {
             accs: this.rawAccs(e),
             maw: e.maw && this.maw(e.maw) && e.maw !== 'maw_purple' ? e.maw : null,
+            kesho: e.kesho && this.kesho(e.kesho) ? e.kesho : null,
             skin: !!e.skin
         });
     },
@@ -328,12 +364,13 @@ const Dressing = {
         const eq = this.equipFor(charId, side);
         // faceOverride：取組の中で顔を変えた時（鬼の形相の takanohana2 など）に、肌をその顔の色にする
         const face = (charId !== null && charId !== undefined && this.SKIN_FILES.test(file)) ? (faceOverride || this.faceSrcOf(charId, side)) : null;
-        if (!eq.maw && !face) return `assets/img/${file}`;
-        const key = file + '|' + (eq.maw || '') + '|' + (face || '');
+        const kesho = eq.kesho && this.keshoPlace(file) ? eq.kesho : null;
+        if (!eq.maw && !face && !kesho) return `assets/img/${file}`;
+        const key = this.bodyKey(file, eq.maw, face, kesho);
         if (this._bodies.has(key)) return this._bodies.get(key);
         if (!this._waitIds.has(key)) this._waitIds.set(key, 'b' + this._waitIds.size);
         const mark = this._waitIds.get(key);
-        this.makeBody(file, eq.maw, face).then(url => {
+        this.makeBody(file, eq.maw, face, kesho).then(url => {
             if (!url) return;
             document.querySelectorAll('img.body-img').forEach(im => {
                 if ((im.getAttribute('src') || '').endsWith('#' + mark) || im.dataset.bodyWait === mark) { im.src = url; delete im.dataset.bodyWait; }
@@ -461,19 +498,28 @@ const Dressing = {
     },
 
     /** 体の画像を塗り替える（まわしの色 mawId・肌を顔 faceSrc の色に）。できた画像の場所を返す */
-    makeBody(file, mawId, faceSrc = null) {
-        const key = file + '|' + (mawId || '') + '|' + (faceSrc || '');
+    /** 塗り替えた体の絵を覚えておく名前（化粧まわしが無い時は前の版と同じ） */
+    bodyKey(file, mawId, faceSrc, keshoId) {
+        return file + '|' + (mawId || '') + '|' + (faceSrc || '') + (keshoId ? '|' + keshoId : '');
+    },
+
+    makeBody(file, mawId, faceSrc = null, keshoId = null) {
+        const place = keshoId ? this.keshoPlace(file) : null, ks = place ? this.kesho(keshoId) : null;
+        if (!ks) keshoId = null;
+        const key = this.bodyKey(file, mawId, faceSrc, keshoId);
         if (this._bodies.has(key)) return Promise.resolve(this._bodies.get(key));
         if (this._making.has(key)) return this._making.get(key);
-        const m = mawId && this.maw(mawId);
-        const mawColor = m && m.color ? m.color : null, finish = m && m.finish;
+        const m = mawId && !ks && this.maw(mawId);
+        let mawColor = m && m.color ? m.color : null;
+        const finish = m && m.finish;
         // win1・win2 は win3 と腕だけ違う絵。肌の色の基準を win3 の絵からとって、腕以外がぴったり同じ色になるように
         // （取組で見せるのは win1 → win2 だけ。win3 の絵は、この色の基準にだけ使う）
         const baseFile = /_win[12]\.png$/.test(file) ? file.replace(/_win[12]\.png$/, '_win3.png') : null;
         const p = Promise.all([this._loadImg(`assets/img/${file}`), faceSrc ? this.faceSkin(faceSrc) : null,
-            (baseFile && faceSrc) ? this._loadImg(`assets/img/${baseFile}`) : null]).then(([img, skin, baseImg]) => new Promise(resolve => {
+            (baseFile && faceSrc) ? this._loadImg(`assets/img/${baseFile}`) : null,
+            ks ? this._loadImg(ks.img) : null]).then(([img, skin, baseImg, kImg]) => new Promise(resolve => {
             const fallback = `assets/img/${file}`;
-            if (!img || (!mawColor && !skin)) { this._making.delete(key); resolve(fallback); return; }
+            if (!img || (!mawColor && !skin && !kImg)) { this._making.delete(key); resolve(fallback); return; }
             try {
                 const cv = document.createElement('canvas');
                 cv.width = img.naturalWidth; cv.height = img.naturalHeight;
@@ -496,7 +542,12 @@ const Dressing = {
                 const sgCols = finish && this.MAW_SAGARI[finish];
                 const sagari = sgCols ? this.sagariMap(px, W, H) : null;
                 let sgN = 0; if (sagari) for (let q = 0; q < sagari.length; q++) if (sagari[q] + 1 > sgN) sgN = sagari[q] + 1;
-                const mawMask = (finish === 'metal' || finish === 'platinum' || finish === 'rainbow') ? new Uint8Array(W * H) : null;
+                // 化粧まわしを付ける時：下がりの所を先に覚えておく（塗り替えた後は色で見分けられないので）
+                const keshoHole = kImg ? this.keshoStrands(px, W, H) : null;
+                // 化粧まわしの時は、残る帯を化粧まわしの帯の色に塗る（選んだまわしの色より先）
+                if (kImg) mawColor = this.keshoBandColor(kImg);
+                // 金・銀などの光は、化粧まわしを付けた時は流さない（前垂れの上に光が乗るので）
+                const mawMask = !kImg && (finish === 'metal' || finish === 'platinum' || finish === 'rainbow') ? new Uint8Array(W * H) : null;
                 for (let i = 0; i < px.length; i += 4) {
                     if (px[i + 3] < 8) continue;
                     const r = px[i], g = px[i + 1], b = px[i + 2];
@@ -518,7 +569,15 @@ const Dressing = {
                         px[i + 2] = Math.min(255, Math.round(b * k[2]));
                     }
                 }
+                if (keshoHole) this.fillHole(px, W, H, keshoHole);
                 ctx.putImageData(d, 0, 0);
+                if (kImg) {
+                    // 帯の前に、帯の向きに合わせて前垂れを重ねる
+                    const [cx, cy, deg, len] = place, sc = len / kImg.naturalWidth;
+                    ctx.save(); ctx.translate(cx, cy); ctx.rotate(deg * Math.PI / 180); ctx.scale(sc, sc);
+                    ctx.drawImage(kImg, -kImg.naturalWidth / 2, -this.KESHO_ANCHOR_Y * kImg.naturalHeight);
+                    ctx.restore();
+                }
                 cv.toBlob(blob => {
                     const url = blob ? URL.createObjectURL(blob) : fallback;
                     const done = () => { this._bodies.set(key, url); this._making.delete(key); resolve(url); };
@@ -537,6 +596,79 @@ const Dressing = {
         }));
         this._making.set(key, p);
         return p;
+    },
+
+    /** 化粧まわしの帯の色（絵の上の帯の真ん中あたりの平均）。0〜255 の [r, g, b] */
+    keshoBandColor(kImg) {
+        if (kImg._band) return kImg._band;
+        const w = 64, hh = Math.round(64 * kImg.naturalHeight / kImg.naturalWidth);
+        const c = document.createElement('canvas'); c.width = w; c.height = hh;
+        const x = c.getContext('2d'); x.drawImage(kImg, 0, 0, w, hh);
+        const d = x.getImageData(Math.round(w * 0.3), Math.round(hh * 0.2), Math.round(w * 0.4), Math.max(1, Math.round(hh * 0.08))).data;
+        let r = 0, g = 0, bl = 0, n = 0;
+        for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) { r += d[i]; g += d[i + 1]; bl += d[i + 2]; n++; }
+        // まわしの塗り替えは明るさ（紫の基準の比）を掛けるので、基準の明るさの色にしておく
+        kImg._band = n ? [r / n, g / n, bl / n] : [40, 50, 110];
+        return kImg._band;
+    },
+
+    /** 化粧まわしの下になる下がり（横幅 14px 以下のまわしの色の切れ）と、そのふちの線（4px）。消す所の印 */
+    keshoStrands(px, W, H) {
+        const isM = i => px[i * 4 + 3] >= 8 && this.isMawPx(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]);
+        let m = new Uint8Array(W * H);
+        for (let y = 0; y < H; y++) {
+            let x = 0;
+            while (x < W) {
+                if (!isM(y * W + x)) { x++; continue; }
+                const x0 = x; while (x < W && isM(y * W + x)) x++;
+                if (x - x0 <= 14) for (let k = x0; k < x; k++) m[y * W + k] = 1;
+            }
+        }
+        for (let r = 0; r < 4; r++) {
+            const n = m.slice();
+            for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+                const i = y * W + x;
+                if (!m[i] && (m[i - 1] || m[i + 1] || m[i - W] || m[i + W])) n[i] = 1;
+            }
+            m = n;
+        }
+        // 印の中でも、肌の色に近い所は残す（まわしの色・ふちの線・まじった色は消す）
+        const sk = this.meanSkin(px, W, H) || [240, 180, 150];
+        for (let i = 0; i < W * H; i++) {
+            if (!m[i]) continue;
+            const r = px[i * 4], g = px[i * 4 + 1], b = px[i * 4 + 2];
+            if (px[i * 4 + 3] === 0 || (this.isSkinPx(r, g, b) && Math.abs(r - sk[0]) + Math.abs(g - sk[1]) + Math.abs(b - sk[2]) < 70)) m[i] = 0;
+        }
+        return m;
+    },
+
+    /** 印の所を、外側から内へ、まわりの色（透明も）の平均でうめる */
+    fillHole(px, W, H, hole) {
+        let x0 = W, y0 = H, x1 = -1, y1 = -1, left = 0;
+        for (let i = 0; i < W * H; i++) if (hole[i]) { left++; const x = i % W, y = (i - x) / W; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+        if (!left) return;
+        x0 = Math.max(1, x0); y0 = Math.max(1, y0); x1 = Math.min(W - 2, x1); y1 = Math.min(H - 2, y1);
+        const pm = new Float32Array(W * H * 4);
+        for (let i = 0; i < W * H; i++) { const a = px[i * 4 + 3] / 255; pm[i * 4] = px[i * 4] * a; pm[i * 4 + 1] = px[i * 4 + 1] * a; pm[i * 4 + 2] = px[i * 4 + 2] * a; pm[i * 4 + 3] = a; }
+        const m = hole.slice(), nb = [-1, 1, -W, W, -W - 1, -W + 1, W - 1, W + 1];
+        for (let guard = 0; left > 0 && guard < 200; guard++) {
+            const add = [];
+            for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+                const i = y * W + x;
+                if (!m[i]) continue;
+                let n = 0, s0 = 0, s1 = 0, s2 = 0, s3 = 0;
+                for (const o of nb) { const j = i + o; if (m[j]) continue; n++; s0 += pm[j * 4]; s1 += pm[j * 4 + 1]; s2 += pm[j * 4 + 2]; s3 += pm[j * 4 + 3]; }
+                if (n >= 2) add.push(i, s0 / n, s1 / n, s2 / n, s3 / n);
+            }
+            if (!add.length) break;
+            for (let k = 0; k < add.length; k += 5) { const i = add[k]; pm[i * 4] = add[k + 1]; pm[i * 4 + 1] = add[k + 2]; pm[i * 4 + 2] = add[k + 3]; pm[i * 4 + 3] = add[k + 4]; m[i] = 0; left--; }
+        }
+        for (let i = 0; i < W * H; i++) {
+            if (!hole[i]) continue;
+            const a = pm[i * 4 + 3];
+            px[i * 4 + 3] = Math.round(a * 255);
+            if (a > 0.001) { px[i * 4] = Math.round(pm[i * 4] / a); px[i * 4 + 1] = Math.round(pm[i * 4 + 1] / a); px[i * 4 + 2] = Math.round(pm[i * 4 + 2] / a); }
+        }
     },
 
     /**
@@ -773,6 +905,11 @@ const Dressing = {
         const used = new Set(Object.values(this.state().equip).map(e => e && e.maw).filter(Boolean));
         const files = ['body/p1.png', 'body/p2.png', 'body/p1_dress.png', 'body/p2_dress.png', 'body/cpu.png'];
         used.forEach(maw => files.forEach(f => this.makeBody(f, maw)));
+        // 化粧まわしを付けている力士のふつうの体も（肌の色は顔に合わせるので、力士ごとに bodySrc で作る）
+        Object.keys(this.state().equip).forEach(id => {
+            const e = this.state().equip[id];
+            if (e && e.kesho) ['body/p1.png', 'body/p2.png'].forEach(f => this.bodySrc(f, isNaN(id) ? id : Number(id), null));
+        });
     },
 
     // ---------------------------------------------------------------
@@ -1082,15 +1219,24 @@ const Dressing = {
         } else if (this.tab === 'maw') {
             const file = bodyImageFile('dress', false, d);
             this.MAWASHI.filter(m => this.isOwned(m.id)).forEach(m => {   // まだ持っていないまわしは並べない
-                const on = (eq.maw || 'maw_purple') === m.id;
-                const key = file + '|' + m.id + '|';
+                const on = !eq.kesho && (eq.maw || 'maw_purple') === m.id;
+                const key = this.bodyKey(file, m.id, null, null);
                 const src = !m.color ? `assets/img/${file}` : (this._bodies.get(key) || `assets/img/${file}`);
                 const b = add(on, this.isOwned(m.id), `<img class="dr-body" src="${src}" alt="">`, m.name, () => {
-                    this.setEquip(this.current, { maw: m.id === 'maw_purple' ? null : m.id });
+                    this.setEquip(this.current, { maw: m.id === 'maw_purple' ? null : m.id, kesho: null });
                     this.makeBody(file, m.id).then(() => this.afterChange());
                 });
                 // まだ塗り替えた絵が無ければ作ってから見本を差しかえる
                 if (m.color && !this._bodies.has(key)) this.makeBody(file, m.id).then(url => { const im = b.querySelector('img'); if (im) im.src = url; });
+            });
+            // 化粧まわしも同じ「まわし」の枠に並べる（どちらか1つだけ付けられる）。見本は付けた体の絵
+            this.KESHO.filter(k => this.isOwned(k.id)).forEach(k => {
+                const key = this.bodyKey(file, null, null, k.id);
+                const b = add(eq.kesho === k.id, true, `<img class="dr-body" src="${this._bodies.get(key) || `assets/img/${file}`}" alt="">`, k.name, () => {
+                    this.setEquip(this.current, { maw: null, kesho: k.id });
+                    this.makeBody(file, null, null, k.id).then(() => this.afterChange());
+                });
+                if (!this._bodies.has(key)) this.makeBody(file, null, null, k.id).then(url => { const im = b.querySelector('img'); if (im) im.src = url; });
             });
         } else {
             if (!this.hasSkin(d)) {

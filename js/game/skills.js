@@ -315,7 +315,6 @@ const Skills = {
         if (dmg <= 0) return dmg;
         let mul = 1;
         if (this.has(atk, '高速張り手') && this.rand(atk.id === 'p1' ? 41 : 42) < 0.5) { mul *= 2; this.hits[atk.id] = 2; this.show(game, atk, '高速張り手'); }
-        if (first && this.has(atk, '王の先制')) { mul *= 2; this.show(game, atk, '王の先制'); }
         return dmg * mul;
     },
 

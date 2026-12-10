@@ -282,12 +282,12 @@ async function loadExternalData() {
         }
 
         // 6. ガチャんこの景品（Goods シート）
-        //    ID・レアリティ（1-極／2-特上／3-上／4-並）・配置（同じ格の中の並び順）・装飾名・装飾タイプ（装飾／まわし／特殊スキン）・画像ファイル名・説明
+        //    ID・レアリティ（1-極／2-特上／3-上／4-並）・配置（同じ格の中の並び順）・装飾名・装飾タイプ（装飾／まわし／化粧まわし／特殊スキン）・画像ファイル名・説明
         {
             const text = await getSheetCsv('GOODS');
             if (text) {
                 const TIER = { '極': 'kiwami', '特上': 'tokujo', '上': 'jo', '並': 'nami' };
-                const KIND = { '装飾': 'acc', 'まわし': 'maw', '特殊スキン': 'skin' };
+                const KIND = { '装飾': 'acc', 'まわし': 'maw', '化粧まわし': 'kesho', '特殊スキン': 'skin' };
                 GOODS_DATA = parseCSV(text).map(row => {
                         const id = parseInt(row['ID'], 10);
                         const tier = TIER[String(row['レアリティ'] || '').replace(/^\s*\d+\s*-\s*/, '').trim()];

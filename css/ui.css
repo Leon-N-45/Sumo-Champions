@@ -2535,7 +2535,7 @@ body:not(.touch-mode) .app-header {
 body.has-header .app-header { display: block; }
 .app-header.ah-hidden { visibility: hidden; }
 .app-header .ah-inner {
-    position: absolute; left: 0; top: 0; height: 56px; width: calc(100% / var(--ah-s, 1));
+    position: absolute; left: 0; top: 0; height: 46px; width: calc(100% / var(--ah-s, 1));   /* 帯の高さの元（index.html の AH_BASE）と同じ */
     transform: scale(var(--ah-s, 1)); transform-origin: 0 0;
     display: flex; align-items: center; justify-content: space-between; padding: 0 24px; box-sizing: border-box;
 }

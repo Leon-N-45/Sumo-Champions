@@ -70,6 +70,8 @@
 .miss-active .rikishi-body { filter: grayscale(1) brightness(0.7) !important; transform: scale(0.9) !important; }
 .parry-active .rikishi-body { filter: brightness(1.5) drop-shadow(0 0 10px var(--parry-color)) !important; }
 .stunned .rikishi-body { filter: brightness(0.5) hue-rotate(240deg) contrast(1.2); animation: shakeAnim 0.1s infinite; }
+/* HP1 で技を外したスキ：色は変えずに揺らすだけ */
+.stunned-plain .rikishi-body { animation: shakeAnim 0.1s infinite; }
 .stun-mark { position: absolute; top: 0; left: 0; width: 120px; text-align: center; font-size: 3rem; color: #fbbf24; text-shadow: 2px 2px 0 #000; z-index: 150; pointer-events: none; display: none; white-space: nowrap; animation: stunFloat 0.8s infinite alternate; }
 @keyframes stunFloat { 0% { transform: translateY(-180px) scale(1) rotate(-10deg); } 100% { transform: translateY(-200px) scale(1.2) rotate(10deg); } }
 .shake { animation: shakeAnim 0.2s cubic-bezier(.36,.07,.19,.97) both; }

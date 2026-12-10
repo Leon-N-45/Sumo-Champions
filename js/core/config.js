@@ -345,13 +345,17 @@ const POSE_HEAD_TILT = { yori: 8, yori_front: 8, buchikamashi: 55 };
 /** 掴み投げで、投げる側が掴みの体（寄り）でいる割合（構えの長さ UI.SPECIAL_POSE_MS に対して）。
  *  そのあとはいなしの体。投げられる側は、この間は回らずに運ばれ、手を放されてから回り始める（js/ui/ui.js の animateThrowFlight） */
 const THROW_GRAB_RATIO = 0.3;
+/** 初手じゃんけんで、二人とも変化（あいこ）の時にお互いが受けるダメージ */
+const TACHIAI_HENKA_DRAW_DMG = 10;
 /** 立ち合い（押し相撲）で片方だけ前に出てぶつかった時、ぶつかった側が張り手の体でいる長さ（ミリ秒） */
 const PUSH_HARITE_MS = 500;
 const POSE_HEAD_SCALE = { buchikamashi: 1 };
 /** いなされた後の「おっとっと」（寄りの体で前かがみによろける）の長さ（ミリ秒。js/ui/ui.js の ottoto） */
 const OTTOTO_MS = 700;
 /** ポーズ・身長スコアごとの顔の位置の手直し（取組の画面の px。マイナスで上へ） */
-const POSE_HEAD_ADJUST = { sit: { 3: -3 }, win1: { 3: -3 }, win2: { 3: -3 }, win3: { 3: -3 } };   // win1〜win3 は sit を元にした絵なので sit と同じ。ready は顔を少しだけ下げる（絵の上の空き 101 より 12 多く）
+const POSE_HEAD_ADJUST = { sit: { 3: -3 }, win1: { 3: -3 }, win2: { 3: -3 }, win3: { 3: -3 }, harite: { 1: 2, 2: 2, 4: 6, 5: 7 }, buchikamashi: { 1: 3, 2: 3, 4: 4, 5: 5 } };   // win1〜win3 は sit を元にした絵なので sit と同じ
+/** ポーズ・身長スコアごとの顔の横の手直し（取組の画面の px。プラスで向いている方＝前へ、マイナスで後ろへ） */
+const POSE_HEAD_ADJUST_X = { buchikamashi: { 1: -3, 2: -3, 4: -4, 5: -5 } };
 /** 取組の画面でのポーズごとの体の大きさ [横, 縦]（足元を中心に縮める。当たりの判定は変えない） */
 //   力士が小さいとの声で、比はそのまま 1.1 倍に（stand 0.9・sit 0.8×0.7・ready 0.8×0.85 から）
 const POSE_BODY_SCALE = { stand: [0.99, 0.99], sit: [0.88, 0.77], ready: [0.88, 0.935], win1: [0.88, 0.77], win2: [0.88, 0.77], win3: [0.88, 0.77], yori: [0.99, 0.99], yori_front: [0.99, 0.99], inashi2: [0.99, 0.99], harite: [1.15, 1.15], buchikamashi: [1.25, 1.25] };   // 張り手は腰を落として小さく見えるので大きめに

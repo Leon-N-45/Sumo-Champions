@@ -13,7 +13,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="assets/img/ui/icon_192.png">
   <meta name="apple-mobile-web-app-title" content="スモチャン">
   <meta name="theme-color" content="#111111">
-  <title>スモチャン -Sumo Champions- Ver.202612102341</title>
+  <title>スモチャン -Sumo Champions- Ver.202612110104</title>
   <script>
     // 遠隔から読み込み直した時は、幕を閉じたまま始める（読み込み中のタイトル画面を見せない）
     try { if (sessionStorage.getItem('sumocham-open') === 'expedition') document.documentElement.classList.add('net-resume'); } catch (e) {}
@@ -23,14 +23,14 @@
   <link rel="stylesheet" href="css/webfonts.css?v=5cfbe90b">
 
   <link rel="stylesheet" href="css/base.css?v=238ffc1a">
-  <link rel="stylesheet" href="css/ui.css?v=b71918d3">
-  <link rel="stylesheet" href="css/battle.css?v=613b54a7">
+  <link rel="stylesheet" href="css/ui.css?v=d7fd264c">
+  <link rel="stylesheet" href="css/battle.css?v=894f2fd5">
   <link rel="stylesheet" href="css/team.css?v=23308bd9">
   <link rel="stylesheet" href="css/create.css?v=8dc167be">
   <link rel="stylesheet" href="css/online.css?v=4b2c26ad">
   <link rel="stylesheet" href="css/dressing.css?v=a6aec278">
   <link rel="stylesheet" href="css/touch.css?v=52839e4a">
-  <link rel="stylesheet" href="css/gachanko.css?v=71e722d6">
+  <link rel="stylesheet" href="css/gachanko.css?v=19b5adba">
 </head>
 <body>
     <div id="sumo-frame"></div>
@@ -193,7 +193,7 @@
             </div>
         </div>
     </div>
-    <div class="version-info">© 2026 Okami-chan All Rights Reserved. Ver.202612102341</div>
+    <div class="version-info">© 2026 Okami-chan All Rights Reserved. Ver.202612110104</div>
   </div>
 
   <!-- 遠隔（オンライン対戦）の入口。中身の動きは js/online/online.js -->
@@ -1127,13 +1127,13 @@
 
   <div id="transition-curtain"></div>
 
-  <script src="js/core/config.js?v=16a3c8e5"></script>
-  <script src="js/core/data_local.js?v=f8329a5d"></script>
-  <script src="js/core/data.js?v=768b065a"></script>
+  <script src="js/core/config.js?v=7b30c1d5"></script>
+  <script src="js/core/data_local.js?v=3e1f8220"></script>
+  <script src="js/core/data.js?v=81a13a85"></script>
   <script src="js/room/face_parts.js?v=855ea4e1"></script>
   <script src="js/room/custom_rikishi.js?v=19d87249"></script>
-  <script src="js/room/dressing.js?v=8949b1e5"></script>
-  <script src="js/room/gachanko.js?v=7e853cad"></script>
+  <script src="js/room/dressing.js?v=b27f41bc"></script>
+  <script src="js/room/gachanko.js?v=e617d313"></script>
   <script src="js/core/settings.js?v=869196f3"></script>
   <script src="js/core/coin.js?v=d670239a"></script>
   <script src="js/ui/idle.js?v=da5a5146"></script>
@@ -1141,22 +1141,22 @@
   <script src="js/ui/gamepad.js?v=ea792acf"></script>
   <script src="js/core/audio.js?v=2b93ae5d"></script>
   <script src="js/room/yomi_voice.js?v=ed8cbbd0"></script>
-  <script src="js/game/skills.js?v=7ed38d22"></script>
-  <script src="js/game/player.js?v=83b0c893"></script>
+  <script src="js/game/skills.js?v=676f560a"></script>
+  <script src="js/game/player.js?v=d8509d1b"></script>
   <script src="js/game/ai.js?v=37f47f41"></script>
   <script src="js/online/netplay.js?v=27fdbfb8"></script>
-  <script src="js/online/online.js?v=b5a7d6ec"></script>
-  <script src="js/ui/ui.js?v=120f7b35"></script>
-  <script src="js/game/stages.js?v=482d7215"></script>
+  <script src="js/online/online.js?v=392d9f35"></script>
+  <script src="js/ui/ui.js?v=72a2f3f3"></script>
+  <script src="js/game/stages.js?v=ef78bf09"></script>
   <script src="js/ui/terms.js?v=f740e6e4"></script>
-  <script src="js/game/game.js?v=f20d1d57"></script>
+  <script src="js/game/game.js?v=ee871f49"></script>
   <script src="js/ui/team_ui.js?v=260f544b"></script>
   <script src="js/game/team_game.js?v=877410fa"></script>
   <script src="js/ui/touch.js?v=67f976ad"></script>
   <script src="js/online/banzuke_list.js?v=71d2cbc3"></script>
   <script src="js/room/mail.js?v=a68250b8"></script>
-  <script src="js/ui/header.js?v=1693ad45"></script>
-  <script src="js/dev/debug.js?v=7dae97d4"></script>
+  <script src="js/ui/header.js?v=ed17cd20"></script>
+  <script src="js/dev/debug.js?v=0673c71c"></script>
   
   <script>
     // タイトル画面の「ゲーム終了」ボタン。アプリ版はウィンドウを閉じて終了する
@@ -1328,7 +1328,11 @@
         const winH = window.innerHeight - 60; 
         // 上の帯（ヘッダー）の高さ：枠（1260×900）の 56 の分を、画面の大きさに合わせて（外枠の位置を測る touchFit より先に決める）
         const AH_BASE = 46;
-        const AH_H = Math.round(AH_BASE * Math.min(window.innerWidth / baseW, window.innerHeight / (baseH + AH_BASE + 60), 1.4));
+        // PC では外枠の中身（1260×900）と同じ倍率にする（帯の分を空けた後の枠の倍率と一致する）。スマホは今までどおり
+        const touchNow = document.body && document.body.classList.contains('touch-mode');
+        const AH_H = touchNow
+            ? Math.round(AH_BASE * Math.min(window.innerWidth / baseW, window.innerHeight / (baseH + AH_BASE + 60), 1.4))
+            : Math.round(AH_BASE * Math.min(winW / baseW, winH / (baseH + AH_BASE)));
         document.documentElement.style.setProperty('--ah-h', AH_H + 'px');
         document.documentElement.style.setProperty('--ah-s', (AH_H / AH_BASE).toFixed(4));
         // スマホでは高さいっぱいに拡大し、枠の横幅を画面に合わせて広げる（config.js の touchFit）

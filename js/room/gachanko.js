@@ -32,10 +32,10 @@ const Gachanko = {
     tier(id) { return this.TIERS.find(t => t.id === id) || this.TIERS[0]; },
 
     /** 物の種類のバッジ */
-    KIND_LABEL: { acc: '装飾', maw: 'まわし', skin: '特殊スキン' },
+    KIND_LABEL: { acc: '装飾', maw: 'まわし', kesho: '化粧まわし', skin: '特殊スキン' },
 
     /**
-     * 出る物の一覧 { id, name, kind: 'acc'|'maw'|'skin', tier, order, img, desc, face? }
+     * 出る物の一覧 { id, name, kind: 'acc'|'maw'|'kesho'|'skin', tier, order, img, desc, face? }
      * スプシの Goods シート（GOODS_DATA）にある物だけが出る。格の高い順・同じ格は「配置」の順
      *   特殊スキン … 画像ファイル名が、Characters の「特殊スキンファイル」と同じ力士のスキン（Dressing.skinId）
      */
@@ -46,6 +46,7 @@ const Gachanko = {
             const base = { name: g.name, kind: g.kind, tier: g.tier, order: g.order, desc: g.desc, img: Dressing.goodsImg(g.img) };
             if (g.kind === 'acc') { if (Dressing.acc('acc_' + g.key)) list.push({ ...base, id: 'acc_' + g.key }); return; }
             if (g.kind === 'maw') { const m = Dressing.maw('maw_' + g.key); if (m) list.push({ ...base, id: m.id, img: m.img }); return; }
+            if (g.kind === 'kesho') { if (Dressing.kesho('kesho_' + g.key)) list.push({ ...base, id: 'kesho_' + g.key }); return; }
             const d = chars.find(c => Dressing.hasSkin(c) && !c.remoteCustom && c.skin === g.img);
             if (d) list.push({ ...base, id: Dressing.skinId(d.id), face: d.skin });
             else console.warn('特殊スキンの力士が見つかりません:', g.name, g.img);
@@ -139,7 +140,7 @@ const Gachanko = {
             return `<svg class="gc-art-svg" viewBox="2 -14 96 104" overflow="visible" aria-hidden="true">${this.FACE_SVG}`
                 + `<g transform="${Dressing.accTransform(a, { x: 0, y: 0 }, 1, 0)}">${a.svg}</g></svg>`;
         }
-        if (it.kind === 'maw') return `<img class="gc-art-maw" src="${it.img}" alt="">`;
+        if (it.kind === 'maw' || it.kind === 'kesho') return `<img class="gc-art-maw" src="${it.img}" alt="">`;
         return `<span class="gc-skin-face" style="background-image:url('${it.img || 'assets/img/faces/' + it.face}')"></span>`;
     },
 
@@ -620,7 +621,7 @@ const Gachanko = {
         const rows = this.TIERS.slice().reverse().map(t => {
             const its = this.items().filter(i => i.tier === t.id);
             const each = (t.rate / total * 100 / its.length).toFixed(2);
-            const groups = ['acc', 'maw', 'skin'].map(k => {
+            const groups = ['acc', 'maw', 'kesho', 'skin'].map(k => {
                 const ks = its.filter(i => i.kind === k);
                 if (!ks.length) return '';
                 return `<div class="gc-rate-group"><span class="gc-kind kind-${k}">${this.KIND_LABEL[k]}</span>

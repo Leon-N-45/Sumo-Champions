@@ -683,7 +683,7 @@ class UIManager {
         [p1, p2].forEach(p => {
                 p.el.className = 'rikishi'; p.fallDir = null;
                 p.el.style.left = `${p.initialX}px`; p.el.style.transform = '';
-                p.el.classList.remove('reversal-glow', 'stunned');
+                p.el.classList.remove('reversal-glow', 'stunned', 'stunned-plain');
                 // 本体の回転（転倒ポーズ等）はトランジション無しで即リセットし、起き上がりアニメを起こさない
                 const bodyEl = p.el.querySelector('.rikishi-body');
                 if (bodyEl) { bodyEl.style.transition = 'none'; bodyEl.style.transform = 'rotate(0deg)'; }
@@ -905,10 +905,10 @@ class UIManager {
         p.el.className = classStr;
 
         if (p.stun > 0 && !p.isDefeated) {
-            p.el.classList.add('stunned');
+            p.el.classList.add(p.plainStun ? 'stunned-plain' : 'stunned');
             if (p.dom && p.dom.stunMark) p.dom.stunMark.style.display = 'block';
         } else {
-            p.el.classList.remove('stunned');
+            p.el.classList.remove('stunned', 'stunned-plain');
             if (p.dom && p.dom.stunMark) p.dom.stunMark.style.display = 'none';
         }
     }
@@ -1044,7 +1044,8 @@ class UIManager {
         const drop = Math.round(s.y * (146.5 * (1 - py) + (POSE_HEAD_DROP[pose] || 0) * (130 / 478) * py)) + adj;
         const m = drop ? drop + 'px' : '';
         // 顔を前へずらす（寄りの体は前かがみで、頭が向いている方に出る）
-        const shift = Math.round(s.x * (POSE_HEAD_SHIFT[pose] || 0) * (130 / 478)) * (p._face === -1 ? -1 : 1);
+        const adjX = (POSE_HEAD_ADJUST_X[pose] && POSE_HEAD_ADJUST_X[pose][hv]) || 0;   // ポーズ・身長ごとの横の手直し
+        const shift = (Math.round(s.x * (POSE_HEAD_SHIFT[pose] || 0) * (130 / 478)) + adjX) * (p._face === -1 ? -1 : 1);
         const ml = shift ? shift + 'px' : '';
         ['.head', '.net-plate', '.player-tag'].forEach(q => { const e = p.el.querySelector(q); if (e && e.style.marginTop !== m) e.style.marginTop = m; if (e && e.style.marginLeft !== ml) e.style.marginLeft = ml; });
         // がっぷり四つ：二人とも寄りの体。手前の体は二人の真ん中の線で切って自分の側だけ出し、
@@ -1122,7 +1123,7 @@ class UIManager {
 
     triggerSlowMotion(loser, winner) {
         if (this.animTimer) clearTimeout(this.animTimer);
-        loser.el.classList.remove('charge-active', 'charge-mid', 'charge-max', 'parry-active', 'miss-active', 'stunned');
+        loser.el.classList.remove('charge-active', 'charge-mid', 'charge-max', 'parry-active', 'miss-active', 'stunned', 'stunned-plain');
         loser.isDefeated = true;
         loser.fallDir = null;
         this.draw(this.game.p1, this.game.p2);
@@ -1157,7 +1158,7 @@ class UIManager {
         if (this.animTimer) clearTimeout(this.animTimer);
 
         [p1, p2].forEach(p => {
-                p.el.classList.remove('charge-active', 'charge-mid', 'charge-max', 'parry-active', 'miss-active', 'stunned');
+                p.el.classList.remove('charge-active', 'charge-mid', 'charge-max', 'parry-active', 'miss-active', 'stunned', 'stunned-plain');
                 p.isDefeated = true;
                 p.fallDir = null;
             });

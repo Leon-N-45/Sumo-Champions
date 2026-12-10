@@ -676,6 +676,7 @@ const Stages = {
         }
         // HP1 の時は、HP1 でいなしに失敗した時と同じだけひるむ（js/game/game.js の handleInashi の pendingStun）
         if (p.stamina <= 1 && !game.grapple.active) {
+            if (!(p.stun > 0)) p.plainStun = true;   // いなしを外した時と同じく、色は変えずに揺らすだけ
             p.stun = Math.max(p.stun || 0, 120);
             p.isPushing = false; p.isCharging = false;
         }

@@ -212,6 +212,8 @@ class Player {
     /** 組む・寄りの中・立ち合いのじゃんけんの状態を空にする（取組の始めごと） */
     clearGrabState() {
         this.grabT = 0;            // 組む（シュッと前に出て戻る）の経過刻み。0 は組みに行っていない
+        this.grabPendingStun = 0;  // HP1 で掴みを外した時、動き終わってから入れるスキ（刻み）
+        this.plainStun = false;    // 今のスタンが、HP1 で技を外したスキ（色を変えずに揺らすだけ）か
         this.grabHomeX = 0;        // 組みに出る前の位置（戻る先）
         this.gLock = false;        // 組むボタンを押しっぱなしの間は続けて出さない
         this.escape = 0;           // 寄りを振りほどくゲージ（0〜100）
@@ -252,7 +254,7 @@ class Player {
         this.stun = 0;
         this.chargeLock = 0;
         this.clearGrabState();
-        this.el.classList.remove('stunned');
+        this.el.classList.remove('stunned', 'stunned-plain');
         this.elBody.style.transform = 'rotate(0deg)';
 
         this.updateSize();

@@ -121,4 +121,6 @@ const AppHeader = {
         }
     }
 };
-window.addEventListener('load', () => AppHeader.init());
+// 画像を全部読み込む（load）まで待つと、起動した時にまず帯なしで並べてから帯の分ずれて見えるので、HTML ができたらすぐに出す
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => AppHeader.init());
+else AppHeader.init();
