@@ -92,6 +92,7 @@ const CONFIG = {
         RING_EDGE_RIGHT: 1085,
         RING_EDGE_LEFT: 115,
         EDGE_ZONE_WIDTH: 120,
+        REV_ZONE_RATE: 0.25,   // ギャクテンが発動する所：土俵の左右の端からこの割合（js/game/player.js の getStats）
         HIT_DIST: 100,
         THROW_RANGE: 120
     },

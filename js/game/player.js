@@ -156,17 +156,14 @@ class Player {
         // --- 1. キモチ：回復不可HP(maxStamina)が 33% 以下で発動 ---
         this.spiritActive = this.maxStamina / this.initialMaxStamina <= 0.33;
 
-        // --- 2. ギャクテン：自分が土俵際、かつ相手より端に近い（一方的なピンチ）時に発動 ---
+        // --- 2. ギャクテン：土俵の左右の端から GAME_RULES.REV_ZONE_RATE（25%）の所に体の真ん中があれば発動（相手の位置は見ない）
+        //   5より低い力士も同じ所で発動して下がる（弱い力士はギャクテンされやすい）
         const leftLimit = cfg('GAME_RULES.RING_EDGE_LEFT', 115);
         const rightLimit = cfg('GAME_RULES.RING_EDGE_RIGHT', 1085);
-        const edgeWidth = cfg('GAME_RULES.EDGE_ZONE_WIDTH', 150);
         const rikishiW = cfg('SYSTEM.RIKISHI_WIDTH', 130);
-        // 各端までの「実際の距離」（マイナスは土俵外）。同じ側の端に、相手より近い時だけピンチ
-        const myDistL = this.x - leftLimit;
-        const myDistR = rightLimit - (this.x + rikishiW);
-        const oppDistL = opponent.x - leftLimit;
-        const oppDistR = rightLimit - (opponent.x + rikishiW);
-        this.reversalActive = (myDistL < edgeWidth && myDistL < oppDistL) || (myDistR < edgeWidth && myDistR < oppDistR);
+        const zone = (rightLimit - leftLimit) * cfg('GAME_RULES.REV_ZONE_RATE', 0.25);
+        const center = this.x + rikishiW / 2;
+        this.reversalActive = center < leftLimit + zone || center > rightLimit - zone;
 
         // --- 3. 上がる能力：キモチもギャクテンも、チカラ・ギジュツ・ハヤサ（5より高いほどプラス、低いほどマイナス）---
         const sBuff = this.spiritActive ? (spirit - 5) * cfg('STATUS.SPIRIT_BUFF_RATE', 1.0) : 0;
