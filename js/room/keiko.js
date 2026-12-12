@@ -571,8 +571,8 @@ const Keiko = {
             roll.classList.add('kk-stat-pickable');
             this._statPick.push([roll, fn]);
         });
-        // 相手の欄は、いつも能力（パラメータ）を見せる
-        document.getElementById('p2-controls')?.closest('.control-box')?.classList.add('view-stats');
+        // 相手の欄は、いつも能力（パラメータ）を見せる。顔・操作の札は出さず、能力をやることの欄の下の真ん中に（css/keiko.css）
+        document.getElementById('p2-controls')?.closest('.control-box')?.classList.add('view-stats', 'kk-free-box');
     },
 
     unbindStatPick() {
@@ -581,6 +581,7 @@ const Keiko = {
         this.freeStats = null;
         this.freeCpu = false; this.freeLevel = 1; this.freeHp = false;
         document.getElementById('kk-stat-pick')?.remove();
+        document.querySelector('.control-box.kk-free-box')?.classList.remove('kk-free-box');
         if (game.ui && game.ui.applyControlsView) game.ui.applyControlsView();
     },
 

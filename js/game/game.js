@@ -556,6 +556,7 @@ class GameManager {
     startGame(){
         if (this.state.chars.p1 === null || this.state.chars.p2 === null) return;
         if (this.ui) this.ui.resetCameraZoom(true);
+        if (this.ui && this.ui.resetControlsView) this.ui.resetControlsView();   // 下の欄は、どの取組もパラメータから
         // 個人戦でランダムを選んでいたら、ここで初めて力士を抽選する（団体戦は編成確定時に抽選済み）
         ['p1', 'p2'].forEach(pid => {
                 if (this.state.chars[pid] === RANDOM_CHAR_ID) this.state.chars[pid] = pickRandomCharId();
@@ -2122,7 +2123,7 @@ class GameManager {
         }
 
         // master/slave 共通のチャージ処理（挙動は従来と完全に同一）
-        const held = p => !this.grapple.mutual && p === s;   // 片側の寄りで、寄られている側
+        const held = p => p === s;   // 寄られている側（がっぷり四つは上で updateGappuri に回すので、ここは片側の寄りだけ）
         const applyGrappleCharge = (p, pStats, input) => {
             p.holdingCharge = input.wantsCharge;
             // 寄られている側も溜められる（押し返しは無い。溜めはタメ技や、がっぷり四つに持ち込むのに使う）
@@ -2175,63 +2176,38 @@ class GameManager {
                 else { SoundFX.updateInashi(p.id, false); }
             });
 
-        // CPU（組んだ側）：下＋上（溜め75%）で掴み投げ、下＋前（溜め50%）でぶちかまし、がっぷり四つで掴み（溜め50%）なら寄りに移行
+        // CPU（寄っている側）：下＋上（溜め75%）で掴み投げ、下＋前（溜め50%）でぶちかまし
         if (m.isCPU) {
             const k = m === this.p1 ? p1AIKeys : p2AIKeys;
-            // がっぷり四つではタメ技（掴み投げ・ぶちかまし）は出せない
-            if (!this.grapple.mutual && k.has(m.controls.u) && mInput.wantsCharge && m.charge >= m.nageNeed()) { this.handleGrappleCounter(m, s, 'throw'); return; }
-            if (!this.grapple.mutual && mInput.wantsFwd && mInput.wantsCharge && m.charge >= m.buchiNeed()) { this.handleGrappleCounter(m, s, 'push'); return; }
-            if (m.controls.g && k.has(m.controls.g) && this.grappleGrip(m)) return;
+            if (k.has(m.controls.u) && mInput.wantsCharge && m.charge >= m.nageNeed()) { this.handleGrappleCounter(m, s, 'throw'); return; }
+            if (mInput.wantsFwd && mInput.wantsCharge && m.charge >= m.buchiNeed()) { this.handleGrappleCounter(m, s, 'push'); return; }
         }
 
-        // 寄る・寄り返す：前を押している方の「寄る力」がかかり、差の分だけ二人ごと動く。
-        //   組まれた側も前で寄り返せる。二人とも前なら膠着（力の差の分だけじわじわ動き、二人とも消耗。ばてた方の力が落ちる）
+        // 寄る：寄っている側が前を押すと「寄る力」がかかり、二人ごと動く。
         //   溜めている間は寄れない（立ち相撲と同じく、溜めながら前へは進めない。前＋溜めはぶちかましの構え）
         let fM = (mInput.wantsFwd && !mInput.wantsCharge) ? this.yoriForce(m, mStats, s) : 0;
         // 寄られている側（片側の寄り）は押し返せない。相手の方へ入れても何も起きない（前のブレーキはやめた）。
         //   代わりに振りほどきの連打が寄りを遅くする：振りほどきのゲージがたまっているほど、寄る力が下がる
         //   （ゲージ満タンの手前で、最大 GRAB.ESCAPE_SLOW_RATE 割まで）
-        if (!this.grapple.mutual && s.escape > 0) fM *= 1 - Math.min(1, s.escape / 100) * cfg('GRAB.ESCAPE_SLOW_RATE', 0.6);
+        if (s.escape > 0) fM *= 1 - Math.min(1, s.escape / 100) * cfg('GRAB.ESCAPE_SLOW_RATE', 0.6);
         // 片側の寄りで前を押している間（寄りに来た側の有利）：
         //   寄っている側は、溜めを押していなくても溜めが GRAB.YORI_CHARGE_GAIN ずつたまる（投げ・ぶちかましに早く行ける）
         //   寄られている側は、HP が GRAB.HELD_DRAIN ずつ減る（1 より下げない。減っている間は回復しない）
-        const yoriPushing = !this.grapple.mutual && fM > 0;
+        const yoriPushing = fM > 0;
         if (yoriPushing) {
             if (!mInput.wantsCharge) m.charge = Math.min(100, m.charge + cfg('GRAB.YORI_CHARGE_GAIN', 0.15));
             if (s.stamina > 1) { s.stamina = Math.max(1, s.stamina - cfg('GRAB.HELD_DRAIN', 0.1)); s.recoveryDelay = Math.max(s.recoveryDelay || 0, cfg('STAMINA.RECOVERY_DELAY', 60)); }
         }
-        // がっぷり四つ（二人とも組んでいる）は今までどおり前だけで押し合う
-        let fS = (this.grapple.mutual && sInput.wantsFwd && !sInput.wantsCharge) ? this.yoriForce(s, sStats, m) : 0;
-        // がっぷり四つで前（下は押さない）：溜めがあれば勝手に使いながら、より強く押す（GRAB.CHARGE_PUSH_RATE 倍。1刻みに GRAB.CHARGE_PUSH_COST 使う）
-        if (this.grapple.mutual) {
-            const boost = (p, inp, f) => {
-                if (!(f > 0 && !inp.wantsCharge && p.charge > 0)) return f;
-                p.charge = Math.max(0, p.charge - cfg('GRAB.CHARGE_PUSH_COST', 0.8));
-                return f * cfg('GRAB.CHARGE_PUSH_RATE', 1.6);
-            };
-            fM = boost(m, mInput, fM); fS = boost(s, sInput, fS);
-        }
-        // がっぷり四つ：振りほどきの連打（ゲージ）が、相手の押す勢いを弱める（片側の寄りと同じ）
-        if (this.grapple.mutual) {
-            const slowR = cfg('GRAB.ESCAPE_SLOW_RATE', 0.6);
-            if (s.escape > 0) fM *= 1 - Math.min(1, s.escape / 100) * slowR;
-            if (m.escape > 0) fS *= 1 - Math.min(1, m.escape / 100) * slowR;
-        }
-        let net = fM - fS;
-        if (fM > 0 && fS > 0) {
-            const cost = cfg('STAMINA.GRAPPLE_CLINCH_COST', 0.12);
-            m.stamina = Math.max(1, m.stamina - cost);
-            s.stamina = Math.max(1, s.stamina - cost);
-            net = (fM * this.yoriStaminaRate(m) - fS * this.yoriStaminaRate(s)) * cfg('GRAB.CLINCH_RATE', 0.5);
-        }
+        // 寄られている側は押し返せないので、寄る力の分だけ二人ごと動く
+        const net = fM;
         if (net !== 0) {
             const hitDist = contactDist(this.p1, this.p2);
             m.x += net * mFacing; s.x = m.x + (hitDist * mFacing);
         }
         // 寄りの綱引きゲージ（showYori）は、いったん出さない
 
-        // 振りほどき：組まれた側（がっぷり四つなら二人とも）が移動キーを連打するとゲージがたまり、満タンで離れる。
-        //   前・後ろのどちらでも連打になる（がっぷり四つで前を押し続けるのは押し合い。押し直すたびに1回の連打）
+        // 振りほどき：組まれた側が移動キーを連打するとゲージがたまり、満タンで離れる。
+        //   前・後ろのどちらでも連打になる（押し直すたびに1回の連打）
         //   HP が多いほど1回でたくさんたまる（タイリョクの多い力士は抜けやすい）。何もしないと少しずつ減る
         for (const [p, input] of [[s, sInput], [m, mInput]]) {
             const tapKey = input.wantsBack || input.wantsFwd;   // 前でも後ろでも（寄っている側は escapeTap の中で数えない）
@@ -2241,9 +2217,9 @@ class GameManager {
         if (s.isCPU) {
             const k = s === this.p1 ? p1AIKeys : p2AIKeys;
 
-            // 下＋上（溜め75%）で掴み投げ、下＋前（溜め50%）でぶちかまし、掴み（溜め50%）で組み替え（寄られている→がっぷり四つ、がっぷり四つ→寄り）
-            if (k.has(s.controls.u)) { if (!this.grapple.mutual && sInput.wantsCharge && s.charge >= s.nageNeed()) this.handleGrappleCounter(s, m, 'throw'); }
-            else if (sInput.wantsFwd && sInput.wantsCharge && s.charge >= s.buchiNeed()) { if (!this.grapple.mutual) this.handleGrappleCounter(s, m, 'push'); }
+            // 下＋上（溜め75%）で掴み投げ、下＋前（溜め50%）でぶちかまし、掴み（溜め50%）でがっぷり四つへ
+            if (k.has(s.controls.u)) { if (sInput.wantsCharge && s.charge >= s.nageNeed()) this.handleGrappleCounter(s, m, 'throw'); }
+            else if (sInput.wantsFwd && sInput.wantsCharge && s.charge >= s.buchiNeed()) this.handleGrappleCounter(s, m, 'push');
             else if (s.controls.g && k.has(s.controls.g)) this.grappleGrip(s);
         }
     }
@@ -2262,13 +2238,11 @@ class GameManager {
         }
         for (const [p, o] of [[m, s], [s, m]]) {
             if (!p || p.isCPU || !this.grapple.active) continue;
-            // がっぷり四つではタメ技（掴み投げ・ぶちかまし）は出せない（組み合っているのに投げ・突き飛ばしは不自然なため）
-            const gap = this.grapple.mutual;
             if (this.isPlayerControl(p, code, 'u')) {
-                if (!gap && p.charge >= p.nageNeed() && holding(p)) this.handleGrappleCounter(p, o, 'throw');
+                if (p.charge >= p.nageNeed() && holding(p)) this.handleGrappleCounter(p, o, 'throw');
                 return;
             }
-            if (this.isPlayerControl(p, code, 'fwd')) { if (!gap && p.charge >= p.buchiNeed() && holding(p)) this.handleGrappleCounter(p, o, 'push'); return; }
+            if (this.isPlayerControl(p, code, 'fwd')) { if (p.charge >= p.buchiNeed() && holding(p)) this.handleGrappleCounter(p, o, 'push'); return; }
             if (this.isPlayerControl(p, code, 'g')) { this.grappleGrip(p); return; }
         }
     }

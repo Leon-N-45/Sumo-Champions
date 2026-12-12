@@ -766,14 +766,14 @@ class AIController {
         // 決着間際は押し切る
         if (me.stamina <= 1.1 || opp.stamina <= 1.1) { this.aiKeys.add(g.keyFwd); return; }
 
-        // 組まれて（がっぷり四つも）俵が近い → 振りほどく（後ろの連打）か、寄り返す（前）。HPが多いほど振りほどきを選ぶ
-        if ((!isMaster || grapple.mutual) && g.myBackEdge < 90 + A * 80) {
+        // 組まれて俵が近い → 振りほどく（後ろの連打）か、寄り返す（前）。HPが多いほど振りほどきを選ぶ
+        if (!isMaster && g.myBackEdge < 90 + A * 80) {
             if (!this.pinned) {
                 const hpRate = me.initialMaxStamina > 0 ? me.stamina / me.initialMaxStamina : 0.5;
                 this.pinned = Math.random() < 0.3 + hpRate * 0.4 ? 'escape' : 'resist';
             }
-            // 前だけで押せる（がっぷり四つ・二人ともばてている）か、溜めを使って押し返せるか
-            const freePush = grapple.mutual || (me.maxStamina <= 20 && opp.maxStamina <= 20);
+            // 前だけで押せる（二人ともばてている）か、溜めを使って押し返せるか
+            const freePush = me.maxStamina <= 20 && opp.maxStamina <= 20;
             // 寄り返す作戦で、押せる間は押し返す。押せなくなったら（溜めが尽きた）振りほどきに切り替える
             if (this.pinned === 'resist' && !freePush && me.charge <= 2) { this.pinned = 'escape'; this.mashT = 0; }
             if (this.pinned === 'escape') {

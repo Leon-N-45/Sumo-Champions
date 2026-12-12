@@ -36,7 +36,7 @@ const NetSim = {
     // 一度きりの表示・音（計算し直しで初めて起きた時は、後で1回見せる）
     ONE_SHOT: {
         ui: ['showDamage', 'msg', 'fx', 'setGyojiImage', 'startGyojiCalls', 'startGyojiConfusion'],
-        sound: ['playHit', 'playVoice', 'playShout', 'playTone']
+        sound: ['playHit', 'playVoice', 'playShout', 'playTone', 'playThud', 'playGrip', 'playReveal']
     },
 
     _installed: false,

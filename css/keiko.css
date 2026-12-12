@@ -167,6 +167,10 @@
 #keiko-hud.kk-hud-free { bottom: auto; height: auto; padding-bottom: 8px; }
 #keiko-hud.kk-hud-free .kk-hud-text, #keiko-hud.kk-hud-free .kk-hud-goals, #keiko-hud.kk-hud-free .kk-hud-msg { display: none; }
 #keiko-hud.kk-hud-free .kk-hud-head { border-bottom: none; padding-bottom: 0; }
+/* 人形で稽古の相手の欄：顔・操作（CPU）の札は出さない。能力は、やることの欄の下と欄の下の端の真ん中に */
+.control-box.kk-free-box .ctrl-face-col { display: none; }
+.control-box.kk-free-box > div:first-child { align-items: center !important; }
+.control-box.kk-free-box #p2-stat-roll { position: relative; top: 18px; left: -8px; }
 #p2-stat-roll.kk-stat-pickable .sr-stat { cursor: pointer; }
 #p2-stat-roll.kk-stat-pickable .sr-stat:hover { outline: 2px solid #ffe36b; outline-offset: -2px; }
 /* 設定の窓 */

@@ -519,15 +519,18 @@ class UIManager {
 
     /**
      * 下の欄：操作の説明（keys）と能力の数字（stats）を、プレイヤーごとに切り替える。
-     * その人の側（顔・欄のどこでも）を押すたびに入れ替わり、次からも覚えておく。名前の場所に「コマンド｜パラメータ」の切り替え
+     * その人の側（顔・欄のどこでも）を押すたびに入れ替わる。名前の場所に「コマンド｜パラメータ」の切り替え。
+     * どの取組も、はじめはパラメータ（game.startGame で resetControlsView）
      */
     controlsView(pid) {
         if (this._recHtml && this._recHtml[pid]) return this._recView[pid] === 'keys' ? 'keys' : 'stats';   // 遠隔の相手の欄（覚えない）
-        try { return localStorage.getItem('sumocham-controls-view-' + pid) === 'keys' ? 'keys' : 'stats'; } catch (e) { return 'stats'; } }
+        return (this._view && this._view[pid]) === 'keys' ? 'keys' : 'stats';
+    }
+    resetControlsView() { this._view = {}; this.applyControlsView(); }
     toggleControlsView(pid) {
         const next = this.controlsView(pid) === 'stats' ? 'keys' : 'stats';
         if (this._recHtml && this._recHtml[pid]) { this._recView[pid] = next; this.applyControlsView(); return; }
-        try { localStorage.setItem('sumocham-controls-view-' + pid, next); } catch (e) { /* 覚えられなくても切り替えはする */ }
+        this._view = Object.assign({}, this._view, { [pid]: next });
         this.applyControlsView();
     }
     applyControlsView() {
