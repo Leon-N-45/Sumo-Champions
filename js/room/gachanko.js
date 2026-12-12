@@ -140,16 +140,26 @@ const Gachanko = {
             return `<svg class="gc-art-svg" viewBox="2 -14 96 104" overflow="visible" aria-hidden="true">${this.FACE_SVG}`
                 + `<g transform="${Dressing.accTransform(a, { x: 0, y: 0 }, 1, 0)}">${a.svg}</g></svg>`;
         }
-        if (it.kind === 'maw' || it.kind === 'kesho') return `<img class="gc-art-maw" src="${it.img}" alt="">`;
+        // 化粧まわしは、化粧まわし全体に色を付けた絵（作るまでは透明。paintBodies で差しかえる）
+        if (it.kind === 'kesho') return `<img class="gc-art-maw" data-kesho="${it.id}" src="${Dressing.keshoArtUrl(it.id) || this.BLANK_IMG}" alt="">`;
+        if (it.kind === 'maw') return `<img class="gc-art-maw" src="${it.img}" alt="">`;
         return `<span class="gc-skin-face" style="background-image:url('${it.img || 'assets/img/faces/' + it.face}')"></span>`;
     },
 
-    /** まわしの絵を、塗り替えた体の絵に差しかえる */
+    /** まわしの絵を、塗り替えた体の絵に差しかえる。化粧まわしは、化粧まわし全体の絵に（作れなければ前垂れの絵） */
     paintBodies(root) {
         root.querySelectorAll('img[data-maw]').forEach(img => {
             Dressing.makeBody('body/p1.png', img.dataset.maw).then(url => { if (url) img.src = url; }).catch(() => {});
         });
+        root.querySelectorAll('img[data-kesho]').forEach(img => {
+            if (Dressing.keshoArtUrl(img.dataset.kesho)) return;
+            Dressing.keshoArt(img.dataset.kesho).then(url => {
+                const k = Dressing.kesho(img.dataset.kesho);
+                img.src = url || (k ? k.img : img.src);
+            }).catch(() => {});
+        });
     },
+    BLANK_IMG: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
 
     /**
      * 結果・交換所のカード（どれも同じ大きさ）。絵の下に種類のバッジ。

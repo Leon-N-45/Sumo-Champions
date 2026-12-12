@@ -64,6 +64,7 @@ const CardView = {
             const it = g && Gachanko.items().find(i => [ 'acc_', 'maw_', 'kesho_' ].some(p => i.id === p + g.key) || (i.kind === 'skin' && i.name === g.name));
             if (!it) throw new Error('その景品はカードになりません（レアリティ・装飾タイプを確かめてください）');
             box.innerHTML = `<div class="cv-goods">${Gachanko.cardHtml(it)}</div>`;
+            Gachanko.paintBodies(box);   // まわし・化粧まわしの絵を差しかえる
             if (Gachanko.fitArt) requestAnimationFrame(() => Gachanko.fitArt(box));
         } else if (m.sheet === 'STAGES') {
             const kind = Stages.CARD_ORDER[id];

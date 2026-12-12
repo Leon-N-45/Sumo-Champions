@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>化粧まわしのぬりえの試し</title>
+<style>
+  body { margin: 0; background: #333; color: #fff; font: 14px sans-serif; }
+  #wrap { display: grid; grid-template-columns: repeat(5, 250px); gap: 5px; padding: 5px; }
+  canvas { width: 250px; background: #fff; }
+</style>
+</head>
+<body>
+<div id="wrap"></div>
+<script>
+// 直した kesho_paint.js を毎回読み直す（前に読んだ物を使わない）
+document.write('<script src="../js/room/kesho_paint.js?' + Date.now() + '"><\/script>');
+</script>
+<script>
+// 使い方：tools/kesho_paint_test.html            … 試しの柄を塗って、全ポーズに写す
+//         tools/kesho_paint_test.html?paint=名前   … design/名前 （塗ったぬりえ）を全ポーズに写す
+//         &mark=1 を付けると、白のまま残った所を緑で見せる
+const q = new URLSearchParams(location.search);
+const load = s => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = s.startsWith('data:') ? s : s + (s.includes('?') ? '&' : '?') + Date.now(); });
+const HINT = { base: 0, sit: 0, ready: 0, win1: 0, win2: 0, inashi2: 0, harite: 18, buchikamashi: 55, yori: 20 };
+window.result = null;
+(async () => {
+    let blank = await load('../design/' + (q.get('base') || 'kesho_mawashi_base.png'));
+    // 写す時と同じ大きさ（1000px まで）にそろえる
+    {
+        const f = Math.min(1, 1000 / Math.max(blank.naturalWidth, blank.naturalHeight));
+        const bc = document.createElement('canvas'); bc.width = Math.round(blank.naturalWidth * f); bc.height = Math.round(blank.naturalHeight * f);
+        bc.getContext('2d').drawImage(blank, 0, 0, bc.width, bc.height); blank = await load(bc.toDataURL());
+    }
+    let painted;
+    if (q.get('paint')) painted = KeshoPaint.fit(await load('../design/' + q.get('paint')), blank);  // 大きさ・位置をそろえる
+    // ?apron=ファイル：前垂れだけの絵。&rope=c8a040 で縄・房の色、&band=… で帯の色
+    const hex = h => h && [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16));
+    if (q.get('apron')) painted = KeshoPaint.fit(await load('../design/' + q.get('apron')), blank, 'apron');
+    else if (!painted) {
+        // 試しの柄：帯は赤と緑のしま、前垂れは紺に黄色の丸、横の綱は赤紫、房は金
+        const W = blank.naturalWidth, H = blank.naturalHeight, c = document.createElement('canvas'); c.width = W; c.height = H;
+        const x = c.getContext('2d'); x.drawImage(blank, 0, 0);
+        const d = x.getImageData(0, 0, W, H), px = d.data, sg = KeshoPaint.segments(px, W, H, 0);
+        const color = (n, k) => {
+            const [fx, fy] = sg[n].map(sg.UV(k));
+            if (n === 'band') return (Math.floor(fx * 12) % 2) ? [170, 20, 40] : [30, 60, 40];
+            if (n === 'apron') { const r = Math.hypot(fx - 0.5, fy - 0.5); return r < 0.2 ? [240, 200, 60] : r < 0.23 ? [20, 20, 30] : [25, 40, 110]; }
+            if (n === 'side') return [200, 40, 160];
+            return [220, 170, 50];
+        };
+        for (const n of ['band', 'apron', 'fringe', 'side']) if (sg[n]) for (const k of sg[n].list) {
+            const L = (px[k * 4] + px[k * 4 + 1] + px[k * 4 + 2]) / 3 / 232, col = color(n, k);
+            px[k * 4] = col[0] * L; px[k * 4 + 1] = col[1] * L; px[k * 4 + 2] = col[2] * L;
+        }
+        x.putImageData(d, 0, 0);
+        painted = await load(c.toDataURL());
+    }
+    const src = KeshoPaint.source(painted, blank, q.get('apron') ? { ropeCol: hex(q.get('rope')) || [200, 160, 60], bandCol: hex(q.get('band')), bandEdgeCol: hex(q.get('edge')) } : {}); window.src = src;
+    const wrap = document.getElementById('wrap'), res = {};
+    const show = (c, p) => {
+        const x = c.getContext('2d'), d = x.getImageData(0, 0, c.width, c.height), px = d.data; let n = 0;
+        for (let i = 0; i < px.length; i += 4) {
+            const r = px[i], g = px[i + 1], b = px[i + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+            if (px[i + 3] > 60 && mx - mn < 40 && mn > 150) { n++; if (q.get('mark')) { px[i] = 0; px[i + 1] = 255; px[i + 2] = 0; px[i + 3] = 255; } }
+        }
+        x.putImageData(d, 0, 0); c.dataset.p = p; wrap.appendChild(c); res[p] = n;
+    };
+    const pc = document.createElement('canvas'); pc.width = painted.naturalWidth || painted.width; pc.height = painted.naturalHeight || painted.height; pc.getContext('2d').drawImage(painted, 0, 0);
+    show(pc, 'nurie');
+    for (const p in HINT) show(KeshoPaint.paint(await load('../assets/img/body/kesho/' + p + '.png'), src, HINT[p]), p);
+    window.result = res;
+})().catch(e => { window.result = 'ERR ' + e.message; });
+</script>
+</body>
+</html>
