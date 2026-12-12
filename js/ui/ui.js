@@ -718,6 +718,7 @@ class UIManager {
         this.updateBar(p2, 'p2');
         this.updateRikishi(p1);
         this.updateRikishi(p2);
+        this.drawGappuri(p1, p2);
         this.followGyoji(p1, p2);
         this.setHudName('p1', p1);
         this.setHudName('p2', p2);
@@ -734,6 +735,92 @@ class UIManager {
             const cur = Math.max(0, Math.ceil(p2.stamina));
             const max = Math.ceil(p2.initialMaxStamina);
             p2HpText.textContent = `${cur} / ${max}`;
+        }
+    }
+
+    /**
+     * がっぷり四つの目押し（game.updateGappuri）。二人の外側に、上へ反った弓なりのゲージ。P1 は青・P2 は赤が下から塗られて上下する。
+     * 下から上へ塗られて、上まで行くと下に戻る。上の端が 100％。3秒たつまで％は見せず、たったら「デデン！」の音と一緒に出して、勝った方を金に光らせる。残りの秒は二人のゲージの真ん中
+     */
+    /**
+     * 7セグメントのデジタル数字（SVG）。数字・「.」・「-」・「%」。消えている線もうっすら出す（電光表示らしく）
+     */
+    segHtml(text) {
+        const SEG = { a: '2,1 10,1 8.5,2.8 3.5,2.8', b: '10.4,1.5 10.4,9.3 9.2,9.8 8.4,8.8 8.4,3.3', c: '10.4,10.7 10.4,18.5 8.4,16.7 8.4,11.2 9.2,10.2',
+            d: '2,19 10,19 8.5,17.2 3.5,17.2', e: '1.6,10.7 1.6,18.5 3.6,16.7 3.6,11.2 2.8,10.2', f: '1.6,1.5 1.6,9.3 2.8,9.8 3.6,8.8 3.6,3.3',
+            g: '2.6,10 3.8,9 8.2,9 9.4,10 8.2,11 3.8,11' };
+        const ON = { 0: 'abcdef', 1: 'bc', 2: 'abdeg', 3: 'abcdg', 4: 'bcfg', 5: 'acdfg', 6: 'acdefg', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg', '-': 'g' };
+        return String(text).split('').map(ch => {
+            if (ch === '.') return '<svg class="seg seg-dot" viewBox="0 0 4 20"><circle class="on" cx="2" cy="18" r="1.4"/></svg>';
+            if (ch === '%') return '<span class="seg-unit">%</span>';
+            const on = ON[ch] || '';
+            return '<svg class="seg" viewBox="0 0 12 20">' + Object.keys(SEG).map(k => `<polygon points="${SEG[k]}" class="${on.includes(k) ? 'on' : 'off'}"/>`).join('') + '</svg>';
+        }).join('');
+    }
+
+    drawGappuri(p1, p2) {
+        const gm = this.game;
+        const on = !!(gm && gm.grapple && gm.grapple.active && gm.grapple.mutual && gm.gappuriPos && !gm.sandbox);
+        if (!this._gp) {
+            if (!on) return;
+            const stage = document.getElementById('stage');
+            if (!stage) return;
+            this._gp = {};
+            const D = 'M 24 186 Q 8 92 56 20';   // 下の端 → 上の端（左の力士用。右は左右反転）
+            const col = { p1: ['#0f3a8a', '#2f7bf0', '#bfe0ff'], p2: ['#7a0d0d', '#e23a2e', '#ffd0c4'] };
+            ['p1', 'p2'].forEach(id => {
+                const el = document.createElement('div');
+                el.className = 'gappuri-gauge gappuri-' + id;
+                el.innerHTML = `<div class="gp-pct"></div>
+                <svg viewBox="0 0 80 200" width="80" height="200">
+                    <defs>
+                        <linearGradient id="gp-fill-${id}" gradientUnits="userSpaceOnUse" x1="0" y1="190" x2="0" y2="15">
+                            <stop offset="0" stop-color="${col[id][0]}"/><stop offset="0.6" stop-color="${col[id][1]}"/><stop offset="1" stop-color="${col[id][2]}"/>
+                        </linearGradient>
+                    </defs>
+                    <path class="gp-shadow" d="${D}" pathLength="1"/>
+                    <path class="gp-rim" d="${D}" pathLength="1"/>
+                    <path class="gp-base" d="${D}" pathLength="1"/>
+                    <path class="gp-fill" d="${D}" pathLength="1" stroke="url(#gp-fill-${id})"/>
+                </svg>`;
+                stage.appendChild(el);
+                const q = c => el.querySelector(c);
+                this._gp[id] = { el, fill: q('.gp-fill'), pct: q('.gp-pct') };
+            });
+            const clock = document.createElement('div');
+            clock.className = 'gappuri-clock';
+            stage.appendChild(clock);
+            this._gpClock = clock;
+        }
+        this._gpClock.style.display = on ? 'block' : 'none';
+        const leftP = p1.x <= p2.x ? p1 : p2;
+        const showing = on && (p1.gpShow || 0) > 0;
+        const sc = on ? [gm.gappuriScore(p1), gm.gappuriScore(p2)] : [0, 0];
+        const gx = {};
+        [p1, p2].forEach((p, i) => {
+            const G = this._gp[p.id];
+            if (!on) { G.el.style.display = 'none'; G.el.classList.remove('gp-show', 'gp-win', 'gp-lose'); return; }
+            G.el.style.display = 'block';
+            const isLeft = p === leftP;
+            // 左の力士は左に、右の力士は右に（右のゲージは左右を反転。数字は反転しない）
+            gx[p.id] = isLeft ? p.x - 60 : p.x + 110;
+            G.el.style.left = `${gx[p.id]}px`;
+            G.el.classList.toggle('gp-right', !isLeft);
+            G.fill.style.strokeDasharray = `${gm.gappuriPos(p)} 2`;
+            G.el.classList.toggle('gp-stopped', (p.gpStop ?? -1) >= 0);
+            // ％は3秒たつまで見せない。たったら飛び出す（gp-show の付いた瞬間）
+            if (showing && !G.el.classList.contains('gp-show')) G.pct.innerHTML = this.segHtml(sc[i].toFixed(1).padStart(5, ' ') + '%');
+            G.el.classList.toggle('gp-show', showing);
+            G.el.classList.toggle('gp-win', showing && sc[i] > sc[1 - i]);
+            G.el.classList.toggle('gp-lose', showing && sc[i] < sc[1 - i]);
+        });
+        if (on) {
+            // 残りの秒：二人のゲージの真ん中（ゲージの幅は 80px）
+            this._gpClock.style.left = `${(gx.p1 + gx.p2) / 2 + 40}px`;
+            const t = Math.max(0, p1.gpClock || 0) / 60;
+            const txt = t.toFixed(2);
+            if (this._gpClock.dataset.t !== txt) { this._gpClock.dataset.t = txt; this._gpClock.innerHTML = this.segHtml(txt); }
+            this._gpClock.classList.toggle('gp-end', (p1.gpClock || 0) <= 0);
         }
     }
 
@@ -824,7 +911,10 @@ class UIManager {
         const want = (gm && gm.grapple && gm.grapple.active && opp) ? Math.sign(opp.x - p.x) * GRAPPLE_VISUAL_PULL : 0;
         p._pull = (p._pull || 0) + (want - (p._pull || 0)) * 0.35;
         if (Math.abs(p._pull) < 0.05) p._pull = 0;
-        p.el.style.left = `${p.x + off + p._pull}px`;
+        // がっぷり四つ：競り合っている感じに、二人そろって左右に揺れる（見た目だけ）
+        const sway = (gm && gm.grapple && gm.grapple.active && gm.grapple.mutual)
+            ? Math.sin(performance.now() / 170) * 5 + Math.sin(performance.now() / 61) * 1.5 : 0;
+        p.el.style.left = `${p.x + off + p._pull + sway}px`;
 
         const s = p.visualScale ? p.visualScale() : {x: 1.0, y: 1.0};   // 見た目の大きさ（判定は getPhysiqueScale）
 

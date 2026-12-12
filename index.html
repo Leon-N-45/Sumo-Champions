@@ -13,7 +13,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="assets/img/ui/icon_192.png">
   <meta name="apple-mobile-web-app-title" content="スモチャン">
   <meta name="theme-color" content="#111111">
-  <title>スモチャン -Sumo Champions- Ver.202612122258</title>
+  <title>スモチャン -Sumo Champions- Ver.202612130450</title>
   <script>
     // 遠隔から読み込み直した時は、幕を閉じたまま始める（読み込み中のタイトル画面を見せない）
     try { if (sessionStorage.getItem('sumocham-open') === 'expedition') document.documentElement.classList.add('net-resume'); } catch (e) {}
@@ -24,14 +24,14 @@
 
   <link rel="stylesheet" href="css/base.css?v=b256efa6">
   <link rel="stylesheet" href="css/ui.css?v=1654ead6">
-  <link rel="stylesheet" href="css/battle.css?v=894f2fd5">
+  <link rel="stylesheet" href="css/battle.css?v=bf6faced">
   <link rel="stylesheet" href="css/team.css?v=793b1339">
   <link rel="stylesheet" href="css/create.css?v=8dc167be">
-  <link rel="stylesheet" href="css/online.css?v=4b2c26ad">
+  <link rel="stylesheet" href="css/online.css?v=cd403068">
   <link rel="stylesheet" href="css/dressing.css?v=a6aec278">
   <link rel="stylesheet" href="css/touch.css?v=4d452b62">
   <link rel="stylesheet" href="css/gachanko.css?v=1b2b6666">
-  <link rel="stylesheet" href="css/keiko.css?v=98101b84">
+  <link rel="stylesheet" href="css/keiko.css?v=23793efc">
   <link rel="stylesheet" href="css/card_view.css?v=c72060f9">
 </head>
 <body>
@@ -196,7 +196,7 @@
             </div>
         </div>
     </div>
-    <div class="version-info">© 2026 Okami-chan All Rights Reserved. Ver.202612122258</div>
+    <div class="version-info">© 2026 Okami-chan All Rights Reserved. Ver.202612130450</div>
   </div>
 
   <!-- 遠隔（オンライン対戦）の入口。中身の動きは js/online/online.js -->
@@ -1137,30 +1137,30 @@
   <div id="transition-curtain"></div>
 
   <script src="js/core/config.js?v=f85f0a28"></script>
-  <script src="js/core/data_local.js?v=d6f55ffe"></script>
+  <script src="js/core/data_local.js?v=efc59fef"></script>
   <script src="js/core/data.js?v=f6bb673a"></script>
   <script src="js/room/face_parts.js?v=855ea4e1"></script>
   <script src="js/room/custom_rikishi.js?v=19d87249"></script>
   <script src="js/room/kesho_paint.js?v=538b6968"></script>
   <script src="js/room/dressing.js?v=adcd4bfe"></script>
   <script src="js/room/gachanko.js?v=16b66083"></script>
-  <script src="js/room/keiko.js?v=2794f8c1"></script>
+  <script src="js/room/keiko.js?v=560b12a8"></script>
   <script src="js/core/settings.js?v=869196f3"></script>
   <script src="js/core/coin.js?v=d670239a"></script>
   <script src="js/ui/idle.js?v=da5a5146"></script>
   <script src="js/ui/navigation.js?v=e4a9b0c7"></script>
   <script src="js/ui/gamepad.js?v=ea792acf"></script>
-  <script src="js/core/audio.js?v=2b93ae5d"></script>
+  <script src="js/core/audio.js?v=45b53e70"></script>
   <script src="js/room/yomi_voice.js?v=ed8cbbd0"></script>
   <script src="js/game/skills.js?v=fbc97652"></script>
   <script src="js/game/player.js?v=c9726b3e"></script>
-  <script src="js/game/ai.js?v=37f47f41"></script>
+  <script src="js/game/ai.js?v=7ef45596"></script>
   <script src="js/online/netplay.js?v=b1a8270f"></script>
-  <script src="js/online/online.js?v=243a6be7"></script>
-  <script src="js/ui/ui.js?v=c8f14358"></script>
+  <script src="js/online/online.js?v=2b02cdbb"></script>
+  <script src="js/ui/ui.js?v=90f050e0"></script>
   <script src="js/game/stages.js?v=ef78bf09"></script>
   <script src="js/ui/terms.js?v=f740e6e4"></script>
-  <script src="js/game/game.js?v=b557328a"></script>
+  <script src="js/game/game.js?v=d8126d3f"></script>
   <script src="js/ui/team_ui.js?v=260f544b"></script>
   <script src="js/game/team_game.js?v=877410fa"></script>
   <script src="js/ui/touch.js?v=1ea75aff"></script>
@@ -1237,7 +1237,7 @@
             // 押したボタンの上に、弧の形で並べる（2つなら左上・右上、3つなら左・上・右、4つなら扇に4つ）
             // 4つの時は、押したボタンを中心にした円の上へ等しい間隔で（下のボタンに重ならない高さから）
             const angles = arc.length === 2 ? [-145, -35] : arc.length === 3 ? [-150, -90, -30]
-                : arc.length === 5 ? [-160, -128, -96, -64, -32] : [-153, -111, -69, -27];
+                : arc.length === 5 ? [-160, -128, -96, -64, -32] : [-146, -111, -69, -34];   // 4つの時、外側の2つの説明が下の段のボタンの線にかからない高さ
             // スマホではボタンを大きくする分（css/touch.css の .pop-item）、円も大きく
             const K = document.body.classList.contains('touch-mode') ? 1.4 : 1;
             const R = (arc.length === 2 ? 200 : arc.length === 3 ? 240 : arc.length === 5 ? 300 : 250) * K;
@@ -1247,12 +1247,14 @@
             html += `<div class="pop-item-wrap pop-origin-wrap" style="left:${cx}px; top:${cy}px;">`
                 + `<button class="btn main-start-btn pop-origin" style="width:${br.width / scale}px; height:${br.height / scale}px;">${originBtn.textContent}</button></div>`;
             // 5つの時は、押したボタンを中心に左右対称に（外側2つは低く、内側2つは中くらい、真ん中は一番上）
+            // 4つの時：外側の2つは、説明が下の段のボタンにかからない高さで、内側の説明（入門など）にもかからないよう外へ
+            const FOUR = [[-315, -140], [-118, -233], [118, -233], [315, -140]];
             const FIVE = [[-277, -118], [-205, -262], [0, -362], [205, -262], [277, -118]];
             items.forEach((it, i) => {
                 const j = arc.indexOf(it);
                 const rad = (angles[j] || 0) * Math.PI / 180;
-                const dx = it.below ? 0 : arc.length === 5 ? FIVE[j][0] * K : Math.cos(rad) * RX;
-                const dy = it.below ? 150 * K : arc.length === 5 ? FIVE[j][1] * K : Math.sin(rad) * R - (arc.length === 2 ? 40 * K : 0);   // 2つの時は少し上へ（下の説明が対面・遠隔のボタンにかからないように）
+                const dx = it.below ? 0 : arc.length === 5 ? FIVE[j][0] * K : arc.length === 4 ? FOUR[j][0] * K : Math.cos(rad) * RX;
+                const dy = it.below ? 150 * K : arc.length === 5 ? FIVE[j][1] * K : arc.length === 4 ? FOUR[j][1] * K : Math.sin(rad) * R - (arc.length === 2 ? 40 * K : 0);   // 2つの時は少し上へ（下の説明が対面・遠隔のボタンにかからないように）
                 html += `<div class="pop-item-wrap pop-item-fly" style="left:${cx}px; top:${cy}px; --dx:${dx}px; --dy:${dy}px; transition-delay:${i * 55}ms;">`
                     + `<button class="btn main-start-btn pop-item${it.label.length > 4 ? ' pop-long' : ''}" data-i="${i}">${it.label}</button>`
                     + (it.cap ? `<div class="pop-cap">${it.cap}</div>` : '') + '</div>';

@@ -743,6 +743,26 @@ class AIController {
 
         this.aiKeys.clear();
 
+        // がっぷり四つ：目押しの勝負。ゲージがその高さを通る刻みで掴みボタンを1回押す（1回しか押せない）
+        if (grapple.mutual) {
+            const gm = typeof game !== 'undefined' ? game : null;
+            if (!gm || !gm.gappuriPos || (me.gripPause || 0) > 0 || (me.gpStop ?? -1) >= 0 || (me.gpShow || 0) > 0) { this.gpAim = undefined; return; }
+            // 狙う刻み（上の端の少し手前）に、ずれ（上の番付ほど小さい）を足す。遅れて上の端を越えると、戻った所（0％近く）で止まる
+            const per = gm.gappuriPeriod(me);
+            if (this.gpAim === undefined) {
+                const spread = 1.2 + (1 - A) * 4;
+                const noise = (Math.random() + Math.random() - 1) * spread * 1.5;
+                this.gpAim = Math.round((per - 1) * (0.9 - (1 - A) * 0.2) + noise);
+                this.gpWait = 20 + Math.floor(Math.random() * 60);   // すぐには押さない
+            }
+            if (this.gpWait > 0) { this.gpWait--; return; }
+            const ph = ((me.gpT || 0) + 1) % per;   // 押したのが効くのは、次に進めた刻み
+            // 狙う刻みに来たら押す。時間が残り少なければ、どこでも押す
+            if (ph === ((this.gpAim % per) + per) % per || (me.gpClock || 0) < 6) this.aiKeys.add(k.g);
+            return;
+        }
+        this.gpAim = undefined;
+
         // 決着間際は押し切る
         if (me.stamina <= 1.1 || opp.stamina <= 1.1) { this.aiKeys.add(g.keyFwd); return; }
 
@@ -751,8 +771,6 @@ class AIController {
             if (!this.pinned) {
                 const hpRate = me.initialMaxStamina > 0 ? me.stamina / me.initialMaxStamina : 0.5;
                 this.pinned = Math.random() < 0.3 + hpRate * 0.4 ? 'escape' : 'resist';
-                // 連打しながら踏ん張るか（組まれるたびに決める。上の番付ほど踏ん張る）
-                this.pinBrake = Math.random() < 0.4 + A * 0.6;
             }
             // 前だけで押せる（がっぷり四つ・二人ともばてている）か、溜めを使って押し返せるか
             const freePush = grapple.mutual || (me.maxStamina <= 20 && opp.maxStamina <= 20);
@@ -763,9 +781,6 @@ class AIController {
                 // 3刻みごとに押す・放すをくり返す（連打）。上の番付ほど速く
                 const beat = A >= 0.6 ? 2 : 3;
                 if (Math.floor(this.mashT / beat) % 2 === 0) this.aiKeys.add(g.keyBack);
-                // 連打しながら、相手の方へ入れて踏ん張る（ブレーキ。溜めがあれば押し返す）。がっぷり四つは連打だけ。
-                //   下の番付ほど、踏ん張るのを忘れがち
-                if (!grapple.mutual && this.pinBrake) this.aiKeys.add(g.keyFwd);
             } else this.aiKeys.add(g.keyFwd);
             return;
         }

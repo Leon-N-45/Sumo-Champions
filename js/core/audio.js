@@ -440,6 +440,15 @@ const SoundFX = {
         }
     },
 
+    /** クイズの出題のような「デデン！」（がっぷり四つの目押しの％を見せる時。assets/se/quiz_reveal.mp3。効果音の音量） */
+    playReveal() {
+        try {
+            const audio = new Audio('assets/se/quiz_reveal.mp3');
+            audio.volume = Math.max(0, Math.min(1, this.seVolume));
+            audio.play().catch(() => {});
+        } catch (e) {}
+    },
+
     /** 雑音を1つ鳴らす（フィルタの種類・高さ・Q、音量、長さ）。立ち上がりは鋭く */
     _noiseHit(type, freq, q, v, len, t0 = 0) {
         const t=this.ctx.currentTime+t0;

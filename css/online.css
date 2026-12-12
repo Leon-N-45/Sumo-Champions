@@ -708,7 +708,9 @@ body.net-spectator .empty-dock-face { display: none !important; }
    能力のドラムロールの札（.stat-roll）と同じ作り：白い縁の札に、左（P2 は右）に紫の見出し、
    見出しは赤い札に白い字・値は黒に近い茶の上に白い字（黒ふち）。個人戦・団体戦の2段
 ========================================= */
-.control-box.rec-mode .control-layout { display: none; }
+/* 操作の説明は見せないが、場所は取っておく（消すと欄の中身が縮んで、見出しの線・切り替えの位置が自分の欄とずれる） */
+.control-box.rec-mode .control-layout { visibility: hidden !important; }
+.control-box.rec-mode .control-layout * { visibility: hidden !important; }
 .control-box .ctrl-record { visibility: hidden; align-self: center; width: 100%; }
 .control-box.rec-mode:not(.view-stats) .ctrl-record { visibility: visible; }
 .rec-board {
