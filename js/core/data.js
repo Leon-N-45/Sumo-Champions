@@ -299,7 +299,7 @@ async function loadExternalData() {
                         return {
                             // key：持ち物の名前に使う。ID があれば ID、空なら装飾名（後で ID を入れると別の物として扱われる）
                             id, key: isNaN(id) ? name : String(id), tier, kind,
-                            order: parseInt(row['配置'], 10) || 0,
+                            order: parseInt(String(row['配置'] || '').replace(/^\s*\d+\s*-\s*/, ''), 10) || 0,   // 「1-3」（格-順番）でも「3」でも、順番の数を読む
                             name,
                             img: String(row['画像ファイル名'] || '').trim(),   // assets/img/goods の中
                             desc: String(row['説明'] || '').trim()

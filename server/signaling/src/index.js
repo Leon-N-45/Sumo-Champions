@@ -332,6 +332,19 @@ export class Ranking {
         this.sql.exec(`CREATE TABLE IF NOT EXISTS transfers (
             code TEXT PRIMARY KEY, player TEXT NOT NULL, bundle TEXT NOT NULL, created INTEGER NOT NULL,
             used INTEGER, old_secret TEXT)`);
+        // 復旧用：ゲームのセーブそのもの（localStorage の値。入門した力士は chars）。データが消えた人に、管理部屋から復旧コードを出して戻す
+        addCol('saves', 'raw TEXT');
+        // 引継ぎのコードの種類：'move'（本人が出した引継ぎ）・'restore'（管理部屋が出した復旧）
+        addCol('transfers', "kind TEXT NOT NULL DEFAULT 'move'");
+    }
+
+    /** 引継ぎ・復旧のコードを作って預ける（その人の前のコードで、まだ使われていない物は使えなくする） */
+    newTransfer(player, bundle, kind) {
+        const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // 見間違えやすい 0 O 1 I は使わない
+        const code = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => A[b % A.length]).join('');
+        this.sql.exec('DELETE FROM transfers WHERE player = ? AND used IS NULL', player);
+        this.sql.exec('INSERT INTO transfers (code, player, bundle, created, kind) VALUES (?, ?, ?, ?, ?)', code, player, bundle, Date.now(), kind);
+        return { ok: true, code, expires: Date.now() + TRANSFER_MS };
     }
 
     json(obj, status = 200) {
@@ -428,12 +441,20 @@ export class Ranking {
                 // 入門した力士は変わった時だけ届く（顔の絵が大きいので）。届かなければ前の物のまま
                 const chars = Array.isArray(body.chars) ? JSON.stringify(body.chars) : null;
                 if (chars && chars.length > 1500000) return this.json({ error: 'too big' }, 413);
+                // 復旧用のセーブそのもの（変わった時だけ届く）。決まった名前の文字だけ受け取る
+                if (body.raw && typeof body.raw === 'object') {
+                    const raw = {};
+                    Object.entries(body.raw).forEach(([k, v]) => { if (/^sumocham[\w\-]{0,40}$/.test(k) && !/^sumochamp_(custom_rikishi|player)$/.test(k) && typeof v === 'string') raw[k] = v; });
+                    const rawText = JSON.stringify(raw);
+                    if (rawText.length > 300000) return this.json({ error: 'too big' }, 413);
+                    this.sql.exec('INSERT INTO saves (id, data, raw, updated) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET raw = excluded.raw', id, data, rawText, now);
+                }
                 if (chars !== null) this.sql.exec('INSERT INTO saves (id, data, chars, updated) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data, chars = excluded.chars, updated = excluded.updated', id, data, chars, now);
                 else this.sql.exec('INSERT INTO saves (id, data, updated) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data, updated = excluded.updated', id, data, now);
                 const cmds = this.sql.exec('SELECT cid, op FROM cmds WHERE player = ? AND done = 0 ORDER BY cid', id).toArray()
                     .map(c => ({ cid: c.cid, op: JSON.parse(c.op) }));
-                const hasChars = this.sql.exec('SELECT chars IS NOT NULL AS c FROM saves WHERE id = ?', id).one().c === 1;
-                return this.json({ ok: true, banned: !!p.banned, cmds, hasChars });
+                const has = this.sql.exec('SELECT chars IS NOT NULL AS c, raw IS NOT NULL AS r FROM saves WHERE id = ?', id).one();
+                return this.json({ ok: true, banned: !!p.banned, cmds, hasChars: has.c === 1, hasRaw: has.r === 1 });
             }
             // 引継ぎのコードを出す（この端末のセーブを全部預ける）
             case '/rank/transfer/issue': {
@@ -442,12 +463,7 @@ export class Ranking {
                 if (me.banned) return this.json({ error: 'banned' }, 403);
                 const bundle = JSON.stringify(body.bundle && typeof body.bundle === 'object' ? body.bundle : {});
                 if (bundle.length > 1800000) return this.json({ error: 'too big' }, 413);
-                const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // 見間違えやすい 0 O 1 I は使わない
-                const rnd = crypto.getRandomValues(new Uint8Array(12));
-                const code = Array.from(rnd, b => A[b % A.length]).join('');
-                this.sql.exec('DELETE FROM transfers WHERE player = ? AND used IS NULL', me.id);   // 前に出したコードは使えなくする
-                this.sql.exec('INSERT INTO transfers (code, player, bundle, created) VALUES (?, ?, ?, ?)', code, me.id, bundle, Date.now());
-                return this.json({ ok: true, code, expires: Date.now() + TRANSFER_MS });
+                return this.json(this.newTransfer(me.id, bundle, 'move'));
             }
             // 引継ぎのコードを入れて受け取る（新しい合言葉とセーブを返す）
             case '/rank/transfer/claim': {
@@ -566,8 +582,20 @@ export class Ranking {
                 const parse = (t, d) => { try { return t ? JSON.parse(t) : d; } catch (e) { return d; } };
                 const cmds = this.sql.exec('SELECT * FROM cmds WHERE player = ? ORDER BY cid DESC LIMIT 50', p.id).toArray()
                     .map(c => ({ cid: c.cid, op: parse(c.op, {}), created: c.created, done: !!c.done, doneAt: c.doneAt }));
-                const transfers = this.sql.exec('SELECT created, used FROM transfers WHERE player = ? ORDER BY created DESC LIMIT 10', p.id).toArray();
-                return this.json({ ok: true, save: sv ? parse(sv.data, {}) : null, chars: sv ? parse(sv.chars, []) : [], saved: sv ? sv.updated : null, cmds, transfers });
+                const transfers = this.sql.exec('SELECT created, used, kind FROM transfers WHERE player = ? ORDER BY created DESC LIMIT 10', p.id).toArray();
+                return this.json({ ok: true, save: sv ? parse(sv.data, {}) : null, chars: sv ? parse(sv.chars, []) : [], saved: sv ? sv.updated : null, canRestore: !!(sv && sv.raw), cmds, transfers });
+            }
+            // 復旧コードを出す（データが消えた人へ。サーバーにある最後のセーブを、引継ぎと同じ形で渡す）
+            case '/rank/admin/restore': {
+                const p = target();
+                if (!p) return this.json({ ok: false, error: 'その人はいません' }, 404);
+                const sv = this.sql.exec('SELECT raw, chars FROM saves WHERE id = ?', p.id).toArray()[0];
+                if (!sv || !sv.raw) return this.json({ ok: false, error: 'この人のセーブはまだ預かっていません（ゲームを新しくしてから開いていない）' }, 404);
+                let bundle = {};
+                try { bundle = JSON.parse(sv.raw); } catch (e) { bundle = {}; }
+                if (sv.chars) bundle.sumochamp_custom_rikishi = sv.chars;
+                bundle.sumochamp_player = JSON.stringify({ name: p.name || '', registered: !!p.name });
+                return this.json(this.newTransfer(p.id, JSON.stringify(bundle), 'restore'));
             }
             // 頼む：{ t:'dc'|'moto', add:数（引くならマイナス）} ／ { t:'item', item:'acc_3', on:true（渡す）|false（取り上げる）}
             case '/rank/admin/cmd': {

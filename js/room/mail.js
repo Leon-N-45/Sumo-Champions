@@ -42,17 +42,9 @@ const Mail = {
     // 読み込み
     // ---------------------------------------------------------------
     async load() {
-        let text = null;
-        const url = typeof DATA_URLS !== 'undefined' ? DATA_URLS.MAIL : null;
-        if (url) {
-            const ctrl = new AbortController();
-            const timer = setTimeout(() => ctrl.abort(), 8000);
-            try {
-                const res = await fetch(url + `&_t=${Date.now()}`, { signal: ctrl.signal });
-                if (res.ok) text = await res.text();
-            } catch (e) { /* つながらなければ手元の分 */ } finally { clearTimeout(timer); }
-        }
-        if (!text && typeof LOCAL_CSV !== 'undefined' && LOCAL_CSV.MAIL) text = LOCAL_CSV.MAIL;
+        // 公開した時の写し（js/core/data_local.js。tools/build_data.js がスプシから作る）だけを読む。
+        //   前はゲームを開くたびにスプシを直接読んでいたので、送信にチェックを付けた瞬間に届いてしまった。今は公開するまで届かない
+        const text = (typeof LOCAL_CSV !== 'undefined' && LOCAL_CSV.MAIL) ? LOCAL_CSV.MAIL : null;
         this.list = text ? this.parse(text) : [];
         this.paintBadge();
         if (this.isOpen()) this.render();

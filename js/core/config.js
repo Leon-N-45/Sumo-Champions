@@ -18,7 +18,7 @@ const SHEET_GID = {
     ALBUMS: '848223505',
     STAGES: '612947285',
     GOODS:  '672717964',   // ガチャんこの景品（装飾・まわし・特殊スキン）
-    MAIL:   '1000001'      // お手紙（お知らせ・プレゼント。js/room/mail.js）
+    MAIL:   '1000001'      // お手紙（お知らせ・プレゼント。js/room/mail.js。tools/build_data.js が写す）
 };
 
 const sheetCsvUrl = (gid) =>
@@ -30,8 +30,8 @@ const DATA_URLS = {
     BGM:    sheetCsvUrl(SHEET_GID.BGM),
     ALBUMS: sheetCsvUrl(SHEET_GID.ALBUMS),
     STAGES: sheetCsvUrl(SHEET_GID.STAGES),
-    GOODS:  sheetCsvUrl(SHEET_GID.GOODS),
-    MAIL:   SHEET_GID.MAIL ? sheetCsvUrl(SHEET_GID.MAIL) : null   // お手紙は起動のたびにスプシを読む（js/room/mail.js）
+    GOODS:  sheetCsvUrl(SHEET_GID.GOODS)
+    // お手紙（MAIL）はここに無い：スプシを直接読まず、公開した時の写し（data_local.js）だけを読む。送信にチェックを付けても公開するまで届かない
 };
 
 // ============================================================

@@ -46,7 +46,8 @@ body.k-out #k-head, body.k-out #k-main, body.k-out #k-tabs, body.k-out #k-draftb
 #k-tabs {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex;
     height: calc(var(--tabs-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom);
-    background: #fff; border-top: 3px solid var(--ink); box-shadow: 0 -3px 0 #fff, 0 -4px 0 var(--ink);
+    /* 二重線は太い線が外（上）、細い線が内側 */
+    background: #fff; border-top: 1px solid var(--ink); box-shadow: 0 -3px 0 #fff, 0 -6px 0 var(--ink);
 }
 #k-tabs button {
     position: relative; flex: 1; border: none; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
@@ -262,7 +263,7 @@ body { position: relative; }
 .k-uitem { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .k-uitem:last-child { border-bottom: none; }
 .k-uitem span { flex: 1; }
-.k-uitem .k-btn { flex: none; padding: 4px 10px; font-size: 0.8rem; }
+.k-uitem .k-btn { flex: none; width: auto; margin: 0; padding: 4px 10px; font-size: 0.8rem; }
 .k-give-sel { flex: 1; min-width: 0; font-size: 16px; }
 .k-uchar { display: flex; gap: 10px; align-items: center; padding: 8px; margin-bottom: 8px; background: #fff; border: 3px solid var(--ink); border-radius: 10px; }
 .k-uchar img, .k-uchar-noface { flex: none; width: 56px; height: 56px; object-fit: contain; display: flex; align-items: center; justify-content: center; background: #f3eee2; border-radius: 6px; }
@@ -272,3 +273,26 @@ body { position: relative; }
 .k-ucmd.done { opacity: 0.6; }
 .k-ucmd .k-btn { flex: none; padding: 4px 10px; font-size: 0.8rem; }
 .k-u-ban, .k-u-del { width: 100%; margin-top: 6px; }
+
+/* 最終更新日（見るだけ）・取り消した申請を消す */
+.k-updated { margin: 4px 2px 14px; font-size: 0.85rem; color: #8a7f96; text-align: right; }
+.k-req-purgeall { display: block; width: 100%; margin: 0 0 12px; }
+.k-req-purge { margin-top: 8px; }
+.k-restore-code { margin-top: 10px; padding: 12px; text-align: center; border: 2px dashed #745399; border-radius: 10px; }
+.k-restore-code b { display: block; font-size: 1.5rem; letter-spacing: 0.08em; color: #745399; user-select: all; -webkit-user-select: all; }
+.k-restore-code small { color: #8a7f96; }
+/* 参加者の行の中の小さいボタン（.k-btn は幅いっぱいなので、行の中では中身の幅に） */
+.k-ucmd .k-btn { flex: none; width: auto; margin: 0; padding: 4px 10px; font-size: 0.8rem; }
+.k-ucmd span { min-width: 0; }
+.k-ucmd small { flex: none; white-space: nowrap; color: #8a7f96; font-size: 0.75rem; }
+.k-uitem span { min-width: 0; }
+
+/* 直す画面の一番上の「画像」 */
+.k-bigimg {
+    width: 220px; height: 220px; margin: 0 auto 4px; display: flex; align-items: center; justify-content: center;
+    background: #fdfbf5; border: 3px solid var(--ink); border-radius: 8px; color: #8a7f96; font-size: 0.85rem; overflow: hidden;
+}
+.k-bigimg img { width: 100%; height: 100%; object-fit: contain; }
+.k-bigface { position: relative; padding: 4px; border-radius: 0; border-color: #111; background-repeat: no-repeat; background-position: center; background-size: cover; background-origin: content-box; }
+.k-bigface img { object-position: center bottom; }
+.k-bigface::after { content: ''; position: absolute; inset: 2px; border: 1px solid #111; pointer-events: none; }

@@ -11,7 +11,7 @@
  */
 // 遠隔（オンライン対戦）の仲介サーバー（server/signaling。js/core/config.js の ONLINE_SIGNAL_URL と同じ）。参加者の画面で使う
 const SIGNAL_URL = 'https://sumocham-signal.leon-noguchi.workers.dev';
-const API_URL = 'https://script.google.com/macros/s/AKfycbxLAeIGzapG9PBwSQFRpcQmYHNox6lGVmkFxvCrYeOmlKAkyF4CMwNB6LQeG1D5EklP/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbxa6j1hZC4MS6TDBZPjEV2NsM-Z2oiYecwRRGHzKL32gM6hSiBdL1y8iNQr6KFam50/exec';
 
 // ---------------------------------------------------------------
 // 表ごとの見せ方
@@ -149,10 +149,15 @@ function goodsImg(r) {
  */
 function imgUrl(sub) {
     const t = String(sub).replace(/\.(jpe?g)$/i, '.png');
-    return (window.KANRI_THUMBS && KANRI_THUMBS.has(t)) ? '../assets/img/thumbs/' + t : '../assets/img/' + sub;
+    return (!imgUrl.full && window.KANRI_THUMBS && KANRI_THUMBS.has(t)) ? '../assets/img/thumbs/' + t : '../assets/img/' + sub;
+}
+/** 小さい絵ではなく元の大きさの絵の場所を返す（直す画面の「画像」で大きく見せる時） */
+function fullImg(fn) {
+    imgUrl.full = true;
+    try { return fn(); } finally { imgUrl.full = false; }
 }
 
-// 管理者がスプシで決める欄（ID・画像や音のファイル・サンプル・配置・最終更新日）。管理部屋では出さない
+// 管理者がスプシで決める欄（ID・画像や音のファイル・サンプル・配置・最終更新日）。管理部屋では直せない（最終更新日だけは画面の下に見るだけで出す）
 function adminOnly(col) {
     return ['ID', 'サンプル', '配置', '特殊スキンファイル', '音声ファイル', '最終更新日'].includes(col) || /画像ファイル|ファイル名/.test(col);
 }
@@ -502,6 +507,13 @@ const Demo = {
                 r.status = '取り消し'; r.doneAt = stamp; this.put(s);
                 return { ok: true };
             }
+            case 'purge': {
+                if (role !== 'admin') return { ok: false, error: '申請を消すのは野口さんだけです' };
+                const before = s.requests.length;
+                s.requests = s.requests.filter(x => !(b.ids.includes(x.id) && x.status === '取り消し'));
+                this.put(s);
+                return { ok: true, deleted: before - s.requests.length };
+            }
             case 'approve': case 'reject': {
                 if (role !== 'admin') return { ok: false, error: '野口さんだけです' };
                 const r = s.requests.find(x => x.id === b.id);
@@ -765,8 +777,20 @@ const App = {
         if (rest.length) groups.push([groups.length ? 'そのほか' : ui.title, rest]);
 
         let html = Data.demo ? this.demoNote() : '';
+        // 一番上に、その物の絵（力士の顔・景品・土俵・曲のジャケット）
+        if (['CHARS', 'GOODS', 'STAGES', 'BGM'].includes(sheet) && ui.thumb) {
+            const cur = Object.fromEntries(head.map(h => [h, Draft.value(sheet, row, h)]));
+            const src = fullImg(() => ui.thumb(cur));
+            const style = sheet === 'CHARS' ? faceBgStyle(cur) : '';
+            html += `<section class="k-sec"><h2 class="k-h2">画像</h2><div class="k-bigimg${sheet === 'CHARS' ? ' k-bigface' : ''}" style="${style}">${src ? `<img src="${esc(src)}" alt="" onerror="this.replaceWith('画像がありません')">` : '画像がありません'}</div></section>`;
+        }
         if (ui.card) html += `<button class="k-btn k-btn-main k-cardbtn">カードを見る</button>`;
         html += groups.map(([name, cols]) => `<section class="k-sec"><h2 class="k-h2">${esc(name)}</h2><div class="k-form">${cols.map(c => this.fieldHtml(sheet, row, c, ui)).join('')}</div></section>`).join('');
+        // 最終更新日は直せない（スプシに書き込んだ時に Apps Script が入れる）。見るだけ
+        if (head.includes('最終更新日')) {
+            const d = isAdd ? '' : Data.raw(sheet, row, '最終更新日');
+            html += `<div class="k-updated">最終更新日：${esc(d || (isAdd ? '保存した日になります' : '記録なし'))}</div>`;
+        }
         if (isAdd) html += `<button class="k-btn k-danger k-deladd">この追加をやめる</button>`;
         $('#k-main').innerHTML = html;
 
@@ -821,7 +845,16 @@ const App = {
             const f = (ui.fields || {})[col] || { kind: 'text' };
             const inp = $('input[id], textarea', fe);
             if (!inp) return;
-            const commit = (v) => { Draft.setCell(sheet, row, col, v); this.refreshField(fe, sheet, row, col, ui); this.recalcSoon(sheet, row); };
+            const commit = (v) => {
+                Draft.setCell(sheet, row, col, v); this.refreshField(fe, sheet, row, col, ui); this.recalcSoon(sheet, row);
+                // 曲のアルバムを選び直したら、一番上の画像（ジャケット）も替える
+                if (sheet === 'BGM' && col === 'アルバムID') {
+                    const img = $('#k-main .k-bigimg');
+                    const cur = Object.fromEntries(Data.head(sheet).filter(h => h).map(h => [h, Draft.value(sheet, row, h)]));
+                    const src = fullImg(() => ui.thumb(cur));
+                    if (img) img.innerHTML = src ? `<img src="${esc(src)}" alt="" onerror="this.replaceWith('画像がありません')">` : '画像がありません';
+                }
+            };
             inp.addEventListener('change', () => commit(f.kind === 'date' ? inp.value.replace(/-/g, '/') : inp.value));
             if (f.kind === 'num') {
                 $$('.k-step', fe).forEach(b => {
@@ -981,19 +1014,41 @@ const App = {
 
     // ---------- 申請の一覧 ----------
     async paintRequests(openId) {
-        $('#k-main').innerHTML = (Data.demo ? this.demoNote() : '') + '<div class="k-loading">申請を読んでいます…</div>';
         if (!Me.get().key) { $('#k-main').innerHTML = '<div class="k-empty">右上の設定で、名前と合言葉を入れてください</div>'; return; }
+        // 前に読んだ一覧があれば、まずそれを出す（読み終わったら新しい物で描き直す）
+        if (!this.requests) { try { this.requests = JSON.parse(localStorage.getItem('sumocham-kanri-req') || 'null'); } catch (e) { this.requests = null; } }
+        const seq = this._reqSeq = (this._reqSeq || 0) + 1;
+        if (this.requests) this.paintReqList(this.requests, openId, true);
+        else $('#k-main').innerHTML = (Data.demo ? this.demoNote() : '') + '<div class="k-loading">申請を読んでいます…</div>';
         const r = await Data.post({ action: 'requests' }).catch(e => ({ ok: false, error: e.message }));
-        if (this.view.tab !== 'REQ' || this.view.row) return;   // 読んでいる間にほかの画面へ移った
-        if (!r.ok) { $('#k-main').innerHTML = `<div class="k-empty">${esc(r.error || '読めませんでした')}</div>`; return; }
+        if (this.view.tab !== 'REQ' || this.view.row || seq !== this._reqSeq) return;   // 読んでいる間にほかの画面へ移った・もう一度読み始めた
+        if (!r.ok) {
+            if (!this.requests) $('#k-main').innerHTML = `<div class="k-empty">${esc(r.error || '読めませんでした')}</div>`;
+            else toast(r.error || '申請を読み直せませんでした', true);
+            return;
+        }
         this.requests = r.requests;
+        try { localStorage.setItem('sumocham-kanri-req', JSON.stringify(r.requests)); } catch (e) { /* 覚えられなくても読める */ }
+        // 開いている申請・見ている位置は、描き直しても保つ
+        const opened = $$('#k-main .k-req.open').map(el => el.dataset.id);
+        const top = $('#k-main').scrollTop;
+        this.paintReqList(r.requests, openId, false, opened);
+        if (!openId) $('#k-main').scrollTop = top;
+    },
+
+    /** 申請の一覧を描く。stale は前に読んだ物（読み直している間は押せない） */
+    paintReqList(list, openId, stale, opened = []) {
+        const r = { requests: list };
         this.paintReqBadge();
         const admin = Me.isAdmin;
         const st = { '申請中': 'wait', '承認': 'ok', '却下': 'ng', '取り消し': 'ng' };
         const myName = Me.get().name || '';
-        $('#k-main').innerHTML = (Data.demo ? this.demoNote() : '') + (r.requests.length ? r.requests.map(q => `
-            <div class="k-req st-${st[q.status] || 'wait'}${q.id === openId ? ' open' : ''}" data-id="${esc(q.id)}">
-                <button class="k-req-head"><span class="k-req-st">${esc(q.status)}</span>
+        const gone = admin ? r.requests.filter(q => q.status === '取り消し') : [];
+        $('#k-main').innerHTML = (Data.demo ? this.demoNote() : '')
+            + (gone.length ? `<button class="k-btn k-danger k-req-purgeall">取り消した申請を全部消す（${gone.length}件）</button>` : '')
+            + (r.requests.length ? r.requests.map(q => `
+            <div class="k-req st-${st[q.status] || 'wait'}${q.id === openId || opened.includes(q.id) ? ' open' : ''}" data-id="${esc(q.id)}">
+                <button class="k-req-head"${stale ? ' disabled' : ''}><span class="k-req-st">${esc(q.status)}</span>
                     <span class="k-req-title">${esc(q.title || (q.changes[0] ? q.changes[0].label + ' ほか' : '申請'))}</span>
                     <span class="k-req-meta">${esc(q.name)}・${esc(q.at)}・${q.changes.length}件</span></button>
                 <div class="k-req-body">
@@ -1002,6 +1057,7 @@ const App = {
                     ${q.doneNote ? `<div class="k-req-memo">返事：${esc(q.doneNote)}</div>` : ''}
                     ${admin && q.status === '申請中' ? `<div class="k-row"><button class="k-btn k-req-ng">却下</button><button class="k-btn k-btn-main k-req-ok">承認してスプシへ</button></div>` : ''}
                     ${q.status === '申請中' && q.name === myName ? '<button class="k-btn k-req-back">申請を取り消す</button>' : ''}
+                    ${admin && q.status === '取り消し' ? '<button class="k-btn k-danger k-req-purge">この申請を消す</button>' : ''}
                 </div></div>`).join('') : '<div class="k-empty">申請はまだありません</div>');
         $$('#k-main .k-req').forEach(el => {
             $('.k-req-head', el).onclick = () => el.classList.toggle('open');
@@ -1010,7 +1066,11 @@ const App = {
             if (ng) ng.onclick = () => this.reject(el.dataset.id);
             const bk = $('.k-req-back', el);
             if (bk) bk.onclick = () => this.withdraw(el.dataset.id);
+            const pg = $('.k-req-purge', el);
+            if (pg) pg.onclick = () => this.purge([el.dataset.id]);
         });
+        const pa = $('#k-main .k-req-purgeall');
+        if (pa) pa.onclick = () => this.purge(gone.map(q => q.id));
         const open = $('#k-main .k-req.open');
         if (open) open.scrollIntoView({ block: 'center' });
     },
@@ -1038,6 +1098,15 @@ const App = {
         if (!r.ok) { toast(r.error || '却下できませんでした', true); return; }
         toast('却下しました');
         this.paintRequests(id);
+    },
+
+    /** 取り消した申請を、申請のシートから消す（野口さんだけ。元には戻せない） */
+    async purge(ids) {
+        if (!await this.ask(`取り消した申請を${ids.length > 1 ? ids.length + '件' : ''}消しますか？\n申請のシートからも消え、元には戻せません。`, '消す')) return;
+        const r = await Data.post({ action: 'purge', ids }).catch(e => ({ ok: false, error: e.message }));
+        if (!r.ok) { toast(r.error === '知らない操作です' ? 'Apps Script が古いままです。kanri.gs を貼り直して更新してください' : (r.error || '消せませんでした'), true); return; }
+        toast(`${r.deleted}件消しました`);
+        this.paintRequests();
     },
 
     /** 自分の出した申請を取り消す（申請中の間だけ） */
@@ -1140,7 +1209,11 @@ const App = {
             : '<section class="k-sec"><div class="k-empty">この人のセーブはまだ届いていません（新しい版のゲームを開くと届きます）</div></section>'}
             ${r.cmds.length ? `<section class="k-sec"><h2 class="k-h2">頼み</h2>${r.cmds.map(c => `<div class="k-ucmd${c.done ? ' done' : ''}"><span>${esc(this.cmdText(c.op, itemName))}</span>
                 <small>${c.done ? '届いた ' + this.day(c.doneAt) : '届くのを待っています'}</small>${c.done ? '' : `<button class="k-btn k-cmd-cancel" data-cid="${c.cid}">やめる</button>`}</div>`).join('')}</section>` : ''}
-            ${(r.transfers || []).length ? `<section class="k-sec"><h2 class="k-h2">引継ぎ</h2>${r.transfers.map(t => `<div class="k-ucmd${t.used ? ' done' : ''}"><span>コードを出した ${this.day(t.created)}</span><small>${t.used ? '受け取った ' + this.day(t.used) : (Date.now() - t.created > 86400000 ? '使われずに切れた' : 'まだ受け取っていない')}</small></div>`).join('')}</section>` : ''}
+            <section class="k-sec"><h2 class="k-h2">復旧</h2>
+                ${r.canRestore ? `<p class="k-note">データが消えてしまった時に、サーバーにある最後のセーブ（${this.day(r.saved)}）を戻すコードを出します。コードを本人に伝え、ゲームの「設定 → データの引継ぎ → この端末へ受け取る」で入れてもらいます（24時間・1回だけ）。本人の番号は、ゲームの引継ぎの画面に出ている「${esc(u.short.toUpperCase())}」です。</p>
+                <button class="k-btn k-btn-main k-u-restore">復旧コードを出す</button><div class="k-restore-code" hidden></div>`
+                : '<p class="k-note">この人のセーブはまだ預かっていません（ゲームを新しくしてから開くと届きます）。</p>'}</section>
+            ${(r.transfers || []).length ? `<section class="k-sec"><h2 class="k-h2">引継ぎ・復旧の記録</h2>${r.transfers.map(t => `<div class="k-ucmd${t.used ? ' done' : ''}"><span>${t.kind === 'restore' ? '復旧コードを出した' : 'コードを出した'} ${this.day(t.created)}</span><small>${t.used ? '受け取った ' + this.day(t.used) : (Date.now() - t.created > 86400000 ? '使われずに切れた' : 'まだ受け取っていない')}</small></div>`).join('')}</section>` : ''}
             <section class="k-sec"><h2 class="k-h2">アカウント</h2>
                 <button class="k-btn k-u-ban">${u.banned ? '停止を解く' : '論理削除（アカウント停止）'}</button>
                 <div class="k-note">停止すると、遠隔（対戦・相手探し・番付）を使えなくなり、番付表からも消えます。成績やセーブは残るので、解くと元に戻ります。</div>
@@ -1159,6 +1232,17 @@ const App = {
         const gg = $('#k-main .k-give-go');
         if (gg) gg.onclick = () => { const v = $('#k-main .k-give-sel').value; if (!v) { toast('渡す物を選んでください', true); return; } ask({ t: 'item', item: v, on: true, name: itemName(v) }, `「${itemName(v)}」を渡しますか？`); };
         $$('#k-main .k-cmd-cancel').forEach(b => { b.onclick = async () => { this.userDone(await this.userPost('cancel', { cid: +b.dataset.cid }), 'やめました'); }; });
+        const rs = $('#k-main .k-u-restore');
+        if (rs) rs.onclick = async () => {
+            if (!await this.ask('復旧コードを出しますか？\n受け取ると、今その人が使っている端末があれば、そちらのデータは消えます。', '出す')) return;
+            const res = await this.userPost('restore', { id });
+            if (!res.ok) { toast(res.error || 'できませんでした', true); return; }
+            const box = $('#k-main .k-restore-code');
+            const until = new Date(res.expires);
+            box.innerHTML = `<b>${esc(res.code.replace(/(.{4})(?=.)/g, '$1-'))}</b><small>${until.getMonth() + 1}/${until.getDate()} ${until.getHours()}:${String(until.getMinutes()).padStart(2, '0')} まで・1回だけ</small>`;
+            box.hidden = false;
+            rs.hidden = true;
+        };
         $('#k-main .k-u-ban').onclick = async () => {
             const on = !u.banned;
             if (!await this.ask(on ? `「${this.roomName(u.name)}」のアカウントを停止しますか？遠隔が使えなくなります（解くこともできます）。` : `「${this.roomName(u.name)}」の停止を解きますか？`, on ? '停止する' : '解く')) return;

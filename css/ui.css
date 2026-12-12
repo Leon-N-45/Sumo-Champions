@@ -2987,3 +2987,5 @@ body.prepick-mode #char-select-screen .prepick-q { font-size: 7.5rem; }
 #cloud-dialog .cs-code { margin: 10px 0; font-size: 2rem; font-weight: 800; letter-spacing: 0.08em; color: #745399; user-select: all; -webkit-user-select: all; }
 #cloud-dialog .cs-in { width: 100%; max-width: 320px; padding: 10px; font-size: 1.4rem; text-align: center; letter-spacing: 0.08em; border: 3px solid #2b1d0e; border-radius: 8px; text-transform: uppercase; }
 #cloud-dialog .cs-warn { color: #c8312b; font-size: 0.95rem; }
+#cloud-dialog .cs-id { margin-top: 16px; padding-top: 12px; border-top: 1px dashed #b9a9cc; font-size: 0.95rem; }
+#cloud-dialog .cs-id b { color: #745399; letter-spacing: 0.08em; user-select: all; -webkit-user-select: all; }

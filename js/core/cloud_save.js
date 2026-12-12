@@ -93,6 +93,10 @@ const CloudSave = {
             const chars = typeof CustomRikishi !== 'undefined' ? CustomRikishi.load() : [];
             const ch = this.hash(JSON.stringify(chars));
             if (ch !== s.charsHash || this._needChars) body.chars = chars;
+            // 復旧用のセーブそのもの（入門した力士・遠征の合言葉は除く）。変わった時か、サーバーがまだ持っていない時だけ送る
+            const raw = this.rawSave();
+            const rh = this.hash(JSON.stringify(raw));
+            if (rh !== s.rawHash || this._needRaw) body.raw = raw;
             const res = await fetch(this.url + '/rank/sync', {
                 method: 'POST', body: JSON.stringify(body), keepalive: !!opts.leaving && JSON.stringify(body).length < 60000
             });
@@ -102,7 +106,9 @@ const CloudSave = {
             const s2 = this.st();
             s2.ack = s2.ack.filter(c => !body.ack.includes(c));   // 知らせた分は消す
             if (body.chars) s2.charsHash = ch;
+            if (body.raw) s2.rawHash = rh;
             this._needChars = !r.hasChars;
+            this._needRaw = !r.hasRaw;
             s2.banned = !!r.banned;
             this.put(s2);
             if (Array.isArray(r.cmds) && r.cmds.length) this.apply(r.cmds);
@@ -174,6 +180,16 @@ const CloudSave = {
     // ---------------------------------------------------------------
     // 引継ぎ
     // ---------------------------------------------------------------
+    /** 復旧用に預けるセーブ（引継ぎで運ぶ物のうち、入門した力士は chars で別に送るので除く） */
+    rawSave() {
+        const out = {};
+        this.TRANSFER_KEYS.forEach(k => { if (k === 'sumochamp_custom_rikishi') return; const v = localStorage.getItem(k); if (v !== null) out[k] = v; });
+        return out;
+    },
+
+    /** 運営に伝える番号（遠征IDの頭8文字。データが消えた時に、これで本人を探す） */
+    get shortId() { return this.player().id.slice(0, 8).toUpperCase(); },
+
     bundle() {
         const out = {};
         this.TRANSFER_KEYS.forEach(k => { const v = localStorage.getItem(k); if (v !== null) out[k] = v; });
@@ -203,7 +219,8 @@ const CloudSave = {
             <p>機種を変える時などに、ドスコイン・ちゃんこの素・持ち物・入門した力士・部屋名・番付を、別の端末へ移せます。</p>
             <div class="cs-row"><button class="btn cs-issue">この端末から移す<br><small>コードを出す</small></button>
             <button class="btn cs-claim">この端末へ受け取る<br><small>コードを入れる</small></button></div>
-            <div class="cs-row"><button class="btn cs-close">閉じる</button></div>`);
+            <div class="cs-row"><button class="btn cs-close">閉じる</button></div>
+            <p class="cs-id">あなたの番号：<b>${this.shortId}</b><br><small>データが消えてしまった時は、この番号を運営に伝えると戻せることがあります。控えておいてください。</small></p>`);
         const d = this._dlg;
         d.querySelector('.cs-close').onclick = () => this.closeDialog();
         d.querySelector('.cs-issue').onclick = () => this.issue();
@@ -236,7 +253,7 @@ const CloudSave = {
 
     claimForm() {
         this.dialog(`<div class="cs-title">この端末へ受け取る</div>
-            <p>前の端末で出したコード（12文字）を入れてください。</p>
+            <p>前の端末で出したコード、または運営から届いた復旧コード（12文字）を入れてください。</p>
             <input class="cs-in" maxlength="16" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX">
             <p class="cs-warn">受け取ると、この端末で今遊んでいるデータは消え、前の端末のデータに入れ替わります。</p>
             <div class="cs-row"><button class="btn cs-go">受け取る</button><button class="btn cs-close">やめる</button></div>`);

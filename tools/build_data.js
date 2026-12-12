@@ -41,6 +41,24 @@ function csvUrl(sheetId, gid) {
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
+/** CSV を行と欄に分ける（"…" の中の改行・カンマも扱う） */
+function parseCsvRows(text) {
+    const rows = []; let row = [], cell = '', q = false;
+    for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        if (q) {
+            if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+            else if (c === '"') q = false;
+            else cell += c;
+        } else if (c === '"') q = true;
+        else if (c === ',') { row.push(cell); cell = ''; }
+        else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+        else cell += c;
+    }
+    if (cell || row.length) { row.push(cell); rows.push(row); }
+    return rows;
+}
+
 async function fetchOnce(url) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
@@ -75,7 +93,8 @@ async function fetchCsv(makeUrl, attempts = 4) {
     const { sheetId, gids } = readSheetSettings();
     console.log(`参照スプシ: ${sheetId.slice(0, 24)}...`);
 
-    const keys = ['CONFIG', 'CHARS', 'BGM', 'ALBUMS', 'STAGES', 'GOODS'];
+    // MAIL（お手紙）もここで写す。ゲームはスプシを直接読まないので、送信にチェックを付けても公開するまでは誰にも届かない
+    const keys = ['CONFIG', 'CHARS', 'BGM', 'ALBUMS', 'STAGES', 'GOODS', 'MAIL'];
     const data = {};
 
     for (const key of keys) {
@@ -94,6 +113,22 @@ async function fetchCsv(makeUrl, attempts = 4) {
         data[key] = text;
         const rows = text.trim().split('\n').length;
         console.log(`OK  ${text.length} bytes / ${rows} 行`);
+    }
+
+    // 公開すると届く手紙（送信が TRUE で、終了日を過ぎていない物）を出す。間違えてチェックしていないか確かめるため
+    if (data.MAIL) {
+        const rows = parseCsvRows(data.MAIL);
+        const head = rows[0] || [];
+        const col = name => head.indexOf(name);
+        const today = new Date(); today.setHours(0, 0, 0, 0);
+        const day = s => { const m = String(s || '').trim().match(/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; };
+        const live = rows.slice(1).filter(r => /^(true|1|○|〇|済|はい)$/i.test(String(r[col('送信')] || '').trim()) && String(r[col('ID')] || '').trim())
+            .filter(r => { const to = day(r[col('終了日')]); return !to || to >= today; });
+        console.log('\n■ 公開すると届く手紙（送信にチェックが付いている物）: ' + live.length + '通');
+        live.forEach(r => {
+            const gift = [r[col('ドスコイン')] && 'ドスコイン ' + r[col('ドスコイン')], r[col('ちゃんこの素')] && 'ちゃんこの素 ' + r[col('ちゃんこの素')], r[col('景品ID')] && '景品 ' + r[col('景品ID')]].filter(Boolean).join('・');
+            console.log(`   ${r[col('ID')]}「${r[col('件名')]}」 ${r[col('開始日')] || ''}〜${r[col('終了日')] || ''}${gift ? ' ／ ' + gift : ''}`);
+        });
     }
 
     const stamp = new Date().toISOString().replace('T', ' ').slice(0, 19);

@@ -124,10 +124,52 @@ function readAllCached(fresh) {
     try { cache.putAll(put, CACHE_SEC); } catch (x) { /* 覚えられなくても読める */ }
     return data;
 }
-function forgetCache() { try { CacheService.getScriptCache().remove('all_n'); } catch (x) { /* 無ければ何もしない */ } }
+function forgetCache() { try { CacheService.getScriptCache().removeAll(['all_n', 'req_n']); } catch (x) { /* 無ければ何もしない */ } }
+
+/**
+ * 申請の一覧も覚えておく（毎回シートを全部読むと遅い）。書き込む操作をした時・スプシを手で直した時に捨てる
+ *   大きい時は 90000 文字ずつに分けて覚える（キャッシュの1つの値は 100KB まで）
+ */
+function listRequestsCached() {
+    const cache = CacheService.getScriptCache();
+    const n = Number(cache.get('req_n') || 0);
+    if (n) {
+        const parts = cache.getAll(Array.from({ length: n }, (_, i) => 'req_' + i));
+        const joined = Array.from({ length: n }, (_, i) => parts['req_' + i]);
+        if (joined.every(x => x)) { try { return JSON.parse(joined.join('')); } catch (x) { /* 読み直す */ } }
+    }
+    const list = listRequests();
+    const text = JSON.stringify(list), size = 90000, put = {};
+    let k = 0;
+    for (let i = 0; i < text.length; i += size) put['req_' + (k++)] = text.slice(i, i + size);
+    put.req_n = String(k);
+    try { cache.putAll(put, CACHE_SEC); } catch (x) { /* 覚えられなくても読める */ }
+    return list;
+}
+function forgetRequests() { try { CacheService.getScriptCache().remove('req_n'); } catch (x) { /* 無ければ何もしない */ } }
 
 /** スプシを手で直した時は、覚えておいた表を捨てる（シンプルトリガー：入れるだけで動く） */
-function onEdit() { forgetCache(); }
+function onEdit(e) {
+    forgetCache();
+    // 手で直した時も、最終更新日の列がある表なら、直した行にきょうの日付を入れる（最終更新日そのものを直した時・見出しの行は除く）
+    try {
+        if (!e || !e.range) return;
+        const sh = e.range.getSheet();
+        const gid = sh.getSheetId();
+        if (!Object.keys(SHEETS).some(k => SHEETS[k].gid === gid)) return;
+        const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getDisplayValues()[0];
+        const c = head.indexOf('最終更新日') + 1;
+        if (!c) return;
+        const r0 = Math.max(2, e.range.getRow()), r1 = e.range.getLastRow();
+        if (r1 < r0) return;
+        if (e.range.getColumn() === c && e.range.getLastColumn() === c) return;
+        const today = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy/MM/dd');
+        for (let r = r0; r <= r1; r++) {
+            const cell = sh.getRange(r, c);
+            if (!cell.getFormula()) cell.setValue(today);
+        }
+    } catch (x) { /* 日付を入れられなくても、直した中身はそのまま */ }
+}
 
 function readAll() {
     const out = {};
@@ -156,7 +198,7 @@ function readAll() {
 // ------------------------------------------------------------------
 // 書き込み（POST は text/plain の JSON で受ける：ブラウザの事前確認を出さないため）
 // ------------------------------------------------------------------
-const WRITE_ACTIONS = ['submit', 'apply', 'approve', 'reject', 'withdraw'];
+const WRITE_ACTIONS = ['submit', 'apply', 'approve', 'reject', 'withdraw', 'purge'];
 
 function doPost(e) {
     // 書き込む操作だけ順番待ちの鍵をかける（読むだけ・数式の計算は待たせない。前は全部が1つの鍵を待っていて、混むと止まった）
@@ -166,6 +208,7 @@ function doPost(e) {
         if (WRITE_ACTIONS.indexOf(body.action) >= 0) {
             lock = LockService.getScriptLock();
             if (!lock.tryLock(30000)) return json({ ok: false, error: 'ほかの人が書き込み中です。少し待ってからもう一度押してください' });
+            forgetRequests();   // 申請のどれかが変わるので、覚えた一覧は捨てる
         }
         // LINE から届いた知らせ（ボットへの書き込み・グループへの招待など）
         if (Array.isArray(body.events)) { lineEvents(body.events); return json({ ok: true }); }
@@ -174,7 +217,7 @@ function doPost(e) {
         switch (body.action) {
             case 'whoami': return json({ ok: true, role: role });
             case 'data': return json({ ok: true, sheets: readAllCached(!!body.fresh) });
-            case 'requests': return json({ ok: true, requests: listRequests() });
+            case 'requests': return json({ ok: true, requests: listRequestsCached() });
             case 'calc': return json(calc(body));
             case 'submit': return json(submit(body, role));
             case 'apply':
@@ -187,6 +230,9 @@ function doPost(e) {
             case 'reject':
                 if (role !== 'admin') return json({ ok: false, error: '却下は野口さんだけです' });
                 return json(setStatus(body.id, '却下', body.reason || ''));
+            case 'purge':
+                if (role !== 'admin') return json({ ok: false, error: '申請を消すのは野口さんだけです' });
+                return json(purge(body.ids));
             default: return json({ ok: false, error: '知らない操作です' });
         }
     } catch (err) {
@@ -245,6 +291,22 @@ function withdraw(body, role) {
     if (status !== '申請中') return { ok: false, error: 'この申請はもう「' + status + '」です' };
     if (role !== 'admin' && sh.getRange(row, 3).getDisplayValue() !== String(body.name || '')) return { ok: false, error: '取り消せるのは出した人だけです' };
     return setStatus(body.id, '取り消し', '');
+}
+
+/**
+ * 取り消した申請を、申請のシートから行ごと消す（野口さんだけ）。ids は消す申請のIDの並び
+ *   取り消し以外（申請中・承認・却下）は記録として残すので消さない
+ */
+function purge(ids) {
+    ids = Array.isArray(ids) ? ids.map(String) : [];
+    if (!ids.length) return { ok: false, error: '消す申請がありません' };
+    const sh = reqSheet();
+    const v = sh.getRange(1, 1, sh.getLastRow(), 4).getDisplayValues();
+    let n = 0;
+    for (let i = v.length - 1; i >= 1; i--) {   // 下から消す（上から消すと行の番号がずれる）
+        if (ids.indexOf(v[i][0]) >= 0 && v[i][3] === '取り消し') { sh.deleteRow(i + 1); n++; }
+    }
+    return { ok: true, deleted: n };
 }
 
 function approve(id, force, note) {
