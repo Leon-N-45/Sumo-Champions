@@ -18,6 +18,9 @@ $SIZE = 128
 $dirs = @('faces', 'goods', 'card', 'albums')
 $files = git ls-files ($dirs | ForEach-Object { "assets/img/$_" }) | Where-Object { $_ -match '\.(png|jpg|jpeg)$' }
 
+# 直している途中（コミットしていない変更がある）の絵からは作らない（公開していない絵がサムネに出ないように）
+$dirty = @(git diff --name-only HEAD -- ($dirs | ForEach-Object { "assets/img/$_" }))
+
 $made = 0; $list = @()
 foreach ($rel in $files) {
     $src = Join-Path $root $rel
@@ -25,7 +28,10 @@ foreach ($rel in $files) {
     $sub = $rel.Substring('assets/img/'.Length)                 # faces/xxx.png
     $out = Join-Path $root ('assets/img/thumbs/' + ($sub -replace '\.(jpg|jpeg)$', '.png'))
     $list += ($sub -replace '\.(jpg|jpeg)$', '.png')
-    if ((Test-Path $out) -and ((Get-Item $out).LastWriteTime -ge (Get-Item $src).LastWriteTime)) { continue }
+    if (Test-Path $out) {
+        if ($dirty -contains $rel) { continue }
+        if ((Get-Item $out).LastWriteTime -ge (Get-Item $src).LastWriteTime) { continue }
+    }
     New-Item -ItemType Directory -Force (Split-Path $out) | Out-Null
     $img = [System.Drawing.Image]::FromFile($src)
     try {
