@@ -8,12 +8,10 @@
     --head-h: 54px; --tabs-h: 64px;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; background: var(--paper); color: var(--ink); }
-body {
-    font-family: 'M PLUS Rounded 1c', 'Hiragino Maru Gothic ProN', sans-serif; font-weight: 700; font-size: 15px;
-    padding: calc(var(--head-h) + env(safe-area-inset-top)) 0 calc(var(--tabs-h) + env(safe-area-inset-bottom) + 12px);
-}
-body.has-draft { padding-bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom) + 70px); }
+/* 画面そのものは動かさず、上の帯と下のタブの間（#k-main）だけを動かす
+   （ページごとの長さでブラウザの帯が出たり引っ込んだりして、下のタブの位置が変わらないように） */
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--paper); color: var(--ink); }
+body { font-family: 'M PLUS Rounded 1c', 'Hiragino Maru Gothic ProN', sans-serif; font-weight: 700; font-size: 15px; }
 button { font: inherit; color: inherit; cursor: pointer; }
 input, textarea { font: inherit; }
 
@@ -28,7 +26,21 @@ input, textarea { font: inherit; }
 .k-icon-btn { width: 40px; height: 40px; border: none; background: none; color: #fff; font-size: 1.6rem; line-height: 1; border-radius: 8px; }
 .k-icon-btn[hidden] { display: block; visibility: hidden; }
 
-#k-main { max-width: 640px; margin: 0 auto; padding: 12px 12px 0; }
+#k-main {
+    position: fixed; left: 0; right: 0; top: calc(var(--head-h) + env(safe-area-inset-top)); bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom));
+    overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+    padding: 12px max(12px, calc((100% - 616px) / 2)) 16px;
+}
+body.has-draft #k-main { padding-bottom: 80px; }
+.k-icon-btn svg { display: block; margin: auto; }
+
+/* --- 入り口（名前と合言葉が合うまで、ほかは何も見せない。キーボードが出ても後ろが透けない） --- */
+body.k-out #k-head, body.k-out #k-main, body.k-out #k-tabs, body.k-out #k-draftbar { visibility: hidden; }
+#k-login { position: fixed; inset: 0; z-index: 60; overflow-y: auto; background: var(--paper); padding: calc(40px + env(safe-area-inset-top)) 20px 40px; }
+#k-login[hidden] { display: none; }
+.k-login-box { max-width: 420px; margin: 0 auto; padding: 20px 18px 12px; background: var(--paper2); border: 4px solid var(--ink); outline: 1px solid var(--ink); outline-offset: -9px; border-radius: 8px; }
+.k-login-title { margin: 6px 0 12px; text-align: center; font-family: 'Yuji Syuku', serif; font-size: 1.5rem; font-weight: 400; }
+.k-login-box .k-btn { margin-top: 18px; }
 
 /* --- 下のタブ --- */
 #k-tabs {
@@ -188,14 +200,14 @@ input, textarea { font: inherit; }
 #k-card { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 20px; }
 #k-card[hidden] { display: none; }
 .k-card-dim { position: absolute; inset: 0; background: rgba(20, 14, 28, 0.85); }
-.k-card-frame { position: relative; width: min(92vw, 440px); height: min(72vh, 640px); border-radius: 12px; overflow: hidden; background: #fff; }
+.k-card-frame { position: relative; width: min(92vw, 440px); height: min(72vh, 640px); overflow: hidden; background: transparent; }
 .k-card-frame iframe { width: 100%; height: 100%; border: none; }
 .k-card-note { position: relative; color: #fff; font-size: 0.8rem; opacity: 0.8; }
 .k-card-close { position: relative; width: min(92vw, 440px); }
 
 /* --- お知らせ --- */
 #k-toast {
-    position: fixed; left: 50%; top: calc(var(--head-h) + env(safe-area-inset-top) + 12px); z-index: 60; transform: translateX(-50%);
+    position: fixed; left: 50%; top: calc(var(--head-h) + env(safe-area-inset-top) + 12px); z-index: 80; transform: translateX(-50%);
     max-width: 90vw; padding: 10px 18px; border-radius: 22px; background: var(--ink); color: #fff; font-size: 0.9rem;
     opacity: 0; pointer-events: none;
 }
@@ -230,7 +242,7 @@ input, textarea { font: inherit; }
 /* --- 一覧の並び替え（足すボタンは一覧の上） --- */
 .k-sec > .k-add { margin: 0 0 8px; }
 .k-sortbar { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 0.85rem; color: #6b625a; }
-.k-sortbar .k-sort { flex: 1; min-width: 0; padding: 6px 8px; font-size: 0.9rem; }
+.k-sortbar .k-sort { flex: 1; min-width: 0; padding: 6px 8px; font-size: 16px; }
 .k-sortbar .k-sortdir { flex: none; width: auto; margin: 0; padding: 6px 10px; font-size: 0.85rem; }
 .k-sortbar .k-sortdir:disabled { opacity: 0.4; }
 /* お手紙の印 */

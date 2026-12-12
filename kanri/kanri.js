@@ -9,7 +9,7 @@
  *   API_URL が空の間は「お試し」：ゲームに焼き込んだデータ（../js/core/data_local.js）を読み、
  *   申請や保存はこの端末の中だけに残す（合言葉は admin で野口さん、member で仲間として動く）。
  */
-const API_URL = 'https://script.google.com/macros/s/AKfycbx6w2yHNqZEY-JcLflcCB_W-10Na--8qJEdloGP5Tqcdkg7w4cR4r6xeIQoBQlv8Qor/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbyNtRCpb9SXAoy3ir_oUHXEgyKaVjml5k1En-VkyURQy05kFgFiZrrVRXlq8gviQ7-g/exec';
 
 // ---------------------------------------------------------------
 // 表ごとの見せ方
@@ -248,8 +248,8 @@ const Data = {
     async load() {
         if (this.demo) this.sheets = await Demo.data();
         else {
-            const res = await fetch(API_URL + '?action=data&_t=' + Date.now());
-            const j = await res.json();
+            // 中身は合言葉を知っている人にだけ見せる（POST で合言葉を付けて読む）
+            const j = await this.post({ action: 'data' });
             if (!j.ok) throw new Error(j.error || '読み込めませんでした');
             this.sheets = j.sheets;
         }
@@ -401,13 +401,54 @@ const App = {
         $('#k-card .k-card-dim').onclick = $('#k-card .k-card-close').onclick = () => this.closeCard();
         window.addEventListener('message', e => this.onCardMessage(e));
         window.addEventListener('popstate', () => { if (this.stack.length) this.back(true); });
+        const me = Me.get();
+        if (!me.name || !me.key || !me.role) return this.showLogin();
+        this.enter();
+    },
+
+    /** 入った後：スプシを読んで一覧を出す（合言葉が変わっていたら入り口に戻す） */
+    async enter() {
+        document.body.classList.remove('k-out');
         $('#k-main').innerHTML = '<div class="k-loading">読み込んでいます…</div>';
         try { await Data.load(); }
-        catch (e) { $('#k-main').innerHTML = `<div class="k-empty">スプシを読めませんでした。<br>${esc(e.message)}</div>`; return; }
+        catch (e) {
+            if (/合言葉/.test(e.message)) { Me.set({ role: null }); return this.showLogin(); }
+            $('#k-main').innerHTML = `<div class="k-empty">スプシを読めませんでした。<br>${esc(e.message)}</div>`; return;
+        }
         this.paintDraftBar();
         const m = location.hash.match(/req=([\w-]+)/);
-        if (!Me.get().key) { this.go({ tab: m ? 'REQ' : 'CHARS' }); this.openMe(true); }
-        else this.go({ tab: m ? 'REQ' : 'CHARS', openReq: m ? m[1] : null });
+        this.stack = [];
+        this.go({ tab: m ? 'REQ' : 'CHARS', openReq: m ? m[1] : null });
+    },
+
+    /** 入り口：名前と合言葉が合うまで、中身は何も見せない */
+    showLogin() {
+        document.body.classList.add('k-out');
+        $('#k-main').innerHTML = '';
+        let el = $('#k-login');
+        if (!el) { el = document.createElement('div'); el.id = 'k-login'; document.body.appendChild(el); }
+        const me = Me.get();
+        el.innerHTML = `<div class="k-login-box">
+            <h1 class="k-login-title">スモチャン管理部屋</h1>
+            ${Data.demo ? '<div class="k-demo">お試し中：合言葉は admin（野口さん）か member（仲間）</div>' : ''}
+            <label class="k-lbl">名前</label><input class="k-in k-login-name" value="${esc(me.name || '')}" maxlength="20" autocomplete="off">
+            <label class="k-lbl">合言葉</label><input class="k-in k-login-key" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
+            <button class="k-btn k-btn-main k-login-ok">入る</button></div>`;
+        el.hidden = false;
+        const go = async () => {
+            const name = $('.k-login-name', el).value.trim(), key = $('.k-login-key', el).value.trim();
+            if (!name || !key) { toast('名前と合言葉を入れてください', true); return; }
+            const btn = $('.k-login-ok', el); btn.disabled = true;
+            Me.set({ name, key, role: null });
+            const r = await Data.post({ action: 'whoami' }).catch(e => ({ ok: false, error: e.message }));
+            btn.disabled = false;
+            if (!r.ok) { Me.set({ key: '' }); toast(r.error || '入れませんでした', true); return; }
+            Me.set({ role: r.role });
+            el.hidden = true;
+            this.enter();
+        };
+        $('.k-login-ok', el).onclick = go;
+        $('.k-login-key', el).onkeydown = e => { if (e.key === 'Enter') go(); };
     },
 
     paintTabs() {
@@ -420,7 +461,7 @@ const App = {
         this.view = view;
         $$('#k-tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === view.tab));
         $('#k-back').hidden = !this.stack.length;
-        window.scrollTo(0, 0);
+        $('#k-main').scrollTop = 0;
         this.paint();
     },
     back(fromPop = false) {
@@ -752,7 +793,7 @@ const App = {
     // ---------- 申請の一覧 ----------
     async paintRequests(openId) {
         $('#k-main').innerHTML = (Data.demo ? this.demoNote() : '') + '<div class="k-loading">申請を読んでいます…</div>';
-        if (!Me.get().key) { $('#k-main').innerHTML = '<div class="k-empty">右上の ⚙ で、名前と合言葉を入れてください</div>'; return; }
+        if (!Me.get().key) { $('#k-main').innerHTML = '<div class="k-empty">右上の設定で、名前と合言葉を入れてください</div>'; return; }
         const r = await Data.post({ action: 'requests' }).catch(e => ({ ok: false, error: e.message }));
         if (!r.ok) { $('#k-main').innerHTML = `<div class="k-empty">${esc(r.error || '読めませんでした')}</div>`; return; }
         this.requests = r.requests;
@@ -837,21 +878,21 @@ const App = {
     },
 
     // ---------- 自分の設定 ----------
-    openMe(first = false) {
+    openMe() {
         const me = Me.get();
-        this.openSheet(`<h2 class="k-sheet-title">${first ? 'はじめに' : '自分の設定'}</h2>
+        this.openSheet(`<h2 class="k-sheet-title">自分の設定</h2>
             ${Data.demo ? '<div class="k-demo">お試し中：合言葉は admin（野口さん）か member（仲間）</div>' : ''}
             <label class="k-lbl">名前</label><input class="k-in k-me-name" value="${esc(me.name || '')}" maxlength="20">
             <label class="k-lbl">合言葉</label><input class="k-in k-me-key" type="text" value="${esc(me.key || '')}" autocomplete="off" autocapitalize="off" spellcheck="false">
             ${me.role ? `<div class="k-me-role">今は<b>「${me.role === 'admin' ? '編集・承認' : '閲覧・申請'}」</b>権限でログインしています</div>` : ''}
             <div class="k-row"><button class="k-btn k-btn-main k-me-ok">${me.role ? '入りなおす' : '入る'}</button></div>
-            ${first ? '' : '<button class="k-btn k-me-reload">最新のスプシを取り込む</button>'}`);
+            <button class="k-btn k-me-reload">最新のスプシを取り込む</button>`);
         $('.k-me-ok').onclick = async () => {
             const name = $('.k-me-name').value.trim(), key = $('.k-me-key').value.trim();
             if (!name || !key) { toast('名前と合言葉を入れてください', true); return; }
             Me.set({ name, key });
             const r = await Data.post({ action: 'whoami' }).catch(e => ({ ok: false, error: e.message }));
-            if (!r.ok) { Me.set({ role: null }); toast(r.error || '入れませんでした', true); return; }
+            if (!r.ok) { Me.set({ role: null, key: '' }); this.closeSheet(); toast(r.error || '入れませんでした', true); return this.showLogin(); }
             Me.set({ role: r.role });
             this.closeSheet(); this.paintDraftBar();
             toast(r.role === 'admin' ? '野口さんとして入りました' : '仲間として入りました');

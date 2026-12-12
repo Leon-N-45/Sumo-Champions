@@ -36,6 +36,8 @@ const TouchPad = {
     },
 
     init() {
+        // 管理部屋のカードだけの画面（?cardview）は、スマホで開いてもパソコンと同じ形で描く
+        if (/[?&]cardview\b/.test(location.search)) return;
         // デバッグルームで「スマホの操作ボタンを出す」にしたタブは、読み込み直しても指の画面のまま
         let forced = false;
         try { forced = sessionStorage.getItem('sumocham-touch') === '1'; } catch (e) { forced = false; }

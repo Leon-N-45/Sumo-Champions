@@ -11,7 +11,7 @@
  *     APP_URL          … 管理部屋のURL（通知の文に付ける。無くてもよい）
  *
  *   できること（アプリから呼ぶ）
- *     GET  ?action=data              … 表のデータ（見出し・値・数式の列）
+ *     POST {action:'data', key}      … 表のデータ（見出し・値・数式の列）。合言葉が要る
  *     POST {action:'whoami', key}    … 鍵の確かめ（admin / member）
  *     POST {action:'requests', key}  … 申請の一覧
  *     POST {action:'submit', key, name, title, changes, memo} … 仲間の申請（LINE のグループに通知）
@@ -84,7 +84,7 @@ function reqSheet() {
 function doGet(e) {
     try {
         const action = (e && e.parameter && e.parameter.action) || 'data';
-        if (action === 'data') return json({ ok: true, sheets: readAll() });
+        // 表の中身は合言葉を付けた POST {action:'data'} でだけ渡す（URL を知っているだけでは読めない）
         return json({ ok: false, error: '知らない操作です' });
     } catch (err) {
         return json({ ok: false, error: String(err.message || err) });
@@ -123,6 +123,7 @@ function doPost(e) {
         if (!role) return json({ ok: false, error: '合言葉が違います' });
         switch (body.action) {
             case 'whoami': return json({ ok: true, role: role });
+            case 'data': return json({ ok: true, sheets: readAll() });
             case 'requests': return json({ ok: true, requests: listRequests() });
             case 'calc': return json(calc(body));
             case 'submit': return json(submit(body, role));
@@ -244,17 +245,15 @@ function applyAll(changes, force) {
                     if (fm[blank - 1][c] || !p.c.values || p.c.values[h] === undefined || p.c.values[h] === '') return;
                     p.sh.getRange(blank, c + 1).setValue(cellValue(p.c.values[h]));
                 });
+                fillFormulas(p.sh, blank);
                 stamp(p.sh, p.head, blank);
                 return;
             }
             const row = p.head.map(h => (p.c.values && p.c.values[h] !== undefined) ? cellValue(p.c.values[h]) : '');
             const prev = p.sh.getLastRow();
             p.sh.appendRow(row);
-            // 数式の列（どすこいパワーなど）は、上の行の数式を写す（行の番号は新しい行に合わせて変わる）
-            if (prev >= 2) {
-                const f = p.sh.getRange(prev, 1, 1, p.head.length).getFormulas()[0];
-                f.forEach((fx, c) => { if (fx) p.sh.getRange(prev, c + 1).copyTo(p.sh.getRange(prev + 1, c + 1)); });
-            }
+            // 数式の列（どすこいパワーなど）は、数式のそろった行から写す
+            fillFormulas(p.sh, prev + 1);
             stamp(p.sh, p.head, prev + 1);
         } else {
             p.cell.setValue(cellValue(p.c.after));
@@ -262,6 +261,28 @@ function applyAll(changes, force) {
         }
     });
     return { ok: true, applied: plan.length };
+}
+
+/** 数式が一番そろっている行（同じ数なら下の方）。行を足す時のひな形。except の行は除く */
+function templateRow(sh, except) {
+    const fm = sh.getDataRange().getFormulas();
+    let best = 0, n = 0;
+    for (let r = 1; r < fm.length; r++) {
+        if (r + 1 === except) continue;
+        const k = fm[r].filter(f => f).length;
+        if (k && k >= n) { n = k; best = r + 1; }
+    }
+    return best;
+}
+
+/** 足した行の、数式の無い欄に、ひな形の行の数式を写す（行の番号は写した先に合わせて変わる） */
+function fillFormulas(sh, row) {
+    const tpl = templateRow(sh, row);
+    if (!tpl) return;
+    const lastCol = sh.getLastColumn();
+    const tf = sh.getRange(tpl, 1, 1, lastCol).getFormulas()[0];
+    const rf = sh.getRange(row, 1, 1, lastCol).getFormulas()[0];
+    tf.forEach((f, c) => { if (f && !rf[c]) sh.getRange(tpl, c + 1).copyTo(sh.getRange(row, c + 1)); });
 }
 
 /**
@@ -274,9 +295,7 @@ function calc(body) {
     const head = sh.getRange(1, 1, 1, lastCol).getDisplayValues()[0].map(h => String(h).trim());
     let src = Number(body.row) || 0;
     if (src < 2 || src > sh.getLastRow()) {
-        const fm = sh.getDataRange().getFormulas();
-        src = 0;
-        for (let r = fm.length - 1; r >= 1; r--) if (fm[r].some(f => f)) { src = r + 1; break; }
+        src = templateRow(sh, 0);
         if (!src) return { ok: true, values: {} };
     }
     const ss = sh.getParent();
