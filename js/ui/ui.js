@@ -528,6 +528,8 @@ class UIManager {
     }
     resetControlsView() { this._view = {}; this.applyControlsView(); }
     toggleControlsView(pid) {
+        // 人形で稽古は、下の欄はいつもパラメータ（能力を押して値を選ぶ。js/room/keiko.js）
+        if (typeof Keiko !== 'undefined' && Keiko.active && Keiko.lesson && Keiko.lesson.free) return;
         const next = this.controlsView(pid) === 'stats' ? 'keys' : 'stats';
         if (this._recHtml && this._recHtml[pid]) { this._recView[pid] = next; this.applyControlsView(); return; }
         this._view = Object.assign({}, this._view, { [pid]: next });
