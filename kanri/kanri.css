@@ -249,3 +249,13 @@ body.k-out #k-head, body.k-out #k-main, body.k-out #k-tabs, body.k-out #k-draftb
 .k-plain.k-mark { font-size: 1.8rem; color: var(--purple, #745399); }
 /* 並びの選び欄は黒い枠 */
 .k-sortbar .k-sort { border-color: var(--ink); }
+
+/* iPhone の日付の欄は、そのままだと幅が決まっていて枠からはみ出すので、ふつうの欄と同じ幅に */
+.k-field input[type=date] { -webkit-appearance: none; appearance: none; display: block; min-width: 0; max-width: 100%; min-height: 46px; text-align: left; }
+.k-field input[type=date]::-webkit-date-and-time-value { text-align: left; }
+
+/* iPhone のホーム画面から開くと、100% の高さが上の時計の帯の分だけ短くなり、下のタブの下に隙間が空く。
+   高さは kanri.js で測った本当の高さ（--app-h）にし、帯・タブ・窓は body の中に置く */
+html, body { height: var(--app-h, 100%); }
+body { position: relative; }
+#k-head, #k-main, #k-tabs, #k-draftbar, #k-sheet, #k-card, #k-login, #k-toast, #k-ask { position: absolute; }

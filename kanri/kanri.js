@@ -83,15 +83,17 @@ const SHEET_UI = {
             const d = new Date(), z = n => String(n).padStart(2, '0');
             return { 'ID': `mail_${String(d.getFullYear()).slice(2)}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}`, '送信': 'FALSE' };
         },
+        // 送る・止めるは野口さんがスプシで決める（初めは止める）。景品は ID ではなく文章で書いてもらい、ID は野口さんが入れる
+        hide: ['送信', '景品ID'],
         groups: [
-            ['手紙', ['件名', '本文', '送信']],
-            ['プレゼント', ['ドスコイン', 'ちゃんこの素', '景品ID']],
-            ['届ける間', ['開始日', '終了日']],
+            ['手紙', ['件名', '本文']],
+            ['プレゼント', ['ドスコイン', 'ちゃんこの素', '景品内容（メモ）']],
+            ['届ける期間', ['開始日', '終了日']],
             ['そのほか', ['ID']]
         ],
         fields: {
             '送信': { kind: 'select', options: ['TRUE', 'FALSE'], labels: { 'TRUE': '届ける', 'FALSE': '止める' } },
-            '本文': { kind: 'area', rows: 6 },
+            '本文': { kind: 'area', rows: 6 }, '景品内容（メモ）': { kind: 'area' },
             'ドスコイン': { kind: 'num', min: 0, max: 999999, step: 100 }, 'ちゃんこの素': { kind: 'num', min: 0, max: 99999, step: 10 },
             '開始日': { kind: 'date' }, '終了日': { kind: 'date' }
         }
@@ -392,6 +394,14 @@ const App = {
     requests: null,
 
     async start() {
+        // 画面の本当の高さ（iPhone のホーム画面から開いた時、CSS の 100% が短くなるのを避ける。kanri.css の --app-h）
+        const setH = () => {
+            const full = navigator.standalone && screen.height > window.innerHeight && Math.abs(screen.width - window.innerWidth) < 2 ? screen.height : window.innerHeight;
+            document.documentElement.style.setProperty('--app-h', full + 'px');
+        };
+        setH();
+        window.addEventListener('resize', setH);
+        window.addEventListener('orientationchange', () => setTimeout(setH, 300));
         Draft.load();
         this.paintTabs();
         $('#k-back').onclick = () => this.back();
@@ -574,11 +584,11 @@ const App = {
         const isAdd = Draft.d.adds.some(a => a.sheet === sheet && a.tempRow === row);
         const used = new Set();
         const groups = (ui.groups || []).map(([name, cols]) => {
-            const cs = cols.filter(c => head.includes(c) && !adminOnly(c));
+            const cs = cols.filter(c => head.includes(c) && !adminOnly(c) && !(ui.hide || []).includes(c));
             cs.forEach(c => used.add(c));
             return [name, cs];
         }).filter(g => g[1].length);
-        const rest = head.filter(h => !used.has(h) && !adminOnly(h));
+        const rest = head.filter(h => !used.has(h) && !adminOnly(h) && !(ui.hide || []).includes(h));
         if (rest.length) groups.push([groups.length ? 'そのほか' : ui.title, rest]);
 
         let html = Data.demo ? this.demoNote() : '';

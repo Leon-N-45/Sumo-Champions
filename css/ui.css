@@ -2144,12 +2144,12 @@ body::before {
 /* 技能名のルビ（黒い帯の大きさはそのまま、技能名を少し小さくして、上に空いた所へ） */
 .preview-box .skill-bar .skill-label { font-size: 1.02rem; }
 .preview-box .skill-name { line-height: 1; position: relative; top: 5px; }
-.preview-box ruby { ruby-position: over; ruby-align: center; }
-.preview-box rt {
+/* （ルビは span。下の .sk-rb・.sk-rt で技能名の真上に置く） */
+.preview-box .sk-rt {
     font-size: 0.5em; font-weight: 500; letter-spacing: 0.04em; line-height: 1.15;
     -webkit-text-stroke: 0; paint-order: normal; text-shadow: 0 0 2px #000, 0 0 1px #000;
 }
-.preview-box .skill-detail-name rt { font-size: 0.55em; }
+.preview-box .skill-detail-name .sk-rt { font-size: 0.55em; }
 .preview-box .skill-detail-name { line-height: 1.6; }
 
 /* 思考の見出し：カードの絵の「思考：」の上に重ねて「シコウ：」（地の色で元の字を隠す） */
@@ -2159,12 +2159,12 @@ body::before {
     font-family: "M PLUS Rounded 1c", sans-serif !important; font-weight: 800; font-size: 0.6rem; line-height: 16px;
 }
 /* ルビが技能名より長くても、技能名の字の間が空かないように（ルビは技能名の真上に、はみ出して置く） */
-.preview-box ruby { position: relative; display: inline-block; }
-.preview-box rt { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); white-space: nowrap; display: block; text-align: center; }
-.preview-box .skill-detail-name rt { bottom: 92%; }
+.preview-box .sk-rb { position: relative; display: inline-block; }
+.preview-box .sk-rt { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); white-space: nowrap; display: block; text-align: center; }
+.preview-box .skill-detail-name .sk-rt { bottom: 92%; }
 /* ルビを大きめに。帯の「ギノウ」はルビと同じ行の左端に、ルビと同じ大きさで */
-.preview-box rt { font-size: 0.62em; }
-.preview-box .skill-detail-name rt { font-size: 0.62em; }
+.preview-box .sk-rt { font-size: 0.62em; }
+.preview-box .skill-detail-name .sk-rt { font-size: 0.62em; }
 .preview-box .skill-bar .skill-label { top: 2px; transform: none; font-size: calc(1.02rem * 0.62); line-height: 1.15; -webkit-text-stroke: 0; paint-order: normal; text-shadow: 0 0 2px #000, 0 0 1px #000; }
 /* 「シコウ：」は、横の思考の値（.preview-badge-ai 0.74rem）と同じ大きさに */
 .preview-ai-label { top: 101px; left: 220px; width: 57px; height: 20px; line-height: 20px; font-size: 0.74rem; }

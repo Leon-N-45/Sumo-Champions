@@ -2100,7 +2100,8 @@ class UIManager {
         const desc = name === 'なし' ? '' : (d.skillDesc && d.skillDesc !== 'なし' ? esc(d.skillDesc).replace(/&lt;br\s*\/?&gt;/gi, '<br>') : '');
         // 技能名の上にカタカナのルビ（スプシの「ルビ」。技能なしの時は出さない）
         const ruby = name === 'なし' ? '' : (d.skillRuby || '');
-        const nameHtml = ruby ? `「<ruby>${esc(name)}<rt>${esc(ruby)}</rt></ruby>」` : `「${esc(name)}」`;
+        // <ruby> は iPhone の Safari でルビの位置が変わるので、ふつうの span で上に置く（css/ui.css の .sk-rb・.sk-rt）
+        const nameHtml = ruby ? `「<span class="sk-rb">${esc(name)}<span class="sk-rt">${esc(ruby)}</span></span>」` : `「${esc(name)}」`;
         const lens = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="#fff" stroke-width="2.6"/><line x1="15" y1="15" x2="21" y2="21" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>';
         return `
             <div class="skill-bar">
