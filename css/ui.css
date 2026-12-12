@@ -2966,3 +2966,24 @@ body.prepick-mode #char-select-screen .prepick-q { font-size: 7.5rem; }
     width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 2px solid #745399; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
 }
 .fmt-gauge-ends { display: flex; justify-content: space-between; font-size: 0.8rem; font-weight: 700; color: #9a8fa8; }
+
+/* =========================================================
+   データの引継ぎの窓（js/core/cloud_save.js）。設定の画面より手前に出す
+   ========================================================= */
+#cloud-dialog {
+    position: fixed; inset: 0; z-index: 100000; display: none; align-items: center; justify-content: center;
+    background: rgba(0, 0, 0, 0.55);
+}
+#cloud-dialog .cs-box {
+    width: 560px; max-width: 88vw; max-height: 86vh; overflow: auto; padding: 22px 26px;
+    background: #fff; color: #2b1d0e; text-align: center; line-height: 1.6; font-weight: 700;
+    border: 5px solid #2b1d0e; outline: 1.5px solid #2b1d0e; outline-offset: -11px; border-radius: 4px;
+}
+#cloud-dialog .cs-title { font-size: 1.5rem; font-weight: 800; margin-bottom: 8px; color: #745399; }
+#cloud-dialog p { margin: 10px 0; font-size: 1.05rem; }
+#cloud-dialog small { font-size: 0.8rem; opacity: 0.8; }
+#cloud-dialog .cs-row { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin-top: 14px; }
+#cloud-dialog .cs-row .btn { padding: 10px 22px; font-size: 1.15rem; line-height: 1.3; }
+#cloud-dialog .cs-code { margin: 10px 0; font-size: 2rem; font-weight: 800; letter-spacing: 0.08em; color: #745399; user-select: all; -webkit-user-select: all; }
+#cloud-dialog .cs-in { width: 100%; max-width: 320px; padding: 10px; font-size: 1.4rem; text-align: center; letter-spacing: 0.08em; border: 3px solid #2b1d0e; border-radius: 8px; text-transform: uppercase; }
+#cloud-dialog .cs-warn { color: #c8312b; font-size: 0.95rem; }

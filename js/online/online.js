@@ -63,6 +63,8 @@ const Online = {
      * タイトルの「遠隔」から選んだ方だけを出す（取組から戻った時は、前に選んだ方のまま）
      */
     openExpedition(mode) {
+        // 管理部屋でアカウントを止められた人は、遠隔に入れない（js/core/cloud_save.js）
+        if (typeof CloudSave !== 'undefined' && CloudSave.banned) { CloudSave.notice(); return; }
         this.setLobbyMode(mode || this.lobbyMode || 'free');
         this.useExpeditionBgm();
         this.paintSeason();

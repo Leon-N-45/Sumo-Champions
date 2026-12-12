@@ -25,6 +25,13 @@ const CardView = {
             // 同じサイト（管理部屋）から来た知らせだけ。ほかのサイトが埋め込んで名前などに HTML を入れても、ここで描かない
             if (e.origin !== location.origin) return;
             const m = e.data;
+            // 管理部屋の参加者の画面：ガチャんこで出る物の一覧（渡す・取り上げる物を選ぶため。ゲームと同じ作り方）
+            if (m && m.type === 'catalog') {
+                Gachanko._items = null;
+                const items = Gachanko.items().map(i => ({ id: i.id, name: i.name, kind: i.kind, tier: i.tier }));
+                this.post({ type: 'catalog', items, tiers: Gachanko.TIERS.map(t => ({ id: t.id, name: t.name })), kinds: Gachanko.KIND_LABEL });
+                return;
+            }
             if (!m || m.type !== 'cardview') return;
             this.show(m).catch(err => { box.innerHTML = '<div class="cv-error"></div>'; box.firstChild.textContent = 'カードを描けませんでした：' + String(err && err.message || err); });
         });

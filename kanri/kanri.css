@@ -251,3 +251,24 @@ body { position: relative; }
 /* --- 参加者 --- */
 .k-user-info { margin: 0 0 10px; font-size: 0.8rem; color: #6b5a3e; line-height: 1.6; }
 .k-user .k-req-head { grid-template-columns: 1fr; }
+.k-user.banned { opacity: 0.6; }
+.k-tag-ng { background: var(--red); color: #fff; }
+.k-money { font-size: 1.3rem; }
+.k-pend { margin-left: 8px; font-size: 0.8rem; color: var(--purple); }
+.k-money-row { margin-top: 6px; }
+.k-money-in { flex: 1; min-width: 0; font-size: 16px; }
+.k-note { margin: 6px 2px 12px; font-size: 0.78rem; color: #6b5a3e; line-height: 1.5; }
+.k-uitems { background: #fff; border: 3px solid var(--ink); border-radius: 10px; padding: 4px 12px; margin-bottom: 8px; }
+.k-uitem { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.k-uitem:last-child { border-bottom: none; }
+.k-uitem span { flex: 1; }
+.k-uitem .k-btn { flex: none; padding: 4px 10px; font-size: 0.8rem; }
+.k-give-sel { flex: 1; min-width: 0; font-size: 16px; }
+.k-uchar { display: flex; gap: 10px; align-items: center; padding: 8px; margin-bottom: 8px; background: #fff; border: 3px solid var(--ink); border-radius: 10px; }
+.k-uchar img, .k-uchar-noface { flex: none; width: 56px; height: 56px; object-fit: contain; display: flex; align-items: center; justify-content: center; background: #f3eee2; border-radius: 6px; }
+.k-ucmd { display: flex; align-items: center; gap: 8px; padding: 8px 10px; margin-bottom: 6px; background: #fff; border: 2px solid var(--ink); border-radius: 8px; }
+.k-ucmd span { flex: 1; }
+.k-ucmd small { color: #8a8178; font-size: 0.72rem; }
+.k-ucmd.done { opacity: 0.6; }
+.k-ucmd .k-btn { flex: none; padding: 4px 10px; font-size: 0.8rem; }
+.k-u-ban, .k-u-del { width: 100%; margin-top: 6px; }

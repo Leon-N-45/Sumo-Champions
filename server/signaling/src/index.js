@@ -293,6 +293,7 @@ export class Lobby {
 const START_RATING = 1500;
 const ELO_K = 32;
 const LONE_REPORT_WAIT_MS = 3 * 60 * 1000;
+const TRANSFER_MS = 24 * 60 * 60 * 1000;   // 引継ぎのコードが使える間
 // [番付名, 上位何パーセントまで]
 const BANZUKE = [
     ['横綱', 1], ['大関', 3], ['関脇', 6], ['小結', 10], ['前頭', 35],
@@ -317,6 +318,20 @@ export class Ranking {
         addCol('players', 'games_team INTEGER NOT NULL DEFAULT 0');
         addCol('players', 'wins_team INTEGER NOT NULL DEFAULT 0');
         addCol('rooms', "kind TEXT NOT NULL DEFAULT 'single'");
+        // 止めた人（論理削除。管理部屋の「アカウント停止」）。遠隔で戦えない・番付に出ない
+        addCol('players', 'banned INTEGER NOT NULL DEFAULT 0');
+        // ゲームのセーブの写し（ドスコイン・ちゃんこの素・持ち物・入門した力士）。管理部屋で見るため。ゲームが /rank/sync で送る
+        this.sql.exec(`CREATE TABLE IF NOT EXISTS saves (
+            id TEXT PRIMARY KEY, data TEXT NOT NULL, chars TEXT, updated INTEGER NOT NULL)`);
+        // 管理部屋からの頼み（ドスコインを足す・持ち物を渡す など）。その人のゲームが次につながった時に受け取り、済んだら知らせる
+        this.sql.exec(`CREATE TABLE IF NOT EXISTS cmds (
+            cid INTEGER PRIMARY KEY AUTOINCREMENT, player TEXT NOT NULL, op TEXT NOT NULL,
+            created INTEGER NOT NULL, done INTEGER NOT NULL DEFAULT 0, doneAt INTEGER)`);
+        // 引継ぎ：前の端末がコードを出す時にセーブを全部預け、新しい端末がコードを入れると受け取る（24時間まで・1回だけ）
+        //   受け取ると遠征の合言葉を変える。前の端末は old_secret で「引き継がれた」と分かり、自分のデータを消す
+        this.sql.exec(`CREATE TABLE IF NOT EXISTS transfers (
+            code TEXT PRIMARY KEY, player TEXT NOT NULL, bundle TEXT NOT NULL, created INTEGER NOT NULL,
+            used INTEGER, old_secret TEXT)`);
     }
 
     json(obj, status = 200) {
@@ -346,8 +361,8 @@ export class Ranking {
         const rating = p[c.rating], games = p[c.games], wins = p[c.wins];
         let rank = '前相撲', top = null, place = null;
         if (games > 0) {
-            const total = this.sql.exec(`SELECT COUNT(*) AS n FROM players WHERE ${c.games} > 0`).one().n;
-            const above = this.sql.exec(`SELECT COUNT(*) AS n FROM players WHERE ${c.games} > 0 AND ${c.rating} > ?`, rating).one().n;
+            const total = this.sql.exec(`SELECT COUNT(*) AS n FROM players WHERE ${c.games} > 0 AND banned = 0`).one().n;
+            const above = this.sql.exec(`SELECT COUNT(*) AS n FROM players WHERE ${c.games} > 0 AND banned = 0 AND ${c.rating} > ?`, rating).one().n;
             top = Math.max(0.1, Math.round((above + 1) / total * 1000) / 10);   // 上位何％か
             rank = (BANZUKE.find(([, pct]) => top <= pct) || BANZUKE[BANZUKE.length - 1])[0];
             place = above + 1;   // 順位（番付表 /rank/list と同じ数え方。同じレートの人は同じ順位）
@@ -376,6 +391,7 @@ export class Ranking {
                 if (!/^[0-9a-f]{32}$/.test(id) || secret.length < 16) return this.json({ error: 'bad id' }, 400);
                 const p = this.player(id);
                 if (p && p.secret !== secret) return this.json({ error: 'forbidden' }, 403);
+                if (p && p.banned) return this.json({ error: 'banned', banned: true }, 403);
                 // 部屋名は、ほかの人と同じ名前にはできない（新しく登録する時・名前を変える時だけ確かめる）
                 if (!p || p.name !== name) {
                     // 画面では誰でも「〇〇部屋」と出るので、後ろの「部屋」を外した名前どうしで比べる
@@ -387,6 +403,73 @@ export class Ranking {
                 else this.sql.exec('INSERT INTO players (id, secret, name, rating, updated) VALUES (?, ?, ?, ?, ?)', id, secret, name, START_RATING, Date.now());
                 return this.json(this.profile(this.player(id)));
             }
+            // ゲームのセーブの写しを受け取り、管理部屋からの頼みを返す（js/core/cloud_save.js）
+            //   初めての人（遠隔をしたことが無い人）は、名前の無いまま名簿に入れる（番付には出ない）
+            //   ack：前に返した頼みのうち、ゲームで済ませた物の番号
+            case '/rank/sync': {
+                const id = String(body.id || ''), secret = String(body.secret || '');
+                if (!/^[0-9a-f]{32}$/.test(id) || secret.length < 16) return this.json({ error: 'bad id' }, 400);
+                let p = this.player(id);
+                if (p && p.secret !== secret) {
+                    // ほかの端末へ引き継いだ後の、前の端末
+                    const moved = this.sql.exec('SELECT code FROM transfers WHERE player = ? AND used IS NOT NULL AND old_secret = ?', id, secret).toArray().length > 0;
+                    return moved ? this.json({ error: 'moved', moved: true }, 410) : this.json({ error: 'forbidden' }, 403);
+                }
+                const now = Date.now();
+                if (!p) {
+                    this.sql.exec('INSERT INTO players (id, secret, name, rating, updated) VALUES (?, ?, ?, ?, ?)', id, secret, '', START_RATING, now);
+                    p = this.player(id);
+                }
+                (Array.isArray(body.ack) ? body.ack : []).slice(0, 200).forEach(cid => {
+                    this.sql.exec('UPDATE cmds SET done = 1, doneAt = ? WHERE cid = ? AND player = ? AND done = 0', now, Number(cid) || 0, id);
+                });
+                const data = JSON.stringify(body.save && typeof body.save === 'object' ? body.save : {});
+                if (data.length > 100000) return this.json({ error: 'too big' }, 413);
+                // 入門した力士は変わった時だけ届く（顔の絵が大きいので）。届かなければ前の物のまま
+                const chars = Array.isArray(body.chars) ? JSON.stringify(body.chars) : null;
+                if (chars && chars.length > 1500000) return this.json({ error: 'too big' }, 413);
+                if (chars !== null) this.sql.exec('INSERT INTO saves (id, data, chars, updated) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data, chars = excluded.chars, updated = excluded.updated', id, data, chars, now);
+                else this.sql.exec('INSERT INTO saves (id, data, updated) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data, updated = excluded.updated', id, data, now);
+                const cmds = this.sql.exec('SELECT cid, op FROM cmds WHERE player = ? AND done = 0 ORDER BY cid', id).toArray()
+                    .map(c => ({ cid: c.cid, op: JSON.parse(c.op) }));
+                const hasChars = this.sql.exec('SELECT chars IS NOT NULL AS c FROM saves WHERE id = ?', id).one().c === 1;
+                return this.json({ ok: true, banned: !!p.banned, cmds, hasChars });
+            }
+            // 引継ぎのコードを出す（この端末のセーブを全部預ける）
+            case '/rank/transfer/issue': {
+                const me = this.auth(body.id, body.secret);
+                if (!me) return this.json({ error: 'forbidden' }, 403);
+                if (me.banned) return this.json({ error: 'banned' }, 403);
+                const bundle = JSON.stringify(body.bundle && typeof body.bundle === 'object' ? body.bundle : {});
+                if (bundle.length > 1800000) return this.json({ error: 'too big' }, 413);
+                const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // 見間違えやすい 0 O 1 I は使わない
+                const rnd = crypto.getRandomValues(new Uint8Array(12));
+                const code = Array.from(rnd, b => A[b % A.length]).join('');
+                this.sql.exec('DELETE FROM transfers WHERE player = ? AND used IS NULL', me.id);   // 前に出したコードは使えなくする
+                this.sql.exec('INSERT INTO transfers (code, player, bundle, created) VALUES (?, ?, ?, ?)', code, me.id, bundle, Date.now());
+                return this.json({ ok: true, code, expires: Date.now() + TRANSFER_MS });
+            }
+            // 引継ぎのコードを入れて受け取る（新しい合言葉とセーブを返す）
+            case '/rank/transfer/claim': {
+                const code = String(body.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+                const t = this.sql.exec('SELECT * FROM transfers WHERE code = ?', code).toArray()[0];
+                if (!t || t.used || Date.now() - t.created > TRANSFER_MS) return this.json({ ok: false, error: 'コードが違うか、使えなくなっています' }, 404);
+                const p = this.player(t.player);
+                if (!p) return this.json({ ok: false, error: 'このデータはもうありません' }, 404);
+                if (p.banned) return this.json({ ok: false, error: 'このアカウントは止められています' }, 403);
+                const hex = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => b.toString(16).padStart(2, '0')).join('');
+                const secret = hex(16);
+                this.sql.exec('UPDATE players SET secret = ? WHERE id = ?', secret, p.id);
+                this.sql.exec('UPDATE transfers SET used = ?, old_secret = ?, bundle = ? WHERE code = ?', Date.now(), p.secret, '{}', code);
+                // 受け取る端末が先に作っていた、まだ何もしていない名簿（名前も成績も無い）は消す
+                const old = body.old && this.auth(body.old.id, body.old.secret);
+                if (old && old.id !== p.id && !old.name && !old.games && !old.games_team) {
+                    ['players WHERE id', 'saves WHERE id', 'cmds WHERE player'].forEach(w => this.sql.exec('DELETE FROM ' + w + ' = ?', old.id));
+                }
+                let bundle = {};
+                try { bundle = JSON.parse(t.bundle); } catch (e) { bundle = {}; }
+                return this.json({ ok: true, id: p.id, secret, name: p.name, bundle });
+            }
             // 自分のレート・番付を見る
             case '/rank/me': {
                 const p = this.player(url.searchParams.get('id') || '');
@@ -395,7 +478,7 @@ export class Ranking {
             // 番付表（上位）
             case '/rank/top': {
                 const c = this.cols(url.searchParams.get('kind') === 'team' ? 'team' : 'single');
-                const rows = this.sql.exec(`SELECT * FROM players WHERE ${c.games} > 0 ORDER BY ${c.rating} DESC LIMIT 30`).toArray();
+                const rows = this.sql.exec(`SELECT * FROM players WHERE ${c.games} > 0 AND banned = 0 ORDER BY ${c.rating} DESC LIMIT 30`).toArray();
                 return this.json(rows.map(p => this.profile(p)));
             }
             // 番付表（参加している全員。上から横綱→…→前相撲。遠隔の「番付」の画面）
@@ -404,9 +487,9 @@ export class Ranking {
             case '/rank/list': {
                 const kind = url.searchParams.get('kind') === 'team' ? 'team' : 'single';
                 const c = this.cols(kind);
-                const played = this.sql.exec(`SELECT id, name, ${c.rating} AS rating, ${c.games} AS games, ${c.wins} AS wins FROM players WHERE ${c.games} > 0 ORDER BY ${c.rating} DESC LIMIT 1000`).toArray();
-                const total = this.sql.exec(`SELECT COUNT(*) AS n FROM players WHERE ${c.games} > 0`).one().n;
-                const rest = this.sql.exec(`SELECT id, name, ${c.rating} AS rating FROM players WHERE ${c.games} = 0 ORDER BY name LIMIT ?`, Math.max(0, 1000 - played.length)).toArray();
+                const played = this.sql.exec(`SELECT id, name, ${c.rating} AS rating, ${c.games} AS games, ${c.wins} AS wins FROM players WHERE ${c.games} > 0 AND banned = 0 ORDER BY ${c.rating} DESC LIMIT 1000`).toArray();
+                const total = this.sql.exec(`SELECT COUNT(*) AS n FROM players WHERE ${c.games} > 0 AND banned = 0`).one().n;
+                const rest = this.sql.exec(`SELECT id, name, ${c.rating} AS rating FROM players WHERE ${c.games} = 0 AND banned = 0 AND name != '' ORDER BY name LIMIT ?`, Math.max(0, 1000 - played.length)).toArray();
                 let above = 0;
                 const list = played.map((p, i) => {
                     if (i > 0 && p.rating < played[i - 1].rating) above = i;   // 同じレートの人は同じ順位
@@ -419,7 +502,7 @@ export class Ranking {
             // 待合室から：本人確認
             case '/rank/verify': {
                 const me = this.auth(body.id, body.secret);
-                if (!me) return this.json({ ok: false });
+                if (!me || me.banned) return this.json({ ok: false, banned: !!(me && me.banned) });
                 return this.json({ ok: true, rating: Math.round(me[this.cols(body.kind === 'team' ? 'team' : 'single').rating]) });
             }
             // 待合室から：この部屋で戦う2人を記録
@@ -430,7 +513,7 @@ export class Ranking {
             // 試合の結果の報告（result: 'win' | 'lose'）
             case '/rank/report': {
                 const me = this.auth(body.id, body.secret);
-                if (!me) return this.json({ error: 'forbidden' }, 403);
+                if (!me || me.banned) return this.json({ error: 'forbidden' }, 403);
                 const room = this.sql.exec('SELECT * FROM rooms WHERE room = ?', String(body.room)).toArray()[0];
                 if (!room) return this.json({ error: 'no room' }, 404);
                 const side = room.a === me.id ? 'ra' : room.b === me.id ? 'rb' : null;
@@ -448,7 +531,7 @@ export class Ranking {
     }
 
     /**
-     * スモチャン管理部屋（kanri/）から：参加している人を見る・名前を変える・消す
+     * スモチャン管理部屋（kanri/）から：参加している人を見る・持ち物などを足し引きする・止める・消す
      *   野口さんの鍵（Cloudflare の秘密の値 KANRI_ADMIN_KEY。管理部屋の野口さんの合言葉と同じにする）が要る
      *     npx wrangler secret put KANRI_ADMIN_KEY
      *   登録していなければ、誰も使えない
@@ -456,39 +539,70 @@ export class Ranking {
     admin(pathname, body) {
         const key = this.env && this.env.KANRI_ADMIN_KEY;
         if (!key || String(body.key || '') !== key) return this.json({ ok: false, error: '野口さんの合言葉が違います（サーバーの KANRI_ADMIN_KEY）' }, 403);
+        const target = () => this.player(String(body.id || ''));
         switch (pathname) {
-            // 全員（新しく動いた順）。遠征IDは頭の8文字だけ見せる（全部は合言葉の代わりにもなるので）
+            // 全員（最後に動いた順）。遠征IDは頭の8文字も付ける（全部は合言葉の代わりにもなるので、画面では頭だけ見せる）
             case '/rank/admin/players': {
-                const rows = this.sql.exec('SELECT * FROM players ORDER BY updated DESC LIMIT 5000').toArray();
-                return this.json({ ok: true, players: rows.map(p => ({
-                    id: p.id, short: p.id.slice(0, 8), name: p.name, updated: p.updated,
-                    single: this.rankOf(p, 'single'), team: this.rankOf(p, 'team')
-                })) });
+                const rows = this.sql.exec(`SELECT p.*, s.data AS sdata, s.updated AS supdated,
+                        (SELECT COUNT(*) FROM cmds c WHERE c.player = p.id AND c.done = 0) AS pending
+                    FROM players p LEFT JOIN saves s ON s.id = p.id
+                    ORDER BY MAX(p.updated, IFNULL(s.updated, 0)) DESC LIMIT 5000`).toArray();
+                return this.json({ ok: true, players: rows.map(p => {
+                    let d = {};
+                    try { d = JSON.parse(p.sdata || '{}'); } catch (e) { d = {}; }
+                    return {
+                        id: p.id, short: p.id.slice(0, 8), name: p.name, banned: !!p.banned, pending: p.pending,
+                        updated: Math.max(p.updated, p.supdated || 0),
+                        single: this.rankOf(p, 'single'), team: this.rankOf(p, 'team'),
+                        save: p.sdata ? { dc: d.dc, moto: d.moto, items: (d.owned || []).length, chars: d.charCount || 0 } : null
+                    };
+                }) });
             }
-            case '/rank/admin/rename': {
-                const p = this.player(String(body.id || ''));
+            // 1人分：セーブの写し（入門した力士も）と、まだ届いていない頼み
+            case '/rank/admin/player': {
+                const p = target();
                 if (!p) return this.json({ ok: false, error: 'その人はいません' }, 404);
-                const name = String(body.name || '').replace(/[<>&"'`\\]/g, '').slice(0, 10);
-                if (!name) return this.json({ ok: false, error: '名前が空です' }, 400);
-                const base = name.replace(/部屋$/, '');
-                if (this.sql.exec('SELECT id FROM players WHERE (name = ? OR name = ?) AND id != ?', base, base + '部屋', p.id).toArray().length) return this.json({ ok: false, error: 'ほかの人と同じ名前です' }, 409);
-                this.sql.exec('UPDATE players SET name = ? WHERE id = ?', name, p.id);
+                const sv = this.sql.exec('SELECT * FROM saves WHERE id = ?', p.id).toArray()[0];
+                const parse = (t, d) => { try { return t ? JSON.parse(t) : d; } catch (e) { return d; } };
+                const cmds = this.sql.exec('SELECT * FROM cmds WHERE player = ? ORDER BY cid DESC LIMIT 50', p.id).toArray()
+                    .map(c => ({ cid: c.cid, op: parse(c.op, {}), created: c.created, done: !!c.done, doneAt: c.doneAt }));
+                const transfers = this.sql.exec('SELECT created, used FROM transfers WHERE player = ? ORDER BY created DESC LIMIT 10', p.id).toArray();
+                return this.json({ ok: true, save: sv ? parse(sv.data, {}) : null, chars: sv ? parse(sv.chars, []) : [], saved: sv ? sv.updated : null, cmds, transfers });
+            }
+            // 頼む：{ t:'dc'|'moto', add:数（引くならマイナス）} ／ { t:'item', item:'acc_3', on:true（渡す）|false（取り上げる）}
+            case '/rank/admin/cmd': {
+                const p = target();
+                if (!p) return this.json({ ok: false, error: 'その人はいません' }, 404);
+                const o = body.op || {};
+                let op = null;
+                if ((o.t === 'dc' || o.t === 'moto') && Number.isInteger(o.add) && o.add !== 0 && Math.abs(o.add) <= 10000000) op = { t: o.t, add: o.add };
+                if (o.t === 'item' && /^[a-z]+_[\w\-]{1,40}$/.test(String(o.item || '')) && typeof o.on === 'boolean') op = { t: 'item', item: o.item, on: o.on, name: String(o.name || '').slice(0, 40) };
+                if (!op) return this.json({ ok: false, error: '頼みの形がおかしいです' }, 400);
+                this.sql.exec('INSERT INTO cmds (player, op, created) VALUES (?, ?, ?)', p.id, JSON.stringify(op), Date.now());
                 return this.json({ ok: true });
             }
-            // 消す：名簿から消す（その人の端末は、次に遠隔を開いた時に新しい人として登録し直される）。
+            // まだ届いていない頼みをやめる
+            case '/rank/admin/cancel': {
+                this.sql.exec('DELETE FROM cmds WHERE cid = ? AND done = 0', Number(body.cid) || 0);
+                return this.json({ ok: true });
+            }
+            // 論理削除（アカウント停止）：on で止める・false で戻す。名簿・成績・セーブは残す
+            case '/rank/admin/ban': {
+                const p = target();
+                if (!p) return this.json({ ok: false, error: 'その人はいません' }, 404);
+                this.sql.exec('UPDATE players SET banned = ? WHERE id = ?', body.on ? 1 : 0, p.id);
+                return this.json({ ok: true });
+            }
+            // 物理削除：名簿・成績・セーブの写し・頼みを全部消す（その人の端末は、次に開いた時に新しい人として入り直す）
             //   まだ決まっていない公式戦の部屋は、その人の分は無かったことにする
             case '/rank/admin/delete': {
-                const p = this.player(String(body.id || ''));
+                const p = target();
                 if (!p) return this.json({ ok: false, error: 'その人はいません' }, 404);
                 this.sql.exec('DELETE FROM players WHERE id = ?', p.id);
+                this.sql.exec('DELETE FROM saves WHERE id = ?', p.id);
+                this.sql.exec('DELETE FROM cmds WHERE player = ?', p.id);
+                this.sql.exec('DELETE FROM transfers WHERE player = ?', p.id);
                 this.sql.exec('UPDATE rooms SET done = 2 WHERE done = 0 AND (a = ? OR b = ?)', p.id, p.id);
-                return this.json({ ok: true });
-            }
-            // 成績だけを初めに戻す（個人戦・団体戦とも。名前はそのまま）
-            case '/rank/admin/reset': {
-                const p = this.player(String(body.id || ''));
-                if (!p) return this.json({ ok: false, error: 'その人はいません' }, 404);
-                this.sql.exec('UPDATE players SET rating = ?, games = 0, wins = 0, rating_team = ?, games_team = 0, wins_team = 0 WHERE id = ?', START_RATING, START_RATING, p.id);
                 return this.json({ ok: true });
             }
         }

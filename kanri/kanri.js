@@ -104,7 +104,7 @@ const SHEET_UI = {
 const TABS = [
     { id: 'CHARS', label: '力士' }, { id: 'GOODS', label: '景品' }, { id: 'STAGES', label: '土俵' },
     { id: 'MUSIC', label: '曲' }, { id: 'MAIL', label: '手紙' }, { id: 'REQ', label: '申請' },
-    { id: 'USERS', label: '参加者', admin: true }   // 遠隔に登録した人（野口さんだけ）
+    { id: 'USERS', label: '参加者', admin: true }   // ゲームを開いた人（野口さんだけ）
 ];
 
 // ---------------------------------------------------------------
@@ -654,7 +654,7 @@ const App = {
         $('#k-title').textContent = title;
         if (v.row) return this.paintEdit(v.sheet, v.row);
         if (v.tab === 'REQ') return this.paintRequests(v.openReq);
-        if (v.tab === 'USERS') return this.paintUsers();
+        if (v.tab === 'USERS') return v.user ? this.paintUser(v.user) : this.paintUsers();
         if (v.tab === 'MUSIC') return this.paintList('BGM', 'ALBUMS');
         return this.paintList(v.tab);
     },
@@ -1049,59 +1049,145 @@ const App = {
         this.paintRequests(id);
     },
 
-    // ---------- 参加者（遠隔に登録した人。野口さんだけ） ----------
+    // ---------- 参加者（ゲームを開いた人。野口さんだけ） ----------
+    //   中身は遠隔の仲介サーバー（server/signaling の Ranking）。ゲームが送ったセーブの写し（js/core/cloud_save.js）を見る。
+    //   ドスコイン・ちゃんこの素・持ち物を足し引きすると「頼み」になり、その人のゲームが次につながった時に当たる
     async userPost(path, body = {}) {
         const res = await fetch(SIGNAL_URL + '/rank/admin/' + path, { method: 'POST', body: JSON.stringify(Object.assign({ key: Me.get().key }, body)) });
         return res.json().catch(() => ({ ok: false, error: '返事を読めませんでした' }));
     },
+    roomName(n) { const b = String(n || '').replace(/部屋$/, ''); return b ? esc(b) + '部屋' : '（部屋名なし）'; },
+    day(t) { if (!t) return '-'; const d = new Date(t); return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; },
+    rec(r) { return r && r.games ? `${esc(r.rank)}・${r.place}位・レート${r.rating}・${r.wins}勝${r.games - r.wins}敗` : '前相撲（まだ戦っていない）'; },
+
+    /** ガチャんこで出る物の一覧（カードの画面に聞く。ゲームと同じ作り方） { items:[{id,name,kind,tier}], tiers, kinds } */
+    catalog() {
+        if (this._catalog) return Promise.resolve(this._catalog);
+        this.preloadCard();
+        return new Promise(done => {
+            const ask = () => $('#k-card-iframe').contentWindow.postMessage({ type: 'catalog' }, '*');
+            this._catalogWait = c => { this._catalog = c; done(c); };
+            if (this._cardReady) ask(); else this._catalogAsk = ask;
+            setTimeout(() => { if (!this._catalog) done({ items: [], tiers: [], kinds: {} }); }, 15000);
+        });
+    },
+
     async paintUsers(reload = true) {
         if (reload || !this.users) {
             $('#k-main').innerHTML = '<div class="k-loading">参加者を読んでいます…</div>';
             const r = await this.userPost('players').catch(e => ({ ok: false, error: e.message }));
-            if (this.view.tab !== 'USERS') return;   // 読んでいる間にほかの画面へ移った
+            if (this.view.tab !== 'USERS' || this.view.user) return;   // 読んでいる間にほかの画面へ移った
             if (!r.ok) { $('#k-main').innerHTML = `<div class="k-empty">${esc(r.error || '読めませんでした')}</div>`; return; }
             this.users = r.players;
         }
         const q = norm(this._uq || '');
         const list = this.users.filter(u => !q || norm(u.name + ' ' + u.short).includes(q));
-        const day = t => { const d = new Date(t); return `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
-        const rec = r => r.games ? `${esc(r.rank)}（${r.rating}）${r.wins}勝${r.games - r.wins}敗` : '前相撲';
-        const roomName = n => esc(String(n).replace(/部屋$/, '')) + '部屋';
+        const n = x => Number.isFinite(x) ? x.toLocaleString() : '-';
         $('#k-main').innerHTML = `<section class="k-sec"><h2 class="k-h2">参加者<small>${q ? `${list.length} / ${this.users.length}人` : `${this.users.length}人`}</small></h2>
-            <div class="k-findbar"><input type="search" class="k-in k-find k-ufind" value="${esc(this._uq || '')}" placeholder="探す" enterkeyhint="search"></div>
+            <div class="k-findbar"><input type="search" class="k-in k-find k-ufind" value="${esc(this._uq || '')}" placeholder="部屋名・遠征IDで探す" enterkeyhint="search"></div>
             ${q && !list.length ? '<div class="k-empty">見つかりません</div>' : ''}
-            ${list.map(u => `<div class="k-req k-user" data-id="${esc(u.id)}">
-                <button class="k-req-head"><span class="k-req-title">${roomName(u.name)}</span>
-                    <span class="k-req-meta">個人戦 ${rec(u.single)}・団体戦 ${rec(u.team)}</span></button>
-                <div class="k-req-body">
-                    <div class="k-user-info">遠征ID：${esc(u.short)}…<br>最後に動いた日：${day(u.updated)}</div>
-                    <div class="k-row"><button class="k-btn k-u-rename">名前を変える</button><button class="k-btn k-u-reset">成績を消す</button></div>
-                    <button class="k-btn k-danger k-u-del">この人を消す</button>
-                </div></div>`).join('')}</section>`;
+            <div class="k-list">${list.map(u => `<button class="k-item k-user${u.banned ? ' banned' : ''}" data-id="${esc(u.id)}">
+                <span class="k-item-main"><span class="k-item-name">${this.roomName(u.name)}${u.banned ? '<i class="k-tag k-tag-ng">停止中</i>' : ''}${u.pending ? `<i class="k-tag">頼み${u.pending}</i>` : ''}</span>
+                <span class="k-item-sub">${u.save ? `DC ${n(u.save.dc)}・素 ${n(u.save.moto)}・持ち物 ${u.save.items}・入門 ${u.save.chars}` : 'セーブはまだ届いていません'}</span>
+                <span class="k-item-sub">個人戦 ${u.single.games ? esc(u.single.rank) : '前相撲'}・団体戦 ${u.team.games ? esc(u.team.rank) : '前相撲'}</span></span>
+                <span class="k-item-right"><small>${this.day(u.updated).split(' ')[0]}</small></span></button>`).join('')}</div></section>`;
         const f = $('#k-main .k-ufind');
-        f.oninput = () => { this._uq = f.value; clearTimeout(this._qT); this._qT = setTimeout(() => { const pos = f.selectionStart; this.paintUsers(false); const n = $('#k-main .k-ufind'); n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) { /* 探せる */ } }, 200); };
-        $$('#k-main .k-user').forEach(el => {
-            const u = this.users.find(x => x.id === el.dataset.id);
-            $('.k-req-head', el).onclick = () => el.classList.toggle('open');
-            $('.k-u-rename', el).onclick = async () => {
-                const name = await this.ask(`「${roomName(u.name)}」の名前を変えますか？（「部屋」は付けなくて良い・10文字まで）`, '変える', '新しい名前');
-                if (!name) return;
-                this.userDone(await this.userPost('rename', { id: u.id, name }), '名前を変えました');
-            };
-            $('.k-u-reset', el).onclick = async () => {
-                if (!await this.ask(`「${roomName(u.name)}」の公式戦の成績（個人戦・団体戦のレートと勝ち負け）を初めに戻しますか？元には戻せません。`, '成績を消す')) return;
-                this.userDone(await this.userPost('reset', { id: u.id }), '成績を消しました');
-            };
-            $('.k-u-del', el).onclick = async () => {
-                if (!await this.ask(`「${roomName(u.name)}」を名簿から消しますか？成績も消え、元には戻せません。\nその人がまた遠隔を開くと、新しい人として登録し直されます。`, '消す')) return;
-                this.userDone(await this.userPost('delete', { id: u.id }), '消しました');
+        f.oninput = () => { this._uq = f.value; clearTimeout(this._qT); this._qT = setTimeout(() => { const pos = f.selectionStart; this.paintUsers(false); const el = $('#k-main .k-ufind'); el.focus(); try { el.setSelectionRange(pos, pos); } catch (e) { /* 探せる */ } }, 200); };
+        $$('#k-main .k-user').forEach(b => { b.onclick = () => this.go({ tab: 'USERS', user: b.dataset.id }, true); });
+    },
+
+    /** 1人分：成績・ランキング・ドスコイン・ちゃんこの素・持ち物・入門した力士・頼み・停止・削除 */
+    async paintUser(id) {
+        $('#k-main').innerHTML = '<div class="k-loading">読んでいます…</div>';
+        const [r, cat] = await Promise.all([this.userPost('player', { id }).catch(e => ({ ok: false, error: e.message })), this.catalog()]);
+        if (this.view.user !== id) return;
+        if (!r.ok) { $('#k-main').innerHTML = `<div class="k-empty">${esc(r.error || '読めませんでした')}</div>`; return; }
+        const u = (this.users || []).find(x => x.id === id) || { id, short: id.slice(0, 8), name: '', single: {}, team: {} };
+        $('#k-title').textContent = '参加者：' + String(u.name || '部屋名なし').replace(/部屋$/, '');
+        const sv = r.save || {};
+        const pend = r.cmds.filter(c => !c.done);
+        const sumPend = t => pend.filter(c => c.op.t === t).reduce((a, c) => a + c.op.add, 0);
+        const itemName = id2 => { const it = cat.items.find(i => i.id === id2); return it ? it.name : id2; };
+        const tierName = t => ((cat.tiers || []).find(x => x.id === t) || {}).name || '';
+        const owned = Array.isArray(sv.owned) ? sv.owned : [];
+        const pendItem = (iid, on) => pend.some(c => c.op.t === 'item' && c.op.item === iid && c.op.on === on);
+        const n = x => Number.isFinite(x) ? x.toLocaleString() : '-';
+        const money = (t, label) => {
+            const p = sumPend(t);
+            return `<div class="k-field"><label>${label}</label>
+                <div class="k-money"><b>${n(sv[t])}</b>${p ? `<span class="k-pend">（届く前の頼み ${p > 0 ? '+' : ''}${p.toLocaleString()}）</span>` : ''}</div>
+                <div class="k-row k-money-row"><input class="k-in k-money-in" data-t="${t}" inputmode="numeric" placeholder="数"><button class="k-btn k-money-go" data-t="${t}" data-s="1">足す</button><button class="k-btn k-money-go" data-t="${t}" data-s="-1">引く</button></div></div>`;
+        };
+        const chars = (Array.isArray(r.chars) ? r.chars : []).map(c => {
+            const face = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(String(c.face || '')) ? c.face : '';
+            const st = ['power', 'tech', 'speed', 'stamina', 'spirit', 'reversal'].map((k, i) => `${['チカラ', 'ギジュツ', 'ハヤサ', 'タイリョク', 'キモチ', 'ギャクテン'][i]} ${esc(c[k] ?? '-')}`).join('・');
+            return `<div class="k-uchar">${face ? `<img src="${face}" alt="">` : '<span class="k-uchar-noface">？</span>'}
+                <div><b>${esc(c.name || '（名前なし）')}</b><div class="k-item-sub">${esc(c.desc || c.type || '')}${c.aiType ? '・' + esc(c.aiType) : ''}</div><div class="k-item-sub">${st}</div></div></div>`;
+        }).join('');
+        const notOwned = cat.items.filter(i => !owned.includes(i.id) && i.id !== 'maw_purple');
+        $('#k-main').innerHTML = `
+            <section class="k-sec"><h2 class="k-h2">${this.roomName(u.name)}${u.banned ? '<i class="k-tag k-tag-ng">停止中</i>' : ''}</h2>
+                <div class="k-user-info">遠征ID：${esc(u.short)}…<br>最後に動いた日：${this.day(u.updated)}<br>セーブが届いた日：${this.day(r.saved)}</div></section>
+            <section class="k-sec"><h2 class="k-h2">成績・ランキング</h2><div class="k-form">
+                <div class="k-field"><label>個人戦</label><div class="k-locked">${this.rec(u.single)}</div></div>
+                <div class="k-field"><label>団体戦</label><div class="k-locked">${this.rec(u.team)}</div></div></div></section>
+            ${r.save ? `<section class="k-sec"><h2 class="k-h2">お金</h2><div class="k-form">${money('dc', 'ドスコイン')}${money('moto', 'ちゃんこの素')}</div>
+                <div class="k-note">足す・引く・渡す・取り上げるは、その人が次にゲームを開いた時か、ゲームの中で何かをした時に届きます。</div></section>
+            <section class="k-sec"><h2 class="k-h2">持ち物<small>${owned.length}個</small></h2>
+                <div class="k-uitems">${owned.length ? owned.map(i => `<div class="k-uitem"><span>${esc(itemName(i))}</span>${pendItem(i, false) ? '<i class="k-tag">取り上げ待ち</i>' : `<button class="k-btn k-danger k-item-off" data-item="${esc(i)}">取り上げる</button>`}</div>`).join('') : '<div class="k-empty">まだありません</div>'}</div>
+                <div class="k-row k-give"><select class="k-in k-give-sel"><option value="">渡す物を選ぶ</option>${notOwned.map(i => `<option value="${esc(i.id)}"${pendItem(i.id, true) ? ' disabled' : ''}>${esc((tierName(i.tier) ? '【' + tierName(i.tier) + '】' : '') + i.name)}${pendItem(i.id, true) ? '（渡し待ち）' : ''}</option>`).join('')}</select><button class="k-btn k-btn-main k-give-go">渡す</button></div></section>
+            <section class="k-sec"><h2 class="k-h2">入門した力士<small>${(r.chars || []).length}人</small></h2>${chars || '<div class="k-empty">まだいません</div>'}</section>`
+            : '<section class="k-sec"><div class="k-empty">この人のセーブはまだ届いていません（新しい版のゲームを開くと届きます）</div></section>'}
+            ${r.cmds.length ? `<section class="k-sec"><h2 class="k-h2">頼み</h2>${r.cmds.map(c => `<div class="k-ucmd${c.done ? ' done' : ''}"><span>${esc(this.cmdText(c.op, itemName))}</span>
+                <small>${c.done ? '届いた ' + this.day(c.doneAt) : '届くのを待っています'}</small>${c.done ? '' : `<button class="k-btn k-cmd-cancel" data-cid="${c.cid}">やめる</button>`}</div>`).join('')}</section>` : ''}
+            ${(r.transfers || []).length ? `<section class="k-sec"><h2 class="k-h2">引継ぎ</h2>${r.transfers.map(t => `<div class="k-ucmd${t.used ? ' done' : ''}"><span>コードを出した ${this.day(t.created)}</span><small>${t.used ? '受け取った ' + this.day(t.used) : (Date.now() - t.created > 86400000 ? '使われずに切れた' : 'まだ受け取っていない')}</small></div>`).join('')}</section>` : ''}
+            <section class="k-sec"><h2 class="k-h2">アカウント</h2>
+                <button class="k-btn k-u-ban">${u.banned ? '停止を解く' : '論理削除（アカウント停止）'}</button>
+                <div class="k-note">停止すると、遠隔（対戦・相手探し・番付）を使えなくなり、番付表からも消えます。成績やセーブは残るので、解くと元に戻ります。</div>
+                <button class="k-btn k-danger k-u-del">物理削除</button>
+                <div class="k-note">名簿・成績・セーブの写しを全部消します。元には戻せません。その人がまたゲームを開くと、新しい人として入り直します。</div></section>`;
+        const ask = (op, msg) => this.ask(msg, 'はい').then(ok => ok && this.userPost('cmd', { id, op })).then(res => { if (res) this.userDone(res, '頼みました。その人のゲームに届くのを待ちます'); });
+        $$('#k-main .k-money-go').forEach(b => {
+            b.onclick = () => {
+                const t = b.dataset.t, v = parseInt($(`#k-main .k-money-in[data-t="${t}"]`).value.replace(/[^\d]/g, ''), 10);
+                if (!v) { toast('数を入れてください', true); return; }
+                const add = v * +b.dataset.s, label = t === 'dc' ? 'ドスコイン' : 'ちゃんこの素';
+                ask({ t, add }, `${label}を ${Math.abs(add).toLocaleString()} ${add > 0 ? '足し' : '引き'}ますか？（0より下にはなりません）`);
             };
         });
+        $$('#k-main .k-item-off').forEach(b => { b.onclick = () => ask({ t: 'item', item: b.dataset.item, on: false, name: itemName(b.dataset.item) }, `「${itemName(b.dataset.item)}」を取り上げますか？`); });
+        const gg = $('#k-main .k-give-go');
+        if (gg) gg.onclick = () => { const v = $('#k-main .k-give-sel').value; if (!v) { toast('渡す物を選んでください', true); return; } ask({ t: 'item', item: v, on: true, name: itemName(v) }, `「${itemName(v)}」を渡しますか？`); };
+        $$('#k-main .k-cmd-cancel').forEach(b => { b.onclick = async () => { this.userDone(await this.userPost('cancel', { cid: +b.dataset.cid }), 'やめました'); }; });
+        $('#k-main .k-u-ban').onclick = async () => {
+            const on = !u.banned;
+            if (!await this.ask(on ? `「${this.roomName(u.name)}」のアカウントを停止しますか？遠隔が使えなくなります（解くこともできます）。` : `「${this.roomName(u.name)}」の停止を解きますか？`, on ? '停止する' : '解く')) return;
+            const res = await this.userPost('ban', { id, on });
+            if (res.ok) u.banned = on;
+            this.userDone(res, on ? '停止しました' : '停止を解きました');
+        };
+        $('#k-main .k-u-del').onclick = async () => {
+            if (!await this.ask(`「${this.roomName(u.name)}」を物理削除しますか？\n名簿・成績・セーブの写しが全部消え、元には戻せません。`, '物理削除する')) return;
+            const res = await this.userPost('delete', { id });
+            if (!res.ok) { toast(res.error || 'できませんでした', true); return; }
+            toast('消しました');
+            this.users = (this.users || []).filter(x => x.id !== id);
+            // 消した人の画面には戻らず、一覧へ（一つ前が一覧ならそこへ戻る）
+            const prev = this.stack[this.stack.length - 1];
+            if (prev && prev.tab === 'USERS' && !prev.user) this.back();
+            else { this.stack = []; this.go({ tab: 'USERS' }); }
+        };
+    },
+    cmdText(op, itemName) {
+        if (op.t === 'dc') return `ドスコイン ${op.add > 0 ? '+' : ''}${op.add.toLocaleString()}`;
+        if (op.t === 'moto') return `ちゃんこの素 ${op.add > 0 ? '+' : ''}${op.add.toLocaleString()}`;
+        if (op.t === 'item') return `${op.on ? '渡す' : '取り上げる'}：${op.name || itemName(op.item)}`;
+        return '？';
     },
     userDone(r, msg) {
         if (!r || !r.ok) { toast((r && r.error) || 'できませんでした', true); return; }
         toast(msg);
-        this.paintUsers();
+        this.paint();
     },
 
     /**
@@ -1180,7 +1266,12 @@ const App = {
         if (e.source !== $('#k-card-iframe').contentWindow) return;
         const m = e.data;
         if (!m || typeof m !== 'object') return;
-        if (m.type === 'cardview-ready') { this._cardReady = true; if (this._cardMsg && !$('#k-card').hidden) this.sendCard(); }
+        if (m.type === 'cardview-ready') {
+            this._cardReady = true;
+            if (this._cardMsg && !$('#k-card').hidden) this.sendCard();
+            if (this._catalogAsk) { this._catalogAsk(); this._catalogAsk = null; }
+        }
+        if (m.type === 'catalog' && this._catalogWait) { this._catalogWait(m); this._catalogWait = null; }
         if (m.type === 'cardview-shown') $('#k-card .k-card-note').textContent = '編集中の値で描いています';
     },
     closeCard() { $('#k-card').hidden = true; }
