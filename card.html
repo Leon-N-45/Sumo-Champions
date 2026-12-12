@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ja" class="cardview-mode">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>スモチャンのカード</title>
+  <!--
+    スモチャン管理部屋（kanri/）が中に埋め込んで、編集中の値でカード（力士・景品・土俵）を描くための軽い画面。
+    ゲームの index.html は画面・絵・音が多くて重いので、カードを描くのに要る物だけを読む。
+    描き方はゲームと同じ（js/ui/card_view.js が、ゲームの updatePreview・Gachanko.cardHtml・Stages.makeCard を使う）。
+    ゲームの css・js を直した時は、node tools/stamp_version.js でこのファイルの ?v= も付け直される。
+  -->
+  <link rel="stylesheet" href="css/webfonts.css?v=5cfbe90b">
+  <link rel="stylesheet" href="css/base.css?v=b256efa6">
+  <link rel="stylesheet" href="css/ui.css?v=7d4bf1ea">
+  <link rel="stylesheet" href="css/battle.css?v=894f2fd5">
+  <link rel="stylesheet" href="css/team.css?v=793b1339">
+  <link rel="stylesheet" href="css/create.css?v=8dc167be">
+  <link rel="stylesheet" href="css/dressing.css?v=a6aec278">
+  <link rel="stylesheet" href="css/gachanko.css?v=1b2b6666">
+  <link rel="stylesheet" href="css/card_view.css?v=c72060f9">
+</head>
+<body>
+  <script>window.CARD_ONLY = true;</script>
+  <script src="js/core/config.js?v=5456bf3d"></script>
+  <script src="js/core/data_local.js?v=9c89a7a6"></script>
+  <script src="js/core/data.js?v=a6e6efd2"></script>
+  <script src="js/room/face_parts.js?v=855ea4e1"></script>
+  <script src="js/room/dressing.js?v=b27f41bc"></script>
+  <script src="js/room/gachanko.js?v=e617d313"></script>
+  <script src="js/game/skills.js?v=fbc97652"></script>
+  <script src="js/ui/ui.js?v=c8f14358"></script>
+  <script src="js/game/stages.js?v=ef78bf09"></script>
+  <script src="js/ui/card_view.js?v=4ba6133c"></script>
+</body>
+</html>

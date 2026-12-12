@@ -3307,6 +3307,8 @@ let game;
 document.fonts.ready.then(()=>document.body.classList.add('loaded'));
 
 window.onload = async () => {
+    // カードだけの形（管理部屋）は js/ui/card_view.js が先に始めている
+    if (typeof CardView !== 'undefined' && CardView.on) return;
     if (typeof loadExternalData === 'undefined') {
         alert("エラー: data.js が読み込まれていません。");
         return;

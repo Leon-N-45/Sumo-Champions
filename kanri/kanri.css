@@ -259,3 +259,7 @@ body.k-out #k-head, body.k-out #k-main, body.k-out #k-tabs, body.k-out #k-draftb
 html, body { height: var(--app-h, 100%); }
 body { position: relative; }
 #k-head, #k-main, #k-tabs, #k-draftbar, #k-sheet, #k-card, #k-login, #k-toast, #k-ask { position: absolute; }
+
+/* --- 探す --- */
+.k-findbar { margin: 0 0 8px; }
+.k-findbar .k-find { padding: 8px 14px; border-radius: 22px; border: 2px solid var(--ink); background: #fff; font-size: 16px; }

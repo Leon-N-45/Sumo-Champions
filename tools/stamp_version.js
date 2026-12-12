@@ -14,15 +14,16 @@ const path = require('path');
 const crypto = require('crypto');
 
 const ROOT = path.resolve(__dirname, '..');
-const PAGES = ['index.html'];
+// card.html：管理部屋のカードだけの画面。kanri/index.html：管理部屋
+const PAGES = ['index.html', 'card.html', 'kanri/index.html'];
 
 for (const page of PAGES) {
     const file = path.join(ROOT, page);
     let html = fs.readFileSync(file, 'utf8');
     let count = 0;
-    // <script src="js/〇〇.js"> と <link ... href="css/〇〇.css">（すでに付いている ?v= は付け直す）
-    html = html.replace(/((?:src|href)=")((?:js|css)\/[^"?#]+\.(?:js|css))(\?v=[0-9a-f]+)?(")/g, (all, pre, rel, old, post) => {
-        const target = path.join(ROOT, rel);
+    // <script src="〇〇.js"> と <link ... href="〇〇.css">（ページからの場所。すでに付いている ?v= は付け直す。http から始まる物は触らない）
+    html = html.replace(/((?:src|href)=")((?!https?:)[^"?#]+\.(?:js|css))(\?v=[0-9a-z]+)?(")/g, (all, pre, rel, old, post) => {
+        const target = path.join(path.dirname(file), rel);
         if (!fs.existsSync(target)) return all;
         const hash = crypto.createHash('sha1').update(fs.readFileSync(target)).digest('hex').slice(0, 8);
         count++;

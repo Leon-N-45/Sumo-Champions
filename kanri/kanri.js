@@ -9,7 +9,7 @@
  *   API_URL が空の間は「お試し」：ゲームに焼き込んだデータ（../js/core/data_local.js）を読み、
  *   申請や保存はこの端末の中だけに残す（合言葉は admin で野口さん、member で仲間として動く）。
  */
-const API_URL = 'https://script.google.com/macros/s/AKfycbyNtRCpb9SXAoy3ir_oUHXEgyKaVjml5k1En-VkyURQy05kFgFiZrrVRXlq8gviQ7-g/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbxnJoKnz7XjK9Qrs31NLdJergssZPYNCchQFDqVEbXAC97UIcwhLuTCnmKG1JYD8ykk/exec';
 
 // ---------------------------------------------------------------
 // 表ごとの見せ方
@@ -144,6 +144,113 @@ function adminOnly(col) {
     return ['ID', 'サンプル', '配置', '特殊スキンファイル', '音声ファイル', '最終更新日'].includes(col) || /画像ファイル|ファイル名/.test(col);
 }
 
+// ---------------------------------------------------------------
+// スプシの数式を、アプリの中で計算する（式の読み方は kanri/formula.js）
+//   読み込んだ時に、今ある行を全部計算してスプシの表示と比べ、全部合った列だけを使う（違えばスプシに計算を頼む）
+// ---------------------------------------------------------------
+const Calc = {
+    m: {},
+    reset() { this.m = {}; },
+    /** 表の中の値を、計算に使う形に（数・真偽・文字） */
+    val(s) {
+        s = String(s ?? '');
+        if (s === '') return '';
+        if (/^(TRUE|FALSE)$/.test(s)) return s === 'TRUE';
+        const n = Number(s.replace(/,/g, ''));
+        return Number.isFinite(n) && /^[-+\d.,eE%]+$/.test(s) ? n : s;
+    },
+    build(sheet) {
+        if (this.m[sheet]) return this.m[sheet];
+        const sh = Data.sheets[sheet], out = { cols: {} };
+        this.m[sheet] = out;
+        if (typeof Formula === 'undefined' || !sh || !sh.r1c1) return out;
+        const head = Data.head(sheet), V = sh.values;
+        const asts = {};
+        const compile = f => { if (!(f in asts)) { try { asts[f] = Formula.compile(f); } catch (e) { asts[f] = null; } } return asts[f]; };
+        Object.entries(sh.r1c1).forEach(([col, list]) => {
+            const c = head.indexOf(col) + 1;
+            if (!c) return;
+            // 新しい行に使う式：いちばん多い式
+            const count = {};
+            list.forEach(f => { if (f) count[f] = (count[f] || 0) + 1; });
+            const tpl = Object.keys(count).sort((a, b) => count[b] - count[a])[0] || '';
+            // スプシの表示の小数の桁（数の書式で丸めて見せている時、例：69.28… → 69）。今ある行の表示から読む
+            let dec = null;
+            for (let i = 1; i < V.length; i++) {
+                if (!list[i]) continue;
+                const w = String(V[i][c - 1] ?? '');
+                if (!/^-?\d+(\.\d+)?$/.test(w)) continue;
+                dec = Math.max(dec ?? 0, (w.split('.')[1] || '').length);
+            }
+            out.cols[col] = { c, list, tpl, dec, ok: !!tpl && !!compile(tpl) };
+        });
+        // 確かめ：今ある行を全部計算して、スプシの表示と比べる
+        Object.entries(out.cols).forEach(([col, info]) => {
+            if (!info.ok) return;
+            for (let i = 1; i < V.length; i++) {
+                const f = info.list[i];
+                if (!f) continue;
+                const ast = compile(f);
+                if (!ast) { info.ok = false; break; }
+                let got;
+                try { got = this.show(info, Formula.evaluate(ast, i + 1, info.c, (r, cc) => this.val((V[r - 1] || [])[cc - 1]), V.length, head.length)); }
+                catch (e) { got = e instanceof Formula.Unsupported ? null : '#'; }
+                const want = String(V[i][info.c - 1] ?? '');
+                if (got === null || (got === '#' ? !want.startsWith('#') : got !== want)) { info.ok = false; info.miss = { row: i + 1, got, want }; break; }
+            }
+        });
+        out.compile = compile;
+        return out;
+    },
+    /** 結果を、その列のスプシの表示と同じ桁に */
+    show(info, v) {
+        if (typeof v === 'number' && info.dec !== null) {
+            const f = Math.pow(10, info.dec);
+            v = Math.sign(v) * Math.round(Math.abs(v) * f + 1e-9) / f;
+        }
+        return Formula.show(v);
+    },
+    /** 直している行の数式の結果 { values:{列:値}, all:全部アプリで出せたか }。数式の列が無ければ null */
+    row(sheet, row, isAdd) {
+        const b = this.build(sheet);
+        const cols = Object.keys(b.cols);
+        if (!cols.length) return null;
+        const sh = Data.sheets[sheet], V = sh.values, head = Data.head(sheet);
+        const at = isAdd ? V.length + 1 : row;   // 足した行は、表の一番下の次の行として計算する
+        const formulaOf = col => { const info = b.cols[col]; return info ? (isAdd ? info.tpl : info.list[row - 1]) : ''; };
+        const memo = {}, busy = {};
+        const get = (r, c) => {
+            if (r !== at) return this.val((V[r - 1] || [])[c - 1]);
+            const col = head[c - 1];
+            const f = formulaOf(col);
+            if (!f) return this.val(Draft.value(sheet, row, col));
+            if (col in memo) return memo[col];
+            if (busy[col]) throw new Formula.Unsupported('ぐるぐる回る式');
+            busy[col] = true;
+            const ast = b.compile(f);
+            if (!ast) throw new Formula.Unsupported('使えない式');
+            memo[col] = Formula.evaluate(ast, at, c, get, V.length + (isAdd ? 1 : 0), head.length);
+            busy[col] = false;
+            return memo[col];
+        };
+        const values = {};
+        let all = true;
+        cols.forEach(col => {
+            const info = b.cols[col], f = formulaOf(col);
+            if (!f) return;   // この行は数式でない（値を手で入れてある）
+            if (!info.ok) { all = false; return; }
+            try { values[col] = this.show(info, get(at, info.c)); }
+            catch (e) { if (e instanceof Formula.Unsupported) all = false; else values[col] = '#ERROR!'; }
+        });
+        return { values, all };
+    }
+};
+
+/** 探す時の比べ方：カタカナはひらがなに、英字は小文字に、空白は無視 */
+function norm(v) {
+    return String(v ?? '').toLowerCase().replace(/[\u30a1-\u30f6]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60)).replace(/\s+/g, '');
+}
+
 // アルバムのジャケット（曲はアルバムID でアルバムを引く。直している途中の値も見る）
 function jacketImg(a) { const f = String((a && a['ジャケット画像ファイル名']) || '').trim(); return f ? '../assets/img/albums/' + f : ''; }
 function albumOf(id) {
@@ -247,14 +354,24 @@ const Data = {
     sheets: null,   // { CHARS: { title, values: [[見出し…], [行…]…], formulaCols: [] } }
     demo: !API_URL,
 
-    async load() {
+    CACHE_KEY: 'sumocham-kanri-cache',
+    /** fresh：裏方が覚えている表を使わず、スプシから読み直す（「最新のスプシを取り込む」） */
+    async load(fresh = false) {
         if (this.demo) this.sheets = await Demo.data();
         else {
             // 中身は合言葉を知っている人にだけ見せる（POST で合言葉を付けて読む）
-            const j = await this.post({ action: 'data' });
+            const j = await this.post({ action: 'data', fresh });
             if (!j.ok) throw new Error(j.error || '読み込めませんでした');
             this.sheets = j.sheets;
+            Calc.reset();
+            try { localStorage.setItem(this.CACHE_KEY, JSON.stringify(j.sheets)); } catch (e) { /* 覚えられなくても動く */ }
         }
+    },
+    /** この端末に覚えておいた前の表（開いた時にすぐ見せて、後ろで読み直す） */
+    cached() {
+        if (this.demo) return false;
+        try { const v = JSON.parse(localStorage.getItem(this.CACHE_KEY) || 'null'); if (v && v.CHARS) { this.sheets = v; return true; } } catch (e) { /* 無ければ読む */ }
+        return false;
     },
     head(sheet) { return (this.sheets[sheet].values[0] || []).map(h => String(h).trim()); },
     /** 見出しの行を除いた行（row はシートの行番号＝配列の位置+1） */
@@ -419,16 +536,31 @@ const App = {
     /** 入った後：スプシを読んで一覧を出す（合言葉が変わっていたら入り口に戻す） */
     async enter() {
         document.body.classList.remove('k-out');
-        $('#k-main').innerHTML = '<div class="k-loading">読み込んでいます…</div>';
+        // 前の通知のリンク（…#req=）から開いた時だけ、その申請を出す。印は消す（ホーム画面に置いたアイコンに残って、毎回 申請に飛ばないように）
+        const m = location.hash.match(/req=([\w-]+)/);
+        if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+        const first = { tab: m ? 'REQ' : 'CHARS', openReq: m ? m[1] : null };
+        this.stack = [];
+        // 前に読んだ表があれば、すぐ見せて、後ろで読み直す
+        const had = Data.cached();
+        if (had) { this.paintDraftBar(); this.go(first); }
+        else $('#k-main').innerHTML = '<div class="k-loading">読み込んでいます…</div>';
+        this.preloadCard();
         try { await Data.load(); }
         catch (e) {
-            if (/合言葉/.test(e.message)) { Me.set({ role: null }); return this.showLogin(); }
+            if (/合言葉/.test(e.message)) { Me.set({ role: null }); localStorage.removeItem(Data.CACHE_KEY); Data.sheets = null; return this.showLogin(); }
+            if (had) { toast('スプシを読み直せませんでした（前に読んだ値を出しています）', true); return; }
             $('#k-main').innerHTML = `<div class="k-empty">スプシを読めませんでした。<br>${esc(e.message)}</div>`; return;
         }
-        this.paintDraftBar();
-        const m = location.hash.match(/req=([\w-]+)/);
-        this.stack = [];
-        this.go({ tab: m ? 'REQ' : 'CHARS', openReq: m ? m[1] : null });
+        // 直している途中（1行の画面）は、打っている欄が消えないよう描き直さない
+        if (!had) { this.paintDraftBar(); this.go(first); }
+        else if (!this.view.row && this.view.tab !== 'REQ') this.paint();
+    },
+
+    /** カードの画面（ゲーム）を先に読み込んでおく（「カードを見る」を押してから読み始めると遅いので） */
+    preloadCard() {
+        const f = $('#k-card-iframe');
+        if (!f.src) f.src = '../card.html';
     },
 
     /** 入り口：名前と合言葉が合うまで、中身は何も見せない */
@@ -501,6 +633,10 @@ const App = {
             if (!Data.sheets[sh]) return `<section class="k-sec"><h2 class="k-h2">${ui.title}</h2><div class="k-empty">まだ読めません。スプシの Apps Script を新しい版で入れ直してください（server/kanri/README.md の「メモ」の、kanri.gs を直した時）</div></section>`;
             const sort = (this._sort || {})[sh] || { col: '', dir: 1 };
             let rows = Data.rows(sh);
+            const total = rows.length;
+            // 探す：どの欄の文字にでも当たれば出す（ひらがな・カタカナ、大文字・小文字は区別しない）
+            const q = norm((this._q || {})[sh] || '');
+            if (q) rows = rows.filter(r => Object.keys(r.obj).some(k => norm(Draft.value(sh, r.row, k)).includes(q)));
             if (sort.col) {
                 const val = r => String(Draft.value(sh, r.row, sort.col) ?? '').trim();
                 const num = x => (x !== '' && !isNaN(Number(x.replace(/,/g, '')))) ? Number(x.replace(/,/g, '')) : null;
@@ -530,8 +666,10 @@ const App = {
                     ${ui.plain ? '<span class="k-plain">＋</span>' : ui.square ? '<span class="k-face k-face-new">＋</span>' : '<span class="k-thumb"><em>＋</em></span>'}<span class="k-item-main"><span class="k-item-name">${esc(a.values[ui.nameCol] || '新しい行')}<i class="k-tag new">追加</i></span>
                     <span class="k-item-sub">申請・保存すると行が足されます</span></span></button>`).join('');
             const cols = Data.head(sh).filter(Boolean);
-            return `<section class="k-sec"><h2 class="k-h2">${ui.title}<small>${rows.length}件</small></h2>
+            return `<section class="k-sec"><h2 class="k-h2">${ui.title}<small>${q ? `${rows.length} / ${total}件` : `${total}件`}</small></h2>
                 <button class="k-btn k-add" data-add="${sh}">＋ ${ui.title}を足す</button>
+                <div class="k-findbar"><input type="search" class="k-in k-find" data-sheet="${sh}" value="${esc((this._q || {})[sh] || '')}" placeholder="探す" enterkeyhint="search"></div>`
+                + (q && !rows.length ? '<div class="k-empty">見つかりません</div>' : '') + `
                 <div class="k-sortbar"><span>並び</span><select class="k-in k-sort" data-sheet="${sh}">
                     <option value="">スプシの順</option>${cols.map(c => `<option${c === sort.col ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>
                     <button class="k-btn k-sortdir" data-sheet="${sh}"${sort.col ? '' : ' disabled'}>${sort.dir > 0 ? '小さい順 ↑' : '大きい順 ↓'}</button></div>
@@ -542,6 +680,19 @@ const App = {
         $$('#k-main .k-add').forEach(b => { b.onclick = () => this.addRow(b.dataset.add); });
         this._sort = this._sort || {};
         $$('#k-main .k-sort').forEach(sel => { sel.onchange = () => { const cur = this._sort[sel.dataset.sheet] || { dir: 1 }; this._sort[sel.dataset.sheet] = { col: sel.value, dir: cur.dir || 1 }; this.paint(); }; });
+        this._q = this._q || {};
+        $$('#k-main .k-find').forEach(inp => {
+            inp.oninput = () => {
+                this._q[inp.dataset.sheet] = inp.value;
+                clearTimeout(this._qT);
+                this._qT = setTimeout(() => {
+                    const sh = inp.dataset.sheet, pos = inp.selectionStart;
+                    this.paint();
+                    const n = $(`#k-main .k-find[data-sheet="${sh}"]`);
+                    if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) { /* 位置が戻せなくても探せる */ } }
+                }, 200);
+            };
+        });
         $$('#k-main .k-sortdir').forEach(b => { b.onclick = () => { const cur = this._sort[b.dataset.sheet]; if (cur) { cur.dir = -cur.dir; this.paint(); } }; });
     },
 
@@ -689,14 +840,29 @@ const App = {
      *   続けて押した時に何度も聞かないよう、少し待ってから1回だけ聞く
      */
     recalcSoon(sheet, row) {
+        // アプリの中で計算できる列は、すぐ出す。できない列だけ、少し待ってからスプシに頼む
+        if (this.localCalc(sheet, row)) return;
         clearTimeout(this._calcT);
         this._calcT = setTimeout(() => this.recalc(sheet, row), 700);
     },
-    async recalc(sheet, row) {
-        if (Data.demo || !(Data.sheets[sheet].formulaCols || []).length) return;
+    /** アプリの中で計算する（kanri/formula.js）。全部の数式の列を計算できたら true */
+    localCalc(sheet, row) {
+        if (Data.demo || !(Data.sheets[sheet].formulaCols || []).length) return true;
         const key = sheet + '|' + row;
         const isAdd = Draft.d.adds.some(a => a.sheet === sheet && a.tempRow === row);
-        if (!isAdd && !Draft.rowChanged(sheet, row)) { delete Draft.d.calc[key]; Draft.save(); this.repaintLocked(sheet, row); return; }
+        if (!isAdd && !Draft.rowChanged(sheet, row)) { delete Draft.d.calc[key]; Draft.save(); this.repaintLocked(sheet, row); return true; }
+        const r = Calc.row(sheet, row, isAdd);
+        if (!r) return false;
+        Draft.d.calc[key] = Object.assign({}, Draft.d.calc[key] || {}, r.values);
+        Draft.save();
+        this._calcFail = null;
+        this.repaintLocked(sheet, row);
+        return r.all;
+    },
+    async recalc(sheet, row) {
+        if (this.localCalc(sheet, row)) return;
+        const key = sheet + '|' + row;
+        const isAdd = Draft.d.adds.some(a => a.sheet === sheet && a.tempRow === row);
         const values = {};
         Data.head(sheet).forEach(h => { if (h && !Data.isFormula(sheet, h)) values[h] = Draft.value(sheet, row, h); });
         const ask = this._calcAsk = (this._calcAsk || 0) + 1;
@@ -705,7 +871,12 @@ const App = {
         if (ask !== this._calcAsk) return;   // もっと新しい計算を頼んでいる
         this._calcBusy = null;
         this._calcFail = r && r.ok ? null : key;
-        if (r && r.ok) { Draft.d.calc[key] = r.values; Draft.save(); }
+        if (r && r.ok) {
+            // アプリで計算できた列はそのまま、ほかの列をスプシの結果で
+            const local = Calc.row(sheet, row, isAdd);
+            Draft.d.calc[key] = Object.assign({}, r.values, local ? local.values : {});
+            Draft.save();
+        }
         this.repaintLocked(sheet, row);
     },
     repaintLocked(sheet, row) {
@@ -796,7 +967,8 @@ const App = {
     },
 
     async reload() {
-        try { await Data.load(); } catch (e) { toast('読み直せませんでした', true); }
+        toast('スプシを読み直しています…');
+        try { await Data.load(true); toast('最新のスプシを取り込みました'); } catch (e) { toast('読み直せませんでした', true); }
         this.paint();
     },
 
@@ -931,12 +1103,22 @@ const App = {
             this._cardMsg = { type: 'cardview', sheet, csv: again.csv, id: again.id };
         } else this._cardMsg = { type: 'cardview', sheet, csv, id: rowId };
         $('#k-card').hidden = false;
-        $('#k-card .k-card-note').textContent = '描いています…';
+        $('#k-card .k-card-note').textContent = this._cardReady ? '描いています…' : 'カードの画面を読み込んでいます…（はじめは少しかかります）';
+        clearTimeout(this._cardSlow);
+        this._cardSlow = setTimeout(() => {
+            const n = $('#k-card .k-card-note');
+            if (!$('#k-card').hidden && n.textContent !== '編集中の値で描いています') n.textContent = 'まだ読み込んでいます…電波の良い所だと早くなります';
+        }, 12000);
         const f = $('#k-card-iframe');
         if (this._cardReady) this.sendCard();
-        else if (!f.src) f.src = '../index.html?cardview';
+        else if (!f.src) f.src = '../card.html';
     },
-    sendCard() { $('#k-card-iframe').contentWindow.postMessage(this._cardMsg, '*'); },
+    sendCard() {
+        // ほかの表も、管理部屋で読んだ最新の物（下書き込み）を渡す（景品のカードが力士の表を見る時など）
+        const all = {};
+        Object.keys(Data.sheets || {}).forEach(k => { if (k !== this._cardMsg.sheet) all[k] = Data.draftedCSV(k).csv; });
+        $('#k-card-iframe').contentWindow.postMessage(Object.assign({ all }, this._cardMsg), '*');
+    },
     onCardMessage(e) {
         const m = e.data;
         if (!m || typeof m !== 'object') return;

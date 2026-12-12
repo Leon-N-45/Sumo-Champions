@@ -13,7 +13,8 @@
  *   （LOCAL_CSV の中身を差し替えてから読み直す）。ゲームの画面そのものは出さない。
  */
 const CardView = {
-    on: /[?&]cardview\b/.test(location.search),
+    // card.html（カードだけの軽い画面）か、index.html?cardview
+    on: !!window.CARD_ONLY || /[?&]cardview\b/.test(location.search),
 
     start() {
         document.documentElement.classList.add('cardview-mode');
@@ -32,8 +33,10 @@ const CardView = {
 
     async show(m) {
         const box = document.getElementById('cardview-root');
-        if (m.csv && typeof LOCAL_CSV !== 'undefined') {
-            LOCAL_CSV[m.sheet] = m.csv;
+        // all：管理部屋が読んだ表（力士・景品・土俵・曲…）をまとめて差し替える。無い表（設定値）は焼き込んだ物のまま
+        if (typeof LOCAL_CSV !== 'undefined' && (m.csv || m.all)) {
+            if (m.all) Object.assign(LOCAL_CSV, m.all);
+            if (m.csv) LOCAL_CSV[m.sheet] = m.csv;
             await loadExternalData();
         }
         const id = parseInt(m.id, 10);
@@ -83,3 +86,21 @@ const CardView = {
     }
 };
 window.CardView = CardView;
+
+// カードだけの形は、ゲームの絵や音が全部読み込まれる（window.onload）のを待たずに、
+// 中身（スクリプト）がそろったらすぐ始める（js/game/game.js の window.onload は、この形の時は何もしない）
+if (CardView.on) {
+    document.addEventListener('DOMContentLoaded', async () => {
+        try {
+            await loadExternalData();
+            if (typeof GameManager !== 'undefined') game = new GameManager();
+            else {
+                // card.html：ゲーム本体は読まないので、カードを描く部分（UIManager の updatePreview）だけを使う
+                const ui = Object.create(UIManager.prototype);
+                ui.game = null;
+                window.game = { ui };
+            }
+        } catch (e) { console.error('cardview init', e); }
+        CardView.start();
+    });
+}

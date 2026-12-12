@@ -91,6 +91,30 @@ function doGet(e) {
     }
 }
 
+const CACHE_SEC = 300;
+function readAllCached(fresh) {
+    const cache = CacheService.getScriptCache();
+    if (!fresh) {
+        const n = Number(cache.get('all_n') || 0);
+        if (n) {
+            const parts = cache.getAll(Array.from({ length: n }, (_, i) => 'all_' + i));
+            const joined = Array.from({ length: n }, (_, i) => parts['all_' + i]);
+            if (joined.every(x => x)) { try { return JSON.parse(joined.join('')); } catch (x) { /* 読み直す */ } }
+        }
+    }
+    const data = readAll();
+    const text = JSON.stringify(data), size = 90000, put = {};
+    let n = 0;
+    for (let i = 0; i < text.length; i += size) put['all_' + (n++)] = text.slice(i, i + size);
+    put.all_n = String(n);
+    try { cache.putAll(put, CACHE_SEC); } catch (x) { /* 覚えられなくても読める */ }
+    return data;
+}
+function forgetCache() { try { CacheService.getScriptCache().remove('all_n'); } catch (x) { /* 無ければ何もしない */ } }
+
+/** スプシを手で直した時は、覚えておいた表を捨てる（シンプルトリガー：入れるだけで動く） */
+function onEdit() { forgetCache(); }
+
 function readAll() {
     const out = {};
     Object.keys(SHEETS).forEach(name => {
@@ -101,10 +125,16 @@ function readAll() {
         // 数式の入っている列（2行目以降のどこかに数式がある列）は、アプリでは書き換えさせない
         const formulas = range.getFormulas();
         const formulaCols = [];
+        // 数式の列の、各行の数式（R1C1 の形。行に関係なく同じ字になるので、アプリの中で計算するのに使う。kanri/formula.js）
+        const r1c1 = {};
+        let rc = null;
         (values[0] || []).forEach((h, c) => {
-            if (formulas.some((r, i) => i > 0 && r[c])) formulaCols.push(String(h).trim());
+            if (!formulas.some((r, i) => i > 0 && r[c])) return;
+            formulaCols.push(String(h).trim());
+            if (!rc) rc = range.getFormulasR1C1();
+            r1c1[String(h).trim()] = rc.map((r, i) => i > 0 ? r[c] : '');
         });
-        out[name] = { title: SHEETS[name].title, values: values, formulaCols: formulaCols };
+        out[name] = { title: SHEETS[name].title, values: values, formulaCols: formulaCols, r1c1: r1c1 };
     });
     return out;
 }
@@ -112,18 +142,24 @@ function readAll() {
 // ------------------------------------------------------------------
 // 書き込み（POST は text/plain の JSON で受ける：ブラウザの事前確認を出さないため）
 // ------------------------------------------------------------------
+const WRITE_ACTIONS = ['submit', 'apply', 'approve', 'reject', 'withdraw'];
+
 function doPost(e) {
-    const lock = LockService.getScriptLock();
+    // 書き込む操作だけ順番待ちの鍵をかける（読むだけ・数式の計算は待たせない。前は全部が1つの鍵を待っていて、混むと止まった）
+    let lock = null;
     try {
-        lock.waitLock(20000);
         const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+        if (WRITE_ACTIONS.indexOf(body.action) >= 0) {
+            lock = LockService.getScriptLock();
+            if (!lock.tryLock(30000)) return json({ ok: false, error: 'ほかの人が書き込み中です。少し待ってからもう一度押してください' });
+        }
         // LINE から届いた知らせ（ボットへの書き込み・グループへの招待など）
         if (Array.isArray(body.events)) { lineEvents(body.events); return json({ ok: true }); }
         const role = roleOf(body.key);
         if (!role) return json({ ok: false, error: '合言葉が違います' });
         switch (body.action) {
             case 'whoami': return json({ ok: true, role: role });
-            case 'data': return json({ ok: true, sheets: readAll() });
+            case 'data': return json({ ok: true, sheets: readAllCached(!!body.fresh) });
             case 'requests': return json({ ok: true, requests: listRequests() });
             case 'calc': return json(calc(body));
             case 'submit': return json(submit(body, role));
@@ -142,7 +178,7 @@ function doPost(e) {
     } catch (err) {
         return json({ ok: false, error: String(err.message || err) });
     } finally {
-        try { lock.releaseLock(); } catch (x) { /* 取れていなければ何もしない */ }
+        if (lock) { try { lock.releaseLock(); } catch (x) { /* 取れていなければ何もしない */ } }
     }
 }
 
@@ -260,6 +296,7 @@ function applyAll(changes, force) {
             stamp(p.sh, p.head, p.c.row);
         }
     });
+    forgetCache();
     return { ok: true, applied: plan.length };
 }
 
@@ -298,6 +335,13 @@ function calc(body) {
         src = templateRow(sh, 0);
         if (!src) return { ok: true, values: {} };
     }
+    const lock = LockService.getDocumentLock();
+    if (!lock.tryLock(20000)) return { ok: false, error: '計算が混んでいます' };
+    try { return calcOn(sh, head, lastCol, src, body.values || {}); }
+    finally { lock.releaseLock(); }
+}
+
+function calcOn(sh, head, lastCol, src, vals) {
     const ss = sh.getParent();
     let tmp = ss.getSheetByName(CALC_SHEET);
     if (!tmp) { tmp = ss.insertSheet(CALC_SHEET); tmp.hideSheet(); }
@@ -305,13 +349,11 @@ function calc(body) {
     if (tmp.getMaxRows() < src) tmp.insertRowsAfter(tmp.getMaxRows(), src - tmp.getMaxRows());
     if (tmp.getMaxColumns() < lastCol) tmp.insertColumnsAfter(tmp.getMaxColumns(), lastCol - tmp.getMaxColumns());
     sh.getRange(1, 1, 1, lastCol).copyTo(tmp.getRange(1, 1));
-    sh.getRange(src, 1, 1, lastCol).copyTo(tmp.getRange(src, 1));
-    const fm = tmp.getRange(src, 1, 1, lastCol).getFormulas()[0];
-    const vals = body.values || {};
-    head.forEach((h, c) => {
-        if (fm[c] || vals[h] === undefined) return;
-        tmp.getRange(src, c + 1).setValue(cellValue(vals[h]));
-    });
+    const srcRange = sh.getRange(src, 1, 1, lastCol);
+    srcRange.copyTo(tmp.getRange(src, 1));   // 表示の形（数の桁など）も写す
+    const fm = srcRange.getFormulas()[0], sv = srcRange.getValues()[0];
+    // 数式はそのまま、ほかは直している値で、1行まとめて入れる（同じ行の番号なので数式の指す所は変わらない）
+    tmp.getRange(src, 1, 1, lastCol).setValues([head.map((h, c) => fm[c] ? fm[c] : (vals[h] !== undefined ? cellValue(vals[h]) : sv[c]))]);
     SpreadsheetApp.flush();
     const shown = tmp.getRange(src, 1, 1, lastCol).getDisplayValues()[0];
     const out = {};
