@@ -1,0 +1,124 @@
+/* =========================================================
+   稽古（js/room/keiko.js）
+     #keiko-screen … 稽古の一覧（章ごとに横に並べる）
+     #keiko-pop    … 説明・図・できた！の窓（一覧の上にも取組の画面の上にも出す）
+     #keiko-hud    … 取組の画面の、やることの欄（下の欄の右半分。スマホでは土俵の上）
+   ボタンは白地に紫の字、枠は外が太く内が細い二重線
+   ========================================================= */
+#keiko-screen { padding-top: 0; }
+.kk-wrap { font-family: 'M PLUS Rounded 1c', sans-serif; color: #222; }
+.kk-title {
+    position: absolute; top: 34px; width: 100%; text-align: center;
+    font-family: 'tamanegi', sans-serif; font-size: 4rem; color: #111; line-height: 1;
+    text-shadow: 3px 3px 0 #d8cdb0;
+}
+.kk-sub { position: absolute; top: 110px; width: 100%; text-align: center; font-weight: 800; font-size: 1.1rem; color: #6b5a3e; letter-spacing: 0.06em; }
+
+.kk-list {
+    position: absolute; left: 50px; right: 50px; top: 156px;
+    display: flex; flex-direction: column; gap: 18px;
+}
+/* 章：左に章の名前、右に稽古のボタン */
+.kk-ch {
+    display: flex; align-items: center; gap: 12px; min-height: 116px; padding: 10px 18px; box-sizing: border-box;
+    background: #fff; border: 4px solid #111; outline: 1px solid #111; outline-offset: -9px;
+}
+.kk-ch-head {
+    flex: none; width: 196px; display: flex; align-items: center; gap: 10px;
+    font-family: 'Yuji Syuku', serif; font-size: 1.6rem; font-weight: 700; color: #111; white-space: nowrap;
+}
+.kk-ch-num {
+    flex: none; width: 46px; height: 46px; border-radius: 50%; background: #745399; color: #fff;
+    display: flex; align-items: center; justify-content: center; font-size: 1.5rem;
+}
+.kk-ch-fig {
+    flex: none; margin-left: auto; width: 40px; height: 40px; border-radius: 6px; cursor: pointer;
+    background: #fff; color: #745399; border: 2px solid #745399; font-family: 'Yuji Syuku', serif; font-size: 1.1rem; font-weight: 700;
+}
+.kk-ch-fig:hover { background: #745399; color: #fff; }
+.kk-item {
+    position: relative; flex: none; width: 140px; height: 84px; cursor: pointer; padding: 6px 8px 4px; box-sizing: border-box;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    background: #fff; color: #745399; border: 3px solid #745399; border-radius: 6px;
+    font-family: 'Yuji Syuku', serif; font-weight: 700; transition: transform 0.15s, background-color 0.15s;
+}
+.kk-item:hover, .kk-item.nav-focus { transform: translateY(-3px); background: #745399; color: #fff; }
+.kk-item-no { font-size: 0.85rem; font-family: 'M PLUS Rounded 1c', sans-serif; opacity: 0.75; }
+.kk-item-name { font-size: 1.15rem; line-height: 1.1; white-space: nowrap; }
+/* できた稽古の「済」の判子 */
+.kk-item-seal {
+    position: absolute; top: -10px; right: -10px; width: 34px; height: 34px; border-radius: 50%;
+    display: none; align-items: center; justify-content: center;
+    background: #c8312b; color: #fff; font-size: 1rem; border: 2px solid #fff; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+    transform: rotate(-12deg);
+}
+.kk-item.done .kk-item-seal { display: flex; }
+.kk-progress { position: absolute; bottom: 30px; width: 100%; text-align: center; font-weight: 800; font-size: 1.2rem; color: #6b5a3e; }
+
+/* --- 窓 --- */
+#keiko-pop {
+    position: fixed; inset: 0; z-index: 9000; display: none; align-items: center; justify-content: center;
+    background: rgba(0, 0, 0, 0.55);
+}
+#keiko-pop.active { display: flex; }
+.kk-pop-box {
+    width: min(680px, 92vw); max-height: 92vh; overflow: auto; box-sizing: border-box; padding: 26px 34px 22px;
+    background: #fff; border: 5px solid #111; outline: 1px solid #111; outline-offset: -11px;
+    font-family: 'M PLUS Rounded 1c', sans-serif; color: #222; text-align: center;
+    animation: kkPopIn 0.22s ease-out;
+}
+.kk-pop-box.wide { width: min(980px, 94vw); }
+@keyframes kkPopIn { from { transform: scale(0.92); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.kk-pop-ch { font-weight: 800; color: #745399; font-size: 1rem; letter-spacing: 0.1em; }
+.kk-pop-title { font-family: 'Yuji Syuku', serif; font-size: 2.2rem; font-weight: 700; margin: 4px 0 12px; }
+.kk-pop-text { font-size: 1.1rem; line-height: 1.85; font-weight: 700; text-align: left; margin: 0 auto 14px; max-width: 900px; }
+.kk-pop-clear {
+    font-family: 'tamanegi', sans-serif; font-size: 4rem; color: #c8312b; line-height: 1.1; margin-bottom: 8px;
+    text-shadow: 3px 3px 0 #f1d9a6; animation: kkClear 0.5s cubic-bezier(0.3, 1.6, 0.6, 1);
+}
+@keyframes kkClear { from { transform: scale(0.3) rotate(-10deg); opacity: 0; } to { transform: scale(1) rotate(0); opacity: 1; } }
+.kk-fig { display: block; max-width: 100%; max-height: 64vh; margin: 0 auto 10px; border: 2px solid #ddd; }
+.kk-pop-btns { display: flex; flex-wrap: wrap; gap: 4px 10px; justify-content: center; margin-top: 6px; }
+.kk-pop-btn { font-size: 1.2rem; padding: 10px 26px; margin: 6px; color: #745399; }
+.kk-pop-btn.main { font-size: 1.35rem; }
+.kk-pop-figbtn { font-size: 1rem; padding: 8px 22px; margin: 0 0 6px; color: #745399; }
+/* 操作の名前の札 */
+.kk-key {
+    display: inline-block; min-width: 1.6em; padding: 0 8px; margin: 0 3px; border-radius: 6px; line-height: 1.5;
+    background: #fff; color: #745399; border: 2px solid #745399; font-weight: 800; text-align: center; white-space: nowrap;
+}
+
+/* --- やることの欄（取組の画面の下の欄の右半分にかぶせる） --- */
+#keiko-hud {
+    position: absolute; top: 10px; bottom: 10px; right: 10px; width: calc(50% - 16px); z-index: 30; box-sizing: border-box;
+    display: flex; flex-direction: column; padding: 10px 18px 8px;
+    background: #fff; border: 4px solid #111; outline: 1px solid #111; outline-offset: -8px;
+    font-family: 'M PLUS Rounded 1c', sans-serif; color: #222;
+}
+.kk-hud-head { display: flex; align-items: baseline; gap: 12px; }
+.kk-hud-ch { font-weight: 800; color: #745399; font-size: 0.9rem; letter-spacing: 0.08em; }
+.kk-hud-title { font-family: 'Yuji Syuku', serif; font-size: 1.6rem; font-weight: 700; }
+.kk-hud-text { font-weight: 800; font-size: 1.05rem; line-height: 1.7; margin: 2px 0 4px; }
+.kk-hud-goals { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.kk-goal { display: flex; align-items: center; gap: 6px; font-weight: 800; font-size: 1rem; color: #999; }
+.kk-goal.now { color: #222; }
+.kk-goal.ok { color: #2f8a3e; }
+.kk-check {
+    width: 22px; height: 22px; border: 2px solid currentColor; border-radius: 4px;
+    display: flex; align-items: center; justify-content: center; font-size: 1rem; line-height: 1;
+}
+.kk-goal.ok .kk-check { background: #2f8a3e; color: #fff; border-color: #2f8a3e; animation: kkCheck 0.35s ease-out; }
+@keyframes kkCheck { from { transform: scale(1.8); } to { transform: scale(1); } }
+.kk-count { font-size: 0.9rem; color: #745399; }
+.kk-hud-msg { min-height: 1.4em; font-weight: 800; color: #c8312b; font-size: 1rem; opacity: 0; }
+.kk-hud-msg.show { animation: kkMsg 1.6s ease-out forwards; }
+@keyframes kkMsg { 0% { opacity: 0; } 10%, 75% { opacity: 1; } 100% { opacity: 0; } }
+.kk-hud-btns { margin-top: auto; display: flex; justify-content: flex-end; gap: 4px; }
+.kk-hud-btn { font-size: 1rem; padding: 6px 18px; margin: 2px; color: #745399; }
+
+/* スマホ：下の欄が無いので、土俵の上の真ん中に小さく */
+#keiko-hud.kk-hud-top {
+    top: 118px; bottom: auto; left: 50%; right: auto; width: 640px; transform: translateX(-50%);   /* 上の体力の欄（#ui-layer）の下 */
+    background: rgba(255, 255, 255, 0.94); padding: 8px 16px 6px;
+}
+#keiko-hud.kk-hud-top .kk-hud-btns { margin-top: 4px; }

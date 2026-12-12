@@ -85,8 +85,11 @@ body.touch-mode #preview-area .p1-box { transform-origin: top left; }
 body.touch-mode #preview-area .p2-box { transform-origin: top right; }
 /* カードの上のキーの案内は、指では使わないので出さない */
 body.touch-mode .select-card-guide { display: none !important; }
-body.touch-mode #icon-grid, body.touch-mode #dress-icon-grid { top: 540px !important; transform: translate(-50%, -50%) scale(1) !important; }
-body.touch-mode #icon-grid { top: 552px !important; transform: translate(-50%, -50%) scale(1.04) !important; }
+body.touch-mode #icon-grid, body.touch-mode #dress-icon-grid { top: 540px !important; transform: translate(-50%, -50%) scale(0.85) !important; }   /* 6列（5列の時の scale(1) と同じ幅） */
+body.touch-mode #team-select-screen #icon-grid { top: 552px !important; transform: translate(-50%, -50%) scale(0.88) !important; }
+/* 力士選択の並びは css/ui.css（js/core/config.js の layoutSelectScreen）。戻る・選曲は拡大した分だけ位置を割り戻す */
+body.touch-mode #char-select-screen .back-to-top-btn:not(.format-btn) { left: calc(var(--side) / 1.7) !important; top: calc(var(--grid-top) / 2 / 1.7); }
+body.touch-mode #char-select-screen #sumo-format-container { right: var(--side); }
 
 /* 遠隔：下が空いているので、ボタンの段を大きく、右上の部屋名も読める大きさに */
 body.touch-mode #expedition-screen .net-menu.net-menu-groups { top: 270px; transform: scale(1.35); transform-origin: top center; }

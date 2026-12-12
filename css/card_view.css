@@ -1,0 +1,12 @@
+/* =========================================================
+   カードだけを見せる形（index.html?cardview。js/ui/card_view.js）
+   スモチャン管理部屋（kanri/）の中に埋め込まれて、カード1枚だけを出す
+   ========================================================= */
+html.cardview-mode, html.cardview-mode body { background: transparent !important; overflow: hidden; }
+html.cardview-mode body > *:not(#cardview-root) { display: none !important; }
+#cardview-root {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-family: 'M PLUS Rounded 1c', sans-serif;
+}
+#cardview-root .cv-error { padding: 20px; font-weight: 800; color: #c8312b; text-align: center; }
+#cardview-root .preview-badge-control { visibility: hidden; }   /* 操作（P1/P2/CPU）の欄は、カードを見るだけの時は要らない */

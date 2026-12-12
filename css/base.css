@@ -233,7 +233,7 @@ body {
     /* アニメーションは維持しつつ、GPUレイヤーに乗せる */
     animation:
     pulse-gentle 1.2s infinite alternate ease-in-out,
-    aura-vacuum 2.0s infinite ease-in-out;
+    aura-vacuum 2.4s infinite ease-in-out;   /* 大小（1.2秒で大きく・1.2秒で戻る）と同じ 2.4 秒で、一番大きい時に一番光る */
 
     transition: transform 0.2s;
     pointer-events: auto !important;

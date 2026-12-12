@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#3a2a4f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="管理部屋">
+  <title>スモチャン管理部屋</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="../assets/img/ui/icon_180.png">
+  <link rel="icon" type="image/png" href="../assets/img/ui/icon_192.png">
+  <link rel="stylesheet" href="../css/webfonts.css">
+  <link rel="stylesheet" href="kanri.css">
+</head>
+<body>
+  <!-- 上の帯 -->
+  <header id="k-head">
+    <button id="k-back" class="k-icon-btn" aria-label="戻る" hidden>‹</button>
+    <div id="k-title">スモチャン管理部屋</div>
+    <button id="k-me" class="k-icon-btn" aria-label="自分の設定">⚙</button>
+  </header>
+
+  <main id="k-main"></main>
+
+  <!-- 変更の下書きがある時の帯 -->
+  <div id="k-draftbar" hidden>
+    <span id="k-draftcount"></span>
+    <button id="k-draftbtn" class="k-btn k-btn-main">見直す</button>
+  </div>
+
+  <!-- 下のタブ -->
+  <nav id="k-tabs"></nav>
+
+  <!-- 下から出る窓（変更の見直し・設定など） -->
+  <div id="k-sheet" hidden><div class="k-sheet-dim"></div><div class="k-sheet-box"></div></div>
+
+  <!-- カードを見る窓（ゲームをカードだけの形で埋め込む。../js/ui/card_view.js） -->
+  <div id="k-card" hidden>
+    <div class="k-card-dim"></div>
+    <div class="k-card-frame"><iframe id="k-card-iframe" title="カード"></iframe></div>
+    <div class="k-card-note">編集中の値で描いています</div>
+    <button class="k-btn k-card-close">閉じる</button>
+  </div>
+
+  <div id="k-toast"></div>
+
+  <script src="kanri.js"></script>
+</body>
+</html>

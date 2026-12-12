@@ -680,7 +680,7 @@
     align-items: center;
     position: absolute;
     top: 6px;
-    right: 230px;
+    left: 12px;   /* 左端からの余白で置く（右からだと「Player1」など文字が長いほど左へ詰まる） */
     z-index: 20001 !important;
     background: transparent;
     border: none;
@@ -708,6 +708,12 @@
     /* スムーズに薄くするためのアニメーション */
     transition: opacity 0.3s ease, filter 0.3s ease;
 }
+
+/* Player1 は水色、Player2 は赤（落ち着いた色）。CPU を選んでいる時は Player の色を消して白、CPU の文字はグレー */
+.p1-switch .player-label-text { color: #7fb6d6; }
+.p2-switch .player-label-text { color: #d46a6a; }
+.cpu-switch-container:has(input:checked) .player-label-text { color: #ffffff; }
+.cpu-switch-container:has(input:checked) .cpu-label-text { color: #9a9a9a; }
 
 /* 選択されていない側のラベルは縁取り（ストローク）を弱めて控えめに見せる */
 .cpu-switch-container:has(input:checked) .player-label-text,
@@ -2843,3 +2849,120 @@ body.debug-hidden .title-debug-btn { display: none !important; }
 
 /* 組むのキー（Enter など幅の広いキー）が凸に入って説明の欄が狭くなっても、「いなし」などを折り返さない */
 .control-layout .key-desc-list { white-space: nowrap; flex-shrink: 0; }
+
+/* =========================================================
+   力士選択の並び：上にアイコンを横一列に並べ、下の左右にカード、その間に相撲形式
+   位置と大きさは js/core/config.js の layoutSelectScreen が外枠の内側に合わせて決める
+   （--g：余白・--side：左右の端・--grid-top / --grid-k：アイコン欄の上端と倍率・--card-*：カード）
+   ========================================================= */
+/* 見出し：外枠の内側の線〜アイコン欄の真ん中（上下の余白が同じ） */
+#char-select-screen #char-title-container { top: 0; height: var(--grid-top); }
+#char-select-screen .char-select-title-img,
+#char-select-screen .torikumi-obi-mode img { height: 54px !important; margin-bottom: 4px !important; }
+#char-select-screen .char-select-desc { font-size: 1.05rem; line-height: 1.2; }
+#char-select-screen .torikumi-obi-mode #select-instruction-text { font-size: 0.85rem !important; text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.8); }   /* 取組開始の時の説明は小さめに（ふだんの説明より少し小さく） */
+#char-select-screen .torikumi-obi-mode::before { top: 50%; height: 100%; }   /* 帯は真ん中から上下へ（css/base.css）なので、見出しの欄（戻る・選曲の段）いっぱいに */
+/* 戻る・選曲：見出しと同じ高さの真ん中、左右は余白の分だけ内側 */
+#char-select-screen .back-to-top-btn:not(.format-btn) { left: var(--side) !important; top: calc(var(--grid-top) / 2); transform: translateY(-50%); }
+#char-select-screen #sumo-format-container { right: var(--side); top: calc(var(--grid-top) / 2); transform: translateY(-50%); }
+
+/* アイコン：100px のマス12列（間8px）を、カードの外側の端から端までに合わせて縮める */
+#char-select-screen #icon-grid {
+    grid-template-columns: repeat(12, 100px); gap: 8px;
+    top: var(--grid-top) !important; left: var(--side) !important;
+    transform: scale(var(--grid-k)) !important; transform-origin: top left;
+}
+
+/* カード：下の左右（アイコン欄・外枠・相撲形式の欄との間はどれも同じ余白） */
+#char-select-screen #preview-area { width: 100% !important; height: 100% !important; }
+#char-select-screen #preview-area .preview-box { top: var(--card-top); transform: scale(var(--card-c)); }
+#char-select-screen #preview-area .p1-box { left: var(--side); transform-origin: top left; }
+#char-select-screen #preview-area .p2-box { right: var(--side); transform-origin: top right; }
+body.prepick-mode #char-select-screen .prepick-hidden-card { right: var(--side); top: var(--card-top); width: var(--card-w); height: var(--card-h); box-sizing: border-box; }
+body.prepick-mode #char-select-screen .prepick-q { font-size: 7.5rem; }
+/* 1P と 2P で操作が違う時の案内：戻る・選曲の下 */
+#char-select-screen .select-card-guide { top: calc(var(--grid-top) / 2 + 30px); bottom: auto; transform: none; font-size: 0.9rem; line-height: 1.35; z-index: 25; }
+#char-select-screen #select-guide-p1 { left: var(--side); }
+#char-select-screen #select-guide-p2 { left: auto; right: var(--side); text-align: right; }
+
+/* 相撲形式：カードの間に、カードより少し小さく（上下・左右を --fmt-in だけ内側へ）。白地に外が太く内が細い二重線、行は細い線で区切るだけ */
+#char-select-screen #format-popover {
+    display: flex; flex-direction: column; box-sizing: border-box;
+    position: absolute; transform: none; animation: none; z-index: 20;
+    --fmt-in: 16px;
+    left: calc(var(--side) + var(--card-w) + var(--g) + var(--fmt-in)) !important; right: calc(var(--side) + var(--card-w) + var(--g) + var(--fmt-in)) !important;
+    top: calc(var(--card-top) + var(--fmt-in)); height: calc(var(--card-h) - var(--fmt-in) * 2); width: auto; min-width: 0; margin: 0;
+    padding: 5px; gap: 0; background: #fffdf5; border: 8px solid #111; border-radius: 0; box-shadow: none;
+    font-family: 'M PLUS Rounded 1c', sans-serif;
+}
+#char-select-screen #format-popover::after { content: ''; position: absolute; inset: 3px; border: 2px solid #111; pointer-events: none; }
+#format-popover .format-body { flex: 1; display: flex; flex-direction: column; }
+#format-popover .popover-row {
+    flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 0 26px; border-bottom: 1px solid #d9cfbd;
+}
+#format-popover .popover-row:nth-last-child(2) { border-bottom: none; }   /* 最後に見える行（その後ろは隠した BGM の行） */
+#format-popover .popover-row > label { font-weight: 800; font-size: 1.1rem; color: #333; letter-spacing: 0.04em; white-space: nowrap; }
+#format-popover .pop-ctl { display: flex; justify-content: flex-end; width: auto; }
+/* 入り切り：溝にへこんだ線、丸いつまみは影つきで滑る。入りは紫、切りは薄い灰色 */
+#format-popover input[type="checkbox"] {
+    appearance: none; -webkit-appearance: none; position: relative; margin: 0; cursor: pointer; flex: none;
+    width: 58px; height: 30px; border-radius: 15px; border: none;
+    background: #ddd6cb; box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.22);
+    transition: background-color 0.2s;
+}
+#format-popover input[type="checkbox"]::before {
+    content: ''; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%;
+    background: linear-gradient(180deg, #ffffff 0%, #f1eef5 100%);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(0, 0, 0, 0.05);
+    transition: transform 0.2s cubic-bezier(0.3, 1.4, 0.6, 1);
+}
+#format-popover input[type="checkbox"]:checked { background: linear-gradient(180deg, #6a4a8e 0%, #8a6bb0 100%); }
+#format-popover input[type="checkbox"]:checked::before { transform: translateX(28px); }
+#format-popover input[type="checkbox"]:hover::before { box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35), 0 0 0 4px rgba(116, 83, 153, 0.15); }
+#format-popover input[type="checkbox"].nav-focus { outline: 3px solid #f59e0b; outline-offset: 3px; }
+#format-popover .pop-ctl:has(> input[type="checkbox"].nav-focus) { background: none; }
+
+/* 団体戦・身支度のアイコン欄：36マスを横6列×6段に（力士選択の12列とは別） */
+#team-select-screen #icon-grid, #dress-icon-grid { grid-template-columns: repeat(6, 1fr); }
+/* 身支度：列が増えた分だけ縮めて、5列だった時と同じ幅に（カードと所持品の欄に重ならないように） */
+#dressing-screen #dress-icon-grid { transform: translate(-50%, -50%) scale(0.69) !important; }
+/* 取組数：押すとゲージが出る丸い札（選ぶ箱は隠して値の置き場にする。js/ui/ui.js の MatchCountGauge） */
+#format-popover select.fmt-count-hidden { display: none !important; }
+#format-popover .pop-ctl { position: relative; }
+.fmt-count-btn {
+    min-width: 64px; height: 36px; padding: 0 18px; cursor: pointer;
+    border: 2px solid #745399; border-radius: 18px; background: #fff; color: #745399;
+    font-family: 'M PLUS Rounded 1c', sans-serif; font-weight: 900; font-size: 1.2rem; line-height: 1;
+    box-shadow: 0 2px 0 rgba(116, 83, 153, 0.25); transition: background-color 0.15s, color 0.15s;
+}
+.fmt-count-btn:hover, .fmt-count-btn.open { background: #745399; color: #fff; }
+.fmt-count-btn.nav-focus { background: #745399; color: #fff; outline: 3px solid #f59e0b; outline-offset: 3px; }
+/* ゲージ：札の下に出る白い札。大きな数字と、紫に満ちていく溝 */
+.fmt-gauge {
+    display: none; position: absolute; top: calc(100% + 12px); right: -14px; z-index: 50;
+    width: 260px; padding: 12px 18px 10px; box-sizing: border-box;
+    background: #fff; border: 2px solid #745399; border-radius: 12px;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22);
+    font-family: 'M PLUS Rounded 1c', sans-serif;
+}
+.fmt-gauge::before {   /* 札を指す小さな三角 */
+    content: ''; position: absolute; top: -8px; right: 38px; width: 14px; height: 14px;
+    background: #fff; border-left: 2px solid #745399; border-top: 2px solid #745399; transform: rotate(45deg);
+}
+.fmt-gauge.open { display: block; animation: popIn 0.15s ease-out; }
+.fmt-gauge-val { text-align: center; font-size: 2.2rem; font-weight: 900; color: #745399; line-height: 1.1; margin-bottom: 6px; }
+.fmt-gauge-range {
+    -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 12px; margin: 6px 0; cursor: pointer;
+    border-radius: 6px; background: linear-gradient(90deg, #6a4a8e, #8a6bb0) 0 0 / var(--p, 0%) 100% no-repeat, #ddd6cb;
+    box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.2);
+}
+.fmt-gauge-range::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none; width: 26px; height: 26px; border-radius: 50%;
+    background: linear-gradient(180deg, #fff 0%, #f1eef5 100%); border: 2px solid #745399;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+}
+.fmt-gauge-range::-moz-range-thumb {
+    width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 2px solid #745399; box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+}
+.fmt-gauge-ends { display: flex; justify-content: space-between; font-size: 0.8rem; font-weight: 700; color: #9a8fa8; }

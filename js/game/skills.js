@@ -67,7 +67,7 @@ const Skills = {
     /** 当たっても外れてもバッジは紫・顔も変えない（相手に分からないように） */
     HIDDEN: ['暴走列車'],
     /** 能力を上下させる技能（働かなかった時はバッジを出さない）。明鏡止水は打ち消した時だけ出す */
-    STAT_SKILLS: ['弱肉強食', '大物喰い', '硝子の心', '巨漢の圧', '鬼の形相', '後の先', '今日の顔色', '明鏡止水', '懐の支配者'],
+    STAT_SKILLS: ['弱肉強食', '大物喰い', '硝子の心', '巨漢の圧', '鬼の形相', '写し身の術', '今日の顔色', '明鏡止水', '懐の支配者'],
 
     /**
      * 取組の始め（仕切りの前）に、その取組で決まる能力の上下・抽選をする。
@@ -117,6 +117,11 @@ const Skills = {
                     if (op >= 8) add(p, p, 'tech', 2); else if (op >= 5) add(p, p, 'tech', 1);
                     break;
                 }
+                case '写し身の術': {   // カウンター・レスポンス：相手のタイプで能力に＋1（パワー→チカラ、テクニック→ギジュツ、スピード→ハヤサ、バランス→キモチ）
+                    const stat = { 'パワー': 'power', 'テクニック': 'tech', 'スピード': 'speed', 'バランス': 'spirit' }[o.baseStats.playType || 'バランス'];
+                    if (stat) add(p, p, stat, 1);
+                    break;
+                }
                 case '鬼の形相':   // 負けている時に＋1
                     if (this.isBehind(game, p)) add(p, p, 'all', 1);
                     break;
@@ -136,12 +141,7 @@ const Skills = {
             }
         });
 
-        // 2. 後の先：相手が技能で能力を上げている時に、全能力＋1
-        const upOf = q => fx.some(e => e.tgt === q && e.d > 0) || this.has(q, '押しの専門家');
-        const up = ps.map(upOf);
-        ps.forEach((p, i) => { if (this.has(p, '後の先') && up[1 - i]) add(p, p, 'all', 1); });
-
-        // 3. 明鏡止水：相手の技能による能力の上下を、すべて打ち消す
+        // 2. 明鏡止水：相手の技能による能力の上下を、すべて打ち消す
         let list = fx;
         const cancelled = [false, false];
         const sealed = [false, false];   // 働くはずだった技能を、相手の明鏡止水に封じられた（バッジをグレーに）
@@ -150,8 +150,8 @@ const Skills = {
             if (!this.has(p, '明鏡止水')) return;
             const before = list.length;
             list = list.filter(e => e.src !== o);
-            // 押しの専門家は取組の中で上下する（dynMod）ので、ここでは「働くはずだった」として数える
-            if (list.length < before || this.has(o, '押しの専門家')) { cancelled[i] = true; sealed[1 - i] = true; }
+            // 押しの専門家・巨神の抱擁は取組の中で上下する（dynMod・dynStat）ので、ここでは「働くはずだった」として数える
+            if (list.length < before || this.has(o, '押しの専門家') || this.has(o, '巨神の抱擁')) { cancelled[i] = true; sealed[1 - i] = true; }
         });
 
         // 力士ごと・能力ごとに足し合わせる
@@ -220,15 +220,21 @@ const Skills = {
 
     // ---- 取組の中で働く技能 ----
 
-    /** 押し出しの力の倍率（重戦車） */
-    pushMul(game, p) {
-        if (!this.has(p, '重戦車')) return 1;
-        this.show(game, p, '重戦車');
-        return 1.5;
+    /**
+     * 弾く力を測る時のチカラ（鋼の弾丸：チカラ＋2 とみなす）。
+     *   使うのは、押し相撲でぶつかって弾き合う時・押して弾き飛ばす時・ぶちかましで飛ばす距離だけ。
+     *   ダメージや寄りの速さには使わない
+     */
+    knockPower(game, p, power) {
+        if (!this.has(p, '鋼の弾丸')) return power;
+        this.show(game, p, '鋼の弾丸');
+        return power + 2;
     },
-    /** 衝突・押し出し・必殺で動かされる量の倍率（低重心） */
-    knockMul(game, p) {
+    /** 寄られている時（寄り・がっぷり四つ）に、相手が寄る速さの倍率（低重心：75%）。立ち相撲の弾き・ぶちかまし・投げには効かない */
+    yoriMul(game, p) {
         if (!this.has(p, '低重心')) return 1;
+        const g = game && game.grapple;
+        if (!g || !g.active || (!g.mutual && g.slave !== p)) return 1;   // 自分が寄っている時（相手が寄り返す時）は効かない
         this.show(game, p, '低重心');
         return 0.75;
     },
@@ -258,9 +264,28 @@ const Skills = {
         return g && g.grapple && g.grapple.active ? -2 : 1;
     },
 
-    /** 寄りが始まった・終わった時：押しの専門家のバッジと顔の色を合わせる（見た目だけ） */
+    /**
+     * 巨神の抱擁（タイタン・ハグ）：持ち主と組んでいる間（寄り・寄られ・がっぷり四つ）は、相手のチカラ・ギジュツ −1。
+     * 寄りの有無は取組の計算の中で決まるので、能力を使う時に毎回決める（Player.getStats）。相手が明鏡止水なら打ち消される。
+     */
+    dynStat(p, opp, k) {
+        if (k !== 'power' && k !== 'tech') return 0;
+        if (!opp || !this.has(opp, '巨神の抱擁') || this.has(p, '明鏡止水')) return 0;
+        const g = typeof game !== 'undefined' ? game : null;
+        return g && g.grapple && g.grapple.active ? -1 : 0;
+    },
+
+    /** 寄りが始まった・終わった時：押しの専門家のバッジ・巨神の抱擁を受けた側の顔の色を合わせる（見た目だけ） */
     onGrapple(game) {
         if (!this.on || (game && game.sandbox)) return;
+        // 巨神の抱擁：組んでいる間は、受けた側の顔を青ざめさせる（離れたら取組の始めの色に戻す）
+        this.paintFaceIcons(game);
+        [game.p1, game.p2].forEach(p => {
+            const o = p === game.p1 ? game.p2 : game.p1;
+            if (!this.has(o, '巨神の抱擁') || this.has(p, '明鏡止水') || !game.grapple.active) return;
+            const face = document.getElementById(p.id + '-control-face');
+            if (face) { face.classList.remove('sk-up'); face.classList.add('sk-down'); }
+        });
         [game.p1, game.p2].forEach(p => {
             const o = p === game.p1 ? game.p2 : game.p1;
             if (!this.has(p, '押しの専門家') || this.has(o, '明鏡止水')) return;

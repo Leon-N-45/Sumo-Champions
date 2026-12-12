@@ -13,7 +13,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="assets/img/ui/icon_192.png">
   <meta name="apple-mobile-web-app-title" content="スモチャン">
   <meta name="theme-color" content="#111111">
-  <title>スモチャン -Sumo Champions- Ver.202612110124</title>
+  <title>スモチャン -Sumo Champions- Ver.202612121313</title>
   <script>
     // 遠隔から読み込み直した時は、幕を閉じたまま始める（読み込み中のタイトル画面を見せない）
     try { if (sessionStorage.getItem('sumocham-open') === 'expedition') document.documentElement.classList.add('net-resume'); } catch (e) {}
@@ -22,15 +22,17 @@
        更新する場合: node tools/build_fonts.js -->
   <link rel="stylesheet" href="css/webfonts.css?v=5cfbe90b">
 
-  <link rel="stylesheet" href="css/base.css?v=238ffc1a">
-  <link rel="stylesheet" href="css/ui.css?v=d7fd264c">
+  <link rel="stylesheet" href="css/base.css?v=b256efa6">
+  <link rel="stylesheet" href="css/ui.css?v=fb417460">
   <link rel="stylesheet" href="css/battle.css?v=894f2fd5">
-  <link rel="stylesheet" href="css/team.css?v=23308bd9">
+  <link rel="stylesheet" href="css/team.css?v=793b1339">
   <link rel="stylesheet" href="css/create.css?v=8dc167be">
   <link rel="stylesheet" href="css/online.css?v=4b2c26ad">
   <link rel="stylesheet" href="css/dressing.css?v=a6aec278">
-  <link rel="stylesheet" href="css/touch.css?v=9d0a6650">
+  <link rel="stylesheet" href="css/touch.css?v=4d452b62">
   <link rel="stylesheet" href="css/gachanko.css?v=1b2b6666">
+  <link rel="stylesheet" href="css/keiko.css?v=98101b84">
+  <link rel="stylesheet" href="css/card_view.css?v=c72060f9">
 </head>
 <body>
     <div id="sumo-frame"></div>
@@ -194,7 +196,7 @@
             </div>
         </div>
     </div>
-    <div class="version-info">© 2026 Okami-chan All Rights Reserved. Ver.202612110124</div>
+    <div class="version-info">© 2026 Okami-chan All Rights Reserved. Ver.202612121313</div>
   </div>
 
   <!-- 遠隔（オンライン対戦）の入口。中身の動きは js/online/online.js -->
@@ -955,10 +957,11 @@
             
             <div id="sumo-format-container">
                 <button class="back-to-top-btn format-btn" onclick="game.ui.openBgmModal()">選曲</button>
-                <button class="back-to-top-btn format-btn format-rules-btn" onclick="document.getElementById('format-popover').classList.toggle('active')">相撲形式</button>
+            </div>
 
-                <div id="format-popover">
-                    <div class="popover-close-btn" onclick="document.getElementById('format-popover').classList.remove('active')">✕</div>
+            <!-- 相撲形式：左右のカードの間にいつも出しておく（css/ui.css の「力士選択の並び」） -->
+            <div id="format-popover">
+                <div class="format-body">
                     <div class="popover-row">
                         <label>取組数</label>
                         <span class="pop-ctl"><select id="match-count-select" class="custom-select"></select></span>
@@ -1128,35 +1131,37 @@
 
   <div id="transition-curtain"></div>
 
-  <script src="js/core/config.js?v=7b30c1d5"></script>
-  <script src="js/core/data_local.js?v=3e1f8220"></script>
-  <script src="js/core/data.js?v=81a13a85"></script>
+  <script src="js/core/config.js?v=5456bf3d"></script>
+  <script src="js/core/data_local.js?v=9c89a7a6"></script>
+  <script src="js/core/data.js?v=a6e6efd2"></script>
   <script src="js/room/face_parts.js?v=855ea4e1"></script>
   <script src="js/room/custom_rikishi.js?v=19d87249"></script>
   <script src="js/room/dressing.js?v=b27f41bc"></script>
   <script src="js/room/gachanko.js?v=e617d313"></script>
+  <script src="js/room/keiko.js?v=2794f8c1"></script>
   <script src="js/core/settings.js?v=869196f3"></script>
   <script src="js/core/coin.js?v=d670239a"></script>
   <script src="js/ui/idle.js?v=da5a5146"></script>
-  <script src="js/ui/navigation.js?v=8b6c86b9"></script>
+  <script src="js/ui/navigation.js?v=e4a9b0c7"></script>
   <script src="js/ui/gamepad.js?v=ea792acf"></script>
   <script src="js/core/audio.js?v=2b93ae5d"></script>
   <script src="js/room/yomi_voice.js?v=ed8cbbd0"></script>
-  <script src="js/game/skills.js?v=676f560a"></script>
-  <script src="js/game/player.js?v=d8509d1b"></script>
+  <script src="js/game/skills.js?v=fbc97652"></script>
+  <script src="js/game/player.js?v=c9726b3e"></script>
   <script src="js/game/ai.js?v=37f47f41"></script>
   <script src="js/online/netplay.js?v=27fdbfb8"></script>
-  <script src="js/online/online.js?v=d4f4dce2"></script>
-  <script src="js/ui/ui.js?v=72a2f3f3"></script>
+  <script src="js/online/online.js?v=c7033b32"></script>
+  <script src="js/ui/ui.js?v=08cb873e"></script>
   <script src="js/game/stages.js?v=ef78bf09"></script>
   <script src="js/ui/terms.js?v=f740e6e4"></script>
-  <script src="js/game/game.js?v=8aa1bd23"></script>
+  <script src="js/game/game.js?v=b80f522b"></script>
   <script src="js/ui/team_ui.js?v=260f544b"></script>
   <script src="js/game/team_game.js?v=877410fa"></script>
   <script src="js/ui/touch.js?v=67f976ad"></script>
   <script src="js/online/banzuke_list.js?v=71d2cbc3"></script>
   <script src="js/room/mail.js?v=a68250b8"></script>
   <script src="js/ui/header.js?v=ed17cd20"></script>
+  <script src="js/ui/card_view.js?v=9778937f"></script>
   <script src="js/dev/debug.js?v=0673c71c"></script>
   
   <script>
@@ -1187,7 +1192,8 @@
                 { label: '公式戦', cap: 'レートをかけて戦う', run: () => Online.openExpedition('official') }
             ],
             heya: [
-                // 3つの時は 左・上・右 の順に並ぶ
+                // 4つの時は 扇に 左から順に並ぶ
+                { label: '稽古', cap: '操作を覚える', run: () => Keiko.open() },
                 { label: '入門', cap: 'オリジナル力士を作成', run: () => CreateScreen.open() },
                 { label: '身支度', cap: 'おしゃれをする', run: () => Dressing.open() },
                 { label: 'ガチャんこ', cap: '装飾を引く', run: () => Gachanko.open() }
@@ -1360,12 +1366,12 @@
         document.querySelectorAll('.net-scaling-wrapper')
             .forEach(w => { w.style.transform = `translate(-50%, -50%) scale(${scale})`; });
         
-        // 選択画面はカードが基準枠の外へはみ出すため、外枠との余白を別に計算する（config.js）
-        const selectScale = Math.min(selectScreenScale(), tf ? Infinity : (window.innerHeight - 60 - HH) / baseH);
+        // 力士選択は外枠の内側に合わせて、余白をそろえて並べる（config.js の layoutSelectScreen）
         const selectWrapper = document.getElementById('select-scaling-wrapper');
-        if (selectWrapper) selectWrapper.style.transform = `translate(-50%, -50%) scale(${selectScale})`;
+        if (selectWrapper) layoutSelectScreen(selectWrapper);
 
-        // 団体戦の編成画面も同様に自動拡縮させる
+        // 団体戦の編成画面は、カードが基準枠の外へはみ出すため、外枠との余白を別に計算する（config.js）
+        const selectScale = Math.min(teamScreenScale(), tf ? Infinity : (window.innerHeight - 60 - HH) / baseH);
         const teamSelectWrapper = document.getElementById('team-select-scaling-wrapper');
         if (teamSelectWrapper) teamSelectWrapper.style.transform = `translate(-50%, -50%) scale(${selectScale})`;
 

@@ -264,6 +264,8 @@ class GameManager {
         if (typeof NetSim !== 'undefined' && NetSim.online) return;
         // 中断メニューから設定を開いている間は閉じない（設定が残ったまま取組が再開してしまう）
         if (isActive('settings-modal')) return;
+        // 稽古の説明・できた！の窓が出ている間は、窓の方で閉じる（js/room/keiko.js）
+        if (typeof Keiko !== 'undefined' && Keiko.popOpen()) return;
 
         const wrapper = document.getElementById('game-wrapper');
         const wrapperShown = !!(wrapper && wrapper.style.display && wrapper.style.display !== 'none');
@@ -309,7 +311,11 @@ class GameManager {
         }
 
         // 幕が閉じきった暗闇の中で画面を切り替え、開ききったら選ぶ画面の曲
-        return Curtain.run(() => this.ui.showCharSelect(m, skipAnim)).then(() => {
+        return Curtain.run(() => {
+            this.ui.showCharSelect(m, skipAnim);
+            const w = document.getElementById('select-scaling-wrapper');
+            if (w) layoutSelectScreen(w);   // 外枠の位置が画面で変わることがあるので、開くたびに並べ直す
+        }).then(() => {
             this.state.isTransitioning = false;
             if (typeof SoundFX !== 'undefined') SoundFX.playRandomSelectBGM();
         });
@@ -433,17 +439,23 @@ class GameManager {
     // ---------------------------------------------------------------
     /** 能力調整を使うか（個人戦の「相撲形式」で選ぶ。団体戦では使わない） */
     statAdjustOn() {
+        if (this.keikoOn()) return false;
         // 団体戦は団体戦の相撲形式の設定、個人戦は個人戦の設定
         if (this.state.isTeamMode) return !!document.getElementById('team-adjust-check')?.checked;
         return !!document.getElementById('adjust-check')?.checked;
     }
 
+    /** 稽古（js/room/keiko.js）の取組の間か */
+    keikoOn() { return typeof Keiko !== 'undefined' && Keiko.active; }
+
     /** 相撲形式の「ワンヒットマッチ」（お互いの体力を1にする） */
     oneHitOn() {
+        if (this.keikoOn()) return false;
         return !!document.getElementById(this.state.isTeamMode ? 'team-onehit-check' : 'onehit-check')?.checked;
     }
     /** 相撲形式の「ギノウ」（切ると技能が働かない） */
     skillsOn() {
+        if (this.keikoOn()) return false;
         const el = document.getElementById(this.state.isTeamMode ? 'team-skill-check' : 'skill-check');
         return el ? el.checked : true;
     }
@@ -472,6 +484,7 @@ class GameManager {
     }
 
     kyujo() {
+        if (this.keikoOn()) { Keiko.quit(); return; }   // 稽古は一覧へ戻る
         if (typeof SoundFX !== 'undefined') { SoundFX.stopBGM(); if (SoundFX.stopVoices) SoundFX.stopVoices(); }
         if(this.autoAdvanceTimer) clearInterval(this.autoAdvanceTimer);
         if(this.finalAdvanceTimer) clearInterval(this.finalAdvanceTimer);
@@ -616,6 +629,11 @@ class GameManager {
         let p2IsCPU = cpuAllowed && (document.getElementById('cpu-toggle-p2')?.checked || false);
         let p1Level = parseInt(document.getElementById('cpu-level-p1')?.value || 3);
         let p2Level = parseInt(document.getElementById('cpu-level-p2')?.value || 3);
+        // 稽古：自分は人、相手は稽古相手（CPU）。取組数は決めず、土俵はふつう
+        if (this.keikoOn()) {
+            p1IsCPU = false; p2IsCPU = true; p2Level = Keiko.cpuLevel();
+            this.state.matches = 99; this.state.deuce = false; this.state.stageChoice = 'normal';
+        }
         // 団体戦：出場中の力士のスロット設定（人間/CPU・段位）で上書き
         if (this.state.isTeamMode && this.state.teamCPUOverride) {
             p1IsCPU = this.state.teamCPUOverride.p1.isCPU;
@@ -754,6 +772,7 @@ class GameManager {
         this.p1.inashiStumble = 0; this.p1.stumbleDir = 0;
         this.p2.inashiStumble = 0; this.p2.stumbleDir = 0;
         this.p1.inashiTimer = 0; this.p2.inashiTimer = 0;
+        this.p1.buchiHold = this.p2.buchiHold = false; this.p1.lagHit = this.p2.lagHit = false;   // ぶちかまし・投げの後の隙の印も消す
         SoundFX.updateInashi('p1', false); SoundFX.updateInashi('p2', false);
 
         this.grapple = { active: false, master: null, slave: null };
@@ -795,6 +814,9 @@ class GameManager {
         this.ui.els.gyoji.classList.remove('flipped');
         this.ui.els.gyoji.style.transform = 'scaleX(1)';
         if (this.ui.resetGyojiPos) this.ui.resetGyojiPos();
+
+        // 稽古（js/room/keiko.js）：○日目・掛け声は飛ばして、すぐ稽古の取組へ
+        if (this.keikoOn()) { this.ui.els.dayOverlay.classList.remove('visible', 'instant'); Keiko.onMatchReady(this); return; }
 
         const roundName = this.getRoundName();
         const isKachinuki = (this.state.isTeamMode && typeof window.teamGame !== 'undefined' && window.teamGame.state.rule === 'kachinuki');
@@ -1266,7 +1288,7 @@ class GameManager {
             p.x += p.rebound;
             p.rebound *= friction;
             p.cooldown--;
-            if (p.cooldown <= 0) p.clashBounce = false;
+            if (p.cooldown <= 0) { p.clashBounce = false; p.buchiHold = false; p.lagHit = false; }   // ぶちかまし・投げの後の隙も終わり
             SoundFX.updateCharge(p.id, 0);
             if (Math.abs(p.rebound) < 0.1) p.rebound = 0;
             return; // 物理挙動中なので、ここで入力処理は打ち切り
@@ -1584,8 +1606,8 @@ class GameManager {
         const mul = Math.max(cfg('GRAB.YORI_MIN', 0.3), Math.min(cfg('GRAB.YORI_MAX', 2.0), 1 + (st.power - oppPower) * cfg('GRAB.YORI_DIFF_RATE', 0.15)));
         let v = (p.isCharging ? spdBase * 0.3 : spdBase * grpSpdRate) * mul;
         // 相手が溜めていても、こちらの寄る力は変わらない（溜めは無防備になる代わりに、あとで強く押すのに使う：updateGrappleState）
-        // 技能：重戦車（押す側）・低重心（押される側）
-        v *= Skills.pushMul(this, p) * Skills.knockMul(this, other);
+        // 技能：低重心（寄られる側。寄り・がっぷり四つで、相手の寄る速さが75%）
+        v *= Skills.yoriMul(this, other);
         if (p.maxStamina <= 20 && !p.isCharging && other.maxStamina <= 20 && !other.isCharging) v = Math.max(v * 3.0, 2.5);
         return v;
     }
@@ -1759,10 +1781,12 @@ class GameManager {
         const baseDmg = cfg('DAMAGE.BASE_THRUST', 5);
         const pwrRate = cfg('DAMAGE.THRUST_PWR_RATE', 1.0);
 
-        // 立ち合いのじゃんけんのあいこ（ぶつかり同士）はお互いダメージなし。ただし王の先制（カチ・アゲ）はぶちかまし1回分を与える
-        const hurts = p => !tachiai || Skills.has(p, '王の先制');
-        const dmgToP2 = hurts(this.p1) ? baseDmg + (s1.power * pwrRate) : 0;
-        const dmgToP1 = hurts(this.p2) ? baseDmg + (s2.power * pwrRate) : 0;
+        // 立ち合いのじゃんけんのあいこ（ぶつかり同士）は、チカラの差の分だけ低い方にダメージ（同じならお互いなし）。
+        // ただし王の先制（カチ・アゲ）はぶちかまし1回分を与える
+        const full = p => !tachiai || Skills.has(p, '王の先制');
+        const diff = (a, b) => Math.max(0, a.power - b.power);
+        const dmgToP2 = full(this.p1) ? baseDmg + (s1.power * pwrRate) : diff(s1, s2);
+        const dmgToP1 = full(this.p2) ? baseDmg + (s2.power * pwrRate) : diff(s2, s1);
         if (tachiai) [this.p1, this.p2].forEach(p => { if (Skills.has(p, '王の先制')) Skills.show(this, p, '王の先制'); });
 
         if (dmgToP1 > 0) { this.p1.maxStamina -= dmgToP1; this.p1.stamina -= dmgToP1; this.ui.showDamage(this.p1, dmgToP1, 'crit'); }
@@ -1770,13 +1794,15 @@ class GameManager {
 
         // 強烈なリバウンド（相打ちなので両方弾き飛ぶ）
         const rbVel = 20; // 通常の衝突より強い
-        this.p1.rebound = -dir * rbVel * Skills.knockMul(this, this.p1); // 相手と反対へ（低重心は少なく）
-        this.p2.rebound = dir * rbVel * Skills.knockMul(this, this.p2);
+        this.p1.rebound = -dir * rbVel; // 相手と反対へ
+        this.p2.rebound = dir * rbVel;
         this.p1.clashBounce = this.p2.clashBounce = 2;   // 弾かれて下がる間も、ぶちかましの体のまま（2。ふつうのぶつかり合いの張り手は true）
         // 相打ちのダウンタイムも各力士のハヤサに応じて変動（基準フレームは通常より長い）
         const clashBase = cfg('ACTION.BUCHI_CLASH_DOWNTIME_BASE', 40);
         this.p1.cooldown = Math.round(this.getBuchiDowntime(s1.speed, clashBase) * Skills.stunMul(this, this.p1));
         this.p2.cooldown = Math.round(this.getBuchiDowntime(s2.speed, clashBase) * Skills.stunMul(this, this.p2));
+        // ぶちかまし同士で弾き合った後の隙も、ぶちかましの後の隙と同じ（先に動けた方がぶつかれば、はじいてダメージ。physics）
+        this.p1.buchiHold = this.p2.buchiHold = true;
 
         this.checkWin();
     }
@@ -1839,6 +1865,16 @@ class GameManager {
                 this.pushOpponent(this.p2, this.p1);
                 return;
             }
+            // ぶちかまし・掴み投げの後の隙（動けない間）にぶつかられたら、はじかれてダメージを受ける
+            // （隙の間は前を押していた時の isPushing が残っているので、ぶつかり合いの判定より先に見る）
+            if ((this.p2.buchiHold || this.p2.lagHit) && this.p2.cooldown > 0 && this.p1.isPushing && this.p1.cooldown <= 0) {
+                this.pushOpponent(this.p1, this.p2);
+                return;
+            }
+            if ((this.p1.buchiHold || this.p1.lagHit) && this.p1.cooldown > 0 && this.p2.isPushing && this.p2.cooldown <= 0) {
+                this.pushOpponent(this.p2, this.p1);
+                return;
+            }
 
             const s1 = this.p1.getStats(this.p2);
             const s2 = this.p2.getStats(this.p1);
@@ -1850,8 +1886,10 @@ class GameManager {
                 const rbVel = cfg('ACTION.REBOUND_VELOCITY', 8);
                 const dir = (this.p1.x < this.p2.x) ? 1 : -1;
 
-                this.p1.rebound = -dir * ((s2.power + k) / (s1.power + k)) * rbVel * Skills.knockMul(this, this.p1);
-                this.p2.rebound =  dir * ((s1.power + k) / (s2.power + k)) * rbVel * Skills.knockMul(this, this.p2);
+                // 技能：鋼の弾丸は、弾き合いではチカラ＋2 とみなす
+                const kp1 = Skills.knockPower(this, this.p1, s1.power), kp2 = Skills.knockPower(this, this.p2, s2.power);
+                this.p1.rebound = -dir * ((kp2 + k) / (kp1 + k)) * rbVel;
+                this.p2.rebound =  dir * ((kp1 + k) / (kp2 + k)) * rbVel;
                 this.p1.clashBounce = this.p2.clashBounce = true;   // 弾かれて下がる間は張り手の体（updatePoses）
 
                 // スプシから倍率を取得（設定がない場合はデフォルト0.5）
@@ -1916,9 +1954,6 @@ class GameManager {
             let moveForce = (s1.power - s2.power) * pushBase * distConv;
             if (moveForce > 0 && this.p2.isCharging) moveForce /= (ST.PUSH_VS_CHARGE || 1.5);
             else if (moveForce < 0 && this.p1.isCharging) moveForce /= (ST.PUSH_VS_CHARGE || 1.5);
-            // 技能：押す側の重戦車（押しの力150%）・押される側の低重心（動かされる量75%）
-            if (moveForce > 0) moveForce *= (this.p1.isPushing ? Skills.pushMul(this, this.p1) : 1) * Skills.knockMul(this, this.p2);
-            else if (moveForce < 0) moveForce *= (this.p2.isPushing ? Skills.pushMul(this, this.p2) : 1) * Skills.knockMul(this, this.p1);
 
             this.p1.x += moveForce;
             this.p2.x += moveForce;
@@ -2012,6 +2047,7 @@ class GameManager {
         opp.recoveryDelay = recoveryWait;
 
         this.swap(opp, p, swapDist);
+        p._inashiHoldX = p.x;   // 見た目だけ：いなした側がここから動いたら、いなしの体をやめて立ち姿勢に（updatePoses）
 
         this.ui.showDamage(opp, inashiDamage);
 
@@ -2136,7 +2172,8 @@ class GameManager {
 
         // 寄る・寄り返す：前を押している方の「寄る力」がかかり、差の分だけ二人ごと動く。
         //   組まれた側も前で寄り返せる。二人とも前なら膠着（力の差の分だけじわじわ動き、二人とも消耗。ばてた方の力が落ちる）
-        let fM = mInput.wantsFwd ? this.yoriForce(m, mStats, s) : 0;
+        //   溜めている間は寄れない（立ち相撲と同じく、溜めながら前へは進めない。前＋溜めはぶちかましの構え）
+        let fM = (mInput.wantsFwd && !mInput.wantsCharge) ? this.yoriForce(m, mStats, s) : 0;
         // 寄られている側（片側の寄り）は押し返せない。相手の方へ入れると、踏ん張って寄りを遅くするだけ（ブレーキ。GRAB.BRAKE_RATE 倍）
         if (!this.grapple.mutual && sInput.wantsFwd) fM *= cfg('GRAB.BRAKE_RATE', 0.65);
         // 片側の寄りで前を押している間（寄りに来た側の有利）：
@@ -2148,7 +2185,7 @@ class GameManager {
             if (s.stamina > 1) { s.stamina = Math.max(1, s.stamina - cfg('GRAB.HELD_DRAIN', 0.1)); s.recoveryDelay = Math.max(s.recoveryDelay || 0, cfg('STAMINA.RECOVERY_DELAY', 60)); }
         }
         // がっぷり四つ（二人とも組んでいる）は今までどおり前だけで押し合う
-        let fS = (this.grapple.mutual && sInput.wantsFwd) ? this.yoriForce(s, sStats, m) : 0;
+        let fS = (this.grapple.mutual && sInput.wantsFwd && !sInput.wantsCharge) ? this.yoriForce(s, sStats, m) : 0;
         // がっぷり四つで前（下は押さない）：溜めがあれば勝手に使いながら、より強く押す（GRAB.CHARGE_PUSH_RATE 倍。1刻みに GRAB.CHARGE_PUSH_COST 使う）
         if (this.grapple.mutual) {
             const boost = (p, inp, f) => {
@@ -2260,6 +2297,7 @@ class GameManager {
                 // 掛け声・構え・飛ばされる動きは superSwap の中で出す
                 this.superSwap(p, opp);
                 p.cooldown = cfg('ACTION.THROW_COOLDOWN', 30);
+                p.lagHit = true;   // 投げた後の隙にぶつかられたら、はじかれてダメージ（physics）
                 opp.cooldown = 20;
             } else {
                 // 届かなかった（空振り）
@@ -2267,6 +2305,7 @@ class GameManager {
                 SoundFX.playThud();
                 this.showSpecialPose(p, (p.x < opp.x) ? 'throw-posture-left' : 'throw-posture-right', 'throw-finish-motion');
                 p.cooldown = cfg('ACTION.THROW_WHIFF_COOLDOWN', 50);
+                p.lagHit = true;   // 空振りの隙も同じ
             }
             p.swapPaid = false;
 
@@ -2350,8 +2389,8 @@ class GameManager {
         const baseDist = cfg('STATUS.SP_PUSH_BASE', 50);
         const rateDist = cfg('STATUS.SP_PUSH_RATE', 20);
         const backRate = cfg('STATUS.SP_SELF_BACK_RATE', 0.2);
-        const dist = baseDist + (aStats.power * rateDist);
-        const defDist = dist * Skills.knockMul(this, def);   // 技能：低重心は飛ばされる量が75%
+        const dist = baseDist + (Skills.knockPower(this, atk, aStats.power) * rateDist);   // 技能：鋼の弾丸は飛ばす距離だけチカラ＋2（ダメージは変えない）
+        const defDist = dist;
         Skills.takeFirst(this);
 
         const defFromX = def.x;
@@ -2367,6 +2406,7 @@ class GameManager {
 
         // ぶちかまし後の操作不能ダウンタイムをハヤサに応じて設定（遅い力士ほど長い）
         atk.cooldown = this.getBuchiDowntime(aStats.speed);
+        atk.buchiHold = true;   // 見た目：動けるようになるまでぶちかましの体のまま（updatePoses）
 
         if (label) this.ui.msg(atk, label);   // 初手じゃんけん（label なし）では出さない
         this.lastHit = 'thrust';
@@ -2410,7 +2450,7 @@ class GameManager {
 
         const baseDist = cfg('ACTION.SWAP_DIST_SUPER', 220);
         const distRate = cfg('ACTION.THROW_DIST_RATE', 4.0);
-        const dist = (baseDist + (tStats.power * distRate)) * Skills.knockMul(this, victim);   // 技能：低重心は75%
+        const dist = baseDist + (tStats.power * distRate);
         Skills.takeFirst(this);
         Skills.noteSpecial(this, thrower, 'throw');   // 技能：変幻自在（半分の溜めで掴み投げ）
 
@@ -2472,6 +2512,7 @@ class GameManager {
             this.superSwap(atk, def);
 
             atk.cooldown = cfg('ACTION.THROW_COOLDOWN', 30);
+            atk.lagHit = true;   // 投げた後の隙にぶつかられたら、はじかれてダメージ（physics）
             def.cooldown = 20;
             atk.chargeLock = 60;
 
@@ -2534,8 +2575,13 @@ class GameManager {
         const aStats = atk.getStats(def);
         const rbVel = cfg('ACTION.PUSH_REBOUND_VELOCITY', 11);
         const pwrRate = cfg('ACTION.PUSH_REBOUND_PWR_RATE', 0.06);
-        def.rebound = dir * rbVel * (1 + (aStats.power - 5) * pwrRate) * Skills.knockMul(this, def);
-        def.cooldown = Math.round(cfg('ACTION.PUSH_DEF_COOLDOWN', 18) * Skills.stunMul(this, def));
+        const kpA = Skills.knockPower(this, atk, aStats.power);   // 技能：鋼の弾丸はチカラ＋2 とみなす
+        // 前に出ていない相手は、ぶつかり合い（二人とも前に出た時）より弱く飛ばない：ぶつかり合いで相手が弾かれる勢いを下限にする
+        const dPow = def.getStats(atk).power;
+        const clashVel = cfg('ACTION.REBOUND_VELOCITY', 8) * ((kpA + 3) / (dPow + 3));
+        def.rebound = dir * Math.max(rbVel * (1 + (kpA - 5) * pwrRate), clashVel);
+        // ぶちかましの後の隙に当たった時は、残りの隙は短くしない
+        def.cooldown = Math.max((def.buchiHold || def.lagHit) ? def.cooldown : 0, Math.round(cfg('ACTION.PUSH_DEF_COOLDOWN', 18) * Skills.stunMul(this, def)));
         // 押した側も間を置く（連打で一方的にならないように）
         atk.cooldown = cfg('ACTION.PUSH_COOLDOWN', 26);
         SoundFX.playHit(false);
@@ -2704,6 +2750,7 @@ class GameManager {
     resolveDraw() {
         if(this.state.processingEnd) return;
         if (this.sandbox) { this.sandboxEnd = 'draw'; this.state.processingEnd = true; return; }
+        if (this.keikoOn()) { Keiko.onEnd(this, null, null, 'draw'); return; }   // 稽古は結果の画面を出さない
         if (typeof NetSim !== 'undefined' && !NetSim.allowDecision()) return;
         this.state.processingEnd = true;
         this.finisherHoldMs = 0;   // 同体では必殺技のとどめ待ちを使わない
@@ -2879,6 +2926,7 @@ class GameManager {
         if(this.state.processingEnd) return;
         // CPUの先読み（お試し計算）では、勝ち負けだけ記録して演出はしない
         if (this.sandbox) { this.sandboxEnd = winner.id; this.state.processingEnd = true; return; }
+        if (this.keikoOn()) { Keiko.onEnd(this, winner, loser, reason); return; }   // 稽古は結果の画面を出さない
         // オンライン対戦では、両者の入力が確定した刻みでだけ勝負ありにする（予想の入力で決着させない）
         if (typeof NetSim !== 'undefined' && !NetSim.allowDecision()) return;
         this.state.processingEnd = true;
@@ -2933,7 +2981,9 @@ class GameManager {
         if (!this.p1 || !this.p2) return;
         [this.p1, this.p2].forEach(p => {
             let pose = 'stand';
-            if (p._inashiHold && !((p === this.p1 ? this.p2 : this.p1).inashiStumble > 0)) p._inashiHold = false;   // 相手のおっとっとが終わったら、いなしの体はやめる
+            // いなしの体をやめる：相手のおっとっとが終わった時、いなした側が動いた・溜めた・組みに出た時（動けるのにいなしの体のまま歩かない）
+            if (p._inashiHold && (!((p === this.p1 ? this.p2 : this.p1).inashiStumble > 0)
+                    || Math.abs(p.x - (p._inashiHoldX ?? p.x)) > 0.5 || p.isCharging || p.grabT > 0 || p.cooldown > 0)) p._inashiHold = false;
             if (this.state.shikiri) pose = (this.state.tachiai && p.tachiaiHeld) ? 'ready' : 'sit';
             else if (p.sonkyo && !p.isDefeated) pose = (performance.now() - (p._winAt || 0) < 500) ? 'win1' : 'win2';   // 勝った方は win1 を 0.5 秒、そのあと win2 のまま
             else if (!p.isDefeated && this.grapple.active && (this.grapple.master === p || this.grapple.mutual)) {
@@ -2956,9 +3006,10 @@ class GameManager {
                 const half = performance.now() - (p._poseAt || 0) < (p._poseMs || 600) * THROW_GRAB_RATIO;
                 pose = half ? 'yori' : 'inashi2'; p._face = p.animClass === 'throw-posture-left' ? 1 : -1;
             }
-            else if (!p.isDefeated && ((p.animClass && p.animClass.indexOf('thrust-attack') === 0)
+            else if (!p.isDefeated && (((p.buchiHold && p.cooldown > 0) || (p.animClass && p.animClass.indexOf('thrust-attack') === 0 && this.state.processingEnd))
                     || p.tachiaiRun === 'buchi' || (p.clashBounce === 2 && p.cooldown > 0))) {
-                // ぶちかまし：突っ込んでいる間（showSpecialPose）、立ち合いでぶつかりを選んで相手へ向かっていく間、
+                // ぶちかまし：突っ込んでから動けるようになるまで（showSpecialPose。動けるようになったら、体の動きの途中でも立ち姿勢に戻す。
+                // 勝負が決まった時はそのまま）、立ち合いでぶつかりを選んで相手へ向かっていく間、
                 // ぶちかまし同士で弾き合って動けない間。顔は前へ傾ける（POSE_HEAD_TILT）
                 const opp = p === this.p1 ? this.p2 : this.p1;
                 pose = 'buchikamashi'; p._face = opp.x >= p.x ? 1 : -1;
@@ -3264,9 +3315,11 @@ window.onload = async () => {
     await loadExternalData();
     const loadingMsg = document.getElementById('network-loading-msg');
     if(loadingMsg) loadingMsg.style.display = 'none';
+    // カードだけを見せる形（スモチャン管理部屋に埋め込む。js/ui/card_view.js）：利用規約・ログインボーナス・タイトルは出さない
+    const cardOnly = typeof CardView !== 'undefined' && CardView.on;
 
     // はじめて起動した時は、利用規約を読んで「同意する」を押してから（js/ui/terms.js）
-    if (typeof Terms !== 'undefined') await Terms.ensure();
+    if (typeof Terms !== 'undefined' && !cardOnly) await Terms.ensure();
 
     const btnGroup = document.getElementById('start-btn-group');
     if(btnGroup) {
@@ -3274,7 +3327,7 @@ window.onload = async () => {
         btnGroup.classList.add('fade-in-up');
     }
     // ドスコイン：残高を出し、今日のログインボーナスを確かめる（日付が変わったら、画面に戻った時にもう一度）
-    if (typeof DosuCoin !== 'undefined') {
+    if (typeof DosuCoin !== 'undefined' && !cardOnly) {
         DosuCoin.init();
         DosuCoin.checkLogin();
         document.addEventListener('visibilitychange', () => { if (!document.hidden) DosuCoin.checkLogin(); });
@@ -3286,6 +3339,7 @@ window.onload = async () => {
         console.error("Game Init Error:", e);
         alert("ゲームの初期化に失敗しました: " + e.message);
     }
+    if (cardOnly) { CardView.start(); return; }
 
     // 無操作が続いたらタイトルへ戻す
     if (typeof IdleReturn !== 'undefined') {

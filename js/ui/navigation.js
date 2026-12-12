@@ -25,8 +25,7 @@ const MenuNav = {
         p2: ['Backspace']
     },
 
-    // 力士選択グリッドの構成（config.js の CHAR_GRID で決める）
-    gridCols: CHAR_GRID.COLS,
+    // 力士選択グリッドのマスの数（config.js の CHAR_GRID）。列の数は画面ごとに CSS で違うので gridColCount() で読む
     gridSize: CHAR_GRID.SIZE,
 
     cursor: { p1: 0, p2: CHAR_GRID.COLS - 1 },   // 力士選択グリッド上の位置（1Pは左上、2Pは右上から）
@@ -52,6 +51,9 @@ const MenuNav = {
     LAYERS: [
         // デバッグルーム：取消・Esc で閉じる
         { name: 'debugRoom', root: '#debug-room', items: 'button', esc: true, cancel: () => DebugRoom.close() },
+        // 稽古の説明・図・できた！の窓（js/room/keiko.js）。取消は一番後ろのボタン（一覧へ・閉じる）
+        { name: 'keikoPop', root: '#keiko-pop', items: 'button', esc: true, focus: '.kk-pop-btn.main',
+          cancel: () => { const b = [...document.querySelectorAll('#keiko-pop .kk-pop-btn')].pop(); if (b) b.click(); } },
         { name: 'banzukeBox', root: '#banzuke-box', items: 'button', esc: true, cancel: () => BanzukeList.close() },
         { name: 'mailBox', root: '#mail-box', items: 'button:not(:disabled)', esc: true, cancel: () => Mail.close() },
         // 遠隔のはじめての案内：決定・取消で次の文へ。ほかの操作は下の画面へ通さない
@@ -108,6 +110,9 @@ const MenuNav = {
         { name: 'dressing', root: '#dressing-screen', items: '.dr-back, #preview-dress, #dress-icon-grid .char-select-icon:not(.inactive), .dr-tabs .parts-cat, .dr-part, .dr-reset', focus: '#dress-icon-grid .p1-active',
           handle: (action) => Dressing.navHandle(action),
           cancel: () => Dressing.close() },
+        // 稽古の一覧（js/room/keiko.js）
+        { name: 'keiko', root: '#keiko-screen', items: '.kk-back, .kk-ch-fig, .kk-item', focus: '.kk-item:not(.done), .kk-item',
+          cancel: () => Keiko.close() },
         { name: 'create', root: '#create-screen', items: 'button, input[type="range"], input[type="checkbox"]', focus: '.create-list-item',
           cancel: () => CreateScreen.close() },
         { name: 'friendmode', root: '#friendmode-screen', items: 'button', focus: '.net-menu button',
@@ -375,7 +380,8 @@ const MenuNav = {
         const root = document.getElementById(screen === 'teamSelect' ? 'team-select-screen' : 'char-select-screen');
         if (!root) return [];
         const sel = '.back-to-top-btn, .cpu-switch-container input[type="checkbox"], .cpu-switch-container select, '
-            + '.slot-cpu-switch input[type="checkbox"], .slot-cpu-switch select';
+            + '.slot-cpu-switch input[type="checkbox"], .slot-cpu-switch select, '
+            + '#format-popover select, #format-popover .fmt-count-btn, #format-popover input[type="checkbox"]';   // 力士選択：真ん中の相撲形式の欄
         // 遠隔：相手の側のスイッチは触れない
         const side = this.onlineSide();
         const other = side ? (side === 'p1' ? 'p2' : 'p1') : null;
@@ -408,6 +414,7 @@ const MenuNav = {
 
     exitHeader() {
         this.headerMode = false;
+        if (typeof MatchCountGauge !== 'undefined') MatchCountGauge.toggle(false);
         this.clearFocus();
         this.paintCursors();
     },
@@ -439,6 +446,11 @@ const MenuNav = {
             const next = this.neighborButton(items, this.focus, action);
             if (next < 0) { if (action === 'down') this.exitHeader(); return true; }
             this.focus = next; this.paintButtons(items); return true;
+        }
+        // 取組数の札：左右で数を変える（決定でゲージを開け閉め）
+        if (el.classList.contains('fmt-count-btn') && (action === 'left' || action === 'right')) {
+            MatchCountGauge.step(action === 'right' ? 1 : -1);
+            return true;
         }
         if (el.type === 'checkbox' && action === 'confirm') { el.click(); this.paintButtons(this.headerItems(screen)); return true; }
         // それ以外（左右・決定）は、ボタンの画面と同じ動き
@@ -560,6 +572,13 @@ const MenuNav = {
         return document.querySelector(`${screenId} #icon-grid`);
     },
 
+    /** 今の画面のアイコン欄の列の数（力士選択は12・団体戦は6。css の grid-template-columns から） */
+    gridColCount() {
+        const grid = this.gridEl();
+        const cols = grid ? getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length : 0;
+        return cols || CHAR_GRID.COLS;
+    },
+
     gridCells() {
         const grid = this.gridEl();
         if (!grid) return [];
@@ -579,7 +598,8 @@ const MenuNav = {
         const cells = this.gridCells();
         if (!cells.length) return false;
 
-        const delta = { left: -1, right: 1, up: -this.gridCols, down: this.gridCols }[action];
+        const cols = this.gridColCount();
+        const delta = { left: -1, right: 1, up: -cols, down: cols }[action];
         if (delta === undefined) return false;
 
         // 選べないマスは飛ばして次の候補へ進む

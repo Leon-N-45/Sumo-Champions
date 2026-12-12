@@ -401,7 +401,7 @@ class UIManager {
         if (startWrapper) startWrapper.style.transform = `translate(-50%, -50%) scale(${scale})`;
 
         const selectWrapper = document.getElementById('select-scaling-wrapper');
-        if (selectWrapper) selectWrapper.style.transform = `translate(-50%, -50%) scale(${selectScreenScale()})`;
+        if (selectWrapper) layoutSelectScreen(selectWrapper);   // 外枠の内側に合わせて、余白をそろえて並べる（js/core/config.js）
 
         document.querySelectorAll('.pause-box, .settings-scale-wrapper, .modal-window').forEach(box => {
                 // スマホでは、設定などの箱を横幅いっぱいまで大きくして文字を読める大きさに（高さは css/touch.css で収める）
@@ -1692,6 +1692,8 @@ class UIManager {
                 ? FIXED_MATCH_COUNT : 2;
             sel.innerHTML = '';
             for (let i = 1; i <= 15; i++) { const o = document.createElement('option'); o.text = i; if (i === fixed) o.selected = true; sel.add(o); }
+            MatchCountGauge.init();
+            MatchCountGauge.refresh();
         }
 
         this.renderCharGrid();
@@ -1882,7 +1884,7 @@ class UIManager {
         let switchHtml = `
             <div class="cpu-switch-container ${playerId}-switch">
                 <div class="switch-wrapper">
-                    <span class="player-label-text">${(typeof Online !== 'undefined' && Online.active && Online.connected && Online.mode === 'friend') ? (playerId === Online.side ? 'Player' : 'Friend') : 'Player'}</span>
+                    <span class="player-label-text">${(typeof Online !== 'undefined' && Online.active && Online.connected && Online.mode === 'friend') ? (playerId === Online.side ? (playerId === 'p1' ? 'Player1' : 'Player2') : 'Friend') : (playerId === 'p1' ? 'Player1' : 'Player2')}</span>
                     <label class="switch">
                         <input type="checkbox" id="cpu-toggle-${playerId}" onchange="game.toggleCPU('${playerId}', this.checked)" ${checked}>
                         <span class="slider round"></span>
@@ -2667,3 +2669,74 @@ Curtain.reveal = function () {
     document.documentElement.classList.remove('net-resume');
 };
 window.Curtain = Curtain;
+
+/**
+ * 相撲形式の取組数：選ぶ箱の代わりに、押すとゲージが出る札。
+ * 箱（#match-count-select）は隠して値の置き場として残す（遠隔の同期・取組開始はこれまでどおり箱の値を読み書きする）。
+ * 箱の値が書き換えられたら（遠隔で届いた時など）札とゲージも合わせる。
+ */
+const MatchCountGauge = {
+    sel: null, btn: null, pop: null, range: null,
+
+    init() {
+        const sel = document.getElementById('match-count-select');
+        if (!sel || this.sel === sel) return;
+        this.sel = sel;
+        sel.classList.add('fmt-count-hidden');
+        const btn = this.btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'fmt-count-btn';
+        const pop = this.pop = document.createElement('div');
+        pop.className = 'fmt-gauge';
+        pop.innerHTML = '<div class="fmt-gauge-val"></div>'
+            + '<input type="range" class="fmt-gauge-range" min="1" step="1">'
+            + '<div class="fmt-gauge-ends"><span>1</span><span></span></div>';
+        sel.parentElement.append(btn, pop);
+        this.range = pop.querySelector('input');
+
+        btn.addEventListener('click', e => { e.stopPropagation(); this.toggle(); });
+        pop.addEventListener('pointerdown', e => e.stopPropagation());
+        btn.addEventListener('pointerdown', e => e.stopPropagation());   // 開いている時に札を押したら閉じる（外を押した扱いにしない）
+        this.range.addEventListener('input', () => this.set(this.range.value));
+        document.addEventListener('pointerdown', () => this.toggle(false));
+        sel.addEventListener('change', () => this.refresh());
+        // 箱の値をプログラムで書き換えた時も、札を合わせる
+        const desc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+        const self = this;
+        Object.defineProperty(sel, 'value', {
+            configurable: true,
+            get() { return desc.get.call(this); },
+            set(v) { desc.set.call(this, v); self.refresh(); }
+        });
+    },
+
+    /** 値を変える（箱に入れて change を出す） */
+    set(v) {
+        const max = this.sel.options.length || 15;
+        const n = Math.max(1, Math.min(max, parseInt(v, 10) || 1));
+        if (String(n) === this.sel.value) { this.refresh(); return; }
+        this.sel.value = String(n);
+        this.sel.dispatchEvent(new Event('input', { bubbles: true }));
+        this.sel.dispatchEvent(new Event('change', { bubbles: true }));
+    },
+    step(d) { if (this.sel) this.set(parseInt(this.sel.value, 10) + d); },
+
+    toggle(open = !this.pop?.classList.contains('open')) {
+        if (!this.pop) return;
+        this.pop.classList.toggle('open', open);
+        this.btn.classList.toggle('open', open);
+    },
+
+    refresh() {
+        if (!this.sel || !this.btn) return;
+        const max = this.sel.options.length || 15;
+        const v = parseInt(this.sel.value, 10) || 1;
+        this.btn.textContent = v;
+        this.pop.querySelector('.fmt-gauge-val').textContent = v;
+        this.pop.querySelector('.fmt-gauge-ends span:last-child').textContent = max;
+        this.range.max = max;
+        this.range.value = v;
+        this.range.style.setProperty('--p', ((v - 1) / Math.max(1, max - 1) * 100) + '%');
+    }
+};
+window.MatchCountGauge = MatchCountGauge;

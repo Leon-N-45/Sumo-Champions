@@ -1,0 +1,85 @@
+/**
+ * card_view.js
+ * カードだけを見せる形（index.html?cardview）。スモチャン管理部屋（kanri/）が中に埋め込んで、
+ * 編集中のスプシの値で、ゲームと同じカード（力士・景品・土俵）を描くのに使う。
+ *
+ *   管理部屋から postMessage で受け取る：
+ *     { type:'cardview', sheet:'CHARS', csv:'…（その表のCSV全部）…', id:3 }
+ *       sheet … CHARS（力士）・GOODS（景品）・STAGES（土俵）
+ *       id    … 見せる行の ID（力士・景品・土俵の ID 列）
+ *   描けたら親へ { type:'cardview-ready' }（最初に読み込みが済んだ時も送る）
+ *
+ *   カードの中身は、ゲームのデータの読み込み（loadExternalData）をそのまま使って作る
+ *   （LOCAL_CSV の中身を差し替えてから読み直す）。ゲームの画面そのものは出さない。
+ */
+const CardView = {
+    on: /[?&]cardview\b/.test(location.search),
+
+    start() {
+        document.documentElement.classList.add('cardview-mode');
+        const box = document.createElement('div');
+        box.id = 'cardview-root';
+        document.body.appendChild(box);
+        window.addEventListener('message', e => {
+            const m = e.data;
+            if (!m || m.type !== 'cardview') return;
+            this.show(m).catch(err => { box.innerHTML = `<div class="cv-error">カードを描けませんでした：${String(err && err.message || err)}</div>`; });
+        });
+        this.post({ type: 'cardview-ready' });
+    },
+
+    post(m) { try { (window.parent || window).postMessage(m, '*'); } catch (e) { /* 親がいない */ } },
+
+    async show(m) {
+        const box = document.getElementById('cardview-root');
+        if (m.csv && typeof LOCAL_CSV !== 'undefined') {
+            LOCAL_CSV[m.sheet] = m.csv;
+            await loadExternalData();
+        }
+        const id = parseInt(m.id, 10);
+        box.innerHTML = '';
+        box.className = 'cv-' + String(m.sheet || '').toLowerCase();
+        if (m.sheet === 'CHARS') {
+            box.innerHTML = '<div class="char-detail-card"><div class="preview-box" id="preview-cardview"></div></div>';
+            if (!RIKISHI_DATA.find(d => d.id === id)) throw new Error('その力士がいません（名前が空だとカードになりません）');
+            game.ui.updatePreview('cardview', id);
+            // 操作の欄（P1/P2/CPU）は見せない
+            box.querySelectorAll('.cpu-switch-container').forEach(el => el.remove());
+        } else if (m.sheet === 'GOODS') {
+            const g = GOODS_DATA.find(d => d.id === id);
+            // ガチャんこの一覧（絵の場所などを入れた物）から探す。読み直したので覚えている一覧は捨てる
+            Gachanko._items = null;
+            const it = g && Gachanko.items().find(i => [ 'acc_', 'maw_', 'kesho_' ].some(p => i.id === p + g.key) || (i.kind === 'skin' && i.name === g.name));
+            if (!it) throw new Error('その景品はカードになりません（レアリティ・装飾タイプを確かめてください）');
+            box.innerHTML = `<div class="cv-goods">${Gachanko.cardHtml(it)}</div>`;
+            if (Gachanko.fitArt) requestAnimationFrame(() => Gachanko.fitArt(box));
+        } else if (m.sheet === 'STAGES') {
+            const kind = Stages.CARD_ORDER[id];
+            if (!kind) throw new Error('この ID の土俵はゲームにありません');
+            const wrap = document.createElement('div');
+            wrap.id = 'stage-pick';
+            wrap.className = 'cv-stage';
+            const card = Stages.makeCard(kind);
+            card.classList.add('is-center');
+            wrap.appendChild(card);
+            box.appendChild(wrap);
+        } else {
+            throw new Error('この表にはカードがありません');
+        }
+        this.fit();
+        this.post({ type: 'cardview-shown', sheet: m.sheet, id });
+    },
+
+    /** カードを窓いっぱいに（縦横の比はそのまま）。窓の大きさが変わった時も合わせ直す */
+    fit() {
+        const el = document.getElementById('cardview-root')?.firstElementChild;
+        if (!el) return;
+        el.style.zoom = '';
+        const r = el.getBoundingClientRect();
+        if (!r.width || !r.height) return;
+        const k = Math.min(innerWidth * 0.94 / r.width, innerHeight * 0.94 / r.height);
+        el.style.zoom = k.toFixed(3);
+        if (!this._fitBound) { this._fitBound = true; addEventListener('resize', () => this.fit()); }
+    }
+};
+window.CardView = CardView;

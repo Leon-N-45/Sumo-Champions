@@ -1,0 +1,16 @@
+{
+  "name": "スモチャン管理部屋",
+  "short_name": "管理部屋",
+  "description": "スモチャンのデータを直す・申請する",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f3ecd8",
+  "theme_color": "#3a2a4f",
+  "icons": [
+    { "src": "../assets/img/ui/icon_192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "../assets/img/ui/icon_512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

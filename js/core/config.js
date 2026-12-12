@@ -142,12 +142,12 @@ const CONFIG = {
         // ぶちかまし後のダウンタイム（攻撃側が動き出せるまでの操作不能フレーム）。
         // ハヤサに反比例して決まる: cooldown = BASE * REF_SPEED / speed
         // ハヤサ=REF_SPEED のとき BASE フレーム。ハヤサが下がるほど長くなる。
-        BUCHI_DOWNTIME_BASE: 30,        // 通常ぶちかましの基準フレーム（20 → 30：撃った後の隙を長く）
+        BUCHI_DOWNTIME_BASE: 20,        // 通常ぶちかましの基準フレーム（30 → 20：撃った後の隙を短く）
         THROW_COOLDOWN: 30,             // 掴み投げを投げた側の動けない時間（20 → 30）
         THROW_WHIFF_COOLDOWN: 50,       // 掴み投げが届かなかった時（40 → 50）
         BUCHI_CLASH_DOWNTIME_BASE: 40,  // 相打ち（大激突）の基準フレーム（現状の値）
         BUCHI_DOWNTIME_REF_SPEED: 10,   // 基準となるハヤサ
-        BUCHI_DOWNTIME_MAX: 120,        // ダウンタイム上限（低ハヤサ時の暴走防止）
+        BUCHI_DOWNTIME_MAX: 80,         // ダウンタイム上限（低ハヤサ時の暴走防止。120 → 80。相打ちもこの上限）
 
         // 溜めながら横に動いている間のゲージの増え方（1で減速なし、0.5で半分）
         CHARGE_MOVE_GAIN_RATE: 0.5,
@@ -353,7 +353,7 @@ const POSE_HEAD_SCALE = { buchikamashi: 1 };
 /** いなされた後の「おっとっと」（寄りの体で前かがみによろける）の長さ（ミリ秒。js/ui/ui.js の ottoto） */
 const OTTOTO_MS = 700;
 /** ポーズ・身長スコアごとの顔の位置の手直し（取組の画面の px。マイナスで上へ） */
-const POSE_HEAD_ADJUST = { sit: { 3: -3 }, win1: { 3: -3 }, win2: { 3: -3 }, win3: { 3: -3 }, harite: { 1: 2, 2: 2, 4: 6, 5: 7 }, buchikamashi: { 1: 3, 2: 3, 4: 4, 5: 5 } };   // win1〜win3 は sit を元にした絵なので sit と同じ
+const POSE_HEAD_ADJUST = { sit: { 3: -3 }, win1: { 3: -3 }, win2: { 3: -3 }, win3: { 3: -3 }, harite: { 1: 2, 2: 2, 4: 6, 5: 9 }, buchikamashi: { 1: 3, 2: 3, 4: 4, 5: 5 } };   // win1〜win3 は sit を元にした絵なので sit と同じ
 /** ポーズ・身長スコアごとの顔の横の手直し（取組の画面の px。プラスで向いている方＝前へ、マイナスで後ろへ） */
 const POSE_HEAD_ADJUST_X = { buchikamashi: { 1: -3, 2: -3, 4: -4, 5: -5 } };
 /** 取組の画面でのポーズごとの体の大きさ [横, 縦]（足元を中心に縮める。当たりの判定は変えない） */
@@ -378,10 +378,10 @@ const MUTUAL_CLIP_WAIST = 330;
 /** 力士の顔画像の場所（ファイル名だけなら faces/ の中。URL・画像データ・パス付きはそのまま） */
 // ============================================================
 // ■ 体の大きさ（見た目だけ）
-//   体重スコア → 横幅、身長スコア → 縦幅の倍率。4・5 は大きめに伸ばす。
+//   体重スコア → 横幅、身長スコア → 縦幅の倍率。4・5 は大きめに伸ばす。体重 6 はスプシの力士だけの特別な大きさ（勝る武者）
 //   当たり・土俵を割る判定は Player.getPhysiqueScale（前のままの 0.6＋0.12×スコア）を使い、ここは変えない
 // ============================================================
-const BODY_SCALE = { 1: 0.72, 2: 0.84, 3: 0.96, 4: 1.14, 5: 1.32 };
+const BODY_SCALE = { 1: 0.72, 2: 0.84, 3: 0.96, 4: 1.14, 5: 1.32, 6: 1.56 };
 /** 身長スコア → 縦幅の倍率。身長 1〜3 は体重の横幅より少し大きめに（小さく見えすぎたので。前は BODY_SCALE と同じ 0.72・0.84・0.96） */
 const HEIGHT_SCALE = { 1: 0.80, 2: 0.90, 3: 1.0, 4: 1.14, 5: 1.32 };
 function bodyScale(w, h) {
@@ -621,6 +621,7 @@ function costBadgeHtml(cost, isLarge = false) {
     else if (cost === 3) bg = '#ec4899';
     else if (cost === 4) bg = '#3b82f6';
     else if (cost === 5) bg = '#eab308';
+    else if (cost === 6) bg = '#ef4444';   // コスト6：赤
     else bg = '#745399';
 
     const size = isLarge ? 36 : 28;
@@ -639,27 +640,62 @@ function costBadgeHtml(cost, isLarge = false) {
     `;
 }
 
-// 力士選択グリッドの大きさ（横の列数 × 縦の段数）。
-// 上の5段（OFFICIAL_ROWS）はスプシの力士、一番下の1段は新力士入門で作った「新弟子」の段。
-// 変えるときは css/ui.css の #icon-grid の grid-template-columns も揃えること。
-const CHAR_GRID = { COLS: 5, ROWS: 6, OFFICIAL_ROWS: 5 };
-CHAR_GRID.SIZE = CHAR_GRID.COLS * CHAR_GRID.ROWS;
-CHAR_GRID.OFFICIAL_SIZE = CHAR_GRID.COLS * CHAR_GRID.OFFICIAL_ROWS;   // スプシの力士のマス（ランダム含む）
-CHAR_GRID.CUSTOM_START = CHAR_GRID.OFFICIAL_SIZE;                     // 新弟子の段の最初のマス
-CHAR_GRID.CUSTOM_COUNT = CHAR_GRID.SIZE - CHAR_GRID.OFFICIAL_SIZE;    // 新弟子の段のマスの数
+// 力士のマスは全部で36。並びは「スプシの力士30人 → 新弟子5人 → ランダム（いつも一番右下）」。
+// 力士選択は横12列×3段（css/ui.css）、団体戦・身支度は横6列×6段。
+// 列の数は画面の CSS で決まり、カーソルの上下は js/ui/navigation.js が CSS から列の数を読む
+const CHAR_GRID = { SIZE: 36, CUSTOM_COUNT: 5, COLS: 12 };
+CHAR_GRID.CUSTOM_START = CHAR_GRID.SIZE - 1 - CHAR_GRID.CUSTOM_COUNT;   // 新弟子の最初のマス（＝スプシの力士のマスの数）
 
-// 力士選択画面の倍率。横幅で決まる時は「外枠の内側〜カード」と「カード〜アイコン欄」の
-// 余白が同じになるように縮める（カードは基準枠より左右へ10pxはみ出している）。
-// 数値は css/ui.css の値（外枠16px・カード幅400px・左右-10px・アイコン100px・間隔10px・縮小0.82）。
-function selectScreenScale() {
+// 団体戦の編成画面の倍率。横幅で決まる時は「外枠の内側〜左右の枠」と「枠〜アイコン欄」の
+// 余白が同じになるように縮める（数値は前の力士選択画面と同じ：外枠16px・枠幅400px・左右-10px・アイコン欄550px×0.82）。
+function teamScreenScale() {
     const tf = touchFit();
     if (tf) return tf.scale;
     const FRAME = 16;
-    const cardSpan = 1260 + 10 * 2;                                       // 左カードの左端〜右カードの右端
-    const gridW = (CHAR_GRID.COLS * 100 + (CHAR_GRID.COLS - 1) * 10) * 0.82;
-    const innerGap = (1260 - gridW) / 2 - (400 - 10);                     // カード〜アイコン欄
+    const cardSpan = 1260 + 10 * 2;
+    const gridW = (5 * 100 + 4 * 10) * 0.82;
+    const innerGap = (1260 - gridW) / 2 - (400 - 10);
     const byWidth = (window.innerWidth - FRAME * 2) / (cardSpan + innerGap * 2);
     return Math.min(byWidth, (window.innerHeight - 60) / 900);
+}
+
+/**
+ * 力士選択画面の並び（css/ui.css の「力士選択の並び」が使う値を入れる）。
+ *   どの画面でも同じ釣り合いになるよう、基準の大きさ（SELECT_W×SELECT_H）で並べてから、外枠の内側に収まるように拡大縮小する
+ *   （画面の縦横比が違う時は、余った分は外側の余白になる）。
+ *   ・外枠の内側の線〜中身、アイコン欄〜カード、カード〜相撲形式の欄、の余白はすべて GAP
+ *   ・見出し（力士選択と説明文）は、外枠の内側の線〜アイコン欄の真ん中
+ *   ・アイコン欄の左右の端は、カードの外側の端とそろえる
+ */
+const SELECT_W = 1260, SELECT_H = 1060;
+function layoutSelectScreen(wrap) {
+    const tf = touchFit();
+    let box = tf && tf.box;
+    if (!box) {
+        const fr = document.getElementById('sumo-frame');
+        const r = fr ? fr.getBoundingClientRect() : { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
+        const IN = 16 + 4 + 4;   // 外枠の太さ＋すき間＋内側の線（css/base.css）
+        box = { left: r.left + IN, top: r.top + IN, width: r.width - IN * 2, height: r.height - IN * 2 };
+    }
+    const s = Math.min(box.width / SELECT_W, box.height / SELECT_H);
+    const W = SELECT_W, H = SELECT_H;
+    const GAP = 28, TITLE_H = 96;
+    const GRID_W = 12 * 100 + 11 * 8, GRID_H = 3 * 100 + 2 * 8;   // 100px のマス・間 8px（css/ui.css）
+    const gridTop = GAP + TITLE_H + GAP;
+    const k = (W - GAP * 2) / GRID_W;
+    const side = GAP;
+    const cardTop = gridTop + GRID_H * k + GAP;
+    const c = (H - GAP - cardTop) / 600;
+    const v = {
+        '--g': GAP, '--side': side, '--grid-top': gridTop, '--grid-k': k, '--grid-h': GRID_H * k,
+        '--card-top': cardTop, '--card-c': c, '--card-w': 400 * c, '--card-h': 600 * c
+    };
+    Object.entries(v).forEach(([key, val]) => wrap.style.setProperty(key, key === '--grid-k' || key === '--card-c' ? val : val + 'px'));
+    wrap.style.setProperty('width', W + 'px', 'important');
+    wrap.style.setProperty('height', H + 'px', 'important');
+    wrap.style.setProperty('left', (box.left + box.width / 2) + 'px', 'important');
+    wrap.style.setProperty('top', (box.top + box.height / 2) + 'px', 'important');
+    wrap.style.transform = `translate(-50%, -50%) scale(${s})`;
 }
 
 /**
@@ -693,7 +729,7 @@ function touchFit() {
 const RANDOM_CHAR_ID = -1;
 const RANDOM_CHAR_IMG = 'assets/img/ui/random.png';   // 選曲画面の「ランダム」と同じ画像
 const RANDOM_SLOT = { id: RANDOM_CHAR_ID, random: true };
-const RANDOM_SLOT_INDEX = CHAR_GRID.OFFICIAL_SIZE - 1;
+const RANDOM_SLOT_INDEX = CHAR_GRID.SIZE - 1;   // ランダムはいつも最後のマス（一番右下）
 
 /**
  * ランダムのマスが選ばれた時に、実際の力士を抽選して ID を返す。
@@ -710,8 +746,7 @@ function pickRandomCharId(accept = () => true) {
 // 並び順は Characters シートの ID で決まる（ID 0 が左上、以降が右へ）。
 // 空き番号をつくれば、その位置をマスごと空けられる。
 // ID が空欄の行は準備中の力士として扱い、マスには出さない。
-// スプシの力士の段の右下はランダム用に空けておく（力士に使えるIDは 0〜OFFICIAL_SIZE-2）。
-// 一番下の段は新弟子（作った順に左から）。
+// 力士に使えるIDは 0〜CUSTOM_START-1。その後ろの5マスは新弟子（作った順に左から）、最後のマスはランダム。
 function buildCharGridSlots({ silent = false } = {}) {
     const gridSlots = new Array(CHAR_GRID.SIZE).fill(null);
     gridSlots[RANDOM_SLOT_INDEX] = RANDOM_SLOT;
@@ -721,7 +756,7 @@ function buildCharGridSlots({ silent = false } = {}) {
 
     RIKISHI_DATA.forEach(d => {
             if (d.draft || d.custom) return;
-            const valid = Number.isFinite(d.id) && d.id >= 0 && d.id < RANDOM_SLOT_INDEX;
+            const valid = Number.isFinite(d.id) && d.id >= 0 && d.id < CHAR_GRID.CUSTOM_START;
             if (valid && gridSlots[d.id] === null) {
                 gridSlots[d.id] = d;
                 return;
@@ -738,12 +773,12 @@ function buildCharGridSlots({ silent = false } = {}) {
             'スプレッドシートのID指定に問題があります。空いているマスへ自動配置しました。\n'
             + (conflicts.length ? `  重複: ${conflicts.join(' / ')}\n` : '')
             + (noId.length ? `  範囲外: ${noId.join(' / ')}\n` : '')
-            + `  Charactersシートの ID 列（0〜${RANDOM_SLOT_INDEX - 1}で重複なし。右下はランダム用）を見直してください。`
+            + `  Charactersシートの ID 列（0〜${CHAR_GRID.CUSTOM_START - 1}で重複なし）を見直してください。`
         );
     }
 
     let idx = 0;
-    for (let i = 0; i < CHAR_GRID.OFFICIAL_SIZE; i++) {
+    for (let i = 0; i < CHAR_GRID.CUSTOM_START; i++) {
         if (gridSlots[i] === null && idx < unplaced.length) gridSlots[i] = unplaced[idx++];
     }
 
@@ -755,7 +790,7 @@ function buildCharGridSlots({ silent = false } = {}) {
 
 /** そのマスが新弟子の段（空きマス含む）かどうか */
 function isCustomRowIndex(i) {
-    return i >= CHAR_GRID.CUSTOM_START && i < CHAR_GRID.SIZE;
+    return i >= CHAR_GRID.CUSTOM_START && i < RANDOM_SLOT_INDEX;
 }
 
 if (typeof module !== 'undefined') module.exports = CONFIG;

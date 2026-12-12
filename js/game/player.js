@@ -144,7 +144,8 @@ class Player {
         // 技能による能力の上下（js/game/skills.js の setupBout で取組の始めに決まる）
         // 押しの専門家：寄りの間は −2、それ以外は ＋1（js/game/skills.js の dynMod）
         const dyn = typeof Skills !== 'undefined' ? Skills.dynMod(this, opponent) : 0;
-        const sk = k => (this["sk_" + k] || 0) + dyn;
+        // 巨神の抱擁：相手が持っていれば、寄り・寄られ・がっぷり四つの間はチカラ・ギジュツ −1（Skills.dynStat）
+        const sk = k => (this["sk_" + k] || 0) + dyn + (typeof Skills !== 'undefined' ? Skills.dynStat(this, opponent, k) : 0);
         let pwr = (this.baseStats.power || 5) + sk("power");
         let tech = (this.baseStats.tech || 5) + sk("tech");
         let spd = (this.baseStats.speed || 5) + sk("speed");
@@ -220,6 +221,8 @@ class Player {
         this.backLock = false;     // 後ろの連打を数えるため、押しっぱなしを1回にする
         this.tachiaiPick = null;   // 立ち合いで選んだ手：'grab' / 'inashi' / 'buchi' / 'none'（10秒何も押さなかった）
         this.tachiaiRun = null;    // 立ち合いで相手に向かって走っている間の手（当たったら null）
+        this.buchiHold = false;    // ぶちかましの後、動けるようになるまでぶちかましの体のまま（game.updatePoses）
+        this.lagHit = false;       // 掴み投げの後の隙の間（ぶつかられたら、はじかれてダメージ）
         this.tachiaiT = 0;         // 「手を着いて」からの刻み
         this.inashiFree = false;   // 空振りしても罰の無いいなし（立ち合いのいなし同士）
         this.gripPause = 0;        // 組んだ直後に止まる残りの刻み（game.js の startGrapple）

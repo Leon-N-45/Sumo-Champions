@@ -153,16 +153,16 @@ async function loadExternalData() {
             if (text) {
                 const rows = parseCSV(text);
 
-                // 身長スコア／体重スコアは1〜5を想定している。
+                // 身長スコア／体重スコアは1〜5を想定している（体重だけは 6 まで。勝る武者の専用の大きさ）。
                 // 実寸(184cmなど)が入ると体が十数倍に引き伸ばされて表示が壊れるため、
                 // 範囲内へ収めたうえで、どの力士が範囲外だったかを記録する。
                 const outOfRange = [];
-                const toScore = (raw, label, charName) => {
+                const toScore = (raw, label, charName, max = 5) => {
                     const n = parseInt(raw);
                     if (!Number.isFinite(n)) return 3;
-                    if (n < 1 || n > 5) {
+                    if (n < 1 || n > max) {
                         outOfRange.push(`${charName}の${label}=${n}`);
-                        return Math.min(5, Math.max(1, n));
+                        return Math.min(max, Math.max(1, n));
                     }
                     return n;
                 };
@@ -194,7 +194,7 @@ async function loadExternalData() {
                             skillDesc: (row['技能説明'] || '').trim(),
                             skillRuby: (row['ルビ'] || '').trim(),   // 技能名のカタカナのルビ
                             height: toScore(row['身長スコア'], '身長スコア', row['名前']),
-                            weight: toScore(row['体重スコア'], '体重スコア', row['名前']),
+                            weight: toScore(row['体重スコア'], '体重スコア', row['名前'], 6),
                             category: row['カテゴリ'] || "現役",
                             costume: (row['衣装'] || "").trim(), // 体画像の出し分け（例: ドレス）
                             // 体の肌の色（#e0a07a のような色の番号）。空なら顔の絵の肌色に合わせる（js/room/dressing.js）
@@ -214,7 +214,7 @@ async function loadExternalData() {
 
                 if (outOfRange.length) {
                     console.warn(
-                        '身長スコア／体重スコアが想定範囲(1〜5)を外れています。\n'
+                        '身長スコア／体重スコアが想定範囲(1〜5。体重は6まで)を外れています。\n'
                         + '  実寸(cm/kg)が入っていると体が極端に伸びるため、1〜5へ丸めて表示しています。\n'
                         + '  該当: ' + outOfRange.join(' / ') + '\n'
                         + '  Charactersシートの「身長スコア」「体重スコア」列を見直してください。'
@@ -282,7 +282,7 @@ async function loadExternalData() {
         }
 
         // 6. ガチャんこの景品（Goods シート）
-        //    ID・レアリティ（1-極／2-特上／3-上／4-並）・配置（同じ格の中の並び順）・装飾名・装飾タイプ（装飾／まわし／化粧まわし／特殊スキン）・画像ファイル名・説明
+        //    ID・レアリティ（1-極／2-特上／3-上／4-並）・配置（同じ格の中の並び順）・装飾名・装飾タイプ（装飾／まわし（画像ファイルがあれば化粧まわし）／特殊スキン）・画像ファイル名・説明
         {
             const text = await getSheetCsv('GOODS');
             if (text) {
@@ -291,7 +291,9 @@ async function loadExternalData() {
                 GOODS_DATA = parseCSV(text).map(row => {
                         const id = parseInt(row['ID'], 10);
                         const tier = TIER[String(row['レアリティ'] || '').replace(/^\s*\d+\s*-\s*/, '').trim()];
-                        const kind = KIND[String(row['装飾タイプ'] || '').trim()];
+                        let kind = KIND[String(row['装飾タイプ'] || '').trim()];
+                        // 化粧まわしも装飾タイプは「まわし」。画像ファイルがあるまわしは化粧まわしとして扱う（無いのは色だけのまわし）
+                        if (kind === 'maw' && String(row['画像ファイル名'] || '').trim()) kind = 'kesho';
                         const name = String(row['装飾名'] || '').trim();
                         if (!tier || !kind || (isNaN(id) && !name)) return null;
                         return {
