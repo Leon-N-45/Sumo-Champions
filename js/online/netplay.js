@@ -127,17 +127,26 @@ const NetSim = {
      * （計算し直さないと、勝負ありがどこにも記録されないまま進んでしまうため）。
      */
     allowDecision() {
-        if (this.canDecide()) return true;
+        if (this.canDecide()) {
+            // 勝負ありを決めた刻みを覚える（両者の入力が確定した刻みなので、両者とも同じ刻みになる）
+            if (this.online && this.decidedAt === null) this.decidedAt = this.frame;
+            return true;
+        }
         if (this.blockedFrame === null || this.frame < this.blockedFrame) this.blockedFrame = this.frame;
         return false;
     },
     blockedFrame: null,   // 勝負ありを止めた一番早い刻み（無ければ null）
+    // 勝負ありを決めた刻み（無ければ null）。勝負ありの後は、倒れる動き・勝った方が座るなど見た目だけで、
+    // 画面の時計で進む所もあるので、両者の計算は比べない・ずれも直さない
+    // （直すと、勝負ありより前の状態に戻ってしまい、勝負ありがやり直されずに片方だけ取組が続いてしまう）
+    decidedAt: null,
 
     // ---------------------------------------------------------------
     // 取組の状態の保存と復元
     // ---------------------------------------------------------------
     // 力士の中で、保存しない項目（見た目だけ・操作の割り当て・試合中に変わらない物）
-    SKIP_KEYS: new Set(['id', 'controls', 'poseTimer', 'flightKind', 'flightLandAt', 'fallDir', 'animClass']),
+    //   sonkyo：勝った方が座る（勝負ありの後、画面の時計で決まる）・flightAnim：飛ばされる動き（画面の部品）。どちらも見た目だけ
+    SKIP_KEYS: new Set(['id', 'controls', 'poseTimer', 'flightKind', 'flightLandAt', 'fallDir', 'animClass', 'sonkyo', 'flightAnim']),
 
     /** 力士の「数値・文字・真偽」の項目だけを写し取る（画面の部品や能力表は写さない） */
     snapPlayer(p) {
@@ -248,6 +257,7 @@ const NetSim = {
         this.emitted.clear();
         this.pending = [];
         this.blockedFrame = null;
+        this.decidedAt = null;
         this.checks = new Map();    // 刻み → 自分の状態の要約
         this.desync = false;
         this.resyncCount = 0;
@@ -459,6 +469,8 @@ const NetSim = {
         if (msg.t === 'sum') {
             // ずれを直す前に計算した要約は比べない（直した回数＝epoch が同じものだけ比べる）
             if ((msg.e || 0) !== this.epoch) return;
+            // 勝負ありの後の刻みは比べない（見た目だけで、画面の時計で進む所もあるため）
+            if (this.decidedAt !== null && msg.f >= this.decidedAt) return;
             const mine = this.checks.get(msg.f);
             if (mine && mine !== msg.sum && !this.desync) {
                 this.desync = true;
@@ -554,6 +566,7 @@ const NetSim = {
 
         // --- 4. この刻みを計算する ---
         // 相手から届いた「正しい状態」がちょうどこの刻みのものなら、差し替えてから計算する
+        if (this.pendingResync && this.decidedAt !== null) this.pendingResync = null;   // 勝負ありの後は合わせない
         if (this.pendingResync && this.pendingResync.f === this.frame) {
             this.restore(game, this.pendingResync.snap);
             this.pendingResync = null;
@@ -564,7 +577,7 @@ const NetSim = {
 
         // --- 5. 確定した刻みの状態の要約を、ときどき送り合ってずれを確かめる ---
         const cf = this.remoteConfirmed - (this.remoteConfirmed % this.CHECK_EVERY);
-        if (cf > 0 && cf < this.frame && !this.checks.has(cf) && this.snaps.has(cf + 1)) {
+        if (cf > 0 && cf < this.frame && !this.checks.has(cf) && this.snaps.has(cf + 1) && (this.decidedAt === null || cf < this.decidedAt)) {
             // cf+1 の計算前の状態 ＝ cf を計算し終えた状態
             const sum = this.hashSnap(this.snaps.get(cf + 1));
             this.checks.set(cf, sum);
@@ -600,6 +613,7 @@ const NetSim = {
      */
     sendResync() {
         if (this.resyncCount >= this.MAX_RESYNC) return;
+        if (this.decidedAt !== null) return;   // 勝負ありの後は直さない（decidedAt）
         let f = Math.min(this.frame, this.remoteConfirmed + 1);
         while (f > 0 && !this.snaps.has(f)) f--;
         if (!this.snaps.has(f)) return;
@@ -614,6 +628,8 @@ const NetSim = {
     /** ずれの直し（入った側）：届いた状態に合わせ、そこから今の刻みまで計算し直す */
     applyResync(msg) {
         if (this.isHost || !this.game) return;
+        // 勝負ありの後に届いた時は合わせない。勝負ありより前の状態に戻すと、勝負ありがやり直されず片方だけ取組が続くため
+        if (this.decidedAt !== null) { console.warn(`オンライン対戦：勝負ありの後なので、刻み${msg.f}の状態には合わせません`); return; }
         const game = this.game;
         this.epoch = msg.e || (this.epoch + 1);
         this.clearChecksFrom(msg.f);

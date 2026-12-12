@@ -129,11 +129,11 @@ const Dressing = {
         if (this._keshoList && this._keshoSrc === rows) return this._keshoList;
         this._keshoSrc = rows;
         this._keshoList = rows.filter(g => g.kind === 'kesho' && g.img)
-            .map(g => ({ id: 'kesho_' + g.key, name: g.name, desc: g.desc, img: this.goodsImg(g.img) }));
+            // art：化粧まわし全体の絵（tools/make_kesho_art.js が前もって作る）
+            .map(g => ({ id: 'kesho_' + g.key, name: g.name, desc: g.desc, img: this.goodsImg(g.img), art: this.goodsImg('kesho/' + g.img.replace(/\.(jpe?g|webp)$/i, '.png')) }));
         return this._keshoList;
     },
     kesho(id) { return this.KESHO.find(i => i.id === id) || null; },
-    KESHO_ROPE: [212, 168, 72],   // 縄・房の金
     /**
      * 体の絵ごとの、白い化粧まわしの体：[assets/img/body/kesho/ の絵, 傾き（度）の見当, 前と奥のどちらだけ残すか]。
      * 1P・2P は同じ形。無いポーズ（win3・身支度の dress など）には付けない。
@@ -158,8 +158,7 @@ const Dressing = {
         const p = (!ks || typeof KeshoPaint === 'undefined') ? Promise.resolve(null)
             : Promise.all([this._loadImg(ks.img), this.keshoBlank()]).then(([pic, blank]) => {
                 if (!pic || !blank) return null;
-                const painted = KeshoPaint.fit(pic, blank, 'apron');
-                return KeshoPaint.source(painted, blank, { ropeCol: this.KESHO_ROPE, bandEdgeCol: 'auto' });
+                return KeshoPaint.sourceFromApron(pic, blank);
             }).catch(e => { console.warn('化粧まわしの絵を作れません:', id, e); return null; });
         this._keshoSrcs.set(id, p);
         return p;
@@ -175,21 +174,14 @@ const Dressing = {
         });
         return this._keshoBlank;
     },
-    /** 景品の絵：化粧まわし全体（体なし）に色を付けた絵の場所。できるまでは null（keshoArt で作る） */
+    /** 景品の絵：化粧まわし全体（体なし）に色を付けた絵。ふつうは前もって作った絵（KESHO の art）、無ければ keshoArt でその場で作る */
     keshoArtUrl(id) { return (this._keshoArts && this._keshoArts.get(id)) || null; },
     keshoArt(id) {
         this._keshoArtP = this._keshoArtP || new Map();
         if (this._keshoArtP.has(id)) return this._keshoArtP.get(id);
         const p = Promise.all([this.keshoSrc(id), this.keshoBlank()]).then(([src, blank]) => new Promise(resolve => {
-            if (!src || !blank) { resolve(null); return; }
-            const c = KeshoPaint.paint(blank, src, 0);
-            // まわりの透明な所を切って、少しすきまを残す
-            const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
-            let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
-            for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3] > 16) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-            if (x1 < 0) { resolve(null); return; }
-            const pad = 4, o = document.createElement('canvas'); o.width = x1 - x0 + 1 + pad * 2; o.height = y1 - y0 + 1 + pad * 2;
-            o.getContext('2d').drawImage(c, x0 - pad, y0 - pad, o.width, o.height, 0, 0, o.width, o.height);
+            const o = src && blank ? KeshoPaint.art(blank, src) : null;
+            if (!o) { resolve(null); return; }
             o.toBlob(b => {
                 const url = b ? URL.createObjectURL(b) : null;
                 if (url) { this._keshoArts = this._keshoArts || new Map(); this._keshoArts.set(id, url); }

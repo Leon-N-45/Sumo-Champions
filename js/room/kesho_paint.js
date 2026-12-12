@@ -407,6 +407,26 @@ const KeshoPaint = {
         }
     },
 
+    ROPE: [212, 168, 72],   // 縄・房の金
+    /** 前垂れの絵から、写す元を作る（縄・房は金、帯の上下の端は絵の目立つ色）。blank：白い化粧まわし（体なし） */
+    sourceFromApron(apronImg, blankImg) {
+        return this.source(this.fit(apronImg, blankImg, 'apron'), blankImg, { ropeCol: this.ROPE, bandEdgeCol: 'auto' });
+    },
+    /**
+     * 景品の絵：化粧まわし全体（体なし）に色を付け、まわりの透明な所を切った canvas。
+     * 前もって tools/make_kesho_art.js が assets/img/goods/kesho/ に作っておく（無い時はゲームがその場で作る）
+     */
+    art(blankImg, src) {
+        const c = this.paint(blankImg, src, 0);
+        const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+        let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
+        for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3] > 16) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+        if (x1 < 0) return null;
+        const pad = 4, o = document.createElement('canvas'); o.width = x1 - x0 + 1 + pad * 2; o.height = y1 - y0 + 1 + pad * 2;
+        o.getContext('2d').drawImage(c, x0 - pad, y0 - pad, o.width, o.height, 0, 0, o.width, o.height);
+        return o;
+    },
+
     /**
      * 白い化粧まわしの体に、写す元の柄を付けた canvas を返す。
      * canvas._mask：色を付けた所（とそのまわり 2px）の印。肌の色を変える時に、ここは変えない

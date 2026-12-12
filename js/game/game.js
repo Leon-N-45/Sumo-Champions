@@ -2227,7 +2227,7 @@ class GameManager {
         const s = this.grapple.slave; const m = this.grapple.master;
         if (m && m.gripPause > 0) return;   // 組んだ直後の止まる間は、投げなども出ない
         // 組んでいる時の技（寄っている・寄られている・がっぷり四つ、みな同じ）
-        //   下＋上（溜め75%）：掴み投げ（下を押しながら上を押した瞬間）。寄られている側は、そうでなければいなし
+        //   下＋上（溜め75%）：掴み投げ（下を押しながら上を押した瞬間）。寄られている側は、そうでなければいなし（がっぷり四つではいなせない）
         //   下＋前（溜め50%）：ぶちかまし（下を押しながら前を押した瞬間）
         //   掴み（溜め50%）：寄られている→がっぷり四つ、がっぷり四つ→自分が寄る側に（grappleGrip）
         const holding = (p) => this.frameKeys.has(p.controls.d);
@@ -2235,7 +2235,7 @@ class GameManager {
             if (!p || p.isCPU || !this.grapple.active) continue;
             if (this.isPlayerControl(p, code, 'u')) {
                 if (p.charge >= p.nageNeed() && holding(p)) this.handleGrappleCounter(p, o, 'throw');
-                else if (p === s) this.handleInashi(s, m);
+                else if (p === s && !this.grapple.mutual) this.handleInashi(s, m);
                 return;
             }
             if (this.isPlayerControl(p, code, 'fwd')) { if (p.charge >= p.buchiNeed() && holding(p)) this.handleGrappleCounter(p, o, 'push'); return; }

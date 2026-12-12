@@ -135,6 +135,9 @@ const MAW_FILE = { '赤': 'red', '橙': 'orange', '黄': 'yellow', '緑': 'green
     '水玉': 'dots', '桜': 'sakura', '青海波': 'seigaiha', '炎': 'flame', '稲妻': 'thunder', '唐草': 'karakusa', '星': 'star' };
 function goodsImg(r) {
     const file = String(r['画像ファイル名'] || '').trim();
+    // 化粧まわし（まわしで画像ファイル名がある物）：化粧まわし全体の絵（tools/make_kesho_art.js が作る）があればそれ
+    const kesho = 'goods/kesho/' + file.replace(/\.(jpe?g|webp)$/i, '.png');
+    if (file && /^(化粧)?まわし$/.test(String(r['装飾タイプ'] || '').trim()) && window.KANRI_THUMBS && KANRI_THUMBS.has(kesho)) return imgUrl(kesho);
     if (file) return imgUrl('goods/' + file);
     if (String(r['装飾タイプ'] || '').trim() !== 'まわし') return '';
     const name = String(r['装飾名'] || '').trim();

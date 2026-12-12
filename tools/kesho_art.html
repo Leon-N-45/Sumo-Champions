@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>化粧まわしの景品の絵を作る</title>
+<!--
+  tools/make_kesho_art.js が、見えない Edge で開いて使う画面。
+  ?files=a.png,b.png の前垂れの絵（assets/img/goods/）から、化粧まわし全体の絵を作り、
+  { ファイル名: PNG の base64 } を、開いたサーバーへ送る（/result。ゲームの Dressing.keshoArt と同じ作り方：js/room/kesho_paint.js）
+-->
+<script src="../js/room/kesho_paint.js"></script>
+</head>
+<body>
+<pre id="out"></pre>
+<script>
+(async () => {
+    const MAX_W = 600;   // 景品の絵の横幅（カードでは 96〜118px で出す。管理部屋で大きく見る時用に少し大きめ）
+    const load = s => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = s; });
+    const files = (new URLSearchParams(location.search).get('files') || '').split(',').filter(Boolean);
+    const out = {};
+    const img = await load('../assets/img/body/kesho/mawashi.png');
+    // ゲームと同じく 1000px までに縮めた白い化粧まわし（Dressing.keshoBlank）
+    const f = Math.min(1, 1000 / Math.max(img.naturalWidth, img.naturalHeight));
+    const blank = document.createElement('canvas'); blank.width = Math.round(img.naturalWidth * f); blank.height = Math.round(img.naturalHeight * f);
+    blank.getContext('2d').drawImage(img, 0, 0, blank.width, blank.height);
+    for (const file of files) {
+        try {
+            const pic = await load('../assets/img/goods/' + file);
+            if (!pic) { out[file] = { error: '絵を読めません' }; continue; }
+            const art = KeshoPaint.art(blank, KeshoPaint.sourceFromApron(pic, blank));
+            if (!art) { out[file] = { error: '作れません' }; continue; }
+            const k = Math.min(1, MAX_W / art.width), c = document.createElement('canvas');
+            c.width = Math.round(art.width * k); c.height = Math.round(art.height * k);
+            const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(art, 0, 0, c.width, c.height);
+            out[file] = { png: c.toDataURL('image/png').split(',')[1] };
+        } catch (e) { out[file] = { error: String(e && e.message || e) }; }
+    }
+    document.getElementById('out').textContent = Object.keys(out).map(k => k + '：' + (out[k].error || 'できた')).join('\n');
+    document.title = 'done';
+    try { await fetch('/result', { method: 'POST', body: JSON.stringify(out) }); } catch (e) { /* ふつうに開いた時はサーバーが無い */ }
+})();
+</script>
+</body>
+</html>

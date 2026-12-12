@@ -28,6 +28,10 @@ const PAGES = ['index.html', 'card.html', 'kanri/index.html'];
     console.log(`kanri/fonts.css: ${keep.length} / ${blocks.length} 個の書体の区切り`);
 }
 
+// 化粧まわしの景品の絵（化粧まわし全体を 1 枚の絵に。tools/make_kesho_art.js。Edge で作る）
+try { console.log(require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'make_kesho_art.js')], { encoding: 'utf8', timeout: 240000 }).trim()); }
+catch (e) { console.log('化粧まわしの景品の絵を作れませんでした：' + e.message); }
+
 // 管理部屋の一覧に出す小さい絵（tools/make_thumbs.ps1。Windows の時だけ）
 if (process.platform === 'win32') {
     try { console.log(require('child_process').execFileSync('powershell', ['-ExecutionPolicy', 'Bypass', '-Command', `[Console]::OutputEncoding = [Text.Encoding]::UTF8; & '${path.join(__dirname, 'make_thumbs.ps1')}'`], { encoding: 'utf8' }).trim()); }
