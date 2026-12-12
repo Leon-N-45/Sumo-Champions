@@ -11,7 +11,7 @@
  */
 // 遠隔（オンライン対戦）の仲介サーバー（server/signaling。js/core/config.js の ONLINE_SIGNAL_URL と同じ）。参加者の画面で使う
 const SIGNAL_URL = 'https://sumocham-signal.leon-noguchi.workers.dev';
-const API_URL = 'https://script.google.com/macros/s/AKfycbxQb0tIa14Pd4DcRGbdySHGafvtDI13u8Ms57iqbZdvZvaysL1u6pUGfGYQ8JSWHImI/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbxLAeIGzapG9PBwSQFRpcQmYHNox6lGVmkFxvCrYeOmlKAkyF4CMwNB6LQeG1D5EklP/exec';
 
 // ---------------------------------------------------------------
 // 表ごとの見せ方
