@@ -300,8 +300,9 @@ const BANZUKE = [
 ];
 
 export class Ranking {
-    constructor(state) {
+    constructor(state, env) {
         this.state = state;
+        this.env = env;
         this.sql = state.storage.sql;
         this.sql.exec(`CREATE TABLE IF NOT EXISTS players (
             id TEXT PRIMARY KEY, secret TEXT NOT NULL, name TEXT NOT NULL,
@@ -365,6 +366,7 @@ export class Ranking {
         const url = new URL(request.url);
         const body = request.method === 'POST' ? await request.json().catch(() => ({})) : {};
         this.finalizeLoneReports();
+        if (url.pathname.startsWith('/rank/admin/')) return this.admin(url.pathname, body);
 
         switch (url.pathname) {
             // 名簿に登録する（初めての人）・名前を変える
@@ -443,6 +445,54 @@ export class Ranking {
             }
         }
         return this.json({ error: 'not found' }, 404);
+    }
+
+    /**
+     * スモチャン管理部屋（kanri/）から：参加している人を見る・名前を変える・消す
+     *   野口さんの鍵（Cloudflare の秘密の値 KANRI_ADMIN_KEY。管理部屋の野口さんの合言葉と同じにする）が要る
+     *     npx wrangler secret put KANRI_ADMIN_KEY
+     *   登録していなければ、誰も使えない
+     */
+    admin(pathname, body) {
+        const key = this.env && this.env.KANRI_ADMIN_KEY;
+        if (!key || String(body.key || '') !== key) return this.json({ ok: false, error: '野口さんの合言葉が違います（サーバーの KANRI_ADMIN_KEY）' }, 403);
+        switch (pathname) {
+            // 全員（新しく動いた順）。遠征IDは頭の8文字だけ見せる（全部は合言葉の代わりにもなるので）
+            case '/rank/admin/players': {
+                const rows = this.sql.exec('SELECT * FROM players ORDER BY updated DESC LIMIT 5000').toArray();
+                return this.json({ ok: true, players: rows.map(p => ({
+                    id: p.id, short: p.id.slice(0, 8), name: p.name, updated: p.updated,
+                    single: this.rankOf(p, 'single'), team: this.rankOf(p, 'team')
+                })) });
+            }
+            case '/rank/admin/rename': {
+                const p = this.player(String(body.id || ''));
+                if (!p) return this.json({ ok: false, error: 'その人はいません' }, 404);
+                const name = String(body.name || '').replace(/[<>&"'`\\]/g, '').slice(0, 10);
+                if (!name) return this.json({ ok: false, error: '名前が空です' }, 400);
+                const base = name.replace(/部屋$/, '');
+                if (this.sql.exec('SELECT id FROM players WHERE (name = ? OR name = ?) AND id != ?', base, base + '部屋', p.id).toArray().length) return this.json({ ok: false, error: 'ほかの人と同じ名前です' }, 409);
+                this.sql.exec('UPDATE players SET name = ? WHERE id = ?', name, p.id);
+                return this.json({ ok: true });
+            }
+            // 消す：名簿から消す（その人の端末は、次に遠隔を開いた時に新しい人として登録し直される）。
+            //   まだ決まっていない公式戦の部屋は、その人の分は無かったことにする
+            case '/rank/admin/delete': {
+                const p = this.player(String(body.id || ''));
+                if (!p) return this.json({ ok: false, error: 'その人はいません' }, 404);
+                this.sql.exec('DELETE FROM players WHERE id = ?', p.id);
+                this.sql.exec('UPDATE rooms SET done = 2 WHERE done = 0 AND (a = ? OR b = ?)', p.id, p.id);
+                return this.json({ ok: true });
+            }
+            // 成績だけを初めに戻す（個人戦・団体戦とも。名前はそのまま）
+            case '/rank/admin/reset': {
+                const p = this.player(String(body.id || ''));
+                if (!p) return this.json({ ok: false, error: 'その人はいません' }, 404);
+                this.sql.exec('UPDATE players SET rating = ?, games = 0, wins = 0, rating_team = ?, games_team = 0, wins_team = 0 WHERE id = ?', START_RATING, START_RATING, p.id);
+                return this.json({ ok: true });
+            }
+        }
+        return this.json({ ok: false, error: 'not found' }, 404);
     }
 
     /** 2人の報告がそろったら、食い違いが無ければレートを動かす */

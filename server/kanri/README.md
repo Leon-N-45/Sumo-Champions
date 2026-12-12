@@ -75,3 +75,16 @@ Apps Script のエディタで、上の関数の選択を `testNotify` にして
 ## カードの画面
 
 - 管理部屋のカードは `card.html`（カードを描くのに要る css・js だけを読む軽い画面）で描く。ゲームの `index.html?cardview` も同じ描き方で動く。
+
+## 参加者（遠隔に登録した人）
+
+- 管理部屋の「参加者」タブ（野口さんで入った時だけ出る）で、遠隔に登録した人を見る・名前を変える・成績を消す・消すができる。
+- 中身は遠隔の仲介サーバー（server/signaling の Ranking）にある。使うには、サーバーに野口さんの合言葉を覚えさせる（管理部屋の野口さんの合言葉と同じ文字）：
+  - `cd server\signaling`
+  - `npx wrangler secret put KANRI_ADMIN_KEY`（聞かれたら合言葉を入れる）
+  - `npx wrangler deploy`
+
+## 軽くするための物
+
+- `assets/img/thumbs/`：一覧に出す小さい絵。`tools/make_thumbs.ps1` が作る（`node tools/stamp_version.js` が呼ぶ）。
+- `kanri/fonts.css`：管理部屋で使う書体だけ。`node tools/stamp_version.js` が `css/webfonts.css` から作る。

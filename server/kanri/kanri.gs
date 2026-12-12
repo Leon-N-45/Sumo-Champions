@@ -48,11 +48,30 @@ function roleOf(key) {
     return null;
 }
 
-/** アプリから来た文字を、セルに入れる値に（TRUE/FALSE はチェックボックス用に真偽にする） */
+/**
+ * アプリから来た文字を、セルに入れる値に（TRUE/FALSE はチェックボックス用に真偽にする）
+ *   = から始まる文字は、数式にならないよう前に ' を付けて文字として入れる
+ *   （申請の値に IMPORTXML などの数式を入れて、承認した時や計算した時に外へ読みに行かせる、ということをさせない）
+ */
 function cellValue(v) {
     if (v === 'TRUE') return true;
     if (v === 'FALSE') return false;
+    if (typeof v === 'string' && /^\s*=/.test(v)) return "'" + v;
     return v;
+}
+
+/**
+ * 書き込む値を確かめる。ゲームは名前や説明を HTML のまま描くので、< > は改行の <br> だけ許す
+ *   （<img onerror=…> などを入れられると、ゲームや管理部屋を開いた人の端末で好きな事をされてしまう）
+ */
+function badValue(changes) {
+    for (const c of changes) {
+        const vals = c.op === 'add' ? Object.values(c.values || {}) : [c.after];
+        for (const v of vals) {
+            if (/[<>]/.test(String(v ?? '').replace(/<br\s*\/?>/gi, ''))) return (c.label || '') + ' の ' + (c.col || '値') + '：< と > は使えません（改行は <br> だけ使えます）';
+        }
+    }
+    return '';
 }
 
 function json(o) {
@@ -81,14 +100,9 @@ function reqSheet() {
 // ------------------------------------------------------------------
 // 読み出し
 // ------------------------------------------------------------------
-function doGet(e) {
-    try {
-        const action = (e && e.parameter && e.parameter.action) || 'data';
-        // 表の中身は合言葉を付けた POST {action:'data'} でだけ渡す（URL を知っているだけでは読めない）
-        return json({ ok: false, error: '知らない操作です' });
-    } catch (err) {
-        return json({ ok: false, error: String(err.message || err) });
-    }
+/** 表の中身は合言葉を付けた POST {action:'data'} でだけ渡す（URL を知っているだけでは読めない） */
+function doGet() {
+    return json({ ok: false, error: '知らない操作です' });
 }
 
 const CACHE_SEC = 300;
@@ -195,6 +209,8 @@ function listRequests() {
 function submit(body, role) {
     const changes = body.changes || [];
     if (!changes.length) return { ok: false, error: '変更がありません' };
+    const bad = badValue(changes);
+    if (bad) return { ok: false, error: bad };
     const name = String(body.name || '名無し').slice(0, 20);
     const title = String(body.title || '').slice(0, 60);
     const id = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyMMdd-HHmmss') + '-' + Math.floor(Math.random() * 1000);
@@ -246,6 +262,8 @@ function approve(id, force, note) {
 
 /** 変更をまとめて書き込む。食い違い（今の値が before と違う）があれば、force でない限り何も書かずに返す */
 function applyAll(changes, force) {
+    const bad = badValue(changes);
+    if (bad) return { ok: false, error: bad };
     const conflicts = [];
     const plan = [];
     changes.forEach((c, i) => {
@@ -254,6 +272,7 @@ function applyAll(changes, force) {
         if (c.op === 'add') { plan.push({ c: c, sh: sh, head: head }); return; }
         const col = head.indexOf(c.col) + 1;
         if (!col) throw new Error('列が見つかりません: ' + c.col);
+        if (!(Number(c.row) >= 2)) throw new Error('行の番号がおかしいです: ' + c.row);   // 見出しの行は書き換えさせない
         const cell = sh.getRange(c.row, col);
         if (cell.getFormula()) throw new Error('数式の欄は書き換えられません: ' + c.col);
         const now = cell.getDisplayValue();

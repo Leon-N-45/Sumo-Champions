@@ -17,6 +17,23 @@ const ROOT = path.resolve(__dirname, '..');
 // card.html：管理部屋のカードだけの画面。kanri/index.html：管理部屋
 const PAGES = ['index.html', 'card.html', 'kanri/index.html'];
 
+// 管理部屋は、使う書体（M PLUS Rounded 1c の太字 700・800 と Yuji Syuku）の分だけを読む（css/webfonts.css は 1MB あり、ほかの書体も入っている）
+//   css/webfonts.css から切り出して kanri/fonts.css に書く（css/ と kanri/ は同じ深さなので、中の ../assets/ はそのまま使える）
+{
+    const KEEP = [["'M PLUS Rounded 1c'", '700'], ["'M PLUS Rounded 1c'", '800'], ["'Yuji Syuku'", '400']];
+    const src = fs.readFileSync(path.join(ROOT, 'css/webfonts.css'), 'utf8');
+    const blocks = src.match(/@font-face\s*\{[^}]*\}/g) || [];
+    const keep = blocks.filter(b => KEEP.some(([f, w]) => b.includes('font-family: ' + f) && new RegExp('font-weight:\\s*' + w + ';').test(b)));
+    fs.writeFileSync(path.join(ROOT, 'kanri/fonts.css'), '/* kanri/fonts.css  ※tools/stamp_version.js が css/webfonts.css から作る。直接編集しないこと */\n' + keep.join('\n') + '\n');
+    console.log(`kanri/fonts.css: ${keep.length} / ${blocks.length} 個の書体の区切り`);
+}
+
+// 管理部屋の一覧に出す小さい絵（tools/make_thumbs.ps1。Windows の時だけ）
+if (process.platform === 'win32') {
+    try { console.log(require('child_process').execFileSync('powershell', ['-ExecutionPolicy', 'Bypass', '-Command', `[Console]::OutputEncoding = [Text.Encoding]::UTF8; & '${path.join(__dirname, 'make_thumbs.ps1')}'`], { encoding: 'utf8' }).trim()); }
+    catch (e) { console.log('サムネを作れませんでした：' + e.message); }
+}
+
 for (const page of PAGES) {
     const file = path.join(ROOT, page);
     let html = fs.readFileSync(file, 'utf8');

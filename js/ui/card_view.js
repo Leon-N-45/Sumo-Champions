@@ -1,6 +1,6 @@
 /**
  * card_view.js
- * カードだけを見せる形（index.html?cardview）。スモチャン管理部屋（kanri/）が中に埋め込んで、
+ * カードだけを見せる形（card.html か index.html?cardview）。スモチャン管理部屋（kanri/）が中に埋め込んで、
  * 編集中のスプシの値で、ゲームと同じカード（力士・景品・土俵）を描くのに使う。
  *
  *   管理部屋から postMessage で受け取る：
@@ -22,9 +22,11 @@ const CardView = {
         box.id = 'cardview-root';
         document.body.appendChild(box);
         window.addEventListener('message', e => {
+            // 同じサイト（管理部屋）から来た知らせだけ。ほかのサイトが埋め込んで名前などに HTML を入れても、ここで描かない
+            if (e.origin !== location.origin) return;
             const m = e.data;
             if (!m || m.type !== 'cardview') return;
-            this.show(m).catch(err => { box.innerHTML = `<div class="cv-error">カードを描けませんでした：${String(err && err.message || err)}</div>`; });
+            this.show(m).catch(err => { box.innerHTML = '<div class="cv-error"></div>'; box.firstChild.textContent = 'カードを描けませんでした：' + String(err && err.message || err); });
         });
         this.post({ type: 'cardview-ready' });
     },
