@@ -429,6 +429,18 @@ const SoundFX = {
             o.type='triangle'; o.frequency.setValueAtTime(400,t); o.frequency.linearRampToValueAtTime(800,t+0.5);
             g.gain.setValueAtTime(vol, t);
             g.gain.linearRampToValueAtTime(0.01,t+0.3);
+        } else if(type==='beep') {
+            // デジタルの「ピッ」（がっぷり四つのミニゲームで押した時）
+            o.type='square'; o.frequency.setValueAtTime(1760,t);
+            g.gain.setValueAtTime(vol*0.5, t); g.gain.setValueAtTime(0.0001, t+0.05);
+        } else if(type==='signal') {
+            // ハンノウの合図「ピピッ」
+            o.type='square'; o.frequency.setValueAtTime(2093,t); o.frequency.setValueAtTime(2637,t+0.08);
+            g.gain.setValueAtTime(vol*0.6, t); g.gain.setValueAtTime(0.0001, t+0.18);
+        } else if(type==='buzz') {
+            // お手つきの「ブッ」
+            o.type='square'; o.frequency.setValueAtTime(110,t);
+            g.gain.setValueAtTime(vol*0.6, t); g.gain.setValueAtTime(0.0001, t+0.3);
         } else if(type==='miss') {
             o.type='sawtooth'; o.frequency.setValueAtTime(200,t); o.frequency.linearRampToValueAtTime(50,t+0.3);
             g.gain.setValueAtTime(vol, t);

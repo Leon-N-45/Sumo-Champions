@@ -746,7 +746,29 @@ class AIController {
         // がっぷり四つ：目押しの勝負。ゲージがその高さを通る刻みで掴みボタンを1回押す（1回しか押せない）
         if (grapple.mutual) {
             const gm = typeof game !== 'undefined' ? game : null;
-            if (!gm || !gm.gappuriPos || (me.gripPause || 0) > 0 || (me.gpStop ?? -1) >= 0 || (me.gpShow || 0) > 0) { this.gpAim = undefined; return; }
+            if (!gm || !gm.gappuriPos || (me.gripPause || 0) > 0 || (me.gpShow || 0) > 0) { this.gpAim = undefined; return; }
+            // 連打：押す・放すをくり返す（上の番付ほど速い。押した瞬間で1回）
+            if (me.gpKind === 1) {
+                // 人は「どのゲームか」を見てから押し始めるので、CPU も始めに少し間を置く（上の番付ほど短い。0.4〜0.9秒くらい）
+                if (this.gpRendaWait === undefined) this.gpRendaWait = Math.round(24 + (1 - A) * 18 + Math.random() * 12);
+                if ((me.gpT || 0) < this.gpRendaWait) return;
+                this.gpMash = (this.gpMash || 0) + 1;
+                const beat = A >= 0.8 ? 4 : A >= 0.4 ? 5 : 6;   // 横綱で1秒に7〜8回くらい
+                if (Math.floor(this.gpMash / beat) % 2 === 0) this.aiKeys.add(k.g);
+                return;
+            }
+            if ((me.gpStop ?? -1) >= 0) { this.gpAim = undefined; return; }
+            // ハンノウ：合図が出てから、反応の速さ（上の番付ほど速い）だけ待って押す。下の番付は、ときどきお手つき
+            if (me.gpKind === 2) {
+                if (this.gpAim === undefined) {
+                    this.gpAim = Math.round(9 + (1 - A) * 18 + Math.random() * 10);   // 合図から押すまでの刻み
+                    this.gpFoulAt = Math.random() < 0.15 * (1 - A) ? Math.floor(Math.random() * Math.max(1, me.gpSig || 1)) : -1;
+                }
+                const t = me.gpT || 0;
+                if (this.gpFoulAt >= 0 && t >= this.gpFoulAt && t < (me.gpSig || 0)) { this.aiKeys.add(k.g); return; }
+                if (gm.gappuriSignal(me) && t - (me.gpSig || 0) + 1 >= this.gpAim) this.aiKeys.add(k.g);
+                return;
+            }
             // 狙う刻み（上の端の少し手前）に、ずれ（上の番付ほど小さい）を足す。遅れて上の端を越えると、戻った所（0％近く）で止まる
             const per = gm.gappuriPeriod(me);
             if (this.gpAim === undefined) {
@@ -761,7 +783,7 @@ class AIController {
             if (ph === ((this.gpAim % per) + per) % per || (me.gpClock || 0) < 6) this.aiKeys.add(k.g);
             return;
         }
-        this.gpAim = undefined;
+        this.gpAim = undefined; this.gpRendaWait = undefined; this.gpMash = 0;
 
         // 決着間際は押し切る
         if (me.stamina <= 1.1 || opp.stamina <= 1.1) { this.aiKeys.add(g.keyFwd); return; }
@@ -799,6 +821,8 @@ class AIController {
             if (isMaster && Math.random() < (likesBuchi ? 0.4 : likesThrow ? 0.15 : 0.3)) goal = 'yori';
             // 相手がよく組んで投げてくる → 投げを待たずに早めに押し返す
             if (Math.random() < this.habitRate('grabThrow') * 2 * A) goal = 'push';
+            // 寄られている側はぶちかましを出せないので、押し返しの代わりに 50 で組み返して、がっぷり四つに持ち込む
+            if (!isMaster && goal === 'push') goal = 'grip';
             this.grab = { goal, startFrames: 0 };
         }
         const plan = this.grab;
@@ -833,12 +857,17 @@ class AIController {
         // 相手の投げが先に来そう → 50あるなら先に押し返す（間に合わないなら寄って出す）
         const oppThreat = sees && opp.charge >= 60 && oppTo100 < myTo100;
         if (oppThreat && Math.random() < 0.35 + A * 0.65) {
-            if (me.charge >= me.buchiNeed() && !oppInashi) { this.aiKeys.add(g.keyFwd); return; }
+            if (isMaster && me.charge >= me.buchiNeed() && !oppInashi) { this.aiKeys.add(g.keyFwd); return; }
+            if (!isMaster && me.charge >= 50 && !me.chargeLock) { this.aiKeys.add(k.g); return; }   // 寄られている側は組み返す
             if (isMaster) { this.aiKeys.delete(k.d); this.aiKeys.add(g.keyFwd); return; }
         }
 
         if (plan.goal === 'push') {
-            if (me.charge >= me.buchiNeed() && !oppInashi) this.aiKeys.add(g.keyFwd);
+            if (isMaster && me.charge >= me.buchiNeed() && !oppInashi) this.aiKeys.add(g.keyFwd);
+            return;
+        }
+        if (plan.goal === 'grip') {
+            if (me.charge >= 50) this.aiKeys.add(k.g);
             return;
         }
         if (plan.goal === 'yori') {

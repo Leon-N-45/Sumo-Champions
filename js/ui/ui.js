@@ -552,7 +552,8 @@ class UIManager {
             }
             // 技能のバッジの入れ物を最初から置いておく。後から置くと行の並べ方が変わって欄の高さが縮み、取組の画面が少し動くため
             if (typeof Skills !== 'undefined' && Skills.badgeBox) Skills.badgeBox(pid);
-            box.addEventListener('click', () => this.toggleControlsView(pid));
+            // 切り替えは上の札（コマンド／パラメータ）を押した時だけ。欄のほかの所を押しても変わらない
+            box.addEventListener('click', e => { if (e.target.closest('.ctrl-switch')) this.toggleControlsView(pid); });
         });
     }
 
@@ -748,13 +749,135 @@ class UIManager {
      * 下から上へ塗られて、上まで行くと下に戻る。上の端が 100％。3秒たつまで％は見せず、たったら「デデン！」の音と一緒に出して、勝った方を金に光らせる。残りの秒は二人のゲージの真ん中
      */
     /**
+     * 電脳世界の力士：形の内側を体の色一色で塗る（SVG のフィルター #gp-sil-p1 / -p2）。
+     *   縁の光は css（#stage.gp-cyber）で行司と同じ光り方。色は 1P 青・2P 赤・CPU 緑（--gp-edge）
+     *   体の色は、体の絵の胸のあたりで一番多い色（絵が変わった時だけ数え直す）
+     */
+    cyberSilhouette(ps) {
+        if (!this._gpSilSvg) {
+            const NS = 'http://www.w3.org/2000/svg';
+            const svg = document.createElementNS(NS, 'svg');
+            svg.setAttribute('width', '0'); svg.setAttribute('height', '0');
+            svg.style.position = 'absolute';
+            svg.innerHTML = ['p1', 'p2'].map(id => `<filter id="gp-sil-${id}" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
+                <feFlood class="gp-sil-color" flood-color="#f2b48a" result="c"/>
+                <feComposite in="c" in2="SourceAlpha" operator="in"/>
+            </filter>
+            <filter id="gp-edge-${id}" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
+                <feFlood class="gp-edge-color" flood-color="#39ff88" result="c"/>
+                <feComposite in="c" in2="SourceAlpha" operator="in"/>
+            </filter>`).join('');
+            document.body.appendChild(svg);
+            this._gpSilSvg = svg;
+            this._gpSkin = {};
+        }
+        ps.forEach(p => {
+            const img = p.el && p.el.querySelector('.body-img');
+            const flood = this._gpSilSvg.querySelector(`#gp-sil-${p.id} .gp-sil-color`);
+            if (!img || !flood) return;
+            const key = img.currentSrc || img.src;
+            if (!this._gpSkin[key]) this._gpSkin[key] = this.skinColorOf(img) || '#f2b48a';
+            flood.setAttribute('flood-color', this._gpSkin[key]);
+            // 縁の色：1P 青・2P 赤・CPU 緑
+            const edge = p.isCPU ? '#39ff88' : p.id === 'p1' ? '#4da3ff' : '#ff4d5e';
+            const body = p.el.querySelector('.rikishi-body');
+            if (body) body.style.setProperty('--gp-edge', edge);
+            const ef = this._gpSilSvg.querySelector(`#gp-edge-${p.id} .gp-edge-color`);
+            if (ef) ef.setAttribute('flood-color', edge);
+        });
+    }
+
+    /**
+     * 電脳世界の縁の光：二人の力士の写しを、本物の力士の後ろの層（.gp-glow-layer）に縁の色一色で置いて光らせる。
+     *   本物の力士は体の色で塗るだけなので、光は二人の外側にだけ見える（組んだ腕が相手に重なる所に線が出ない）。
+     *   写しは毎刻み、本物の位置・向き・絵に合わせる
+     */
+    syncCyberGlow(on, ps) {
+        const stage = this._gpCyber && this._gpCyber.parentNode;
+        if (!stage) return;
+        if (!this._gpGlow) {
+            this._gpGlow = document.createElement('div');
+            this._gpGlow.className = 'gp-glow-layer';
+            stage.appendChild(this._gpGlow);
+            this._gpGlowClones = {};
+        }
+        this._gpGlow.classList.toggle('on', on);
+        if (!on) return;
+        ps.forEach(p => {
+            const srcBody = p.el && p.el.querySelector('.rikishi-body');
+            if (!srcBody) return;
+            let c = this._gpGlowClones[p.id];
+            if (!c) {
+                c = document.createElement('div');
+                c.className = 'rikishi gp-glow-clone gp-glow-' + p.id;
+                this._gpGlow.appendChild(c);
+                this._gpGlowClones[p.id] = c;
+            }
+            // 体の形（絵や顔が変わった時だけ写し直す）
+            const sig = srcBody.innerHTML.length + '|' + [...srcBody.querySelectorAll('img')].map(i => i.src).join('|');
+            if (c.dataset.sig !== sig) {
+                c.dataset.sig = sig;
+                c.innerHTML = '';
+                const b = srcBody.cloneNode(true);
+                b.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
+                c.appendChild(b);
+            }
+            // 位置・向き・ポーズ（style）を合わせる
+            c.style.cssText = p.el.style.cssText;
+            const a = [srcBody, ...srcBody.querySelectorAll('*')], d = [c.firstChild, ...c.firstChild.querySelectorAll('*')];
+            for (let i = 0; i < a.length && i < d.length; i++) {
+                if (d[i].style.cssText !== a[i].style.cssText) d[i].style.cssText = a[i].style.cssText;
+                if (a[i].className !== d[i].className && typeof a[i].className === 'string') d[i].className = a[i].className;
+            }
+        });
+    }
+
+    /** 体の絵の胸のあたり（横 30〜70％・縦 15〜45％）の、色の付いた所で一番多い色。読めなければ null */
+    skinColorOf(img) {
+        try {
+            if (!img.complete || !img.naturalWidth) return null;
+            const w = img.naturalWidth, h = img.naturalHeight;
+            const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+            const cx = cv.getContext('2d'); cx.drawImage(img, 0, 0);
+            const x0 = Math.floor(w * 0.3), y0 = Math.floor(h * 0.15), x1 = Math.floor(w * 0.7), y1 = Math.floor(h * 0.45);
+            const d = cx.getImageData(x0, y0, x1 - x0, y1 - y0).data;
+            const count = {};
+            for (let i = 0; i < d.length; i += 4) {
+                if (d[i + 3] < 200) continue;
+                const r = d[i], g = d[i + 1], b = d[i + 2];
+                if (r + g + b < 120) continue;   // 線（黒）は数えない
+                const k = (r >> 4) + ',' + (g >> 4) + ',' + (b >> 4);
+                const c = count[k] || (count[k] = [0, 0, 0, 0]);
+                c[0]++; c[1] += r; c[2] += g; c[3] += b;
+            }
+            let best = null;
+            for (const k in count) if (!best || count[k][0] > best[0]) best = count[k];
+            if (!best) return null;
+            const hex = v => Math.round(v / best[0]).toString(16).padStart(2, '0');
+            return '#' + hex(best[1]) + hex(best[2]) + hex(best[3]);
+        } catch (e) { return null; }
+    }
+
+    /**
+     * ハンノウのゲージ：合図の瞬間（0 秒）が満タンで、時間がたつほど下がる（合図から GAPPURI 終わりまでの 60 刻みで空）。
+     *   押したら、押した時の所（ハヤサの分を引いた刻み）で止まる。合図の前・お手つき・押さなかった時は空
+     */
+    hannouFill(gm, p, sigOn) {
+        const SPAN = 60;
+        if (p.gpFoul) return 0;
+        if ((p.gpReact ?? -1) >= 0) return Math.max(0, 1 - gm.gappuriReact(p) / SPAN);
+        if (!sigOn) return 0;
+        return Math.max(0, 1 - Math.max(0, (p.gpT || 0) - (p.gpSig || 0)) / SPAN);
+    }
+
+    /**
      * 7セグメントのデジタル数字（SVG）。数字・「.」・「-」・「%」。消えている線もうっすら出す（電光表示らしく）
      */
     segHtml(text) {
         const SEG = { a: '2,1 10,1 8.5,2.8 3.5,2.8', b: '10.4,1.5 10.4,9.3 9.2,9.8 8.4,8.8 8.4,3.3', c: '10.4,10.7 10.4,18.5 8.4,16.7 8.4,11.2 9.2,10.2',
             d: '2,19 10,19 8.5,17.2 3.5,17.2', e: '1.6,10.7 1.6,18.5 3.6,16.7 3.6,11.2 2.8,10.2', f: '1.6,1.5 1.6,9.3 2.8,9.8 3.6,8.8 3.6,3.3',
             g: '2.6,10 3.8,9 8.2,9 9.4,10 8.2,11 3.8,11' };
-        const ON = { 0: 'abcdef', 1: 'bc', 2: 'abdeg', 3: 'abcdg', 4: 'bcfg', 5: 'acdfg', 6: 'acdefg', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg', '-': 'g' };
+        const ON = { 0: 'abcdef', 1: 'bc', 2: 'abdeg', 3: 'abcdg', 4: 'bcfg', 5: 'acdfg', 6: 'acdefg', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg', '-': 'g', ' ': '' };
         return String(text).split('').map(ch => {
             if (ch === '.') return '<svg class="seg seg-dot" viewBox="0 0 4 20"><circle class="on" cx="2" cy="18" r="1.4"/></svg>';
             if (ch === '%') return '<span class="seg-unit">%</span>';
@@ -771,33 +894,80 @@ class UIManager {
             const stage = document.getElementById('stage');
             if (!stage) return;
             this._gp = {};
-            const D = 'M 24 186 Q 8 92 56 20';   // 下の端 → 上の端（左の力士用。右は左右反転）
-            const col = { p1: ['#0f3a8a', '#2f7bf0', '#bfe0ff'], p2: ['#7a0d0d', '#e23a2e', '#ffd0c4'] };
+            // ゲージ：細い四角（GP_SEGS 個）を縦にまっすぐ並べ、下から光らせる電光メーター。色は 1P 青・2P 赤
+            const N = this.GP_SEGS = 20;
             ['p1', 'p2'].forEach(id => {
                 const el = document.createElement('div');
                 el.className = 'gappuri-gauge gappuri-' + id;
+                const segs = Array.from({ length: N }, (_, i) => `<rect class="gp-seg${i >= N - 3 ? ' gp-seg-top' : ''}" x="26" y="${183 - i * 9}" width="28" height="7" rx="1"/>`).join('');
                 el.innerHTML = `<div class="gp-pct"></div>
                 <svg viewBox="0 0 80 200" width="80" height="200">
-                    <defs>
-                        <linearGradient id="gp-fill-${id}" gradientUnits="userSpaceOnUse" x1="0" y1="190" x2="0" y2="15">
-                            <stop offset="0" stop-color="${col[id][0]}"/><stop offset="0.6" stop-color="${col[id][1]}"/><stop offset="1" stop-color="${col[id][2]}"/>
-                        </linearGradient>
-                    </defs>
-                    <path class="gp-shadow" d="${D}" pathLength="1"/>
-                    <path class="gp-rim" d="${D}" pathLength="1"/>
-                    <path class="gp-base" d="${D}" pathLength="1"/>
-                    <path class="gp-fill" d="${D}" pathLength="1" stroke="url(#gp-fill-${id})"/>
+                    ${segs}
                 </svg>`;
                 stage.appendChild(el);
                 const q = c => el.querySelector(c);
-                this._gp[id] = { el, fill: q('.gp-fill'), pct: q('.gp-pct') };
+                this._gp[id] = { el, segs: [...el.querySelectorAll('.gp-seg')], pct: q('.gp-pct'), lit: -1 };
             });
             const clock = document.createElement('div');
             clock.className = 'gappuri-clock';
             stage.appendChild(clock);
             this._gpClock = clock;
+            // ミニゲームの間だけの背景：黒と蛍光緑の格子の「電脳世界」（行司の上、力士の下）
+            const cyber = document.createElement('div');
+            cyber.className = 'gp-cyber-bg';
+            stage.insertBefore(cyber, stage.firstChild);
+            this._gpCyber = cyber;
+            // 電脳土俵：土俵の上の面・前の面・俵の輪・仕切り線を蛍光緑の線で（力士の足元。力士の下）
+            const dohyo = document.createElement('div');
+            dohyo.className = 'gp-cyber-dohyo';
+            // 上の面だけに、奥へすぼまる格子（遠近で立体に見せる）。前の面は格子を入れず、上から下へ暗くなる面に
+            const VX = 600, top = 30, front = 80;
+            const persp = Array.from({ length: 21 }, (_, i) => { const xf = 25 + i * 57.5; const xb = VX + (xf - VX) * (1060 / 1150); return `<line x1="${xb}" y1="${top}" x2="${xf}" y2="${front}"/>`; }).join('')
+                + [0.18, 0.4, 0.68].map(t => { const y = top + (front - top) * t; const half = 530 + 45 * t; return `<line x1="${VX - half}" y1="${y}" x2="${VX + half}" y2="${y}"/>`; }).join('');
+            dohyo.innerHTML = `<svg viewBox="0 0 1200 107" preserveAspectRatio="none">
+                <defs><linearGradient id="gd-front-fill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#0b3d1e"/><stop offset="1" stop-color="#010603"/>
+                </linearGradient></defs>
+                <polygon class="gd-top" points="70,30 1130,30 1175,80 25,80"/>
+                <g class="gd-grid">${persp}</g>
+                <polygon class="gd-front" points="25,80 1175,80 1200,107 0,107" fill="url(#gd-front-fill)"/>
+                <line class="gd-edge" x1="25" y1="80" x2="1175" y2="80"/>
+                <ellipse class="gd-ring" cx="600" cy="56" rx="492" ry="16"/>
+                <line class="gd-shikiri" x1="532" y1="50" x2="532" y2="63"/><line class="gd-shikiri" x1="668" y1="50" x2="668" y2="63"/>
+            </svg>`;
+            stage.insertBefore(dohyo, cyber.nextSibling);
+            this._gpDohyo = dohyo;
+            // 中央上部の電光掲示板「ガップリヨッツ」
+            const title = document.createElement('div');
+            title.className = 'gp-cyber-title';
+            title.innerHTML = '<span>ガップリヨッツ</span>';
+            stage.appendChild(title);
+            this._gpTitle = title;
+            // 残りの秒の左右の言葉（電光掲示板ふう）
+            const kind = document.createElement('div');
+            kind.className = 'gappuri-kind';
+            stage.appendChild(kind);
+            this._gpKind = kind;
+            const hint = document.createElement('div');
+            hint.className = 'gappuri-hint';
+            stage.appendChild(hint);
+            this._gpHint = hint;
         }
         this._gpClock.style.display = on ? 'block' : 'none';
+        // ミニゲームの間は「がっぷり四つ！」の文字は出さない（その場所にデジタルの表示を大きく出す）
+        if (this.els.grappleInd) this.els.grappleInd.style.visibility = on ? 'hidden' : '';
+        // 電脳世界の背景（#stage に gp-cyber を付けると、土俵の床なども黒と緑になる）
+        // 入った瞬間に、力士を「体の色で一色に塗って緑の縁」にする色を決める（cyberSilhouette）
+        if (on && !this._gpCyber.classList.contains('on')) this.cyberSilhouette([p1, p2]);
+        this._gpCyber.classList.toggle('on', on);
+        this.syncCyberGlow(on, [p1, p2]);
+        this._gpDohyo.classList.toggle('on', on);
+        this._gpTitle.classList.toggle('on', on);
+        const stageEl = this._gpCyber.parentNode;
+        if (stageEl) stageEl.classList.toggle('gp-cyber', on);
+        this._gpKind.style.display = this._gpHint.style.display = on ? 'block' : 'none';
+        const kind = on ? (p1.gpKind || 0) : 0;
+        const sigOn = on && kind === 2 && gm.gappuriSignal(p1);
         const leftP = p1.x <= p2.x ? p1 : p2;
         const showing = on && (p1.gpShow || 0) > 0;
         const sc = on ? [gm.gappuriScore(p1), gm.gappuriScore(p2)] : [0, 0];
@@ -811,10 +981,27 @@ class UIManager {
             gx[p.id] = isLeft ? p.x - 60 : p.x + 110;
             G.el.style.left = `${gx[p.id]}px`;
             G.el.classList.toggle('gp-right', !isLeft);
-            G.fill.style.strokeDasharray = `${gm.gappuriPos(p)} 2`;
-            G.el.classList.toggle('gp-stopped', (p.gpStop ?? -1) >= 0);
-            // ％は3秒たつまで見せない。たったら飛び出す（gp-show の付いた瞬間）
-            if (showing && !G.el.classList.contains('gp-show')) G.pct.innerHTML = this.segHtml(sc[i].toFixed(1).padStart(5, ' ') + '%');
+            // ゲージ：目押しは上下する所／連打は押した回数（その力士の回数 gpGoal で満タン＝勝ち）／ハンノウは合図で満タン（ランプ）
+            const fill = kind === 1 ? Math.min(1, (p.gpCount || 0) / (p.gpGoal || 10))
+                : kind === 2 ? this.hannouFill(gm, p, sigOn)
+                : ((p.gpClock || 0) <= 0 && (p.gpStop ?? -1) < 0) ? 0 : gm.gappuriPos(p);   // 目押しで押さずに時間切れは 0％（空）
+            // 光らせる個数
+            const lit = Math.round(fill * this.GP_SEGS);
+            if (G.lit !== lit) {
+                G.lit = lit;
+                G.segs.forEach((s, j) => s.classList.toggle('on', j < lit));
+            }
+            G.el.classList.toggle('gp-stopped', kind !== 1 && (p.gpStop ?? -1) >= 0);
+            G.el.classList.toggle('gp-foul', kind === 2 && !!p.gpFoul);
+            G.el.classList.toggle('gp-live', kind === 1);   // 連打は回数をずっと見せる
+            // 数字：目押しは ％／連打は回数（押すたびに変わる）／ハンノウは合図から押すまでの秒（お手つき・押さないは「--.--」）
+            // 連打は残りの回数（チカラで人ごとに違う）／ハンノウはハヤサの分を引いた秒
+            const numTxt = kind === 1 ? String(Math.max(0, (p.gpGoal || 10) - (p.gpCount || 0))).padStart(3, ' ')
+                : kind === 2 ? ((p.gpReact ?? -1) >= 0 && !p.gpFoul ? (gm.gappuriReact(p) / 60).toFixed(2) : '--.--')
+                : sc[i].toFixed(1).padStart(5, ' ') + '%';
+            // 目押し・ハンノウは時間までは見せない。たったら飛び出す（gp-show の付いた瞬間）。連打はずっと
+            if (kind === 1 ? G.pct.dataset.t !== numTxt : (showing && !G.el.classList.contains('gp-show'))) { G.pct.dataset.t = numTxt; G.pct.innerHTML = this.segHtml(numTxt); }
+            if (!showing && kind !== 1) G.pct.dataset.t = '';
             G.el.classList.toggle('gp-show', showing);
             G.el.classList.toggle('gp-win', showing && sc[i] > sc[1 - i]);
             G.el.classList.toggle('gp-lose', showing && sc[i] < sc[1 - i]);
@@ -822,10 +1009,25 @@ class UIManager {
         if (on) {
             // 残りの秒：二人のゲージの真ん中（ゲージの幅は 80px）
             this._gpClock.style.left = `${(gx.p1 + gx.p2) / 2 + 40}px`;
-            const t = Math.max(0, p1.gpClock || 0) / 60;
-            const txt = t.toFixed(2);
+            // ハンノウは残りの秒を見せない（合図が読めてしまうので）。合図までは「--.--」、合図からは数え上げる
+            let txt;
+            if (kind === 2) txt = sigOn ? (Math.max(0, (p1.gpT || 0) - (p1.gpSig || 0)) / 60).toFixed(2) : '--.--';
+            else txt = (Math.max(0, p1.gpClock || 0) / 60).toFixed(2);
             if (this._gpClock.dataset.t !== txt) { this._gpClock.dataset.t = txt; this._gpClock.innerHTML = this.segHtml(txt); }
             this._gpClock.classList.toggle('gp-end', (p1.gpClock || 0) <= 0);
+            this._gpClock.classList.toggle('gp-go', sigOn && (p1.gpClock || 0) > 0);
+            // 残りの秒の箱の左右にくっつけて、三つで一つの四角に見せる
+            const cx = (gx.p1 + gx.p2) / 2 + 40, half = this._gpClock.offsetWidth / 2;
+            this._gpKind.style.left = `${cx - half}px`;
+            this._gpHint.style.left = `${cx + half}px`;
+            // 電光表示の言葉は、みなカタカナ
+            //   勝負名は出さず、左右にそれぞれの言葉（メオシ：ウエデ｜トメロ／レンダ：レンダ｜レンダ／ハンノウ：マテ｜マテ → オセ｜オセ）
+            const [lw, rw] = kind === 2 ? (sigOn ? ['オセ', 'オセ'] : ['マテ', 'マテ']) : kind === 1 ? ['レンダ', 'レンダ'] : ['ウエデ', 'トメロ'];
+            if (this._gpKind.textContent !== lw) this._gpKind.textContent = lw;
+            if (this._gpHint.textContent !== rw) this._gpHint.textContent = rw;
+            const go = sigOn && (p1.gpClock || 0) > 0;
+            this._gpKind.classList.toggle('gp-go', go);
+            this._gpHint.classList.toggle('gp-go', go);
         }
     }
 
@@ -1467,14 +1669,25 @@ class UIManager {
         if (box) { box.style.transition = 'none'; box.style.translate = ''; }
     }
 
-    /** 取組中：追いかける力士の方へ、ほんの少しだけ寄る（ゆっくり近づける） */
+    /** 取組中：追いかける力士の方へ、ほんの少しだけ寄る（ゆっくり近づける）。がっぷり四つの間は、二人から離れる */
     followGyoji(p1, p2) {
         const box = document.getElementById('gyoji-container');
         if (!box || this.gyojiHold || typeof game === 'undefined') return;
         if (!game.state.active || game.state.tachiai) return;
-        const p = this.gyojiFollowId === 'p2' ? p2 : p1;
-        const target = Math.max(-this.GYOJI_FOLLOW_MAX, Math.min(this.GYOJI_FOLLOW_MAX, (p.x + 65 - 600) * this.GYOJI_FOLLOW));
-        this.gyojiX = (this.gyojiX || 0) + (target - (this.gyojiX || 0)) * 0.04;
+        let target, rate = 0.04;
+        if (game.grapple && game.grapple.active && game.grapple.mutual) {
+            // がっぷり四つ：二人から離れる（二人が真ん中より右なら左へ、左なら右へ）
+            const l = Math.min(p1.x, p2.x), r = Math.max(p1.x, p2.x) + 130, mid = (l + r) / 2;
+            const MIN = 170, MAX = 1030, GAP = 40;
+            let x = mid >= 600 ? l - this.GYOJI_HALF - GAP : r + this.GYOJI_HALF + GAP;
+            if (x < MIN || x > MAX) x = mid >= 600 ? r + this.GYOJI_HALF + GAP : l - this.GYOJI_HALF - GAP;   // 行けなければ反対側へ
+            target = Math.max(MIN, Math.min(MAX, x)) - 600;
+            rate = 0.1;
+        } else {
+            const p = this.gyojiFollowId === 'p2' ? p2 : p1;
+            target = Math.max(-this.GYOJI_FOLLOW_MAX, Math.min(this.GYOJI_FOLLOW_MAX, (p.x + 65 - 600) * this.GYOJI_FOLLOW));
+        }
+        this.gyojiX = (this.gyojiX || 0) + (target - (this.gyojiX || 0)) * rate;
         box.style.transition = 'none';
         box.style.translate = `${this.gyojiX.toFixed(1)}px 0`;
     }
@@ -1730,6 +1943,12 @@ class UIManager {
         if (!this.els.gyoji) return;
         const el = document.createElement('div');
         el.className = `gyoji-shout shout-${side}`;
+        // 電脳世界（がっぷり四つのミニゲーム）の間は、半角カナの掛け声に
+        const st = document.getElementById('stage');
+        if (st && st.classList.contains('gp-cyber')) {
+            text = text === 'はっけよい！' ? 'ﾊｯｹﾖｲ!' : text === 'のこった！' ? 'ﾉｺｯﾀ!' : text;
+            el.classList.add('gyoji-shout-cyber');
+        }
         el.textContent = text;
         this.els.gyoji.parentElement.appendChild(el);
         setTimeout(() => el.remove(), 1200);

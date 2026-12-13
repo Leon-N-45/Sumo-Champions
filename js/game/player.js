@@ -165,12 +165,13 @@ class Player {
         const center = this.x + rikishiW / 2;
         this.reversalActive = center < leftLimit + zone || center > rightLimit - zone;
 
-        // --- 3. 上がる能力：キモチもギャクテンも、チカラ・ギジュツ・ハヤサ（5より高いほどプラス、低いほどマイナス）---
+        // --- 3. 上がる能力（5より高いほどプラス、低いほどマイナス）---
+        //   キモチはチカラ・ハヤサ、ギャクテンはギジュツだけ
         const sBuff = this.spiritActive ? (spirit - 5) * cfg('STATUS.SPIRIT_BUFF_RATE', 1.0) : 0;
         const rBuff = this.reversalActive ? (rev - 5) * cfg('STATUS.REV_BUFF_RATE', 1.0) : 0;
-        pwr += sBuff + rBuff;
-        tech += sBuff + rBuff;
-        spd += sBuff + rBuff;
+        pwr += sBuff;
+        spd += sBuff;
+        tech += rBuff;
 
         // 下限ガード（ステータスが1未満にならないように）
         pwr = Math.max(1, pwr);

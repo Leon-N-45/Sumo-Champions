@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="../css/webfonts.css">
+<style>html,body{margin:0;padding:0;background:#faf4e6;overflow:hidden}canvas{display:block}</style>
+</head><body>
+<canvas id="cv" width="1600" height="1660"></canvas>
+<script>
+// 取組の流れ（状態遷移）の図。janken_card.html と同じ作り。体は取組のポーズの絵（肌は mob のテスター君の肌色に塗る。js/room/dressing.js と同じ塗り方）、顔は faces/mob.png。
+// 顔の位置・大きさは取組の画面（js/ui/ui.js の applyPose）と同じ式
+const SKIN = [0xf9, 0xb0, 0x7c];            // テスター君（mob）の肌の色（スプシ）
+const MEAN_TO_MID = [1.04, 1.055, 1.044];
+const HEAD = 0.8 * 0.95;                    // BATTLE_HEAD_SCALE × 身長スコア3
+const FACE_SHRINK = 0.85;                   // 図では顔を少し小さめに（あごの位置は同じ）
+const isMaw = (r, g, b) => b > g + 35 && r > g + 12 && b >= r;
+const isSkin = (r, g, b) => r > b + 25 && r >= g && r + g + b > 180;
+const load = s => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.src = s; });
+
+function recolor(img) {
+  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+  const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+  const d = x.getImageData(0, 0, c.width, c.height), p = d.data;
+  let R = 0, G = 0, B = 0, n = 0;
+  for (let i = 0; i < p.length; i += 4) { if (p[i + 3] < 200) continue; const r = p[i], g = p[i + 1], b = p[i + 2];
+    if (r + g + b > 735 || !isSkin(r, g, b)) continue; R += r; G += g; B += b; n++; }
+  const base = [R / n * MEAN_TO_MID[0], G / n * MEAN_TO_MID[1], B / n * MEAN_TO_MID[2]];
+  const k = SKIN.map((v, j) => v / base[j]);
+  for (let i = 0; i < p.length; i += 4) { if (p[i + 3] < 8) continue; const r = p[i], g = p[i + 1], b = p[i + 2];
+    if (isMaw(r, g, b)) continue;
+    if (r > b && r >= g) { p[i] = Math.min(255, r * k[0]); p[i + 1] = Math.min(255, g * k[1]); p[i + 2] = Math.min(255, b * k[2]); } }
+  x.putImageData(d, 0, 0); return c;
+}
+
+// 力士：足元の真ん中 (cx, feetY)、倍率 sc（絵の px → 図の px）
+function rikishi(ctx, body, face, o, cx, feetY, sc) {
+  const fw = body.width, fh = body.height, k = 130 / 478, u = 478 / 130;
+  const frameTopBox = 160 - 13.5 - o.frameH * k;
+  const dropBox = 1.465 + o.drop * k * 0.99;
+  const headCY = (-3 + dropBox - frameTopBox) * u;                 // 頭の箱の真ん中（絵の y）
+  const f = o.flip ? -1 : 1;
+  const headCX = fw / 2 + o.shift * f;
+  const x0 = cx - fw / 2 * sc, y0 = feetY - fh * sc;
+  ctx.save(); ctx.translate(cx, y0); ctx.scale(sc * f, sc); ctx.drawImage(body, -fw / 2, 0); ctx.restore();
+  const box = 80 * HEAD * u * sc;                                   // 頭の箱（80px × 倍率）
+  const r = Math.min(box / face.width, box / face.height) * FACE_SHRINK * (o.headScale || 1), dw = face.width * r, dh = face.height * r;
+  // あご（箱の下の真ん中）を軸に縮めて傾ける（取組の画面と同じ）
+  ctx.save(); if (o.gray) ctx.filter = "grayscale(1) brightness(0.9)"; ctx.translate(x0 + headCX * sc, y0 + headCY * sc + box / 2); ctx.rotate((o.tilt || 0) * f * Math.PI / 180);
+  ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 3;
+  ctx.drawImage(face, -dw / 2, -dh, dw, dh); ctx.restore();
+}
+
+// 体の絵だけ（顔なし）。足元の真ん中 (cx, feetY)
+function drawBody(ctx, body, cx, feetY, sc, flip) {
+  ctx.save(); ctx.translate(cx, feetY - body.height * sc); ctx.scale(sc * (flip ? -1 : 1), sc); ctx.drawImage(body, -body.width / 2, 0); ctx.restore();
+}
+
+// カードの名前と同じ字（M PLUS Rounded 1c・太字・白に黒い縁＋黒い影）
+function label(ctx, s, x, y, size, opt = {}) {
+  ctx.save(); ctx.font = `${opt.weight || 800} ${size}px "M PLUS Rounded 1c"`;
+  ctx.textAlign = opt.align || 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  const sw = opt.stroke ?? Math.max(4, size * 0.16);
+  ctx.fillStyle = '#000'; ctx.strokeStyle = '#000'; ctx.lineWidth = sw;
+  const sh = Math.max(2, size * 0.05);
+  ctx.strokeText(s, x + sh, y + sh); ctx.fillText(s, x + sh, y + sh);   // 影
+  ctx.strokeText(s, x, y);
+  ctx.fillStyle = opt.color || '#fff'; ctx.fillText(s, x, y); ctx.restore();
+}
+
+function arrow(ctx, x1, y1, x2, y2) {
+  const a = Math.atan2(y2 - y1, x2 - x1), L = 52;
+  ctx.save(); ctx.lineCap = 'round';
+  for (const [w, c] of [[34, '#111'], [22, '#c62828']]) {
+    ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2 - Math.cos(a) * L * 0.6, y2 - Math.sin(a) * L * 0.6); ctx.stroke();
+  }
+  ctx.translate(x2, y2); ctx.rotate(a);
+  ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(-L, -L * 0.75); ctx.lineTo(-L, L * 0.75); ctx.closePath();
+  ctx.fillStyle = '#c62828'; ctx.lineWidth = 6; ctx.strokeStyle = '#111'; ctx.lineJoin = 'round'; ctx.stroke(); ctx.fill();
+  ctx.restore();
+}
+
+// 矢印（細め）。label は yellow の字で、矢印の横に出す
+function arr(ctx, x1, y1, x2, y2) {
+  const a = Math.atan2(y2 - y1, x2 - x1), L = 30;
+  ctx.save(); ctx.lineCap = 'round';
+  for (const [w, c] of [[18, '#111'], [10, '#c62828']]) {
+    ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2 - Math.cos(a) * L * 0.6, y2 - Math.sin(a) * L * 0.6); ctx.stroke();
+  }
+  ctx.translate(x2, y2); ctx.rotate(a);
+  ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(-L, -L * 0.7); ctx.lineTo(-L, L * 0.7); ctx.closePath();
+  ctx.fillStyle = '#c62828'; ctx.lineWidth = 5; ctx.strokeStyle = '#111'; ctx.lineJoin = 'round'; ctx.stroke(); ctx.fill();
+  ctx.restore();
+}
+function rrect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function lines(ctx, s, x, y, size, opt) { s.split('\n').forEach((t, i) => label(ctx, t, x, y + i * size * 1.35, size, opt)); }
+
+(async () => {
+  const TEXT = '四つ相撲勝利あいこ敗北両者以外掴まれる取組の流れ初手じゃんけん押し相撲組み寄りがっぷり四つ寄られ掴みで決着以外ぶつかり変化に負けた時も掴むぶちかまし投げ振りほどき相手が溜め%んだ側まれた互いにどの状態でも土俵の外に出るかHPが0になると勝負あり→、（）・0123456789';
+  await Promise.all([800, 700].map(w => document.fonts.load(`${w} 40px "M PLUS Rounded 1c"`, TEXT)));
+  const names = ['body/p1.png', 'body/p1_ready.png', 'body/p1_harite.png', 'body/p1_yori.png', 'body/p1_yori_front.png', 'body/p1_yori_back.png',
+                 'body/cpu.png', 'body/cpu_ready.png', 'body/cpu_harite.png', 'body/cpu_yori.png', 'body/cpu_yori_front.png', 'body/cpu_yori_back.png', 'faces/mob.png'];
+  const [st, rd, ha, yo, yf, yb, cst, crd, cha, cyo, cyf, cyb, face] = await Promise.all(names.map(s => load('../assets/img/' + s)));
+  const ctx = document.getElementById('cv').getContext('2d');
+  const W = 1600, H = 1660;
+  ctx.fillStyle = '#faf4e6'; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = '#2a1e1e'; ctx.lineWidth = 16; ctx.strokeRect(20, 20, W - 40, H - 40);
+  ctx.lineWidth = 2; ctx.strokeRect(42, 42, W - 84, H - 84);
+  label(ctx, "取組の流れ", W / 2, 100, 80);
+
+  const STAND = { frameH: 489, drop: 0, shift: 0, tilt: 0 };
+  const READY = { frameH: 489, drop: 113, shift: 0, tilt: 0 };
+  const HARITE = { frameH: 489, drop: 100, shift: 8, tilt: 0 };
+  const YORI = { frameH: 489, drop: 50, shift: 50, tilt: 8 };
+  const SC = 0.36;
+  const me = { st: recolor(st), rd: recolor(rd), ha: recolor(ha), yo: recolor(yo), yf: recolor(yf), yb: recolor(yb) };
+
+  // 状態の箱：真ん中 (cx, cy)、大きさ w×h。中に二人の絵と名前（名前は箱の中の下）
+  const NODE_W = 330, NODE_H = 310;
+  function node(cx, cy, name, draw) {
+    rrect(ctx, cx - NODE_W / 2, cy - NODE_H / 2, NODE_W, NODE_H, 22);
+    ctx.fillStyle = '#fffaf0'; ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = '#2a1e1e'; ctx.stroke();
+    draw(cx, cy + NODE_H / 2 - 72);
+    label(ctx, name, cx, cy + NODE_H / 2 - 36, 38);   // 名前は箱の中の下
+  }
+  const G = 66;   // 絵の二人の間
+  const pairJanken = (x, y) => { rikishi(ctx, crd, face, { ...READY, flip: true, gray: true }, x + G, y, SC); rikishi(ctx, me.rd, face, READY, x - G, y, SC); };
+  const pairOshi = (x, y) => { rikishi(ctx, cha, face, { ...HARITE, flip: true, gray: true }, x + 88, y, SC); rikishi(ctx, me.ha, face, HARITE, x - 88, y, SC); };
+  const pairYori = (x, y) => { drawBody(ctx, me.yb, x - G, y, SC, false); rikishi(ctx, cst, face, { ...STAND, gray: true }, x + G, y, SC); rikishi(ctx, me.yf, face, YORI, x - G, y, SC); };
+  const pairGappuri = (x, y) => { rikishi(ctx, cyo, face, { ...YORI, flip: true, gray: true }, x + G, y, SC); rikishi(ctx, me.yo, face, YORI, x - G, y, SC); };
+  const pairYorare = (x, y) => { drawBody(ctx, cyb, x + G, y, SC, true); rikishi(ctx, me.st, face, STAND, x - G, y, SC); rikishi(ctx, cyf, face, { ...YORI, flip: true, gray: true }, x + G, y, SC); };
+
+  // 折れ線の矢印（最後の区間に矢じり）
+  function elbow(ctx, pts) {
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const [w, c] of [[18, '#111'], [10, '#c62828']]) {
+      ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length - 1; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+      ctx.stroke();
+    }
+    ctx.restore();
+    const a = pts[pts.length - 2], b = pts[pts.length - 1];
+    arr(ctx, a[0], a[1], b[0], b[1]);
+  }
+
+  const Y = { weight: 800, color: '#ffe36b', stroke: 5 };
+  const JX = 800, JY = 350;                       // 初手じゃんけん
+  const FT = 646, FB = 1090, FL = 130, FR = 1470;  // 四つ相撲の枠
+  const SY = 890, YX = 340, GX = 800, RX = 1260;   // 寄り・がっぷり四つ・寄られ
+  const OX = 800, OY = 1350;                      // 押し相撲
+
+  // 四つ相撲の枠
+  rrect(ctx, FL, FT, FR - FL, FB - FT, 30); ctx.fillStyle = 'rgba(122,74,160,0.07)'; ctx.fill();
+  ctx.setLineDash([18, 12]); ctx.lineWidth = 4; ctx.strokeStyle = '#2a1e1e'; ctx.stroke(); ctx.setLineDash([]);
+  rrect(ctx, FL + 30, FT - 26, 210, 52, 14); ctx.fillStyle = '#faf4e6'; ctx.fill(); ctx.lineWidth = 4; ctx.stroke();
+  label(ctx, "四つ相撲", FL + 135, FT, 36);
+
+  node(JX, JY, '初手じゃんけん', pairJanken);
+  node(YX, SY, '寄り', pairYori);
+  node(GX, SY, 'がっぷり四つ', pairGappuri);
+  node(RX, SY, '寄られ', pairYorare);
+  node(OX, OY, '押し相撲', pairOshi);
+
+  // まっすぐの矢印の上に文字を重ねる：文字の所だけ矢印の棒を消して（地の色で塗って）から書く
+  const onArrow = (s, x, y) => {
+    ctx.save(); ctx.font = '800 28px "M PLUS Rounded 1c"'; const w = ctx.measureText(s).width; ctx.restore();
+    ctx.fillStyle = '#faf4e6'; ctx.fillRect(x - w / 2 - 10, y - 22, w + 20, 44);
+    label(ctx, s, x, y, 28, Y);
+  };
+  const jb = JY + NODE_H / 2 + 10, sTop = SY - NODE_H / 2 - 10;   // じゃんけんの下（名前の下）・状態の箱の上
+  // 初手じゃんけん → 寄り・がっぷり四つ・寄られ
+  arr(ctx, JX - 110, jb, YX + 60, sTop);
+  label(ctx, '掴みで勝利', 552, 584, 28, { ...Y, align: 'right' });   // 四つ相撲の枠の外（上）に出す
+  arr(ctx, JX, jb, GX, sTop);
+  onArrow('掴みであいこ', JX, 590);
+  arr(ctx, JX + 110, jb, RX - 60, sTop);
+  label(ctx, '掴みに敗北', 1012, 556, 28, { ...Y, align: 'left' });
+
+  // 四つ相撲の中：寄り ⇄ がっぷり四つ ⇄ 寄られ（上の矢印は右へ、下の矢印は左へ）
+  for (const [a, b] of [[YX + NODE_W / 2 + 8, GX - NODE_W / 2 - 8], [GX + NODE_W / 2 + 8, RX - NODE_W / 2 - 8]]) {
+    const mx = (a + b) / 2;
+    arr(ctx, a, SY - 34, b, SY - 34);
+    label(ctx, '掴まれる', mx, SY - 76, 24, Y);
+    arr(ctx, b, SY + 34, a, SY + 34);
+    label(ctx, '掴み', mx, SY + 76, 24, Y);
+  }
+
+  // 押し相撲 → 寄り・がっぷり四つ・寄られ
+  const ot = OY - NODE_H / 2 - 10, sb = SY + NODE_H / 2 + 10;
+  arr(ctx, OX - 110, ot, YX + 60, sb);
+  label(ctx, '掴む', 566, 1156, 28, { ...Y, align: 'right' });
+  arr(ctx, OX, ot, GX, sb);
+  onArrow('互いに掴む', OX, 1140);
+  arr(ctx, OX + 110, ot, RX - 60, sb);
+  label(ctx, '掴まれる', 1012, 1176, 28, { ...Y, align: 'left' });
+
+  // 四つ相撲 → 押し相撲（左回り）
+  elbow(ctx, [[FL, SY + 120], [88, SY + 120], [88, OY], [OX - NODE_W / 2 - 12, OY]]);
+  lines(ctx, 'ぶちかまし・掴み投げ\n振りほどき', 370, OY - 66, 26, Y);
+  // 初手じゃんけん → 押し相撲（右回り）
+  elbow(ctx, [[JX + NODE_W / 2 + 12, JY], [1512, JY], [1512, OY], [OX + NODE_W / 2 + 12, OY]]);
+  lines(ctx, '両者が掴み以外\n（掴みがぶつかりに負けた時も）', 1230, OY - 66, 26, Y);
+
+  label(ctx, 'どの状態でも、土俵の外に出るかHPが0になると勝負あり', W / 2, OY + NODE_H / 2 + 68, 32, { weight: 800, stroke: 5 });
+  document.title = 'ready';
+})();
+</script>
+</body></html>

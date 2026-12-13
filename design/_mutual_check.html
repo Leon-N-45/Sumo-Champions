@@ -1,0 +1,18 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+body{margin:0;padding:10px;background:#333;display:flex;gap:10px}
+.stage{position:relative;width:230px;height:200px;background:#6b5a48;zoom:2.4}
+.r{position:absolute;bottom:20px;width:130px;height:160px}
+.r img{position:absolute;top:0;height:100%;width:123.43%;left:-11.72%;object-fit:contain;transform-origin:bottom center}
+.flip img{transform:scaleX(-1)}
+</style></head><body>
+<div class="stage">
+ <div class="r" style="left:20px;z-index:10"><img src="../assets/img/body/p1_yori.png"></div>
+ <div class="r flip" style="left:106px;z-index:10"><img src="../assets/img/body/cpu_yori.png"></div>
+</div>
+<div class="stage">
+ <div class="r" style="left:20px;z-index:9"><img src="../assets/img/body/p1_yori.png"></div>
+ <div class="r flip" style="left:106px;z-index:9"><img src="../assets/img/body/cpu_yori.png"></div>
+ <div class="r" style="left:20px;z-index:10;clip-path:polygon(-300px -300px,108px -300px,108px 500px,-300px 500px)"><img src="../assets/img/body/p1_yori.png"></div>
+ <div class="r flip" style="left:106px;z-index:10;clip-path:polygon(22px -300px,500px -300px,500px 500px,22px 500px)"><img src="../assets/img/body/cpu_yori.png"></div>
+</div>
+</body></html>

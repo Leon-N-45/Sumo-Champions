@@ -2226,7 +2226,8 @@ body::before {
    能力の数字は1枚の札：どすこいパワー（黒字。P1 は左端・P2 は右端）と6つの能力（3列×2段）のドラムロール。
    能力の数字の色はカードと同じ（白に黒のふち・8以上は水色・3以下は赤）。能力が元の値から上下したら小さな▲▼
 ========================================= */
-.control-box { cursor: pointer; user-select: none; }
+.control-box { user-select: none; }
+.control-box .ctrl-switch { cursor: pointer; }   /* 押せるのは上の札だけ */
 /* 操作の説明と能力の札は同じ場所に重ねて置き、出していない方は見えなくするだけ（切り替えても欄の大きさが変わらない） */
 #p1-controls, #p2-controls { display: grid !important; align-self: stretch; }
 #p1-controls > *, #p2-controls > * { grid-area: 1 / 1; }

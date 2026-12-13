@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="../css/webfonts.css">
+<style>html,body{margin:0;padding:0;background:#faf4e6;overflow:hidden}canvas{display:block}</style>
+</head><body>
+<canvas id="cv" width="1600" height="1390"></canvas>
+<script>
+// 押し相撲（組んでいない時）のルールの図。janken_card.html と同じ作り。体は取組のポーズの絵（肌は mob のテスター君の肌色に塗る。js/room/dressing.js と同じ塗り方）、顔は faces/mob.png。
+// 顔の位置・大きさは取組の画面（js/ui/ui.js の applyPose）と同じ式
+const SKIN = [0xf9, 0xb0, 0x7c];            // テスター君（mob）の肌の色（スプシ）
+const MEAN_TO_MID = [1.04, 1.055, 1.044];
+const HEAD = 0.8 * 0.95;                    // BATTLE_HEAD_SCALE × 身長スコア3
+const FACE_SHRINK = 0.85;                   // 図では顔を少し小さめに（あごの位置は同じ）
+const isMaw = (r, g, b) => b > g + 35 && r > g + 12 && b >= r;
+const isSkin = (r, g, b) => r > b + 25 && r >= g && r + g + b > 180;
+const load = s => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.src = s; });
+
+function recolor(img) {
+  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+  const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+  const d = x.getImageData(0, 0, c.width, c.height), p = d.data;
+  let R = 0, G = 0, B = 0, n = 0;
+  for (let i = 0; i < p.length; i += 4) { if (p[i + 3] < 200) continue; const r = p[i], g = p[i + 1], b = p[i + 2];
+    if (r + g + b > 735 || !isSkin(r, g, b)) continue; R += r; G += g; B += b; n++; }
+  const base = [R / n * MEAN_TO_MID[0], G / n * MEAN_TO_MID[1], B / n * MEAN_TO_MID[2]];
+  const k = SKIN.map((v, j) => v / base[j]);
+  for (let i = 0; i < p.length; i += 4) { if (p[i + 3] < 8) continue; const r = p[i], g = p[i + 1], b = p[i + 2];
+    if (isMaw(r, g, b)) continue;
+    if (r > b && r >= g) { p[i] = Math.min(255, r * k[0]); p[i + 1] = Math.min(255, g * k[1]); p[i + 2] = Math.min(255, b * k[2]); } }
+  x.putImageData(d, 0, 0); return c;
+}
+
+// 力士：足元の真ん中 (cx, feetY)、倍率 sc（絵の px → 図の px）
+function rikishi(ctx, body, face, o, cx, feetY, sc) {
+  const fw = body.width, fh = body.height, k = 130 / 478, u = 478 / 130;
+  const frameTopBox = 160 - 13.5 - o.frameH * k;
+  const dropBox = 1.465 + o.drop * k * 0.99;
+  const headCY = (-3 + dropBox - frameTopBox) * u;                 // 頭の箱の真ん中（絵の y）
+  const f = o.flip ? -1 : 1;
+  const headCX = fw / 2 + o.shift * f;
+  const x0 = cx - fw / 2 * sc, y0 = feetY - fh * sc;
+  ctx.save(); ctx.translate(cx, y0); ctx.scale(sc * f, sc); ctx.drawImage(body, -fw / 2, 0); ctx.restore();
+  const box = 80 * HEAD * u * sc;                                   // 頭の箱（80px × 倍率）
+  const r = Math.min(box / face.width, box / face.height) * FACE_SHRINK * (o.headScale || 1), dw = face.width * r, dh = face.height * r;
+  // あご（箱の下の真ん中）を軸に縮めて傾ける（取組の画面と同じ）
+  ctx.save(); if (o.gray) ctx.filter = "grayscale(1) brightness(0.9)"; ctx.translate(x0 + headCX * sc, y0 + headCY * sc + box / 2); ctx.rotate((o.tilt || 0) * f * Math.PI / 180);
+  ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 3;
+  ctx.drawImage(face, -dw / 2, -dh, dw, dh); ctx.restore();
+}
+
+// 体の絵だけ（顔なし）。足元の真ん中 (cx, feetY)
+function drawBody(ctx, body, cx, feetY, sc, flip) {
+  ctx.save(); ctx.translate(cx, feetY - body.height * sc); ctx.scale(sc * (flip ? -1 : 1), sc); ctx.drawImage(body, -body.width / 2, 0); ctx.restore();
+}
+
+// カードの名前と同じ字（M PLUS Rounded 1c・太字・白に黒い縁＋黒い影）
+function label(ctx, s, x, y, size, opt = {}) {
+  ctx.save(); ctx.font = `${opt.weight || 800} ${size}px "M PLUS Rounded 1c"`;
+  ctx.textAlign = opt.align || 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  const sw = opt.stroke ?? Math.max(4, size * 0.16);
+  ctx.fillStyle = '#000'; ctx.strokeStyle = '#000'; ctx.lineWidth = sw;
+  const sh = Math.max(2, size * 0.05);
+  ctx.strokeText(s, x + sh, y + sh); ctx.fillText(s, x + sh, y + sh);   // 影
+  ctx.strokeText(s, x, y);
+  ctx.fillStyle = opt.color || '#fff'; ctx.fillText(s, x, y); ctx.restore();
+}
+
+function arrow(ctx, x1, y1, x2, y2) {
+  const a = Math.atan2(y2 - y1, x2 - x1), L = 52;
+  ctx.save(); ctx.lineCap = 'round';
+  for (const [w, c] of [[34, '#111'], [22, '#c62828']]) {
+    ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2 - Math.cos(a) * L * 0.6, y2 - Math.sin(a) * L * 0.6); ctx.stroke();
+  }
+  ctx.translate(x2, y2); ctx.rotate(a);
+  ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(-L, -L * 0.75); ctx.lineTo(-L, L * 0.75); ctx.closePath();
+  ctx.fillStyle = '#c62828'; ctx.lineWidth = 6; ctx.strokeStyle = '#111'; ctx.lineJoin = 'round'; ctx.stroke(); ctx.fill();
+  ctx.restore();
+}
+
+(async () => {
+  const TEXT = '入力して移動互いに成功するとがっぷり四つ寄りへ移行、押し相撲張り合いぶちかましいなし前後ろ下上掴み＋溜め%前に出て押すぶつかると弾き合う下がる溜める中は押されにくい向かってきた相手をかわすまわしを掴みに行く届けば四つ相撲へ掴み投げ0123456789（）タメ・';
+  await Promise.all([800, 700].map(w => document.fonts.load(`${w} 40px "M PLUS Rounded 1c"`, TEXT)));
+  const names = ['body/p1.png', 'body/p1_harite.png', 'body/p1_buchikamashi.png', 'body/p1_inashi2.png', 'body/cpu.png', 'body/cpu_harite.png', 'body/cpu_yori.png', 'faces/mob.png'];
+  const [st, ha, bu, ina, cst, cha, cyo, face] = await Promise.all(names.map(s => load('../assets/img/' + s)));
+  const ctx = document.getElementById('cv').getContext('2d');
+  const W = 1600, H = 1390;
+  ctx.fillStyle = '#faf4e6'; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = '#2a1e1e'; ctx.lineWidth = 16; ctx.strokeRect(20, 20, W - 40, H - 40);
+  ctx.lineWidth = 2; ctx.strokeRect(42, 42, W - 84, H - 84);
+
+  label(ctx, '押し相撲', W / 2, 135, 110);
+
+  const STAND = { frameH: 489, drop: 0, shift: 0, tilt: 0 };
+  const HARITE = { frameH: 489, drop: 100, shift: 8, tilt: 0 };
+  const BUCHI = { frameH: 489, drop: 104, shift: 155, tilt: 55, headScale: 0.93 };
+  const INASHI = { frameH: 640, drop: 0, shift: 0, tilt: 0 };
+  const YORI = { frameH: 489, drop: 50, shift: 50, tilt: 8 };
+  const SC = 0.42, FEET = 600, K = SC / 0.5;   // 4つの場面を横に並べる
+  // 張り合い：二人とも張り手で弾き合う
+  const c1 = 225, HG = 122 * K;   // 手と手（張り手の手のひら）が当たる間
+  rikishi(ctx, cha, face, { ...HARITE, flip: true, gray: true }, c1 + HG, FEET, SC);
+  rikishi(ctx, recolor(ha), face, HARITE, c1 - HG, FEET, SC);
+  // ぶちかまし：相手に突っ込む
+  const c2 = 610;
+  rikishi(ctx, cst, face, { ...STAND, gray: true }, c2 + 105 * K, FEET, SC);
+  rikishi(ctx, recolor(bu), face, BUCHI, c2 - 95 * K, FEET - 10 * K, SC * 1.15);
+  // 掴み投げ：相手を放り投げる（相手は回りながら飛んでいく）
+  const c3 = 965;
+  // 投げられる相手を先に描き、投げる自分（色つき）を手前に
+  ctx.save(); ctx.translate(c3 + 130 * K, FEET - 215); ctx.rotate(80 * Math.PI / 180);
+  rikishi(ctx, cst, face, { ...STAND, gray: true }, 0, 120 * K * 0.8, SC * 0.8); ctx.restore();
+  // 投げる自分は取組の画面と同じく体を後ろへ傾ける（css/battle.css の throw-posture：rotate(45deg) scale(1.2)、真ん中を軸に）
+  { const bh = 640 * SC, tx = c3 - 50 * K, ty = FEET - bh / 2;
+    ctx.save(); ctx.translate(tx, ty + 5); ctx.rotate(45 * Math.PI / 180); ctx.scale(1.2 * 0.8, 1.2 * 0.8); ctx.translate(-tx, -ty);
+    rikishi(ctx, recolor(ina), face, INASHI, tx, FEET, SC); ctx.restore(); }
+  // いなし：向かってきた相手をかわし、相手は前へよろける
+  const c4 = 1395;
+  rikishi(ctx, cyo, face, { ...YORI, flip: true, gray: true }, c4 - 120 * K, FEET, SC);
+  rikishi(ctx, recolor(ina), face, INASHI, c4 + 95 * K, FEET, SC);
+  label(ctx, '張り合い', c1, 680, 46);
+  label(ctx, 'ぶちかまし', c2, 680, 46);
+  label(ctx, '掴み投げ', c3, 680, 46);
+  label(ctx, 'いなし', c4, 680, 46);
+  ctx.strokeStyle = '#2a1e1e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(90, 745); ctx.lineTo(W - 90, 745); ctx.stroke();
+
+  // 操作（四つ相撲の図と同じ並び：前・下・下＋前・下＋上・掴み・後ろ、そのあと上）
+  // 操作の行（{前} など）は図には描かない。稽古の画面（js/room/keiko.js の figKeys）で、その人の実際のキーの札を
+  //   同じ場所（右寄せ）にかぶせる。場所を変えたら figKeys も直す
+  const rows = [
+    ['{前}・{後}', '移動・ぶつかると張り合い'],
+    ['{下}', '溜める'],
+    ['{下}＋{前}', 'ぶちかまし（タメ50%）'],
+    ['{下}＋{上}', '掴み投げ（タメ75%）'],
+    ['{組}', '掴む（寄りへ移行、互いに掴むとがっぷり四つに移行）'],
+    ['{上}', 'いなし'],
+  ];
+  const at = [];
+  let y = 790;
+  rows.forEach(([cmd, res]) => {
+    y += 82;
+    if (cmd.includes('{')) at.push([560, y, cmd]);
+    else label(ctx, cmd, 560, y, 34, { weight: 800, color: '#ffe36b', stroke: 5, align: 'right' });
+    label(ctx, res, 610, y, 32, { weight: 700, stroke: 5, align: 'left' });
+  });
+  console.log(JSON.stringify(at));
+  document.title = 'ready';
+})();
+</script>
+</body></html>

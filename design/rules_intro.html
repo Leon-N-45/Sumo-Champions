@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>スモチャンのルール紹介</title>
+<meta name="claude:search" content="相撲ゲーム「スモチャン」をまだ遊んだことがない人向けのルール紹介ページ。土俵から押し出せば勝ちという基本、5つのボタンの操作、立ち合いのじゃんけん、溜めゲージと技、掴んで寄る四つ相撲の攻防、ミスした時の隙を、図とともに順に説明する。和紙色の地に黒の二重線と紫の、ゲーム画面と同じ見た目。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&family=Shippori+Mincho:wght@800&display=swap">
+<style>
+/* VOICE  everyday: a friendly how-to-play for newcomers, game-like but tidy
+   IDEA   the game's own screens: washi ground, black double-line frames, white key caps, purple buttons
+   PICTURE a side view of the 土俵 with two rikishi, one pushing the other toward the straw ring
+   COLOUR washi ground, ink, the game's purple; P1 blue and P2 red only where players are meant
+   TYPE   Shippori Mincho 800 for headings, M PLUS Rounded 1c for text (both used in the game)
+   LAYOUT title over a full-width ring scene; sections as double-framed panels, two columns above 760px */
+:root{color-scheme:light dark;--bg:light-dark(#efe6d2,#17131c);--paper:light-dark(#fbf7ee,#221d29);--ink:light-dark(#1d1a17,#efe9df);--sub:light-dark(#5b5249,#b9b0a6);--line:light-dark(#111,#cfc6bb);--pur:light-dark(#745399,#b796de);--pur-bg:light-dark(#eee6f6,#2f2540);--p1:light-dark(#2563eb,#6fa0ff);--p2:light-dark(#dc2626,#ff7b7b);--clay:light-dark(#c9a271,#6d573d);--clay2:light-dark(#a98457,#55432f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 "M PLUS Rounded 1c",system-ui,sans-serif;font-weight:500;overflow-x:clip}
+h1,h2,h3{font-family:"Shippori Mincho",serif;font-weight:800;line-height:1.15;margin:0}
+h1{font-size:clamp(34px,6vw,52px);letter-spacing:-.01em}
+h2{font-size:clamp(24px,3.4vw,32px);margin-bottom:14px}
+h3{font-size:19px;margin:18px 0 6px}
+p{margin:0 0 12px}
+.wrap{max-width:1100px;margin:0 auto;padding:0 max(4vw,16px)}
+.top{padding:28px 0 10px}
+.lead{font-size:17px;max-width:44em;margin-top:10px}
+.scene{margin-top:14px;border:6px double var(--line);background:linear-gradient(light-dark(#e9dcc2,#241d2c),light-dark(#d9c7a5,#1c1722));position:relative;aspect-ratio:16/6;min-height:200px;overflow:hidden}
+.scene svg{position:absolute;inset:0;width:100%;height:100%}
+.toc{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 6px}
+.toc a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;background:#fff;color:#745399;border:2px solid #111;text-decoration:none;font-weight:800}
+.toc a:hover,.toc a:focus-visible{background:#745399;color:#fff;outline:none}
+.panel{background:var(--paper);border:6px double var(--line);padding:clamp(18px,3vw,30px);margin:22px 0}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+@media(max-width:760px){.cols{grid-template-columns:minmax(0,1fr)}}
+.big{font-size:20px;font-weight:800}
+.key{display:inline-flex;align-items:center;justify-content:center;min-width:46px;height:46px;padding:0 8px;background:#fff;color:#222;border:2px solid #222;border-radius:8px;box-shadow:0 4px 0 #888;font-weight:800;font-size:18px}
+.mini{min-width:30px;height:30px;font-size:14px;box-shadow:0 2px 0 #888;border-radius:6px;padding:0 6px}
+.pad{display:grid;grid-template-columns:repeat(3,auto);gap:6px;justify-content:start;margin:8px 0 14px}
+.who{font-weight:800}.who.p1{color:var(--p1)}.who.p2{color:var(--p2)}
+.keys{list-style:none;padding:0;margin:0}
+.keys li{display:flex;align-items:center;gap:10px;margin:6px 0}
+.keys .k{display:inline-flex;gap:4px;width:96px;flex:none}
+.note{color:var(--sub);font-size:15px}
+table{border-collapse:collapse;width:100%}
+th,td{border-bottom:1px solid color-mix(in srgb,var(--line) 30%,transparent);padding:10px 8px;text-align:left;vertical-align:top}
+th{font-weight:800;color:var(--sub);font-size:15px}
+.win{color:var(--pur);font-weight:800;white-space:nowrap}
+.tri{max-width:440px;margin:0 auto}
+.tri svg{width:100%;height:auto;display:block}
+.gauge{margin:14px 0 6px;position:relative;height:34px;border:3px solid #111;background:light-dark(#fff,#2a2433)}
+.gauge .fill{position:absolute;inset:0 50% 0 0;background:linear-gradient(90deg,#c9a0ff,#745399)}
+.gauge .tick{position:absolute;top:-6px;bottom:-6px;width:3px;background:#111}
+.glab{position:relative;height:48px;font-size:14px;font-weight:800}
+.glab span{position:absolute;transform:translateX(-50%);text-align:center;line-height:1.3;white-space:nowrap}
+.tag{display:inline-block;padding:2px 10px;border:2px solid #111;background:var(--pur-bg);font-weight:800;margin-right:6px}
+.side{border:3px solid var(--line);padding:14px 16px;background:light-dark(#fff,#1d1824)}
+.side h3{margin-top:0}
+.side ul,.panel ul{margin:6px 0 0;padding-left:1.2em}
+.side li,.panel li{margin:4px 0}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:10px 22px}
+.stats div{border-left:4px solid var(--pur);padding-left:12px}
+.stats b{display:block;font-size:18px}
+.foot{padding:20px 0 40px;color:var(--sub);font-size:14px}
+a{color:var(--pur)}
+@media(max-width:600px){th,td{padding:8px 4px;font-size:14px}.keys .k{width:84px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>スモチャンのルール</h1>
+    <p class="lead">スモチャンは、ボタン5つで遊べる相撲ゲームです。相手を<b>土俵の外へ出したら勝ち</b>。ぶつかる、かわす、掴んで寄る。1番が数十秒で決まる、短くて熱い読み合いです。</p>
+    <div class="scene" role="img" aria-label="土俵の上で、左の力士が右の力士を俵の外へ寄っていく図">
+      <svg id="scene" viewBox="0 0 960 360" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg>
+    </div>
+    <nav class="toc" aria-label="目次">
+      <a href="#win">勝ち方</a><a href="#keys">操作</a><a href="#tachiai">立ち合い</a><a href="#bout">取組中</a><a href="#charge">溜めと技</a><a href="#yori">寄り</a><a href="#miss">ミス</a><a href="#stats">パラメータ</a><a href="#tips">コツ</a>
+    </nav>
+  </header>
+
+  <section class="panel" id="win">
+    <h2>勝ち方は1つだけ</h2>
+    <div class="cols">
+      <div>
+        <p class="big">相手の足を、土俵の外に出したら勝ち。</p>
+        <p>押す、寄る、投げる。どんな形でも、先に土俵の外へ出た方の負けです。</p>
+      </div>
+      <div>
+        <h3 style="margin-top:0">HP（タイリョク）も大事</h3>
+        <ul>
+          <li>ぶつかり合いや技を受けるとHPが減り、時間がたつだけでも少しずつ減ります。</li>
+          <li>HPが減るほど、掴まれた時に抜けにくくなります。HPが1でも溜めることはできます。</li>
+          <li>ぼんやりしている時間はありません。とにかく指を動かしましょう。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="keys">
+    <h2>操作はボタン5つ</h2>
+    <p>キーは設定の「キーコンフィグ」で変えられます。1台のキーボードで2人対戦もできます。</p>
+    <div class="cols">
+      <div>
+        <span class="who p1">P1（左の力士）</span>
+        <div class="pad" id="padP1"></div>
+        <ul class="keys" id="listP1"></ul>
+      </div>
+      <div>
+        <span class="who p2">P2（右の力士）</span>
+        <div class="pad" id="padP2"></div>
+        <ul class="keys" id="listP2"></ul>
+      </div>
+    </div>
+    <p class="note" style="margin-top:12px">キーボード・マウスで遊ぶ時は、左クリックが「掴む」、右クリックが「いなし」、Spaceが「溜め」です。スマホは横向きにすると、画面にボタンが出ます。</p>
+  </section>
+
+  <section class="panel" id="tachiai">
+    <h2>立ち合いは、じゃんけん</h2>
+    <div class="cols">
+      <div>
+        <p>行司の「手を着いて」の合図で、2人とも<b>掴む・いなし・溜め（ぶちかまし）</b>のどれか1つを押します。選んだ手は相手に見えません。2人が選んだら、一斉にぶつかります。</p>
+        <table>
+          <thead><tr><th>手</th><th>勝てる相手</th></tr></thead>
+          <tbody>
+            <tr><td class="win">つかみ</td><td>いなし（構えたところを掴む）</td></tr>
+            <tr><td class="win">ぶちかまし</td><td>つかみ（掴みに来たところを弾き飛ばし、動けなくする）</td></tr>
+            <tr><td class="win">いなし</td><td>ぶちかまし（ひらりとかわす）</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div>
+        <div class="tri"><svg id="tri" viewBox="0 0 440 340" role="img" aria-label="つかみはいなしに、いなしはぶちかましに、ぶちかましはつかみに勝つ三すくみの図"></svg></div>
+        <h3>あいこの時</h3>
+        <ul>
+          <li>つかみ同士：<b>がっぷり四つ</b>（お互いに掴み合った寄り）</li>
+          <li>ぶちかまし同士：<b>大激突</b></li>
+          <li>いなし同士：2人ともいなしてから取組が始まる</li>
+          <li>何も選ばないと、どの手にも負けます</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="bout">
+    <h2>取組中も三すくみ</h2>
+    <p>はっけよいの後は自由に動けます。相手に向かって歩いてぶつかると、ふつうは<b>お互いにはじかれる</b>だけ。そこから先は、この関係で読み合います。</p>
+    <table>
+      <thead><tr><th>動き</th><th>勝てる相手</th><th>気をつけること</th></tr></thead>
+      <tbody>
+        <tr><td class="win">掴む</td><td>ふつうにぶつかってくる相手・いなしを構えた相手</td><td>シュッと前に出て手を伸ばす。ぶちかましは掴めない。歩きながら出すと、いなしにかわされる。届かなければ大きな隙</td></tr>
+        <tr><td class="win">ぶちかまし</td><td>掴みに来た相手</td><td>溜め50%以上で、溜めを押しながら前へ。溜めを使う</td></tr>
+        <tr><td class="win">いなし</td><td>押してくる相手・歩きながら掴みに来た相手</td><td>体を入れ替えて相手を流す。止まって出した掴みには負ける。空振りすると隙</td></tr>
+        <tr><td class="win">ぶつかる</td><td>空振りした相手</td><td>安全な動き。相手のミスの後を突く</td></tr>
+      </tbody>
+    </table>
+    <p class="note" style="margin-top:12px">いなされた力士は「おっとっと」とつんのめって前へ流れ、しばらく動けません。俵の近くでいなされると、そのまま出てしまうことも。</p>
+  </section>
+
+  <section class="panel" id="charge">
+    <h2>溜めると技が出る</h2>
+    <p>溜めボタンを押している間ゲージが溜まります。取組の始めは<b>半分（50%）</b>入っています。ゲージは指を離しても残りますが、技は<b>溜めボタンを押しながら</b>でないと出ません。</p>
+    <div class="gauge" aria-hidden="true"><div class="fill"></div><div class="tick" style="left:50%"></div><div class="tick" style="left:75%"></div></div>
+    <div class="glab" aria-hidden="true"><span style="left:4%">0%</span><span style="left:50%">50%<br>始めはここ</span><span style="left:75%">75%</span><span style="left:96%">100%</span></div>
+    <div class="cols">
+      <div class="side">
+        <h3>ぶちかまし（50%〜）</h3>
+        <p>溜めを押しながら、相手の方へ進んでぶつかる。相手を大きく突き飛ばします。</p>
+      </div>
+      <div class="side">
+        <h3>掴み投げ（75%〜）</h3>
+        <p>溜めを押しながら、いなし か 掴む。相手を掴んで反対側へ投げ飛ばします。寄られている時の一発逆転にも。</p>
+      </div>
+    </div>
+    <p class="note" style="margin-top:12px">溜めている間はHPを少しずつ使い、溜めながら歩くとゲージの増え方が遅くなります。必要な量は、ギノウ（力士ごとの特技）で変わることがあります。</p>
+  </section>
+
+  <section class="panel" id="yori">
+    <h2>掴んだら「寄り」</h2>
+    <p>掴むが届くと「つかみ！」で<b>寄り</b>になります。組んだ瞬間に2人とも少しだけ止まり、そこから押し合いの始まりです。組む前から押しっぱなしだった前のキーは効かないので、<b>一度放して押し直し</b>ます。</p>
+    <div class="cols">
+      <div class="side">
+        <h3><span class="tag">寄る側</span>掴んだ方・有利</h3>
+        <ul>
+          <li><b>前</b>：相手ごと土俵際まで運ぶ。速さは<b>自分と相手のチカラの差</b>で決まる</li>
+          <li><b>溜め＋前</b>（50%〜）：ぶちかまし</li>
+          <li><b>溜め＋いなし／掴む</b>（75%〜）：掴み投げ</li>
+        </ul>
+      </div>
+      <div class="side">
+        <h3><span class="tag">寄られる側</span>掴まれた方・ピンチ</h3>
+        <ul>
+          <li><b>相手の方へ入れる</b>：踏ん張って寄りを遅くする。溜めがあれば、溜めを使って押し返す（押す力は少し弱め）</li>
+          <li><b>後ろを連打</b>：振りほどいて離れる。HPが多いほど抜けやすい。数えるのは1秒に10回まで</li>
+          <li><b>溜め＋いなし／掴む</b>（75%〜）：掴み投げで逆転</li>
+          <li>ぶちかましでは抜けられません</li>
+        </ul>
+      </div>
+    </div>
+    <h3>抜けた後と、がっぷり四つ（2人とも掴んだ時）</h3>
+    <p>振りほどかれた側は、しばらく掴みに行けません。すぐに掴み直されることはないので、抜けたら立て直しましょう。</p>
+    <p>2人とも前で押し合えます。力の差の分だけじわじわ動き、先にばてた方が寄られます。どちらも連打で抜けられ、ぶちかましも掴み投げも出せます。2人ともヘトヘト（最大HPが20以下）の時も、溜めなしで押し返せます。</p>
+  </section>
+
+  <section class="panel" id="miss">
+    <h2>ミスには、すぐ隙が来る</h2>
+    <div class="cols">
+      <div class="side">
+        <h3>掴み損ねた時</h3>
+        <ul>
+          <li>自分に<b>10ダメージ</b></li>
+          <li>止まって出した：シュッと元の位置に戻ってから、しばらく動けない</li>
+          <li>歩きながら出した：「おっとっと」と前へ流れて、しばらく動けない。俵の近くでは自分から出てしまうことも</li>
+          <li>ハヤサが高いほど、隙は短い</li>
+        </ul>
+      </div>
+      <div class="side">
+        <h3>いなしを空振りした時</h3>
+        <ul>
+          <li>自分にダメージ</li>
+          <li>しばらくHPが回復しない</li>
+          <li>HPがほとんど無い時に空振りすると、少しの間動けなくなる</li>
+        </ul>
+      </div>
+    </div>
+    <p class="note" style="margin-top:12px">相手がミスしたら、ぶつかって押し込むチャンスです。</p>
+  </section>
+
+  <section class="panel" id="stats">
+    <h2>力士ごとのパラメータ</h2>
+    <p>力士には6つの能力（1〜10）があり、まとめた強さが「つよさ」です。取組中は下の欄の「パラメータ」で、今の値を見られます。</p>
+    <div class="stats">
+      <div><b>チカラ</b>押す力とダメージ。寄りの速さは、相手とのチカラの差で決まる。</div>
+      <div><b>ギジュツ</b>溜まる速さ。掴む時に前へ出る距離と、手の届く距離。</div>
+      <div><b>ハヤサ</b>歩く速さ。掴む動きの速さと、ミスした後の隙の短さ。</div>
+      <div><b>タイリョク</b>HPの多さ。HPが多いほど、掴まれても振りほどきやすい。</div>
+      <div><b>キモチ</b>HPが減った時に、能力が上がったり下がったりする。</div>
+      <div><b>ギャクテン</b>土俵際に追い込まれた時に、能力が上がったり下がったりする。</div>
+    </div>
+  </section>
+
+  <section class="panel" id="tips">
+    <h2>はじめの1番のコツ</h2>
+    <ul>
+      <li>立ち合いは、相手のクセを読む。いつもつかみで来る相手には、ぶちかまし。</li>
+      <li>始めから溜めは50%。溜めを押しながらぶつかれば、すぐにぶちかましが出せます。</li>
+      <li>掴むは、相手に届く距離で、止まって出す。遠くから出すと空振りして10ダメージと隙、歩きながらだといなされることも。</li>
+      <li>相手が掴みを狙っていると思ったら、溜めを押しながら前へ。ぶちかましは掴まれません。</li>
+      <li>掴まれたら、相手の方へ入れて踏ん張りながら、後ろの連打で抜ける。溜めが75%あれば掴み投げで逆転。</li>
+      <li>相手が空振りしたら、すかさずぶつかって押し込む。</li>
+    </ul>
+  </section>
+
+  <footer class="foot">
+    <p>寄り・掴むの仕組みは次の更新で入る予定のルールです。ダメージや時間などの数値は調整中で、変わることがあります。<br>遊ぶ：<a href="https://leon-n-45.github.io/Sumo-Champions/">https://leon-n-45.github.io/Sumo-Champions/</a></p>
+  </footer>
+</div>
+
+<script>
+{
+  const keysP1 = { top: ['', 'W', 'E'], bot: ['A', 'S', 'D'] };
+  const keysP2 = { top: ['', '↑', 'Enter'], bot: ['←', '↓', '→'] };
+  const pad = k => [...k.top, ...k.bot].map(x => x ? `<span class="key">${x}</span>` : '<span></span>').join('');
+  const list = (u, g, d, l, r) => [
+    [[g], '掴む'], [[u], 'いなし'], [[d], '溜め'], [[l, r], '移動（後ろの連打で振りほどき）']
+  ].map(([ks, t]) => `<li><span class="k">${ks.map(k => `<span class="key mini">${k}</span>`).join('')}</span>${t}</li>`).join('');
+  document.getElementById('padP1').innerHTML = pad(keysP1);
+  document.getElementById('padP2').innerHTML = pad(keysP2);
+  document.getElementById('listP1').innerHTML = list('W', 'E', 'S', 'A', 'D');
+  document.getElementById('listP2').innerHTML = list('↑', 'Enter', '↓', '←', '→');
+
+  // 三すくみ
+  const tri = document.getElementById('tri');
+  const N = [
+    { x: 220, y: 58, t: 'つかみ' },
+    { x: 362, y: 272, t: 'いなし' },
+    { x: 78, y: 272, t: 'ぶちかまし' }
+  ];
+  const arrow = (a, b) => {
+    const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, r = 50;
+    const x1 = a.x + ux * r, y1 = a.y + uy * r, x2 = b.x - ux * (r + 6), y2 = b.y - uy * (r + 6);
+    const mx = (x1 + x2) / 2 - uy * 18, my = (y1 + y2) / 2 + ux * 18;
+    return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--pur)" stroke-width="5" marker-end="url(#ah)"/>` +
+      `<text x="${mx}" y="${my}" text-anchor="middle" dominant-baseline="middle" font-size="17" font-weight="800" fill="var(--pur)" style="paint-order:stroke;stroke:var(--paper);stroke-width:5px">勝ち</text>`;
+  };
+  tri.innerHTML = `<defs><marker id="ah" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--pur)"/></marker></defs>` +
+    arrow(N[0], N[1]) + arrow(N[1], N[2]) + arrow(N[2], N[0]) +
+    N.map(n => `<circle cx="${n.x}" cy="${n.y}" r="48" fill="#fff" stroke="#111" stroke-width="4"/><circle cx="${n.x}" cy="${n.y}" r="41" fill="none" stroke="#111" stroke-width="1.5"/>` +
+      `<text x="${n.x}" y="${n.y}" text-anchor="middle" dominant-baseline="central" font-size="${n.t.length > 4 ? 16 : 20}" font-weight="800" fill="#222">${n.t}</text>`).join('');
+
+  // 土俵の場面
+  const sc = document.getElementById('scene');
+  const rikishi = (x, face, col, lean) => {
+    const f = face;
+    return `<g transform="translate(${x} 246) rotate(${lean * f}) ">
+      <ellipse cx="0" cy="44" rx="58" ry="8" fill="#000" opacity=".18"/>
+      <rect x="${-30}" y="10" width="22" height="34" rx="9" fill="#e9b893"/><rect x="${8}" y="10" width="22" height="34" rx="9" fill="#e2ad86"/>
+      <ellipse cx="0" cy="-34" rx="50" ry="54" fill="#f0c29f"/>
+      <ellipse cx="${-14 * f}" cy="-44" rx="26" ry="30" fill="#fff" opacity=".22"/>
+      <path d="M-48 -6 Q0 18 48 -6 L46 16 Q0 34 -46 16Z" fill="${col}"/>
+      <rect x="-9" y="8" width="18" height="30" fill="${col}"/>
+      <circle cx="${18 * f}" cy="-104" r="27" fill="#f0c29f"/>
+      <ellipse cx="${10 * f}" cy="-128" rx="20" ry="9" fill="#2a2320"/><circle cx="${-2 * f}" cy="-134" r="8" fill="#2a2320"/>
+      <circle cx="${28 * f}" cy="-106" r="3" fill="#2a2320"/>
+      <path d="M${40 * f} -40 Q${70 * f} -40 ${86 * f} -60" stroke="#e7b48f" stroke-width="20" fill="none" stroke-linecap="round"/>
+    </g>`;
+  };
+  sc.innerHTML = `
+    <defs><linearGradient id="cl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--clay)"/><stop offset="1" stop-color="var(--clay2)"/></linearGradient></defs>
+    <rect x="0" y="0" width="960" height="360" fill="none"/>
+    <path d="M60 300 L130 262 L830 262 L900 300 L900 360 L60 360Z" fill="url(#cl)"/>
+    <path d="M130 262 L830 262 L900 300 L60 300Z" fill="#fff" opacity=".12"/>
+    <ellipse cx="480" cy="282" rx="330" ry="17" fill="none" stroke="#f4ead2" stroke-width="7"/>
+    <ellipse cx="480" cy="282" rx="330" ry="17" fill="none" stroke="#8c6b43" stroke-width="2"/>
+    <rect x="430" y="270" width="8" height="10" fill="#fff"/><rect x="522" y="270" width="8" height="10" fill="#fff"/>
+    ${rikishi(560, 1, '#745399', 10)}
+    ${rikishi(706, -1, '#3a3a3a', -6)}
+    <path d="M610 168 L700 168" stroke="#dc2626" stroke-width="7" stroke-linecap="round"/><path d="M700 154 L724 168 L700 182Z" fill="#dc2626"/>
+    <g font-family="Shippori Mincho, serif" font-weight="800">
+      <text x="842" y="236" text-anchor="middle" font-size="22" fill="var(--ink)">俵の外へ</text>
+      <text x="842" y="262" text-anchor="middle" font-size="22" fill="var(--ink)">出たら負け</text>
+    </g>
+    <path d="M842 270 L822 288" stroke="var(--ink)" stroke-width="3"/>`;
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,169 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 478 489" width="478" height="489">
+  <!--
+    スモチャン 体の試作（肌色・まわし・下がり）。大きさと足元の位置は assets/img/body/p1.png（478×489）とそろえてある。
+    ・顔は上の約115px（あご）まで重なるので、首は描かない。
+    ・まわしと下がりは、身支度の色替えが見つける紫（#77559a 前後）で塗る。肌・黒い線は色替えされない。
+  -->
+  <defs>
+    <!-- 肌 -->
+    <linearGradient id="skinG" gradientUnits="userSpaceOnUse" x1="60" y1="40" x2="420" y2="160">
+      <stop offset="0" stop-color="#f6cba6"/>
+      <stop offset="0.55" stop-color="#efbb92"/>
+      <stop offset="1" stop-color="#e3a67d"/>
+    </linearGradient>
+    <linearGradient id="armG" x1="0" y1="0" x2="1" y2="0.3">
+      <stop offset="0" stop-color="#f6cba6"/>
+      <stop offset="1" stop-color="#e8ae85"/>
+    </linearGradient>
+    <linearGradient id="bellyShade" gradientUnits="userSpaceOnUse" x1="0" y1="262" x2="0" y2="322">
+      <stop offset="0" stop-color="#c9845f" stop-opacity="0"/>
+      <stop offset="0.55" stop-color="#d4906a" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#bf7a56"/>
+    </linearGradient>
+    <linearGradient id="legG" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#eab48b"/>
+      <stop offset="1" stop-color="#e2a47b"/>
+    </linearGradient>
+    <!-- まわし（紫の濃淡。色替えは明るさの比で塗るので、濃淡はそのまま残る） -->
+    <linearGradient id="mawG" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9373b8"/>
+      <stop offset="0.45" stop-color="#77559a"/>
+      <stop offset="1" stop-color="#5b4078"/>
+    </linearGradient>
+    <linearGradient id="flapG" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5b4078"/>
+      <stop offset="0.35" stop-color="#77559a"/>
+      <stop offset="0.6" stop-color="#8565aa"/>
+      <stop offset="1" stop-color="#5b4078"/>
+    </linearGradient>
+
+    <!-- 形（線・塗り・影の切り抜きで使い回す） -->
+    <path id="torso" d="M175 34 C140 42 112 58 104 84 C94 116 86 150 80 180 C72 214 54 248 58 286 C60 296 62 302 66 308 L412 308 C416 302 418 296 420 286 C424 248 406 214 398 180 C392 150 384 116 374 84 C366 58 338 42 303 34 Z"/>
+    <!-- 腹の下のふくらみ（まわしの上にかぶさる） -->
+    <path id="belly" d="M128 284 C150 266 196 258 239 258 C282 258 328 266 350 284 C342 310 296 326 239 326 C182 326 136 310 128 284 Z"/>
+    <path id="armL" d="M152 60 C102 46 50 66 31 116 C16 158 17 200 25 230 C29 250 33 264 45 273 C60 283 80 276 86 258 C90 242 84 226 88 208 C93 184 105 156 122 132 C134 112 146 86 152 60 Z"/>
+    <path id="legL" d="M84 306 C38 322 12 360 16 398 C18 424 38 442 49 456 C33 462 13 470 11 480 C27 488 122 489 144 480 C146 468 130 460 117 454 C117 438 122 422 136 404 C152 388 180 380 204 376 C226 372 236 350 240 318 Z"/>
+    <path id="band" d="M58 266 C140 280 200 292 239 293 C278 292 338 280 420 266 L424 320 C342 332 280 340 239 340 C198 340 136 332 54 320 Z"/>
+    <path id="flap" d="M194 328 C203 360 211 386 217 408 C231 415 247 415 261 408 C267 386 275 360 284 328 Z"/>
+
+    <clipPath id="cTorso"><use xlink:href="#torso"/></clipPath>
+    <clipPath id="cBelly"><use xlink:href="#belly"/></clipPath>
+    <clipPath id="cArmL"><use xlink:href="#armL"/></clipPath>
+    <clipPath id="cLegL"><use xlink:href="#legL"/></clipPath>
+    <clipPath id="cBand"><use xlink:href="#band"/></clipPath>
+    <clipPath id="cFlap"><use xlink:href="#flap"/></clipPath>
+
+    <!-- 左半分の脚（右は鏡写し） -->
+    <g id="legSide">
+      <use xlink:href="#legL" fill="url(#legG)"/>
+      <g clip-path="url(#cLegL)">
+        <!-- 内ももと、すねの奥側の影 -->
+        <path d="M238 300 C222 352 196 372 160 384 C134 394 122 414 118 456 L170 470 L250 470 Z" fill="#d1906a"/>
+        <!-- ももの外側の丸みのつや -->
+        <path d="M62 330 C38 352 30 382 38 402 C48 380 62 356 90 336 Z" fill="#f8d3b2" opacity="0.85"/>
+        <!-- ひざの下の影 -->
+        <path d="M36 402 C56 414 88 416 124 410 C110 428 104 444 108 460 L50 462 C48 440 38 424 36 402 Z" fill="#d89a73" opacity="0.7"/>
+      </g>
+      <use xlink:href="#legL" fill="none" stroke="#1b1b1b" stroke-width="6" stroke-linejoin="round"/>
+      <!-- ひざのしわ・足の指 -->
+      <path d="M48 400 C62 408 80 410 98 406" fill="none" stroke="#1b1b1b" stroke-width="3" stroke-linecap="round" opacity="0.75"/>
+      <path d="M30 474 L34 482 M44 472 L47 483 M58 472 L60 484" fill="none" stroke="#1b1b1b" stroke-width="2.6" stroke-linecap="round" opacity="0.8"/>
+      <path d="M62 456 C80 462 100 462 112 456" fill="none" stroke="#1b1b1b" stroke-width="2.6" stroke-linecap="round" opacity="0.6"/>
+    </g>
+
+    <!-- 左半分の腕（右は鏡写し） -->
+    <g id="armSide">
+      <use xlink:href="#armL" fill="url(#armG)"/>
+      <g clip-path="url(#cArmL)">
+        <!-- 腕の内側（体に近い方）の影 -->
+        <path d="M150 50 C130 110 104 150 92 196 C86 222 90 246 84 262 L130 290 L200 60 Z" fill="#d79870"/>
+        <!-- 肩の丸いつや -->
+        <ellipse cx="70" cy="98" rx="34" ry="24" transform="rotate(-28 70 98)" fill="#fbdcc0" opacity="0.9"/>
+        <!-- 手の甲 -->
+        <path d="M30 238 C40 262 58 274 80 268 C86 256 86 248 84 240 Z" fill="#e8ab83"/>
+      </g>
+      <use xlink:href="#armL" fill="none" stroke="#1b1b1b" stroke-width="6" stroke-linejoin="round"/>
+      <!-- 力こぶと前腕の境・指 -->
+      <path d="M36 180 C48 190 62 194 82 192" fill="none" stroke="#1b1b1b" stroke-width="3" stroke-linecap="round" opacity="0.55"/>
+      <path d="M44 256 C52 262 62 264 72 262 M48 266 C56 271 66 272 76 268" fill="none" stroke="#1b1b1b" stroke-width="2.6" stroke-linecap="round" opacity="0.75"/>
+    </g>
+  </defs>
+
+  <!-- 1. 脚 -->
+  <use xlink:href="#legSide"/>
+  <use xlink:href="#legSide" transform="translate(478 0) scale(-1 1)"/>
+
+  <!-- 2. 胴（胸・腹） -->
+  <use xlink:href="#torso" fill="url(#skinG)"/>
+  <g clip-path="url(#cTorso)">
+    <!-- 右の脇腹の影（光は左上から） -->
+    <path d="M330 30 C392 90 418 180 412 310 L480 310 L480 20 Z" fill="#d89870"/>
+    <path d="M60 120 C70 170 70 240 64 310 L40 310 L40 100 Z" fill="#dfa47c" opacity="0.8"/>
+    <!-- 胸の下の影 -->
+    <path d="M104 150 C140 186 196 192 232 168 C200 200 150 204 110 182 Z" fill="#d48f68"/>
+    <path d="M374 150 C338 186 282 192 246 168 C278 200 328 204 368 182 Z" fill="#d48f68"/>
+    <!-- 腹の下（まわしにかぶさる所）の影 -->
+    <path d="M60 282 C120 300 358 300 418 282 L420 312 L58 312 Z" fill="#c9845f" opacity="0.7"/>
+    <!-- 腹の丸いつや -->
+    <ellipse cx="200" cy="222" rx="70" ry="44" transform="rotate(-12 200 222)" fill="#f9d6b5" opacity="0.75"/>
+    <ellipse cx="150" cy="118" rx="44" ry="22" transform="rotate(-10 150 118)" fill="#fbdcc0" opacity="0.8"/>
+    <ellipse cx="318" cy="114" rx="34" ry="16" transform="rotate(10 318 114)" fill="#f8d3b2" opacity="0.6"/>
+  </g>
+  <use xlink:href="#torso" fill="none" stroke="#1b1b1b" stroke-width="6" stroke-linejoin="round"/>
+  <!-- 胸の線・へそ・腹のしわ -->
+  <path d="M112 150 C146 182 196 186 228 164" fill="none" stroke="#1b1b1b" stroke-width="3.6" stroke-linecap="round"/>
+  <path d="M366 150 C332 182 282 186 250 164" fill="none" stroke="#1b1b1b" stroke-width="3.6" stroke-linecap="round"/>
+  <ellipse cx="168" cy="150" rx="7" ry="6" fill="#b5705a"/>
+  <ellipse cx="310" cy="150" rx="7" ry="6" fill="#b5705a"/>
+  <path d="M233 246 C236 240 242 240 245 246 C245 254 240 258 239 258 C238 258 233 254 233 246 Z" fill="#a8654c" stroke="#1b1b1b" stroke-width="2.4"/>
+  <path d="M104 92 C112 104 116 118 116 132" fill="none" stroke="#1b1b1b" stroke-width="3" stroke-linecap="round" opacity="0.5"/>
+  <path d="M374 92 C366 104 362 118 362 132" fill="none" stroke="#1b1b1b" stroke-width="3" stroke-linecap="round" opacity="0.5"/>
+
+  <!-- 3. まわし：前袋（股の前に垂れる所） -->
+  <use xlink:href="#flap" fill="url(#flapG)"/>
+  <use xlink:href="#flap" fill="none" stroke="#1b1b1b" stroke-width="5" stroke-linejoin="round"/>
+
+  <!-- 4. まわし：腰に巻いた帯 -->
+  <use xlink:href="#band" fill="url(#mawG)"/>
+  <g clip-path="url(#cBand)">
+    <!-- 巻いた布の重なり（横の筋） -->
+    <path d="M56 292 C140 306 200 316 239 317 C278 316 338 306 422 292" fill="none" stroke="#5b4078" stroke-width="3"/>
+    <path d="M58 279 C140 292 200 303 239 304 C278 303 338 292 420 279" fill="none" stroke="#a283c4" stroke-width="2.4" opacity="0.8"/>
+    <!-- 横の端の影 -->
+    <path d="M58 260 L104 260 L100 330 L50 330 Z" fill="#5b4078" opacity="0.6"/>
+    <path d="M420 260 L374 260 L378 330 L428 330 Z" fill="#5b4078" opacity="0.6"/>
+  </g>
+  <use xlink:href="#band" fill="none" stroke="#1b1b1b" stroke-width="6" stroke-linejoin="round"/>
+
+  <!-- 4b. 腹のふくらみ（まわしの帯の真ん中にかぶさる。線は下側だけ） -->
+  <use xlink:href="#belly" fill="url(#skinG)"/>
+  <g clip-path="url(#cBelly)">
+    <rect x="120" y="250" width="240" height="90" fill="url(#bellyShade)"/>
+    <path d="M330 262 C352 280 352 300 336 318 L380 330 L380 250 Z" fill="#d89870"/>
+  </g>
+  <path d="M130 287 C140 310 184 326 239 326 C294 326 338 310 348 287" fill="none" stroke="#1b1b1b" stroke-width="5" stroke-linecap="round"/>
+
+  <!-- 5. 下がり（まわしから前に垂れる紐） -->
+  <g stroke-linecap="round" fill="none">
+    <g stroke="#1b1b1b" stroke-width="8">
+      <path d="M160 333 C158 360 156 382 154 404"/>
+      <path d="M181 336 C180 364 179 388 178 412"/>
+      <path d="M202 338 C202 368 202 394 202 418"/>
+      <path d="M276 338 C276 368 276 394 276 418"/>
+      <path d="M297 336 C298 364 299 388 300 412"/>
+      <path d="M318 333 C320 360 322 382 324 404"/>
+    </g>
+    <g stroke="#77559a" stroke-width="4">
+      <path d="M160 333 C158 360 156 382 154 404"/>
+      <path d="M181 336 C180 364 179 388 178 412"/>
+      <path d="M202 338 C202 368 202 394 202 418"/>
+      <path d="M276 338 C276 368 276 394 276 418"/>
+      <path d="M297 336 C298 364 299 388 300 412"/>
+      <path d="M318 333 C320 360 322 382 324 404"/>
+    </g>
+  </g>
+
+  <!-- 6. 腕（胴の横、前に重なる） -->
+  <use xlink:href="#armSide"/>
+  <use xlink:href="#armSide" transform="translate(478 0) scale(-1 1)"/>
+</svg>

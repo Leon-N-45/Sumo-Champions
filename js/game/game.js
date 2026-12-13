@@ -87,11 +87,12 @@ class GameManager {
                 if (e.code === 'Space') this.pressAlias('Space', 'd', !e.repeat);
             });
         window.addEventListener('keyup', e=>{ this.keys.delete(e.code); if (this._real) this._real.delete(e.code); if (this._alias && Object.values(this._alias).includes(e.code)) this.keys.add(e.code); if (e.code === 'Space') this.releaseAlias('Space'); });
-        // キーボード・マウス：左クリック＝組む、右クリック＝いなす（取組の画面の中だけ。ボタンなどの上は除く）
+        // キーボード・マウス：左クリック＝組む、右クリック＝いなす
+        //   取組の画面が出ている間は、どこを押しても（画面の外の余白・下の欄も）。ボタンや、押して選ぶ所（下の欄の札・人形で稽古の能力）・小窓の上は除く
         const onField = e => {
             const gw = this.ui.els.wrapper;
-            if (!gw || gw.style.display === 'none' || !gw.contains(e.target)) return false;
-            return !e.target.closest('button, a, input, select, textarea, .ctrl-switch, .control-box');
+            if (!gw || gw.style.display === 'none') return false;
+            return !e.target.closest('button, a, input, select, textarea, label, .ctrl-switch, .kk-stat-pickable .sr-stat, #keiko-pop, #pause-menu, .modal, .popup');
         };
         window.addEventListener('mousedown', e => {
             if (!onField(e) || (e.button !== 0 && e.button !== 2)) return;
@@ -1219,6 +1220,8 @@ class GameManager {
         // 溜めゲージ：この刻みで溜めなかった方は、少しずつ減る（満タンで溜めボタンを握っている間は減らさない）
         const decay = cfg('CHARGE.DECAY', 0.2);
         [this.p1, this.p2].forEach((p, i) => { if (p.charge > 0 && !p.isCharging && p.charge <= c0[i]) p.charge = Math.max(0, p.charge - decay); });
+        // HP が 1 になったら、溜めていた分も無くなる（タメ技で決められない。無防備の相手にぶつかる・いなす・掴むで決める）
+        [this.p1, this.p2].forEach(p => { if (p.charge > 0 && this.noChargeAt1(p)) { p.charge = 0; p.isCharging = false; SoundFX.updateCharge(p.id, false, 0); } });
         // ステージの仕掛け（氷の滑り・座布団・トランポリン・シーソー）
         Stages.step(this, x0);
         if (typeof Skills !== 'undefined' && this.state.active && !this.state.processingEnd) Skills.tick(this);   // 至福の時間
@@ -1234,7 +1237,16 @@ class GameManager {
         return out;
     }
 
+    /**
+     * HP が残り 1（回復できない HP の上限も 1）で溜められないか。一時的に 1 になって戻る時は溜められる。
+     * 相撲形式のワンヒットマッチは初めから HP 1 なので除く（稽古の「ゲキセン」は除かない）
+     */
+    noChargeAt1(p) { return p.maxStamina <= 1 && p.stamina <= 1 && (this.keikoOn() || !this.oneHitOn()); }
+
     checkStaminaEvents() {
+        // 組まれた直後の「がっぷり四つにできる」猶予（startGrapple）
+        if (this.p1.gripGrace > 0) this.p1.gripGrace--;
+        if (this.p2.gripGrace > 0) this.p2.gripGrace--;
         if (this.p1.recoveryDelay > 0) this.p1.recoveryDelay--;
         if (this.p2.recoveryDelay > 0) this.p2.recoveryDelay--;
         if (this.p1.chargeLock > 0) this.p1.chargeLock--;
@@ -1438,8 +1450,8 @@ class GameManager {
             if (p.inashiTimer > 0) return;
         }
 
-        // HP が少なくても溜められる（HP が 1 まで減ったら、それ以上は減らさずに溜める）
-        const canCharge = p.chargeLock === 0;
+        // HP が 1 の時は溜められない（noChargeAt1）
+        const canCharge = p.chargeLock === 0 && !this.noChargeAt1(p);
         let charging = press(k.d) && canCharge;
 
         if (charging) {
@@ -1522,10 +1534,10 @@ class GameManager {
     }
 
     /** 組みに出ている（手を伸ばしている）最中か。この間に届けば掴める */
-    isGrabbing(p) {
+    isGrabbing(p, extra = 0) {
         if (!(p.grabT > 0)) return false;
         const L = this.grabSpec(p, p.getStats(p === this.p1 ? this.p2 : this.p1));
-        return p.grabT <= L.out + L.hold;
+        return p.grabT <= L.out + L.hold + extra;
     }
 
     /** 組む動きを1刻み進める（押した刻みから。updatePlayer） */
@@ -1591,7 +1603,8 @@ class GameManager {
             this.checkWin();
             return true;
         }
-        const mutual = this.isGrabbing(opp);   // 相手も組みに出ていた → がっぷり四つ
+        // 相手も組みに出ていた（出し終わって GRAB.MUTUAL_GRACE 刻みの間も）→ がっぷり四つ
+        const mutual = this.isGrabbing(opp, cfg('GRAB.MUTUAL_GRACE', 8));
         // 技能「逃げ足」の力士がいる時は組まずに、押してはじく
         if (!Skills.canGrapple(this, p, opp)) { p.grabT = 0; this.pushOpponent(p, opp); return true; }
         // 掴まれた側の構え（いなし）・よろけ・弾かれ中の動きは、ここで止める
@@ -1599,7 +1612,7 @@ class GameManager {
             x.grabT = 0; x.cooldown = 0; x.rebound = 0; x.stun = 0; x.miss = 0; x.inashiStumble = 0;
             x.inashiTimer = 0; x.inashiFree = false; SoundFX.updateInashi(x.id, false);
         });
-        this.ui.msg(p, mutual ? 'がっぷり四つ！' : 'つかみ！');
+        if (!mutual) this.ui.msg(p, 'つかみ！');   // がっぷり四つの時は文字を出さない（ミニゲームの表示だけ）
         this.startGrapple(p, opp, mutual);
         return true;
     }
@@ -1629,28 +1642,14 @@ class GameManager {
     }
 
     /**
-     * 「寄り！」の下の綱引きゲージ：左右の力士の寄る力（ばて具合こみ）の割合を、それぞれの色で出す。
-     *   文字は、いま前に出ている方の色（動いていなければ白）。画面だけ（取組の計算には使わない）
+     * 上の「寄り！」の文字（画面だけ）。寄っている側 master のタイリョクのゲージの色。
+     *   がっぷり四つの時は出さない（ミニゲームの表示だけ）
      */
-    showYori(m, s, mStats, sStats, move) {
-        const box = this.ui.els.grappleInd;
-        if (!box) return;
-        const fill = box.querySelector('.yori-left'), gauge = box.querySelector('.yori-gauge'), text = box.querySelector('.yori-text');
-        if (!fill || !gauge || !text) return;
-        // 文字：がっぷり四つの時は「がっぷり四つ！」、片方だけの寄りは「寄り！」
-        const word = this.grapple.mutual ? 'がっぷり四つ！' : '寄り！';
-        if (text.textContent !== word) text.textContent = word;
-        const powM = this.yoriForce(m, mStats, s) * this.yoriStaminaRate(m);
-        const powS = this.yoriForce(s, sStats, m) * this.yoriStaminaRate(s);
-        const left = m.x < s.x ? m : s, right = left === m ? s : m;
-        const powL = left === m ? powM : powS, powR = left === m ? powS : powM;
-        const share = powL + powR > 0 ? powL / (powL + powR) : 0.5;
-        const col = p => p.id === 'p1' ? 'var(--p1-color)' : 'var(--p2-color)';
-        fill.style.width = (Math.round(share * 1000) / 10) + '%';
-        fill.style.background = col(left);
-        gauge.style.background = col(right);
-        // 前に出ている方：右へ動いていれば左の力士、左へ動いていれば右の力士
-        text.style.color = Math.abs(move) < 0.05 ? '#fff' : (move > 0 ? col(left) : col(right));
+    setYoriText(master) {
+        const t = this.ui.els.grappleInd && this.ui.els.grappleInd.querySelector('.yori-text');
+        if (!t) return;
+        t.textContent = this.grapple.mutual ? '' : '寄り！';
+        t.style.color = master ? (master.id === 'p1' ? '#3b82f6' : '#ef4444') : '';   // タイリョクのゲージと同じ色（ui.updateBar）
     }
 
     /**
@@ -1720,7 +1719,7 @@ class GameManager {
         }
         const pa = a.tachiaiRun, pb = b.tachiaiRun;
         a.tachiaiRun = b.tachiaiRun = null;
-        // 初手じゃんけんでは、選んだ手や技の名前の文字は出さない（がっぷり四つになった時は上の「寄り！」の欄が「がっぷり四つ！」になる）
+        // 初手じゃんけんでは、選んだ手や技の名前の文字は出さない
         // 他の思考（CPU）の癖読み：相手が立ち合いで何を選んだか
         if (this.aiP1 && this.aiP1.noteTachiai) this.aiP1.noteTachiai(pb);
         if (this.aiP2 && this.aiP2.noteTachiai) this.aiP2.noteTachiai(pa);
@@ -2076,6 +2075,8 @@ class GameManager {
         const m = this.grapple.master; const s = this.grapple.slave;
         // 組んだ直後の、ほんの少し止まる間
         if (m.gripPause > 0) {
+            // CPU も、組まれた直後に掴みを押したら、がっぷり四つ（人は handleGrappleInput）
+            if (s.isCPU && (s.gripGrace || 0) > 0) { const k = s === this.p1 ? p1AIKeys : p2AIKeys; if (k && s.controls.g && k.has(s.controls.g)) { this.toMutual(s); return; } }
             m.gripPause--; s.gripPause = m.gripPause;
             // 止まっている間に前を放したら、止まり終わってすぐ押せるように。振りほどきの連打はこの間も数える
             for (const p of [m, s]) {
@@ -2127,7 +2128,7 @@ class GameManager {
         const applyGrappleCharge = (p, pStats, input) => {
             p.holdingCharge = input.wantsCharge;
             // 寄られている側も溜められる（押し返しは無い。溜めはタメ技や、がっぷり四つに持ち込むのに使う）
-            if (input.wantsCharge && p.chargeLock === 0) {
+            if (input.wantsCharge && p.chargeLock === 0 && !this.noChargeAt1(p)) {
                 const baseGain = cfg('CHARGE.BASE_GAIN', 0.3);
                 const techRate = cfg('STATUS.TECH_CHARGE_RATE', 0.25);
                 // 寄られている側は体勢が崩れているので、溜まる速さが GRAB.HELD_CHARGE_RATE 倍
@@ -2195,7 +2196,7 @@ class GameManager {
         //   寄られている側は、HP が GRAB.HELD_DRAIN ずつ減る（1 より下げない。減っている間は回復しない）
         const yoriPushing = fM > 0;
         if (yoriPushing) {
-            if (!mInput.wantsCharge) m.charge = Math.min(100, m.charge + cfg('GRAB.YORI_CHARGE_GAIN', 0.15));
+            if (!mInput.wantsCharge && !this.noChargeAt1(m)) m.charge = Math.min(100, m.charge + cfg('GRAB.YORI_CHARGE_GAIN', 0.15));
             if (s.stamina > 1) { s.stamina = Math.max(1, s.stamina - cfg('GRAB.HELD_DRAIN', 0.1)); s.recoveryDelay = Math.max(s.recoveryDelay || 0, cfg('STAMINA.RECOVERY_DELAY', 60)); }
         }
         // 寄られている側は押し返せないので、寄る力の分だけ二人ごと動く
@@ -2217,14 +2218,15 @@ class GameManager {
         if (s.isCPU) {
             const k = s === this.p1 ? p1AIKeys : p2AIKeys;
 
-            // 下＋上（溜め75%）で掴み投げ、下＋前（溜め50%）でぶちかまし、掴み（溜め50%）でがっぷり四つへ
+            // 下＋上（溜め75%）で掴み投げ、掴み（溜め50%）でがっぷり四つへ（寄られている側は、ぶちかましは出せない）
             if (k.has(s.controls.u)) { if (sInput.wantsCharge && s.charge >= s.nageNeed()) this.handleGrappleCounter(s, m, 'throw'); }
-            else if (sInput.wantsFwd && sInput.wantsCharge && s.charge >= s.buchiNeed()) this.handleGrappleCounter(s, m, 'push');
             else if (s.controls.g && k.has(s.controls.g)) this.grappleGrip(s);
         }
     }
     handleGrappleInput(code) {
         const s = this.grapple.slave; const m = this.grapple.master;
+        // 組まれた直後（GRAB.MUTUAL_GRACE 刻み）に掴みを押したら、ほぼ同時に組んだとして、がっぷり四つ（溜めは要らない）
+        if (s && !s.isCPU && !this.grapple.mutual && (s.gripGrace || 0) > 0 && this.isPlayerControl(s, code, 'g')) { this.toMutual(s); return; }
         if (m && m.gripPause > 0) return;   // 組んだ直後の止まる間は、投げなども出ない
         // 組んでいる時の技（寄っている・寄られている・がっぷり四つ、みな同じ）
         //   下＋上（溜め75%）：掴み投げ（下を押しながら上を押した瞬間）。組んでいる間は、いなしは出せない
@@ -2242,7 +2244,8 @@ class GameManager {
                 if (p.charge >= p.nageNeed() && holding(p)) this.handleGrappleCounter(p, o, 'throw');
                 return;
             }
-            if (this.isPlayerControl(p, code, 'fwd')) { if (p.charge >= p.buchiNeed() && holding(p)) this.handleGrappleCounter(p, o, 'push'); return; }
+            // ぶちかましは寄っている側だけ（寄られている側は出せない）
+            if (this.isPlayerControl(p, code, 'fwd')) { if (p === m && p.charge >= p.buchiNeed() && holding(p)) this.handleGrappleCounter(p, o, 'push'); return; }
             if (this.isPlayerControl(p, code, 'g')) { this.grappleGrip(p); return; }
         }
     }
@@ -2256,14 +2259,23 @@ class GameManager {
         if (!g.active || (p.gripPause || 0) > 0) return false;
         const need = cfg('GRAB.GRIP_CHARGE', 50);
         if (p.charge < need) return false;
-        const other = g.master === p ? g.slave : g.master;
-        if (!g.mutual && g.slave === p) { g.mutual = true; this.resetGappuri(); this.ui.msg(p, 'がっぷり四つ！'); }
-        else return false;   // がっぷり四つ→寄りは、目押しの勝負で決める（updateGappuri）
+        if (g.mutual || g.slave !== p) return false;   // がっぷり四つ→寄りは、目押しの勝負で決める（updateGappuri）
         p.charge = Math.max(0, p.charge - need);
-        [p, other].forEach(x => { x.escape = 0; x.backLock = true; x.fwdLock = true; });
-        p.isCharging = false; SoundFX.updateCharge(p.id, false, p.charge);
-        SoundFX.playGrip();
+        this.toMutual(p);
         return true;
+    }
+
+    /** 寄られている側 p が組み返して、がっぷり四つにする（溜めを使った時・組まれた直後の猶予の時） */
+    toMutual(p) {
+        const g = this.grapple;
+        const other = g.master === p ? g.slave : g.master;
+        g.mutual = true; this.resetGappuri();   // 文字は出さない（ミニゲームの表示だけ）
+        // 寄られる時に出た「つかみ！」の文字も消す
+        [p, other].forEach(x => { if (x.el) x.el.querySelectorAll('.combo-call').forEach(d => d.remove()); });
+        [p, other].forEach(x => { x.escape = 0; x.backLock = true; x.fwdLock = true; x.gripGrace = 0; x.gripPause = 0; });
+        p.isCharging = false; SoundFX.updateCharge(p.id, false, p.charge);
+        this.setYoriText(null);   // 「寄り！」を残さない
+        SoundFX.playGrip();
     }
 
     handleInashi(p, opp) {
@@ -2597,12 +2609,14 @@ class GameManager {
         this.grapple.mutual = !!mutual;
         [master, slave].forEach(p => { p.escape = 0; p.backLock = true; p.grabT = 0; p.isPushing = false; });
         if (this.grapple.mutual) this.resetGappuri();
+        // 寄りで始まった時：組まれた側は GRAB.MUTUAL_GRACE 刻みの間に掴みを押せば、がっぷり四つにできる（押し合いでほぼ同時に組んだ時）
+        master.gripGrace = 0; slave.gripGrace = this.grapple.mutual ? 0 : cfg('GRAB.MUTUAL_GRACE', 8);
         // 組んだ瞬間、二人ともほんの少し止まる（GRAB.CLINCH_PAUSE 刻み）。この間は寄る・振りほどく・投げるができない
         master.gripPause = slave.gripPause = cfg('GRAB.CLINCH_PAUSE', 18);
         // 歩きながら組んだら、前を押しっぱなしのまま（止まる間 CLINCH_PAUSE が過ぎたら）そのまま運べる
         master.fwdLock = slave.fwdLock = false;
         if (typeof Skills !== 'undefined') Skills.onGrapple(this);   // 押しの専門家のバッジ
-        { const t = this.ui.els.grappleInd.querySelector('.yori-text'); if (t) t.textContent = this.grapple.mutual ? 'がっぷり四つ！' : '寄り！'; }
+        this.setYoriText(master);
         this.ui.els.grappleInd.style.display = 'block'; SoundFX.playGrip();   // 寄り：「ギュッ」
 
         // 組み止められても溜めゲージは減らさない（溜めていない間に少しずつ減るので）
@@ -2614,21 +2628,55 @@ class GameManager {
         master.x = mid - (hitDist/2 * dir); slave.x = mid + (hitDist/2 * dir);
     }
     // ---------------------------------------------------------------
-    // がっぷり四つの目押し勝負
+    // がっぷり四つのミニゲーム（掴みボタンだけで遊ぶ。毎回 目押し・連打・ハンノウ から1つ。gpKind 0/1/2）
+    //   どれも5秒以内に決着。勝った方が「寄り」、負けた方はタメ 0＋しばらく溜められない（大負けは長く：gappuriBig）
+    //   ・連打（1）：先に自分の回数（gpGoal：GAPPURI.RENDA_GOAL＝10 から、チカラ 5 より 3 高いごとに 1 回減る・3 低いごとに 1 回増える）
+    //       押した方が勝ち。GAPPURI.TIME たっても届かなければ、残りの回数が少ない方。
+    //       負けた方が半分以下なら大負け。同じ回数ならタイリョク→ランダム
+    //   ・ハンノウ（2）：合図（「オセ」）が出たら先に押した方が勝ち。合図の前に押すと「お手つき」で大負け。押さなくても大負け。
+    //       合図は 0.5〜2.5秒のどこか。合図から1秒たつか、二人とも押したら終わり。二人ともお手つき・押さないはタイリョク→ランダム
+    //   ・目押し（0）は下のとおり。先に 100％ で止めたら、時間を待たずにその場で大勝ち。二人とも止めたら、すぐ結果
+    // 目押し
     //   3秒（GAPPURI.TIME）を数える間、二人それぞれのゲージが下から上へ塗られ、上まで行くと下に戻って繰り返す。
     //   掴みボタンを1回だけ押して止める（上を狙いすぎると、戻った所で止まって 0％近くになる）。
     //   止めた所が上の端に近いほど高い「％」（上の端で 100％、下の端で 0％）。3秒たったら「デデン！」と％を見せて、
     //   ％の高かった方が「寄り」になる。
     //   押さなかった方は 0％。同じ％（二人とも押さなかった時も）は、もう一度数え直す。3回続けて同じなら、タイリョクの残りが多い方が寄り
-    //   （それも同じなら、タメの多い方。それも同じなら左の力士）。
+    //   （それも同じならランダム）。
     //   速さ：ギジュツが高いほどゆっくり。負けた方のタメは 0 になる。
     //   紫の位置は刻みの数だけで決める（遠隔でも両者で同じになる）。状態は力士の gp〜 の項目（遠隔の保存に入る）
     //     gpT 往復の刻み／gpStop 止めた所（-1 はまだ）／gpClock 残りの刻み（二人とも同じ値）／gpShow 結果を見せている残りの刻み
     // ---------------------------------------------------------------
     resetGappuri(again = false) {
         const time = cfg('GAPPURI.TIME', 180);
-        [this.p1, this.p2].forEach(p => { p.gpT = 0; p.gpStop = -1; p.gpClock = time; p.gpShow = 0; p.gpCpuPrev = true; p.gpTies = again ? (p.gpTies || 0) + 1 : 0; });
+        // 「のこった！」の掛け声が残っていれば、すぐ消す（がっぷり四つの表示と重ならないように）
+        if (this.callHideTimer) { clearTimeout(this.callHideTimer); this.callHideTimer = null; }
+        if (this.ui && this.ui.els.call) this.ui.els.call.style.display = 'none';
+        // どのミニゲームか（数え直しの時は同じもの）。遠隔では二人で同じになる乱数。稽古の「がっぷり四つ（下）」は目押しだけ
+        const rnd = salt => (typeof NetSim !== 'undefined' && NetSim.online) ? NetSim.detRandom(salt) : Math.random();
+        // 稽古の「がっぷり四つ（下）」は、段ごとに決まったミニゲーム（やることの gpKind）
+        const KG = this.keikoOn() && typeof Keiko !== 'undefined' && Keiko.lesson ? Keiko.lesson.goals[Keiko.currentGoal()] : null;
+        const fixed = KG && KG.gpKind !== undefined ? KG.gpKind : -1;
+        const kind = again ? (this.p1.gpKind || 0) : fixed >= 0 ? fixed : Math.min(2, Math.floor(rnd(78) * 3));
+        // ハンノウの合図までの刻み（GAPPURI.SIG_MIN〜SIG_MAX）。合図から GAPPURI.REACT_TIME で終わり
+        const sig = Math.round(cfg('GAPPURI.SIG_MIN', 30) + rnd(79) * (cfg('GAPPURI.SIG_MAX', 150) - cfg('GAPPURI.SIG_MIN', 30)));
+        const clock = kind === 2 ? sig + cfg('GAPPURI.REACT_TIME', 60) : time;
+        [this.p1, this.p2].forEach(p => {
+            p.gpT = 0; p.gpStop = -1; p.gpClock = clock; p.gpShow = 0; p.gpCpuPrev = true; p.gpTies = again ? (p.gpTies || 0) + 1 : 0;
+            p.gpKind = kind; p.gpCount = 0; p.gpSig = kind === 2 ? sig : 0; p.gpFoul = false; p.gpReact = -1;
+            // 能力の効き（始めに決めておく。小数は使わない）
+            //   レンダ＝チカラ：勝ちに要る回数 gpGoal ／ ハンノウ＝ハヤサ：2 高いごとに 1 刻み早く数える gpBonus
+            const st = p.getStats ? p.getStats(p === this.p1 ? this.p2 : this.p1) : { power: 5, speed: 5 };
+            p.gpGoal = Math.max(5, Math.min(15, cfg('GAPPURI.RENDA_GOAL', 10) - Math.trunc((Math.round(st.power) - 5) / 3)));
+            p.gpBonus = Math.trunc((Math.round(st.speed) - 5) / 2);
+        });
     }
+
+    /** ハンノウ：合図から押すまでの刻み（ハヤサの分 gpBonus を引く。0 より小さくはしない） */
+    gappuriReact(p) { return Math.max(0, (p.gpReact || 0) - (p.gpBonus || 0)); }
+
+    /** ハンノウの合図が出ているか */
+    gappuriSignal(p) { return (p.gpKind === 2) && (p.gpT || 0) >= (p.gpSig || 0); }
 
     /** 下から上まで1回にかかる刻み（ギジュツ5で GAPPURI.PERIOD。ギジュツが高いほど長く＝ゆっくり） */
     gappuriPeriod(p) {
@@ -2645,16 +2693,38 @@ class GameManager {
         return ((p.gpT || 0) % per) / (per - 1);
     }
 
-    /** 止めた所の「％」（上の端 100、下の端 0。小数1桁）。押していなければ 0 */
+    /**
+     * 勝ち負けを比べる点（高い方が勝ち）。
+     *   目押し：止めた所の「％」（上の端 100、下の端 0。小数1桁。押していなければ 0）／連打：押した回数／
+     *   ハンノウ：合図から押すまでが速いほど高い（押さないは −1、お手つきは −2。お手つきした方が必ず負け）
+     */
     gappuriScore(p) {
+        if (p.gpKind === 1) return (p.gpCount || 0) - (p.gpGoal || 10);   // 残りの回数が少ないほど高い（届いたら 0）
+        if (p.gpKind === 2) return p.gpFoul ? -2 : (p.gpReact ?? -1) < 0 ? -1 : 1000 - this.gappuriReact(p);
         if ((p.gpStop ?? -1) < 0) return 0;
         return Math.round(p.gpStop * 1000) / 10;
     }
 
+    /** 勝った方 w と負けた方 l で、大負けか（目押し：100％で止めた・差が GAPPURI.BIG_LOSS 以上／連打：負けた方が勝った方の半分以下／ハンノウ：お手つき・押さない） */
+    gappuriBig(w, l) {
+        if (w.gpKind === 1) return (l.gpCount || 0) * 2 <= (l.gpGoal || 10);   // 負けた方が、自分の回数の半分も押せていない
+        if (w.gpKind === 2) return this.gappuriScore(l) < 0;
+        return this.gappuriScore(w) >= 100 || this.gappuriScore(w) - this.gappuriScore(l) >= cfg('GAPPURI.BIG_LOSS', 50);
+    }
+
     gappuriPress(p) {
-        if (!this.grapple.active || !this.grapple.mutual || (p.gpShow || 0) > 0 || (p.gpStop ?? -1) >= 0 || (p.gpClock || 0) <= 0) return;
+        if (!this.grapple.active || !this.grapple.mutual || (p.gpShow || 0) > 0 || (p.gpClock || 0) <= 0) return;
+        if (p.gpKind === 1) { if ((p.gpCount || 0) < (p.gpGoal || 10)) { p.gpCount = (p.gpCount || 0) + 1; SoundFX.playTone('beep'); } return; }
+        if ((p.gpStop ?? -1) >= 0) return;   // 目押し・ハンノウは1回だけ
+        if (p.gpKind === 2) {
+            p.gpStop = 1;
+            if (this.gappuriSignal(p)) p.gpReact = (p.gpT || 0) - (p.gpSig || 0);
+            else { p.gpFoul = true; SoundFX.playTone('buzz'); return; }
+            SoundFX.playTone('beep');
+            return;
+        }
         p.gpStop = this.gappuriPos(p);
-        SoundFX.playTone('parry');
+        SoundFX.playTone('beep');   // ハンノウ・レンダと同じ「ピッ」
     }
 
     updateGappuri(p1AIKeys, p2AIKeys) {
@@ -2665,17 +2735,19 @@ class GameManager {
             if (this.p1.gpShow > 0) return;
             const a = this.gappuriScore(this.p1), b = this.gappuriScore(this.p2);
             if (a !== b) { this.gappuriWin(a > b ? this.p1 : this.p2); return; }
-            // 同じなら数え直し。3回目も同じなら、タイリョクの残りが多い方（同じならタメの多い方、それも同じなら左の力士）
-            if ((this.p1.gpTies || 0) + 1 < cfg('GAPPURI.TIE_LIMIT', 3)) { this.resetGappuri(true); return; }
+            // 同じなら数え直し（目押しだけ）。3回目も同じ・連打とハンノウの同じは、タイリョクの残りが多い方（同じならランダム）
+            if (this.p1.gpKind === 0 && (this.p1.gpTies || 0) + 1 < cfg('GAPPURI.TIE_LIMIT', 3)) { this.resetGappuri(true); return; }
             const [x, y] = [this.p1, this.p2];
-            const win = x.stamina !== y.stamina ? (x.stamina > y.stamina ? x : y)
-                : x.charge !== y.charge ? (x.charge > y.charge ? x : y) : (x.x <= y.x ? x : y);
+            // タイリョクも同じなら、どちらが寄るかはランダム（遠隔では二人で同じになる乱数）
+            const roll = (typeof NetSim !== 'undefined' && NetSim.online) ? NetSim.detRandom(77) : Math.random();
+            const win = x.stamina !== y.stamina ? (x.stamina > y.stamina ? x : y) : (roll < 0.5 ? x : y);
             this.gappuriWin(win);
             return;
         }
         for (const p of P) {
             p.isPushing = false; p.isCharging = false;
-            if ((p.gpStop ?? -1) < 0) p.gpT = (p.gpT || 0) + 1;
+            if ((p.gpStop ?? -1) < 0 || p.gpKind !== 0) p.gpT = (p.gpT || 0) + 1;
+            if (p === this.p1 && p.gpKind === 2 && p.gpT === p.gpSig) SoundFX.playTone('signal');   // ハンノウの合図
             if (p.gpClock > 0) p.gpClock--;
             // CPU は掴みボタンを押した瞬間に止める（人は handleGrappleInput から）
             if (p.isCPU) {
@@ -2686,7 +2758,16 @@ class GameManager {
             }
         }
         SoundFX.updateCharge('p1', false, this.p1.charge); SoundFX.updateCharge('p2', false, this.p2.charge);
-        // 3秒たったら結果を見せる（二人とも押していても、時間までは見せない）
+        // メオシ：先に 100％ で止めたら（大勝ち）、または二人とも止めたら、すぐ結果
+        if (this.p1.gpKind === 0 && this.p1.gpClock > 0 && (P.some(p => this.gappuriScore(p) >= 100) || P.every(p => (p.gpStop ?? -1) >= 0))) P.forEach(p => { p.gpClock = 0; });
+        // 連打：どちらかが自分の回数に届いたら、すぐ結果（同じ刻みで二人とも届いたら同点）
+        if (this.p1.gpKind === 1 && this.p1.gpClock > 0 && P.some(p => (p.gpCount || 0) >= (p.gpGoal || 10))) P.forEach(p => { p.gpClock = 0; });
+        // ハンノウ：二人とも押した（お手つきも）か、どちらかがお手つきしたら、すぐ結果
+        if (this.p1.gpKind === 2 && this.p1.gpClock > 0) {
+            const done = p => (p.gpStop ?? -1) >= 0;
+            if ((done(this.p1) && done(this.p2)) || this.p1.gpFoul || this.p2.gpFoul) P.forEach(p => { p.gpClock = 0; });
+        }
+        // 時間がたったら結果を見せる（目押しは、二人とも押していても、時間までは見せない）
         if (this.p1.gpClock <= 0) {
             P.forEach(p => { p.gpShow = cfg('GAPPURI.SHOW', 80); });
             SoundFX.playReveal();   // クイズの出題のような「デデン！」
@@ -2697,11 +2778,14 @@ class GameManager {
     gappuriWin(p) {
         const g = this.grapple;
         const other = p === this.p1 ? this.p2 : this.p1;
+        const big = this.gappuriBig(p, other);   // 止めた所を消す前に、大負けかを出しておく
         g.master = p; g.slave = other; g.mutual = false;
         [p, other].forEach(x => { x.escape = 0; x.backLock = true; x.fwdLock = true; x.gpStop = -1; x.gpShow = 0; });
         other.charge = 0; other.isCharging = false; SoundFX.updateCharge(other.id, false, 0);
+        // 負けた方は GAPPURI.LOSE_LOCK 刻み溜められない（差が GAPPURI.BIG_LOSS 以上の大負けは GAPPURI.BIG_LOSE_LOCK 刻み）
+        other.chargeLock = Math.max(other.chargeLock || 0, big ? cfg('GAPPURI.BIG_LOSE_LOCK', 120) : cfg('GAPPURI.LOSE_LOCK', 60));
         p.gripPause = other.gripPause = cfg('GRAB.CLINCH_PAUSE', 18);
-        { const t = this.ui.els.grappleInd.querySelector('.yori-text'); if (t) t.textContent = '寄り！'; }
+        this.setYoriText(p);
         SoundFX.playGrip();
     }
 

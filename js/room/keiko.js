@@ -113,7 +113,7 @@ const Keiko = {
           figKeys: { 'yotsu_rules.png': { w: 1600, h: 1440, maxW: 490, keys: [
               [290, 809, '{前}'], [290, 927, '{下}'], [290, 1045, '{下}＋{前}'], [290, 1163, '{下}＋{上}'],
               [800, 881, '{組}'],
-              [1310, 809, '{前}・{後}（連打）'], [1310, 927, '{下}'], [1310, 1045, '{下}＋{前}'], [1310, 1163, '{下}＋{上}'], [1310, 1281, '{組}']
+              [1310, 809, '{前}・{後}（連打）'], [1310, 927, '{下}'], [1310, 1045, '{下}＋{上}'], [1310, 1163, '{組}']
           ] } },
           intro: 'まわしを掴んで組み合うのが「四つ相撲」です。<br>相手の近くで{組}を押すと、まわしを掴んで「寄り」になります。寄っている側は相手を土俵の外へ運び、寄られている側は振りほどくか、組み手を変えて「がっぷり四つ」に持ち込みます。<br>がっぷり四つになると二人とも止まり、目押し対決で「寄り」になる方が決まります。' },
         // やることに tachiai があれば、その段は初手じゃんけんから始める（相手は pick の手を出す）
@@ -172,11 +172,15 @@ const Keiko = {
         // startGappuri：その段は、がっぷり四つに組んだ所から始める
         // 相手は本物の CPU（幕下）が目押しをする（dummy を付けない）。負けたら知らせて仕切り直す
         { id: 'gappuri2', ch: 'yotsu', title: 'がっぷり四つ（下）', cpuLevel: 1, ordered: true,
-          intro: '（下）では「がっぷり四つ」の戦いを覚えましょう。<br>簡単に言うと目押し対決です。<br>二人とも動きが止まりミニゲームが始まります。<br><br>3秒の間、力士の横のゲージが上下しているので、一番上（100%）を狙って{組}を押しましょう。<br>3秒経ったとき、ゲージのパーセント値が高かった方が「寄り」状態になり、負けたほうはタメの値が0になります。<br><br>ギジュツが高い力士ほどゲージがゆっくり動くのでハイスコアを狙いやすいぞ！',
-          clear: '目押しやら連打やら、相撲って忙しいんですね！',
+          intro: '（下）では「がっぷり四つ」の戦いを覚えましょう。<br>がっぷり組み合うと電脳世界に移ってミニゲームが始まります（？）<br><br>ミニゲームは「メオシ」「レンダ」「ハンノウ」の三種類からランダムに選出されますが、どれも{組}だけで遊べるのでご安心を。<br><br>①メオシ<br>3秒の間、力士の横のゲージが上下しているので、一番上（100%）を狙って{組}を押しましょう。パーセント値が高かった方の勝ちです。先に100%で止めたら、その場で大勝ちだ！ギジュツが高い力士ほどゲージがゆっくり動くので狙いやすいぞ。<br><br>②レンダ<br>{組}を連打して、先に決まった回数を押した方の勝ちです。回数はふつう10回で、チカラが高い力士ほど少なくて済むぞ！<br><br>③ハンノウ<br>「マテ」の間は押さずに待ち、「オセ」が出たら{組}を押しましょう。先に押した方の勝ちです。合図の前に押すと「お手つき」で負けになります。ハヤサが高い力士ほど、少し早く押したことになるぞ！<br><br>上記のミニゲームで勝った方が「寄り」状態になります！<br>負けたほうはタメの値が0になり、一定時間タメができなくなってしまいます。<br>さらにヒドイ負け方をするほど溜められない時間が伸びるのでご注意を。',
+          clear: '連打したり、目押ししたり、電脳世界行ったり…相撲って忙しいですね！',
           goals: [
-              { label: '目押しの勝負に勝って「寄り」になる', ev: 'gappuriWin', need: 1, startGappuri: true, pos: [460],
-                text: '{組}でゲージを止めて、一番上を目指そう！' }
+              { label: '「メオシ」に勝って「寄り」になる', ev: 'gappuriWin', need: 1, startGappuri: true, gpKind: 0, pos: [460],
+                text: '{組}でゲージを止めて、一番上を目指そう！' },
+              { label: '「レンダ」に勝って「寄り」になる', ev: 'gappuriWin', need: 1, stage: 1, startGappuri: true, gpKind: 1, pos: [460],
+                text: '{組}を連打して、数字が0になるまで押そう！' },
+              { label: '「ハンノウ」に勝って「寄り」になる', ev: 'gappuriWin', need: 1, stage: 2, startGappuri: true, gpKind: 2, pos: [460],
+                text: '「オセ」が出たらすぐに{組}だ。合図の前に押すとお手つきだぞ！' }
           ] },
 
         // ---- 四 上級 ----
@@ -187,8 +191,8 @@ const Keiko = {
               + '<b>ギジュツ</b>：1上がるごとにタメが約18%速く溜まり、いなしを受け付ける時間が長くなる。掴みも遠くまで届き、がっぷり四つの目押しのゲージもゆっくりになる<br>'
               + '<b>ハヤサ</b>：前後に動く速さと、掴みに出る速さが上がる<br>'
               + '<b>タイリョク</b>：1上がるごとにHPの上限が10増える（5で100）<br>'
-              + '<b>キモチ</b>：HPの上限が3分の1まで減ると発動。チカラ・ギジュツ・ハヤサが（キモチ−5）だけ上がる（5より低いと下がる）<br>'
-              + '<b>ギャクテン</b>：土俵の左右の端から4分の1の所にいる時に発動（相手がどこにいても）。チカラ・ギジュツ・ハヤサが（ギャクテン−5）だけ上がる（5より低いと下がる）' },
+              + '<b>キモチ</b>：HPの上限が3分の1まで減ると発動。チカラとハヤサが（キモチ−5）だけ上がる（5より低いと下がる）<br>'
+              + '<b>ギャクテン</b>：土俵の左右の端から4分の1の所にいる時に発動（相手がどこにいても）。ギジュツが（ギャクテン−5）だけ上がる（5より低いと下がる）' },
         // シコウ：CPU が動かす時の取り口（js/game/ai.js の aiType）
         { id: 'shikou', ch: 'adv', title: 'シコウ', view: [],
           intro: '力士には「シコウ」があり、CPU が動かす時の取り口が変わります。<br><br>'
@@ -199,7 +203,7 @@ const Keiko = {
               + '相手のシコウを知っておくと、何を狙ってくるか読みやすくなります。' },
         // ゲキセン：お互いのタイリョクが1の取組（game.oneHitOn）。じゃんけんは無く、押し相撲（離れた所）から始める
         { id: 'gekisen', ch: 'adv', title: 'ゲキセン', real: true, oneHit: true, cpuLevel: 1,
-          intro: '「ゲキセン」はお互いのHPが残り１の状態で発生する特殊な戦闘です。<br>なんと張り合いでは倒れなくなり、いなし、タメ技、寄り、必殺技のいずれかでなければ倒せません。<br>いなしや掴みを失敗したときの後隙もいつもより増えるので注意が必要です。',
+          intro: '「ゲキセン」はお互いのHPが残り１の状態で発生する特殊な戦闘です。<br>なんと張り合いでは倒れなくなり、無防備の相手にぶつかるか、いなすか、掴んで寄り切るかでなければ倒せません。<br>いなしや掴みを失敗したときの後隙もいつもより増えるので注意が必要です。',
           clear: '「ゲキセン」は「ものいい」になるのを防ぐための裏事情だったりします。',
           text: 'HP1同士で、幕下のCPUに勝とう',
           goals: [{ label: 'ゲキセンで幕下に勝つ', ev: 'win', need: 1 }] },
@@ -211,7 +215,7 @@ const Keiko = {
           goals: [{ label: '幕下に勝つ', ev: 'win', need: 1 }] },
         // 人形で稽古：動かない相手に、技を好きなだけ試す（やることは無い。入ったら済）
         { id: 'free', ch: 'final', title: '人形で稽古', dummy: 'idle', free: true,
-          intro: '動かない人形を相手に、覚えた技を好きなだけ試そう。やめる時は「やめる」を押します。<br>下の欄の能力（チカラなど）を押すと、自分も相手も 1〜15 の好きな値に変えられます。<br>「設定」では、相手をボッ立ちにするか CPU（番付も選べます）にするか、タイリョクが減るかを選べます。',
+          intro: '動かない人形を相手に、覚えた技を好きなだけ試そう。やめる時は「やめる」を押します。<br>下の欄の能力（チカラなど）を押すと、自分も相手も 1〜15 の好きな値に変えられます。<br>「設定」では、相手をボッ立ち・CPU（番付も選べます）・2P（2P の操作キーで動かす）から選べるほか、タイリョクが減るかも選べます。',
           text: '人形を相手に、好きな技を試そう',
           goals: [] }
     ],
@@ -520,34 +524,35 @@ const Keiko = {
     LEVELS: [[1, '幕下'], [2, '十両'], [3, '前頭'], [4, '小結'], [5, '関脇'], [6, '大関'], [7, '横綱']],
 
     /**
-     * 人形で稽古の設定の窓：相手（ボッ立ち／CPU）・CPU の番付・タイリョクが減るか。
-     * 「決定」で仕切り直す（CPU の時は、じゃんけんから）
+     * 人形で稽古の設定の窓：相手（ボッ立ち／CPU／2P）・CPU の番付・タイリョクが減るか。
+     * 「決定」で仕切り直す（CPU・2P の時は、じゃんけんから）
+     *   freeMode：'idle'＝ボッ立ち／'cpu'＝CPU／'2p'＝2P の操作キーで人が動かす
      */
     openFreeSettings() {
-        const st = { cpu: !!this.freeCpu, level: this.freeLevel || 1, hp: !!this.freeHp };
+        const st = { mode: this.freeMode || 'idle', level: this.freeLevel || 1, hp: !!this.freeHp };
         const seg = (name, opts, now) => `<div class="kk-set-seg" data-name="${name}">` + opts.map(([v, l]) =>
             `<button class="kk-set-opt${String(v) === String(now) ? ' on' : ''}" data-v="${v}">${l}</button>`).join('') + '</div>';
         const html = `<div class="kk-pop-title">設定</div>
             <div class="kk-set">
-                <div class="kk-set-row"><span class="kk-set-lab">相手</span>${seg('cpu', [['0', 'ボッ立ち'], ['1', 'CPU']], st.cpu ? '1' : '0')}</div>
+                <div class="kk-set-row"><span class="kk-set-lab">相手</span>${seg('mode', [['idle', 'ボッ立ち'], ['cpu', 'CPU'], ['2p', '2P']], st.mode)}</div>
                 <div class="kk-set-row kk-set-level"><span class="kk-set-lab">CPUの番付</span>${seg('level', this.LEVELS, st.level)}</div>
                 <div class="kk-set-row"><span class="kk-set-lab">タイリョク</span>${seg('hp', [['0', '減らない'], ['1', '減る']], st.hp ? '1' : '0')}</div>
             </div>`;
         this.openPop(html, [{ label: '決定', main: true, run: () => {
-            this.freeCpu = st.cpu; this.freeLevel = st.level; this.freeHp = st.hp;
+            this.freeMode = st.mode; this.freeLevel = st.level; this.freeHp = st.hp;
             game.p2.cpuLevel = st.level;
             this.closePop();
             this.restart();
         } }]);
         const box = document.querySelector('#keiko-pop .kk-set');
-        const paint = () => { box.querySelector('.kk-set-level').classList.toggle('off', !st.cpu); };
+        const paint = () => { box.querySelector('.kk-set-level').classList.toggle('off', st.mode !== 'cpu'); };
         box.querySelectorAll('.kk-set-seg').forEach(segEl => segEl.addEventListener('click', e => {
             const b = e.target.closest('.kk-set-opt');
             if (!b) return;
             const name = segEl.dataset.name;
-            if (name === 'level' && !st.cpu) return;
+            if (name === 'level' && st.mode !== 'cpu') return;
             segEl.querySelectorAll('.kk-set-opt').forEach(x => x.classList.toggle('on', x === b));
-            if (name === 'cpu') st.cpu = b.dataset.v === '1';
+            if (name === 'mode') st.mode = b.dataset.v;
             if (name === 'level') st.level = +b.dataset.v;
             if (name === 'hp') st.hp = b.dataset.v === '1';
             paint();
@@ -579,7 +584,7 @@ const Keiko = {
         (this._statPick || []).forEach(([roll, fn]) => { roll.removeEventListener('click', fn, true); roll.classList.remove('kk-stat-pickable'); });
         this._statPick = null;
         this.freeStats = null;
-        this.freeCpu = false; this.freeLevel = 1; this.freeHp = false;
+        this.freeMode = 'idle'; this.freeLevel = 1; this.freeHp = false;
         document.getElementById('kk-stat-pick')?.remove();
         document.querySelector('.control-box.kk-free-box')?.classList.remove('kk-free-box');
         if (game.ui && game.ui.applyControlsView) game.ui.applyControlsView();
@@ -636,6 +641,8 @@ const Keiko = {
         g.ui.els.call.style.display = 'block';
         g.ui.revealStatRoll();   // 下の欄の能力を出す（ふだんは「手を着いて」の時）
         if (L.free) { this.applyFreeStats(g); this.bindStatPick(); }
+        // 人形で稽古で「2P」の時は、相手を 2P の操作キーで人が動かす（それ以外は稽古相手の動き・CPU）
+        g.p2.isCPU = !(L.free && this.freeMode === '2p');
         if (this.tachiaiNow()) {
             g.ui.els.call.innerHTML = '手を着いて！';
             g.p1.clearGrabState(); g.p2.clearGrabState();
@@ -719,8 +726,9 @@ const Keiko = {
         document.getElementById('pause-menu')?.classList.remove('active');
         if (g.callHideTimer) clearTimeout(g.callHideTimer);
         if (g.ui) g.ui.resetCameraZoom(true);
-        this.unbindStatPick();
         Curtain.run(() => {
+            // 人形で稽古の下の欄の形は、幕が閉じて見えなくなってから戻す（見えている間に欄が動かないように）
+            this.unbindStatPick();
             g.ui.els.wrapper.style.display = 'none';
             if (this.hud) this.hud.remove();
             this.paintList();
@@ -823,7 +831,7 @@ const Keiko = {
         const L = this.lesson;
         if (!L) return false;
         if (L.tachiai) return true;
-        if (L.free) return !!this.freeCpu;   // 人形で稽古：相手が CPU の時は毎回じゃんけんから
+        if (L.free) return this.freeMode === 'cpu';   // 人形で稽古：相手が CPU の時は毎回じゃんけんから（2P・ボッ立ちは押し相撲から）
         const cur = this.currentGoal();
         return L.goals.some((G, i) => G.tachiai && this.stageOf(i) === this.stageOf(cur >= 0 ? cur : 0));
     },
@@ -1020,7 +1028,7 @@ const Keiko = {
         const L = this.lesson;
         if (this.stagePending) return new Set();
         const G = L && L.goals[this.currentGoal()];
-        if (L && L.free && this.freeCpu) return null;   // 人形で稽古で「CPU」を選んだ時は、ふつうの CPU
+        if (L && L.free && this.freeMode === 'cpu') return null;   // 人形で稽古で「CPU」を選んだ時は、ふつうの CPU
         const name = (G && G.dummy) || (L && L.dummy);
         const fn = name && this.DUMMY[name];
         if (!fn) return null;
@@ -1061,9 +1069,9 @@ const Keiko = {
         wrap('breakGrapple', (r, p) => K.ev('escape', { p }));
         wrap('gappuriWin', (r, p) => {
             K.ev('gappuriWin', { p });
-            // 目押しの稽古で相手が勝った：知らせて仕切り直す
+            // ミニゲームの稽古で相手が勝った：知らせて仕切り直す
             const G = K.lesson && K.lesson.goals[K.currentGoal()];
-            if (p !== game.p1 && G && G.ev === 'gappuriWin') K.missRestart('目押し負け… 一番上を狙おう');
+            if (p !== game.p1 && G && G.ev === 'gappuriWin') K.missRestart(['メオシ負け… 一番上を狙おう', 'レンダ負け… もっと速く押そう', 'ハンノウ負け… 「オセ」を待ってすぐ押そう'][G.gpKind || 0]);
         });
         wrap('superSwap', (r, thrower) => K.ev('throw', { p: thrower }));
         wrap('tachiaiWin', (r, w, l, how, mutual) => { K.ev('tachiaiWin', { p: w, how }); if (mutual && how === 'grab') K.ev('tachiaiMutual', {}); });
