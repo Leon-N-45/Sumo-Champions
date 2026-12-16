@@ -32,6 +32,7 @@ const CustomRikishi = {
     STRENGTH_LIMIT: 50,     // 強さの上限
     NAME_MAX: 8,            // しこ名の最大文字数
     AI_TYPES: ['力押し', '技狙い', '素直', '変則'],
+    SEXES: ['男性', '女性'],   // セイベツ（画面ではオトコ・オンナ）。女性は服を着た体になる（config.js の FEMALE_COSTUME）
     BG_COLORS: ['#ffffff', '#9e9e9e', '#222222'],   // カード背景に選べる単色（白・グレー・黒）
 
     load() {
@@ -79,7 +80,7 @@ const CustomRikishi = {
             height: clampInt(r.height, 1, 5, 3),
             weight: clampInt(r.weight, 1, 5, 3),
             category: '新弟子',
-            costume: '',
+            costume: r.sex === '女性' ? FEMALE_COSTUME : '',
             bgImage: '',
             bgColor: CustomRikishi.BG_COLORS.includes(r.bgColor) ? r.bgColor : '',   // カード背景の単色（空ならタイプ別の模様）
             'コスト': costFromStrength(total),
@@ -288,6 +289,8 @@ const CreateScreen = {
         // シコウは画面ではカタカナ（中の値は スプシと同じ 力押し など）
         this.buildChoice('create-ai', CustomRikishi.AI_TYPES, v => { this.form.aiType = v; this.markDirty(); this.refresh(); },
             { '力押し': 'チカラオシ', '技狙い': 'ワザネライ', '素直': 'スナオ', '変則': 'ヘンソク' });
+        this.buildChoice('create-sex', CustomRikishi.SEXES, v => { this.form.sex = v; this.markDirty(); this.refresh(); },
+            { '男性': 'オトコ', '女性': 'オンナ' });
         // ギノウ継承
         const skillPop = document.getElementById('create-skill-pop');
         document.getElementById('create-skill').onclick = () => this.openSkillPick();
@@ -947,7 +950,7 @@ const CreateScreen = {
 
     newRikishi() {
         this.editingId = null;
-        this.form = { name: '', yomi: '', accent: [], power: 3, tech: 3, speed: 3, stamina: 3, spirit: 3, reversal: 3, height: 3, weight: 3, aiType: '素直', bgColor: '', skillFrom: null };
+        this.form = { name: '', yomi: '', accent: [], power: 3, tech: 3, speed: 3, stamina: 3, spirit: 3, reversal: 3, height: 3, weight: 3, sex: '男性', aiType: '素直', bgColor: '', skillFrom: null };
         document.getElementById('create-name').value = '';
         document.getElementById('create-yomi').value = '';
         this.loadFace(null);
@@ -971,6 +974,7 @@ const CreateScreen = {
             yomi: r.yomi || '',
             accent: Array.isArray(r.accent) ? r.accent.slice() : [],
             height: clampInt(r.height, 1, 5, 3), weight: clampInt(r.weight, 1, 5, 3),
+            sex: r.sex === '女性' ? '女性' : '男性',   // 前に作った新弟子は男性
             aiType: CustomRikishi.AI_TYPES.includes(r.aiType) ? r.aiType : '素直',
             bgColor: CustomRikishi.BG_COLORS.includes(r.bgColor) ? r.bgColor : '',
             skillFrom: typeof r.skillFrom === 'number' ? r.skillFrom : null
@@ -1073,6 +1077,7 @@ const CreateScreen = {
             document.getElementById(`create-${k}`).value = f[k];
             document.getElementById(`create-${k}-val`).textContent = f[k];
         });
+        paint('create-sex', f.sex);
         paint('create-ai', f.aiType);
         // ギノウ継承：受け継いだ技能の名前
         const sk = CustomRikishi.inheritedSkill(f.skillFrom);
@@ -1245,6 +1250,7 @@ const CreateScreen = {
             accent: (this.form.accent || []).slice(),
             face: this.exportFace(),
             height: this.form.height, weight: this.form.weight,
+            sex: this.form.sex,
             aiType: this.form.aiType,
             bgColor: this.form.bgColor || '',
             skillFrom: CustomRikishi.inheritedSkill(this.form.skillFrom).skillFrom,   // ギノウ継承（元の力士の番号）

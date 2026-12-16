@@ -10,8 +10,8 @@ const KeshoPaint = {
     /** 白い所（色みが少なく明るい） */
     isWhite(r, g, b, a) { const mx = Math.max(r, g, b), mn = Math.min(r, g, b); return a > 128 && mx - mn < 30 && mn > 95; },
 
-    /** 絵の白い所を分ける。hint：ポーズの傾き（度）の見当 */
-    segments(px, W, H, hint = 0) {
+    /** 絵の白い所を分ける。hint：ポーズの傾き（度）の見当。left：前垂れの左が足で隠れている絵の、本当の左の端の線 [[上の x, y], [下の x, y]] */
+    segments(px, W, H, hint = 0, left = null) {
         const m = new Uint8Array(W * H);
         for (let i = 0; i < W * H; i++) if (this.isWhite(px[i * 4], px[i * 4 + 1], px[i * 4 + 2], px[i * 4 + 3])) m[i] = 1;
         const lab = new Int32Array(W * H), comps = [];
@@ -148,8 +148,9 @@ const KeshoPaint = {
             side: sideList.length ? { list: sideList, r: rng(sideList) } : null,
             // 横の綱（前垂れの下の、ねじれた綱の段）。房とは別に色を付ける
             hrope: hropeList.length ? { list: hropeList, r: rng(hropeList) } : null,
+            bandOpen: !!left,   // 帯が手で隠れていない絵（歩き）
             crescent: apronMore.length ? join(apronMore) : [], apronMain: apron.list, lab, botAt, A };
-        for (const n of ['band', 'apron', 'fringe', 'side']) if (out[n]) out[n].map = this.frame(out[n].list, UV, n === 'side' ? 0.5 : 0.06, n === 'apron');
+        for (const n of ['band', 'apron', 'fringe', 'side']) if (out[n]) out[n].map = this.frame(out[n].list, UV, n === 'side' ? 0.5 : 0.06, n === 'apron', n === 'apron' && left ? left.map(([X, Y]) => UV(Y * W + X)) : null);
         return out;
     },
 
@@ -167,7 +168,7 @@ const KeshoPaint = {
      * 形に沿った割合 [fx, fy]：縦の列ごとの上と下の端、横の行ごとの左と右の端の間の割合。
      * 端が丸い・斜めでも、端どうしがそろう（横の行ごとは rows の時だけ）。win：端を測る時にならす幅（形の幅・高さの割合。房のすき間をうめる）
      */
-    frame(list, UV, win, rows = false) {
+    frame(list, UV, win, rows = false, left = null) {
         let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
         const uv = list.map(k => { const p = UV(k); if (p[0] < u0) u0 = p[0]; if (p[0] > u1) u1 = p[0]; if (p[1] < v0) v0 = p[1]; if (p[1] > v1) v1 = p[1]; return p; });
         const nu = Math.max(1, Math.ceil(u1 - u0) + 1), nv = Math.max(1, Math.ceil(v1 - v0) + 1);
@@ -197,6 +198,7 @@ const KeshoPaint = {
             return [avg(L), avg(H)];
         };
         const [T, B] = smooth(top, bot, nu, win), [Le, Ri] = smooth(lef, rig, nv, win);
+        if (left) for (let j = 0; j < nv; j++) Le[j] = left[0][0] + (left[1][0] - left[0][0]) * (v0 + j - left[0][1]) / (left[1][1] - left[0][1]);
         const fb = { u0, u1, v0, v1 };
         return ([u, v]) => {
             const i = Math.min(nu - 1, Math.max(0, Math.round(u - u0))), j = Math.min(nv - 1, Math.max(0, Math.round(v - v0)));
@@ -376,14 +378,14 @@ const KeshoPaint = {
         hs.sort((p, q) => p - q); const bh = hs[Math.floor(hs.length * 0.6)] || 0;
         // 両隣 R 列の中央値でならす（腕で隠れて短い列は入れない）
         const R = 3, sm = (arr, keep) => { const o = new Float32Array(n).fill(NaN); for (let i = 0; i < n; i++) { if (isNaN(arr[i])) continue; const w = []; for (let j = Math.max(0, i - R); j <= Math.min(n - 1, i + R); j++) if (!isNaN(arr[j]) && keep(j)) w.push(arr[j]); if (!w.length) { o[i] = arr[i]; continue; } w.sort((p, q) => p - q); o[i] = w[w.length >> 1]; } return o; };
-        const full = j => bot[j] - top[j] > bh * 0.8;
+        const full = j => sg.bandOpen || bot[j] - top[j] > bh * 0.8;   // 帯が隠れていない絵は、短い列もそのまま測る（帯が斜めで列の高さが変わるため）
         const T = sm(top, full), B = sm(bot, full);
         const t = Math.max(1.5, bh * this.BAND_EDGE), out = new Map();
         list.forEach((k, idx) => {
             const [u, v] = uv[idx], i = Math.round(u) - c0, h = bot[i] - top[i];
             // 隠れて短い列は、残っている方の端だけで決める
-            const dTop = (h > bh * 0.8 || v - top[i] < bh * 0.5) ? v - T[i] : 1e9;
-            const dBot = (h > bh * 0.8 || bot[i] - v < bh * 0.5) ? B[i] - v : 1e9;
+            const dTop = (sg.bandOpen || h > bh * 0.8 || v - top[i] < bh * 0.5) ? v - T[i] : 1e9;
+            const dBot = (sg.bandOpen || h > bh * 0.8 || bot[i] - v < bh * 0.5) ? B[i] - v : 1e9;
             const d = Math.min(dTop, dBot);
             const w = Math.max(0, Math.min(1, (t - d) / 1.5 + 0.5));   // 境目の 1.5 画素で混ぜる
             if (w > 0) out.set(k, w);
@@ -431,12 +433,12 @@ const KeshoPaint = {
      * 白い化粧まわしの体に、写す元の柄を付けた canvas を返す。
      * canvas._mask：色を付けた所（とそのまわり 2px）の印。肌の色を変える時に、ここは変えない
      */
-    paint(bodyImg, src, hint = 0) {
+    paint(bodyImg, src, hint = 0, left = null) {
         const W = bodyImg.naturalWidth || bodyImg.width, H = bodyImg.naturalHeight || bodyImg.height;
         const c = document.createElement('canvas'); c.width = W; c.height = H;
         const x = c.getContext('2d'); x.drawImage(bodyImg, 0, 0);
         const d = x.getImageData(0, 0, W, H), px = d.data;
-        const sg = this.segments(px, W, H, hint);
+        const sg = this.segments(px, W, H, hint, left);
         if (!sg) return c;
         // 白の明るさ（しわ・影）を残して色を付ける
         const tint = (k, col, gain = 1.2) => {   // 白の絵は影で全体に少し暗いので、少し明るく

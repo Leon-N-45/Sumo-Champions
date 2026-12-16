@@ -835,3 +835,8 @@
 .create-pick-actions .create-save-btn::after { background-color: #fffdf5; }
 .create-pick-actions .create-save-btn:hover, .create-pick-actions .create-save-btn:focus-visible, .create-pick-actions .create-save-btn.nav-focus { color: #fff; }
 .create-pick-actions .create-save-btn:hover::after, .create-pick-actions .create-save-btn:focus-visible::after, .create-pick-actions .create-save-btn.nav-focus::after { background-color: #745399 !important; }
+
+/* タカサとオモサも一組：間の境界線は引かず、2つで1行分の高さ（ほかの行の高さは、セイベツを足す前と同じ） */
+#create-scaling-wrapper .create-tab-prof .prof-row:has(+ .prof-body-row) { border-bottom: 2px solid #111 !important; }
+#create-scaling-wrapper .create-tab-prof .prof-body-row:has(+ .prof-body-row) { border-bottom: none !important; }
+#create-scaling-wrapper .create-tab-prof .prof-body-row { flex: 0.5; min-height: 0; padding-top: 4px !important; padding-bottom: 4px !important; }

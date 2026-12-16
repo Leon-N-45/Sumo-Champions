@@ -1475,6 +1475,7 @@ class GameManager {
         const recoverIdle = cfg('STAMINA.RECOVER_IDLE', 0.3);
 
         p.isPushing = false;
+        p._walkDir = wantsFwd && !wantsBack ? (isTouching ? 0 : 1) : (wantsBack ? -1 : 0);   // 見た目だけ：すり足の絵（walkPose）
         if (wantsFwd && !wantsBack) {
             p.isPushing = true;
             const spd = (charging ? speedBase * 0.3 : speedBase) * (1 + (stats.speed - 5) * 0.15);
@@ -1487,7 +1488,7 @@ class GameManager {
                 p.stamina = Math.max(0, p.stamina - (cfg('STAMINA.PUSH_COST', 0.3)));
             }
         } else if (wantsBack) {
-            const spd = (speedBase * 0.8) * (1 + (stats.speed - 5) * 0.15);
+            const spd = (speedBase * BACK_SPEED_RATE) * (1 + (stats.speed - 5) * 0.15);
             p.x -= spd * dir;
             if (!isTouching && !charging && p.recoveryDelay <= 0) {
                 p.stamina = Math.min(p.maxStamina, p.stamina + recoverMove);
@@ -1612,7 +1613,6 @@ class GameManager {
             x.grabT = 0; x.cooldown = 0; x.rebound = 0; x.stun = 0; x.miss = 0; x.inashiStumble = 0;
             x.inashiTimer = 0; x.inashiFree = false; SoundFX.updateInashi(x.id, false);
         });
-        if (!mutual) this.ui.msg(p, 'つかみ！');   // がっぷり四つの時は文字を出さない（ミニゲームの表示だけ）
         this.startGrapple(p, opp, mutual);
         return true;
     }
@@ -2270,7 +2270,7 @@ class GameManager {
         const g = this.grapple;
         const other = g.master === p ? g.slave : g.master;
         g.mutual = true; this.resetGappuri();   // 文字は出さない（ミニゲームの表示だけ）
-        // 寄られる時に出た「つかみ！」の文字も消す
+        // 前の技の文字が残っていたら消す
         [p, other].forEach(x => { if (x.el) x.el.querySelectorAll('.combo-call').forEach(d => d.remove()); });
         [p, other].forEach(x => { x.escape = 0; x.backLock = true; x.fwdLock = true; x.gripGrace = 0; x.gripPause = 0; });
         p.isCharging = false; SoundFX.updateCharge(p.id, false, p.charge);
@@ -3199,12 +3199,35 @@ class GameManager {
                 const opp = p === this.p1 ? this.p2 : this.p1;
                 pose = 'harite'; p._face = opp.x >= p.x ? 1 : -1;
             }
+            if (pose === 'stand') pose = this.walkPose(p); else p._walkAt = 0;
             this.ui.setPose(p, pose);
             // 片方だけの寄りは、寄っている側を手前（上の重なり）に出す。がっぷり四つ・寄りでない時はいつもの重なり
             const front = this.grapple.active && !this.grapple.mutual && this.grapple.master === p && !p.isDefeated;
             const z = front ? '12' : '';
             if (p.el && p.el.style.zIndex !== z) p.el.style.zIndex = z;
         });
+    }
+
+    /**
+     * 歩いている間のすり足の絵（config.js の WALK_POSES）。見た目だけ。歩いていなければ stand。
+     * 自分で歩いた距離で絵を替える。いつも相手の方を向き、下がる時は逆の順に替える
+     */
+    walkPose(p) {
+        const opp = p === this.p1 ? this.p2 : this.p1, now = performance.now();
+        const dx = p.x - (p._walkX ?? p.x); p._walkX = p.x;
+        if (p.isDefeated || !this.state.active || this.grapple.active || p.cooldown > 0 || p.miss > 0) { p._walkAt = 0; return 'stand'; }
+        // 歩くキーで動いた時だけ（弾かれた・押されたで動いた時は立ち姿勢のまま）
+        if (p._walkDir && Math.abs(dx) > 0.05 && Math.abs(dx) < 30) {
+            const face = opp.x >= p.x ? 1 : -1, sum = WALK_STEP.reduce((a, b) => a + b);
+            if (!p._walkAt) p._walkD = dx * face >= 0 ? 0 : sum - 0.01;   // 歩き始め：前へは 1 枚目から、後ろへは最後の絵から
+            const s = p.visualScale ? p.visualScale().x : 1;
+            p._walkD = (((p._walkD + dx * face * 478 / 130 / (s * POSE_BODY_SCALE.walk1[0])) % sum) + sum) % sum;
+            p._walkAt = now; p._face = face;
+        }
+        if (!p._walkAt || now - p._walkAt > WALK_HOLD_MS) { p._walkAt = 0; return 'stand'; }
+        let d = p._walkD, i = 0;
+        while (i < WALK_STEP.length - 1 && d >= WALK_STEP[i]) d -= WALK_STEP[i++];
+        return WALK_POSES[i];
     }
 
     startSlowMotion(wName, loser, kimarite) {

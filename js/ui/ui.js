@@ -1235,7 +1235,7 @@ class UIManager {
         const box = p.el.querySelector('.rikishi-body');
         if (!box) return;
         p._bodyFile = file; p._bodyChar = charId; p._bodyFace = null;   // recolorBody で使う
-        ['sit', 'ready', 'win1', 'win2', 'yori', 'yori_front', 'inashi2', 'harite', 'buchikamashi'].forEach(pose => {
+        ['sit', 'ready', 'win1', 'win2', 'yori', 'yori_front', 'inashi2', 'harite', 'buchikamashi', ...WALK_POSES].forEach(pose => {
             let img = box.querySelector(`img.body-img[data-pose="${pose}"]`);
             const pf = bodyPoseFile(file, pose);
             if (pf === file) { if (img) img.remove(); return; }
@@ -1307,7 +1307,7 @@ class UIManager {
     /** 体の色を変える絵を、先に作っておく（取組の準備の時に） */
     warmBody(p, faceSrc) {
         if (!p._bodyFile) return;
-        ['stand', 'sit', 'ready', 'win1', 'win2', 'yori', 'yori_front', 'yori_back', 'inashi2', 'harite', 'buchikamashi'].forEach(pose => {
+        ['stand', 'sit', 'ready', 'win1', 'win2', 'yori', 'yori_front', 'yori_back', 'inashi2', 'harite', 'buchikamashi', ...WALK_POSES].forEach(pose => {
             const file = pose === 'stand' ? p._bodyFile : bodyPoseFile(p._bodyFile, pose);
             Dressing.bodySrc(file, p._bodyChar, p.id, faceSrc);
         });

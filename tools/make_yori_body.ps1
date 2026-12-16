@@ -1,4 +1,5 @@
 ﻿# make_yori_body.ps1
+#   【今は使わない】今の *_yori.png は、手を描き直した新しい絵から design/suriashi/3_tsukami.js で作った物。これを動かすと前の手に戻る
 #   assets/img/body/yori.png（寄りの体の元絵）から、取組で使う体の絵を作る。
 #     body/p1_yori.png・body/p2_yori.png … 元絵を縮めて、他の体の絵（478×489）と同じ縦の大きさ・足の高さにそろえたもの
 #     body/cpu_yori.png                 … 同じ形で、CPU の体と同じ灰色（肌はグレー、まわしは濃いグレー）

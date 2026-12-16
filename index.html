@@ -13,7 +13,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="assets/img/ui/icon_192.png">
   <meta name="apple-mobile-web-app-title" content="スモチャン">
   <meta name="theme-color" content="#111111">
-  <title>スモチャン -Sumo Champions- Ver.202612161938</title>
+  <title>スモチャン -Sumo Champions- Ver.202612162248</title>
   <script>
     // 遠隔から読み込み直した時は、幕を閉じたまま始める（読み込み中のタイトル画面を見せない）
     try { if (sessionStorage.getItem('sumocham-open') === 'expedition') document.documentElement.classList.add('net-resume'); } catch (e) {}
@@ -26,7 +26,7 @@
   <link rel="stylesheet" href="css/ui.css?v=5ee64e58">
   <link rel="stylesheet" href="css/battle.css?v=2ef1041b">
   <link rel="stylesheet" href="css/team.css?v=793b1339">
-  <link rel="stylesheet" href="css/create.css?v=8dc167be">
+  <link rel="stylesheet" href="css/create.css?v=504d53bb">
   <link rel="stylesheet" href="css/online.css?v=cd403068">
   <link rel="stylesheet" href="css/dressing.css?v=a6aec278">
   <link rel="stylesheet" href="css/touch.css?v=4d452b62">
@@ -196,7 +196,7 @@
             </div>
         </div>
     </div>
-    <div class="version-info">© 2026 Okami-chan All Rights Reserved. Ver.202612161938</div>
+    <div class="version-info">© 2026 Okami-chan All Rights Reserved. Ver.202612162248</div>
   </div>
 
   <!-- 遠隔（オンライン対戦）の入口。中身の動きは js/online/online.js -->
@@ -718,7 +718,7 @@
 
           <div id="create-stats" class="create-stats"></div>
         </div>
-        <!-- プロフ：四股名・読み・身長・体重・シコウ・ギノウ継承 -->
+        <!-- プロフ：四股名・読み・性別・身長・体重・シコウ・ギノウ継承 -->
         <div class="create-panel create-right create-tab-prof">
           <div class="create-field prof-row">
             <label class="create-label" for="create-name">ナマエ</label>
@@ -735,12 +735,14 @@
             </button>
           </div>
           <div class="create-body-rows">
-            <div class="create-field prof-row">
+            <div class="create-field prof-row prof-sex-row"><span class="create-label">セイベツ</span><div id="create-sex" class="create-choices"></div></div>
+            <!-- タカサとオモサは一組（間の線なし・行を低く）。css/create.css の .prof-body-row -->
+            <div class="create-field prof-row prof-body-row">
               <span class="create-label">タカサ</span>
               <input type="range" id="create-height" class="create-range" min="1" max="5" step="1" value="3">
               <span id="create-height-val" class="create-range-val">3</span>
             </div>
-            <div class="create-field prof-row">
+            <div class="create-field prof-row prof-body-row">
               <span class="create-label">オモサ</span>
               <input type="range" id="create-weight" class="create-range" min="1" max="5" step="1" value="3">
               <span id="create-weight-val" class="create-range-val">3</span>
@@ -1136,13 +1138,13 @@
 
   <div id="transition-curtain"></div>
 
-  <script src="js/core/config.js?v=fa711151"></script>
+  <script src="js/core/config.js?v=347bf198"></script>
   <script src="js/core/data_local.js?v=c0f3af6a"></script>
   <script src="js/core/data.js?v=f6bb673a"></script>
   <script src="js/room/face_parts.js?v=855ea4e1"></script>
-  <script src="js/room/custom_rikishi.js?v=19d87249"></script>
-  <script src="js/room/kesho_paint.js?v=538b6968"></script>
-  <script src="js/room/dressing.js?v=adcd4bfe"></script>
+  <script src="js/room/custom_rikishi.js?v=a956c72e"></script>
+  <script src="js/room/kesho_paint.js?v=c0b99cb6"></script>
+  <script src="js/room/dressing.js?v=a3307a68"></script>
   <script src="js/room/gachanko.js?v=16b66083"></script>
   <script src="js/room/keiko.js?v=88bad001"></script>
   <script src="js/core/settings.js?v=869196f3"></script>
@@ -1156,11 +1158,11 @@
   <script src="js/game/player.js?v=4ac2b097"></script>
   <script src="js/game/ai.js?v=7a561d71"></script>
   <script src="js/online/netplay.js?v=e8f2669e"></script>
-  <script src="js/online/online.js?v=cae9a20e"></script>
-  <script src="js/ui/ui.js?v=0736e017"></script>
+  <script src="js/online/online.js?v=e6e8e24f"></script>
+  <script src="js/ui/ui.js?v=effd17e8"></script>
   <script src="js/game/stages.js?v=ef78bf09"></script>
   <script src="js/ui/terms.js?v=f740e6e4"></script>
-  <script src="js/game/game.js?v=ca18d720"></script>
+  <script src="js/game/game.js?v=d7b5ac33"></script>
   <script src="js/ui/team_ui.js?v=260f544b"></script>
   <script src="js/game/team_game.js?v=877410fa"></script>
   <script src="js/ui/touch.js?v=1ea75aff"></script>

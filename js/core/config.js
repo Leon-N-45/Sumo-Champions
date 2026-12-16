@@ -280,6 +280,12 @@ const COSTUME_BODY_SUFFIX = {
     'まわし': '',        // 通常のまわし姿（body/p1.png / body/p2.png）
     'ドレス': 'dress'
 };
+/**
+ * 「衣装」列に「女性」と書いた力士の体：黒いタンクトップとスパッツを着けた体（body/f.png・f_sit.png … / CPU は fcpu.png …）。
+ * ふつうの体と形は同じなので、ポーズ・まわしの色・化粧まわし・肌の色も全部そのまま使える。1P・2P は同じ絵。
+ * 絵は design/josei/make_josei.js が作る
+ */
+const FEMALE_COSTUME = '女性';
 
 // 「衣装」列がまだ無いスプレッドシート向けの予備判定。
 // 衣装列に値が入っている力士では、こちらは参照されない。
@@ -310,7 +316,9 @@ function usesDressBody(charData) {
  *   charData : RIKISHI_DATA の1件
  */
 function bodyImageFile(playerId, isCPU, charData) {
-    if (isCPU) return 'body/cpu.png';
+    const female = !!charData && (charData.costume || '').trim() === FEMALE_COSTUME;
+    if (isCPU) return female ? 'body/fcpu.png' : 'body/cpu.png';
+    if (female) return 'body/f.png';
     // updatePreview は 'detailview' のようなプレイヤー以外の識別子でも呼ばれる。
     // 存在しないファイル名を組み立てないよう、p1以外はすべてp2の体に寄せる。
     // 身支度の画面（'dress'）は 1P と同じ青い体で見せる
@@ -324,24 +332,33 @@ function bodyImageFile(playerId, isCPU, charData) {
  *   stand … ふだん（body/p1.png など）
  *   sit   … 仕切り（掛け声から、キーを押していない間）・勝って相手が倒れた後（body/p1_sit.png など）
  *   ready … 仕切りでキーを押している間（手をついた形。body/p1_ready.png など）。二人ともこれになった時に立ち合い
- * ふつうの体（p1・p2・cpu）だけ。衣装の体はポーズの絵が無いので stand のまま
+ * ふつうの体（p1・p2・cpu と、女性の f・fcpu）だけ。衣装の体はポーズの絵が無いので stand のまま
  */
 function bodyPoseFile(file, pose) {
     if (!pose || pose === 'stand') return file;
-    const m = /^body\/(p1|p2|cpu)\.png$/.exec(file);
+    const m = /^body\/(p1|p2|cpu|f|fcpu)\.png$/.exec(file);
     return m ? `body/${m[1]}_${pose}.png` : file;
 }
 /** ポーズで顔を下げる量（体の絵 478×489 の中の画素。ready は絵の上の端が 101 下がる） */
-const POSE_HEAD_DROP = { stand: 0, sit: 0, ready: 113, win1: 0, win2: 0, win3: 0, yori: 50, yori_front: 50, inashi2: 0, harite: 63, buchikamashi: 72 };
+/** すり足（歩き）の体：body/p1_walk1.png〜p1_walk4.png など（640×489・右向き）。1 足を開く・2 前の足に体重を乗せる・3 後ろの足を寄せる・4 前の足を踏み出す。
+ *  WALK_STEP：それぞれの絵でいる間に進む距離（絵の画素）。この通りなら床についた足がすべらないが、取組の歩きは速くて足がばたつくので、WALK_STRIDE 倍にして少しすべらせる（すり足）。後ろへは逆の順に替える（前を向いたまま下がる） */
+const WALK_POSES = ['walk1', 'walk2', 'walk3', 'walk4'];
+const WALK_STRIDE = 1.9;
+const WALK_STEP = [69, 84, 82, 108].map(v => v * WALK_STRIDE);
+/** 歩きをやめてから立ち姿勢に戻すまで（ミリ秒。キーを押し直す間に立ち姿勢がちらつかないように） */
+const WALK_HOLD_MS = 90;
+/** 後ろへ下がる速さ（前へ歩く速さに対して） */
+const BACK_SPEED_RATE = 2 / 3;
+const POSE_HEAD_DROP = { stand: 0, sit: 0, ready: 113, win1: 0, win2: 0, win3: 0, yori: 50, yori_front: 50, inashi2: 0, harite: 63, buchikamashi: 72, walk1: 48, walk2: 48, walk3: 48, walk4: 48 };
 /** 寄りの体（body/p1_yori.png など。tools/make_yori_body.ps1 で yori.png から作る）は腕が長いので横に広い絵（590×489）。
  *  POSE_FRAME_W：ポーズの絵の横幅（ふつうは 478）。POSE_HEAD_SHIFT：顔を前（向いている方）へずらす量（絵の画素） */
-const POSE_FRAME_W = { yori: 590, yori_front: 590, harite: 540 };
+const POSE_FRAME_W = { yori: 590, yori_front: 590, harite: 540, walk1: 640, walk2: 640, walk3: 640, walk4: 640 };
 /** いなしの体（body/p1_inashi2.png など。tools/make_pose_body.ps1 で inashi2.png から作る。張り手・ぶちかましも同じ）は腕を上げているので縦に高い絵（478×640）。
  *  POSE_FRAME_H：ポーズの絵の縦（ふつうは 489）。足の裏をそろえて、上に伸びた分は箱の上にはみ出して出す */
 const POSE_FRAME_H = { inashi2: 640 };
-const POSE_HEAD_SHIFT = { yori: 50, yori_front: 50, harite: 8, buchikamashi: 196 };
+const POSE_HEAD_SHIFT = { yori: 50, yori_front: 50, harite: 8, buchikamashi: 196, walk1: 62, walk2: 62, walk3: 62, walk4: 62 };
 /** ポーズごとの顔の傾き（度。向いている方へ倒す） */
-const POSE_HEAD_TILT = { yori: 8, yori_front: 8, buchikamashi: 55 };
+const POSE_HEAD_TILT = { yori: 8, yori_front: 8, buchikamashi: 55, walk1: 5, walk2: 5, walk3: 5, walk4: 5 };
 /** ポーズごとの顔の大きさの倍率（あごの位置を軸に縮める）。ぶちかましは体が丸まって小さく見えるので顔も小さめに */
 /** 掴み投げで、投げる側が掴みの体（寄り）でいる割合（構えの長さ UI.SPECIAL_POSE_MS に対して）。
  *  そのあとはいなしの体。投げられる側は、この間は回らずに運ばれ、手を放されてから回り始める（js/ui/ui.js の animateThrowFlight） */
@@ -359,7 +376,7 @@ const POSE_HEAD_ADJUST = { sit: { 3: -3 }, win1: { 3: -3 }, win2: { 3: -3 }, win
 const POSE_HEAD_ADJUST_X = { buchikamashi: { 1: -3, 2: -3, 4: -4, 5: -5 } };
 /** 取組の画面でのポーズごとの体の大きさ [横, 縦]（足元を中心に縮める。当たりの判定は変えない） */
 //   力士が小さいとの声で、比はそのまま 1.1 倍に（stand 0.9・sit 0.8×0.7・ready 0.8×0.85 から）
-const POSE_BODY_SCALE = { stand: [0.99, 0.99], sit: [0.88, 0.77], ready: [0.88, 0.935], win1: [0.88, 0.77], win2: [0.88, 0.77], win3: [0.88, 0.77], yori: [0.99, 0.99], yori_front: [0.99, 0.99], inashi2: [0.99, 0.99], harite: [1.15, 1.15], buchikamashi: [1.25, 1.25] };   // 張り手は腰を落として小さく見えるので大きめに
+const POSE_BODY_SCALE = { stand: [0.99, 0.99], sit: [0.88, 0.77], ready: [0.88, 0.935], win1: [0.88, 0.77], win2: [0.88, 0.77], win3: [0.88, 0.77], yori: [0.99, 0.99], yori_front: [0.99, 0.99], inashi2: [0.99, 0.99], harite: [1.15, 1.15], buchikamashi: [1.25, 1.25], walk1: [0.99, 0.99], walk2: [0.99, 0.99], walk3: [0.99, 0.99], walk4: [0.99, 0.99] };   // 張り手は腰を落として小さく見えるので大きめに
 /** 仕切りで二人とも手をついてから立ち合うまでの刻み（1/60 秒）。後から手をついた方の構えも少し見せる */
 const TACHIAI_GO_FRAMES = 15;
 /** 寄り（組んでいる間）に、見た目だけ相手の方へ寄せる量（px・一人分）。位置・当たりの判定は変えない */

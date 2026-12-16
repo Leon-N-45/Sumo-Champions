@@ -21,7 +21,7 @@ document.write('<script src="../js/room/kesho_paint.js?' + Date.now() + '"><\/sc
 //         &mark=1 を付けると、白のまま残った所を緑で見せる
 const q = new URLSearchParams(location.search);
 const load = s => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = s.startsWith('data:') ? s : s + (s.includes('?') ? '&' : '?') + Date.now(); });
-const HINT = { base: 0, sit: 0, ready: 0, win1: 0, win2: 0, inashi2: 0, harite: 18, buchikamashi: 55, yori: 20 };
+const HINT = { base: 0, sit: 0, ready: 0, win1: 0, win2: 0, inashi2: 0, harite: 18, buchikamashi: 55, yori: 20, walk1: 0, walk2: 0, walk3: 0, walk4: 0 };
 window.result = null;
 (async () => {
     let blank = await load('../design/' + (q.get('base') || 'kesho_mawashi_base.png'));
