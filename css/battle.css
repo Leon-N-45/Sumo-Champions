@@ -637,12 +637,10 @@
 .gappuri-gauge { position: absolute; bottom: 62px; width: 80px; z-index: 40; pointer-events: none; }
 .gappuri-gauge.gp-right > svg { transform: scaleX(-1); }   /* ゲージだけ反転（％の数字は反転しない） */
 .gappuri-gauge svg { display: block; overflow: visible; }
-/* 電光メーター（枠は付けない）：消えている四角は暗く、光っている四角は色＋光。上の3つは明るい色 */
+/* 電光メーター（枠は付けない）：消えている四角は暗く、光っている四角は色＋光 */
 .gappuri-gauge .gp-seg { fill: #16201a; }
 .gappuri-p1 .gp-seg.on { fill: #2f7bf0; filter: drop-shadow(0 0 3px rgba(80, 150, 255, 0.95)); }
-.gappuri-p1 .gp-seg.gp-seg-top.on { fill: #9fd0ff; }
 .gappuri-p2 .gp-seg.on { fill: #e23a2e; filter: drop-shadow(0 0 3px rgba(255, 90, 70, 0.95)); }
-.gappuri-p2 .gp-seg.gp-seg-top.on { fill: #ffb3a6; }
 .gp-pct, .gappuri-clock {
     font-family: 'Consolas', 'Courier New', monospace; font-weight: 700; font-variant-numeric: tabular-nums;
     background: #0d0b10; border: 2px solid #000; border-radius: 4px;

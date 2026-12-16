@@ -35,6 +35,9 @@ const Skills = {
     /** 強さ（カードの「つよさ」） */
     strength(p) { return (p.baseStats && p.baseStats.total) || 0; },
 
+    /** オーガ・モード（鬼の形相）の時の能力 */
+    OGRE: { power: 11, tech: 12, speed: 4, stamina: 4, spirit: 12, reversal: 10 },
+
     /** 負けているか（鬼の形相）：個人戦は勝ち星、団体戦はチームの勝ち星（勝ち抜きは倒した人数）で比べる */
     isBehind(game, p) {
         const me = p.id, opp = me === 'p1' ? 'p2' : 'p1';
@@ -122,8 +125,10 @@ const Skills = {
                     if (stat) add(p, p, stat, 1);
                     break;
                 }
-                case '鬼の形相':   // 負けている時に＋1
-                    if (this.isBehind(game, p)) add(p, p, 'all', 1);
+                case '鬼の形相':   // オーガ・モード：負けている時は、能力を OGRE の値にする（姿は game.boutFace）
+                    // 上がる能力も下がる能力もあるが、技能が働いた印（バッジ・顔の光り方）は「上がった」にする（tone）
+                    if (this.isBehind(game, p)) this.STATS.forEach(([k]) =>
+                        fx.push({ src: p, tgt: p, stat: k, d: this.OGRE[k] - (p.baseStats[k] || 5), tone: 1 }));
                     break;
                 case '闇の顔': {   // 相手の一番高い能力を−5して、自分のその能力に＋5（同じ高さなら表の順で先の能力）
                     // 一番高い能力が複数あれば、取組ごとにその中から抽選
@@ -165,7 +170,7 @@ const Skills = {
     toneOf(p, filter) {
         const list = (this._bout && this._bout.fx) || [];
         const v = list.filter(e => e.tgt === p && !this.HIDDEN.includes(this.name(e.src)) && (!filter || filter(e)))
-            .reduce((t, e) => t + e.d * (e.stat === 'all' ? 6 : 1), 0);
+            .reduce((t, e) => t + (e.tone ?? e.d * (e.stat === 'all' ? 6 : 1)), 0);
         return v > 0 ? 'up' : v < 0 ? 'down' : 'neutral';
     },
 

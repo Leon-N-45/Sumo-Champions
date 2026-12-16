@@ -899,7 +899,7 @@ class UIManager {
             ['p1', 'p2'].forEach(id => {
                 const el = document.createElement('div');
                 el.className = 'gappuri-gauge gappuri-' + id;
-                const segs = Array.from({ length: N }, (_, i) => `<rect class="gp-seg${i >= N - 3 ? ' gp-seg-top' : ''}" x="26" y="${183 - i * 9}" width="28" height="7" rx="1"/>`).join('');
+                const segs = Array.from({ length: N }, (_, i) => `<rect class="gp-seg" x="26" y="${183 - i * 9}" width="28" height="7" rx="1"/>`).join('');
                 el.innerHTML = `<div class="gp-pct"></div>
                 <svg viewBox="0 0 80 200" width="80" height="200">
                     ${segs}
@@ -964,7 +964,11 @@ class UIManager {
         this._gpDohyo.classList.toggle('on', on);
         this._gpTitle.classList.toggle('on', on);
         const stageEl = this._gpCyber.parentNode;
-        if (stageEl) stageEl.classList.toggle('gp-cyber', on);
+        if (stageEl && stageEl.classList.contains('gp-cyber') !== on) {
+            stageEl.classList.toggle('gp-cyber', on);
+            // 出ている途中の行司の掛け声も、切り替わった瞬間に文字と見た目を替える
+            document.querySelectorAll('.gyoji-shout').forEach(el => this.styleGyojiCall(el, on));
+        }
         this._gpKind.style.display = this._gpHint.style.display = on ? 'block' : 'none';
         const kind = on ? (p1.gpKind || 0) : 0;
         const sigOn = on && kind === 2 && gm.gappuriSignal(p1);
@@ -1025,7 +1029,7 @@ class UIManager {
             const [lw, rw] = kind === 2 ? (sigOn ? ['オセ', 'オセ'] : ['マテ', 'マテ']) : kind === 1 ? ['レンダ', 'レンダ'] : ['ウエデ', 'トメロ'];
             if (this._gpKind.textContent !== lw) this._gpKind.textContent = lw;
             if (this._gpHint.textContent !== rw) this._gpHint.textContent = rw;
-            const go = sigOn && (p1.gpClock || 0) > 0;
+            const go = sigOn;   // 「オセ」は、終わって結果が出ている間も緑のまま
             this._gpKind.classList.toggle('gp-go', go);
             this._gpHint.classList.toggle('gp-go', go);
         }
@@ -1939,17 +1943,20 @@ class UIManager {
         }
     }
 
+    /** 行司の掛け声の文字：電脳世界（がっぷり四つのミニゲーム）の間は半角カナの電光文字、それ以外はいつもの文字 */
+    styleGyojiCall(el, cyber) {
+        const text = el.dataset.text || el.textContent;
+        el.textContent = !cyber ? text : text === 'はっけよい！' ? 'ﾊｯｹﾖｲ!' : text === 'のこった！' ? 'ﾉｺｯﾀ!' : text;
+        el.classList.toggle('gyoji-shout-cyber', cyber);
+    }
+
     showGyojiCall(text, side) {
         if (!this.els.gyoji) return;
         const el = document.createElement('div');
         el.className = `gyoji-shout shout-${side}`;
-        // 電脳世界（がっぷり四つのミニゲーム）の間は、半角カナの掛け声に
+        el.dataset.text = text;
         const st = document.getElementById('stage');
-        if (st && st.classList.contains('gp-cyber')) {
-            text = text === 'はっけよい！' ? 'ﾊｯｹﾖｲ!' : text === 'のこった！' ? 'ﾉｺｯﾀ!' : text;
-            el.classList.add('gyoji-shout-cyber');
-        }
-        el.textContent = text;
+        this.styleGyojiCall(el, !!(st && st.classList.contains('gp-cyber')));
         this.els.gyoji.parentElement.appendChild(el);
         setTimeout(() => el.remove(), 1200);
     }
