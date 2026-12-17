@@ -568,7 +568,7 @@ const Online = {
     //   公式戦は先に二勝した方の勝ち（三番勝負）。終わるとレートと番付が動く。
     // ---------------------------------------------------------------
     BEST_OF: 3,   // 公式戦の取組数（過半数＝2勝で決着）
-    NET_VERSION: 26,   // 遠征のやり取りの版。相手と違う時は対戦しない（古い版どうしだと途中で止まるため）
+    NET_VERSION: 27,   // 遠征のやり取りの版。相手と違う時は対戦しない（古い版どうしだと途中で止まるため）
     START_TIMEOUT_MS: 25000,   // 相手が見つかってから、これだけ待っても取組が始まらなければ取りやめる
     RANDOM_RULES: { matches: 2, deuce: true },   // ランダムマッチ：二番勝負・優勝決定戦あり（固定）
 
@@ -622,8 +622,8 @@ const Online = {
         set('team-cost-limit-select', r.cost);
         set('team-dup-select', r.dup);
         const adj = document.getElementById('team-adjust-check');
-        if (adj) adj.checked = false;   // 公式戦はパワーバランス調整なし
-        this.setChecks({ 'team-onehit-check': false, 'team-skill-check': true });   // ワンヒットマッチなし・ギノウあり
+        if (adj) adj.checked = false;   // 公式戦は「ちからを50に統一」なし
+        this.setChecks({ 'team-onehit-check': false, 'team-skill-check': true });   // ゲキセンモードなし・ギノウあり
         if (window.teamGame && window.teamGame.ui) {
             window.teamGame.ui.updateTeamDisplay();
             window.teamGame.ui.checkStartCondition();
@@ -915,7 +915,7 @@ const Online = {
         if (deuce) deuce.checked = rules.deuce;
         const adjust = document.getElementById('adjust-check');
         if (adjust) adjust.checked = false;   // ランダムマッチ・公式戦は能力調整なし
-        this.setChecks({ 'onehit-check': false, 'skill-check': true });   // ワンヒットマッチなし・ギノウあり
+        this.setChecks({ 'onehit-check': false, 'skill-check': true });   // ゲキセンモードなし・ギノウあり
         document.getElementById('char-select-screen').classList.remove('active');
         game.startGame();
     },
@@ -1726,9 +1726,9 @@ const Online = {
     // ---------------------------------------------------------------
     // 友人戦：相撲形式は部屋を作った人が決める。入った側には同じ値を見せる（変えられない）
     // ---------------------------------------------------------------
-    FMT_IDS: ['match-count-select', 'deuce-check', 'adjust-check', 'onehit-check', 'skill-check', 'random-stage-check', 'variety-stage-check',
+    FMT_IDS: ['match-count-select', 'deuce-check', 'adjust-check', 'onehit-check', 'skill-check', 'random-stage-check', 'fixed-stage-check',
         'team-cost-limit-select', 'team-rule-select', 'team-dup-select', 'team-adjust-check', 'team-onehit-check', 'team-skill-check',
-        'team-random-stage-check', 'team-variety-stage-check'],
+        'team-random-stage-check', 'team-fixed-stage-check'],
 
     formatValues() {
         const vals = {};
@@ -2327,7 +2327,7 @@ const Online = {
         if (deuce) deuce.checked = !!msg.deuce;
         const adjust = document.getElementById('adjust-check');
         if (adjust) adjust.checked = !!msg.adjust;   // 能力調整も部屋を作った側の設定にそろえる
-        this.setChecks({ 'onehit-check': !!msg.onehit, 'skill-check': msg.skills !== false });   // ワンヒットマッチ・ギノウも
+        this.setChecks({ 'onehit-check': !!msg.onehit, 'skill-check': msg.skills !== false });   // ゲキセンモード・ギノウも
         game.state.stagePick = Stages.valid(msg.stage);   // 土俵も部屋を作った側の選んだものにそろえる
         if (msg.cpu) ['p1', 'p2'].forEach(p => msg.cpu[p] && this.setCpu(p, msg.cpu[p].on, msg.cpu[p].level));
         if (msg.rand) ['p1', 'p2'].forEach(p => { if (msg.rand[p] !== undefined && msg.rand[p] !== null) game.state.chars[p] = msg.rand[p]; });

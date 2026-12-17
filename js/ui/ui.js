@@ -2258,8 +2258,6 @@ class UIManager {
             return;
         }
 
-        const typeMap = { "バランスタイプ": "dock-balance", "テクニックタイプ": "dock-tech", "パワータイプ": "dock-power", "スピードタイプ": "dock-speed" };
-        let dockClass = '';
         let charData = null;
         let bgHtml = '';
         let typeIconHtml = '';
@@ -2274,7 +2272,6 @@ class UIManager {
                 else if (charData.category === "ドリーム") container.classList.add('cat-dream');
 
                 const type = charData.desc;
-                dockClass = typeMap[type] || 'dock-balance';
 
                 const assets = charTypeAssets(charData);
                 const typeImgFile = assets.typeImg;
@@ -2356,7 +2353,7 @@ class UIManager {
         <div class="preview-char-img ${selectedClass}">
             ${typeIconHtml}
             ${bgHtml}
-            <div class="anim-wrapper ${dockClass}">
+            <div class="anim-wrapper">
                 <div class="rikishi-body" ${bodyAnimStyle}>
                     <img src="${imgName}" class="body-img" ${bodyImgStyle}>
                     <div class="head" style="${headStyle}">${headInner}</div>
@@ -2408,6 +2405,8 @@ class UIManager {
             </div>`;
         }
         container.innerHTML = html;
+        // 登場：タイプごとにポーズを切り替えて入ってくる（js/ui/card_dock.js）
+        if (charData) CardDock.play(container, bodyImageFile(playerId, isCPU, previewChar), charData, playerId, bodyScale(charData.weight || 3, charData.height || 3));
     }
 
     /**

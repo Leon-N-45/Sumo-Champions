@@ -381,7 +381,8 @@ const MenuNav = {
         if (!root) return [];
         const sel = '.back-to-top-btn, .cpu-switch-container input[type="checkbox"], .cpu-switch-container select, '
             + '.slot-cpu-switch input[type="checkbox"], .slot-cpu-switch select, '
-            + '#format-popover select, #format-popover .fmt-count-btn, #format-popover input[type="checkbox"]';   // 力士選択：真ん中の相撲形式の欄
+            + '#format-popover select, #format-popover .fmt-count-btn, #format-popover input[type="checkbox"], '
+            + '#team-format-popover select, #team-format-popover input[type="checkbox"]';   // 力士選択：真ん中の相撲形式の欄
         // 遠隔：相手の側のスイッチは触れない
         const side = this.onlineSide();
         const other = side ? (side === 'p1' ? 'p2' : 'p1') : null;
@@ -572,7 +573,7 @@ const MenuNav = {
         return document.querySelector(`${screenId} #icon-grid`);
     },
 
-    /** 今の画面のアイコン欄の列の数（力士選択は12・団体戦は6。css の grid-template-columns から） */
+    /** 今の画面のアイコン欄の列の数（力士選択は12・身支度は6。css の grid-template-columns から） */
     gridColCount() {
         const grid = this.gridEl();
         const cols = grid ? getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length : 0;

@@ -165,6 +165,7 @@ const Dressing = {
         // 歩き：前垂れの左は手前の足で隠れているので、隠れた左の端の線（絵の中の [上の x, y], [下の x, y]）も書いておく（柄が縮まないように）
         _walk1: ['walk1', 0, null, [[268, 275], [225, 412]]], _walk2: ['walk2', 0, null, [[260, 275], [221, 406]]],
         _walk3: ['walk3', 0, null, [[274, 274], [265, 422]]], _walk4: ['walk4', 0, null, [[268, 274], [252, 411]]],
+        _shiko: ['shiko', -25],
         _yori: ['yori', 20], _yori_front: ['yori', 20, 'front'], _yori_back: ['yori', 20, 'back']
     },
     YORI_CUT: 459,
@@ -412,7 +413,7 @@ const Dressing = {
     _bodies: new Map(),      // 'body/p1.png|maw_gold|顔の場所' → 塗り替えた画像の場所（blob URL）
     _making: new Map(),      // 作っている途中（Promise）
     _waitIds: new Map(),     // 作っている途中の印（画面の img に付けておき、できたら差しかえる）
-    SKIN_FILES: /^body\/(p1|p2|cpu|f)(_sit|_ready|_win1|_win2|_win3|_yori|_yori_front|_yori_back|_inashi2|_harite|_buchikamashi|_walk[1-4])?\.png$/,   // ポーズの体（_sit・_ready・_win1〜_win3）も
+    SKIN_FILES: /^body\/(p1|p2|cpu|f)(_sit|_ready|_win1|_win2|_win3|_yori|_yori_front|_yori_back|_inashi2|_harite|_buchikamashi|_walk[1-4]|_shiko)?\.png$/,   // ポーズの体（_sit・_ready・_win1〜_win3）も
 
     /** その力士の肌の色の元：スプシの「肌の色」（#rrggbb）か、顔の絵の場所（特殊スキンを選んでいればその顔） */
     faceSrcOf(charId, side) {
@@ -423,6 +424,22 @@ const Dressing = {
         return faceImagePath(eq.skin && c.skin ? c.skin : c.img);
     },
 
+    /** その力士の体に要る塗り替え（まわし・肌・化粧まわしと、覚えておく名前）。塗り替えが要らなければ null */
+    bodyJob(file, charId, side, faceOverride = null) {
+        const eq = this.equipFor(charId, side);
+        // faceOverride：取組の中で顔を変えた時（鬼の形相の takanohana2 など）に、肌をその顔の色にする
+        const face = (charId !== null && charId !== undefined && this.SKIN_FILES.test(file)) ? (faceOverride || this.faceSrcOf(charId, side)) : null;
+        const kesho = eq.kesho && this.keshoPose(file) ? eq.kesho : null;
+        if (!eq.maw && !face && !kesho) return null;
+        const key = this.bodyKey(file, eq.maw, face, kesho);
+        return { eq, face, kesho, key };
+    },
+    /** 塗り替えがもう済んでいるか（要らない時も true） */
+    bodyIsReady(file, charId, side) {
+        const job = this.bodyJob(file, charId, side);
+        return !job || this._bodies.has(job.key);
+    },
+
     /**
      * 体の画像の場所。まわしの色・肌の色を変える時は塗り替えた画像。
      * まだ作れていなければ元の画像を返し（印つき）、できたらその img を差しかえる
@@ -430,13 +447,10 @@ const Dressing = {
     bodySrc(file, charId, side, faceOverride = null) {
         // CPU の体（body/cpu.png）は、肌はグレー・まわしは濃いグレーの絵のまま（塗り替えない）
         if (/^body\/fcpu(_|\.)/.test(file)) return `assets/img/${file}`;   // 女性の CPU の体も同じ
-        if (file === 'body/cpu.png' || /^body\/cpu_(yori(_front|_back)?|inashi2|harite|buchikamashi|walk[1-4])\.png$/.test(file)) return `assets/img/${file}`;
-        const eq = this.equipFor(charId, side);
-        // faceOverride：取組の中で顔を変えた時（鬼の形相の takanohana2 など）に、肌をその顔の色にする
-        const face = (charId !== null && charId !== undefined && this.SKIN_FILES.test(file)) ? (faceOverride || this.faceSrcOf(charId, side)) : null;
-        const kesho = eq.kesho && this.keshoPose(file) ? eq.kesho : null;
-        if (!eq.maw && !face && !kesho) return `assets/img/${file}`;
-        const key = this.bodyKey(file, eq.maw, face, kesho);
+        if (file === 'body/cpu.png' || /^body\/cpu_(yori(_front|_back)?|inashi2|harite|buchikamashi|walk[1-4]|shiko)\.png$/.test(file)) return `assets/img/${file}`;
+        const job = this.bodyJob(file, charId, side, faceOverride);
+        if (!job) return `assets/img/${file}`;
+        const { eq, face, kesho, key } = job;
         if (this._bodies.has(key)) return this._bodies.get(key);
         if (!this._waitIds.has(key)) this._waitIds.set(key, 'b' + this._waitIds.size);
         const mark = this._waitIds.get(key);
@@ -447,6 +461,15 @@ const Dressing = {
             });
         });
         return `assets/img/${file}#${mark}`;
+    },
+
+    /** bodySrc が返した場所の絵が、塗り替えまで済んだら、その場所を返す Promise（済んでいればすぐ） */
+    bodyWhenReady(src) {
+        const i = (src || '').indexOf('#');
+        if (i < 0) return Promise.resolve(src);
+        const mark = src.slice(i + 1);
+        for (const [key, m] of this._waitIds) if (m === mark) return Promise.resolve(this._bodies.get(key) || this._making.get(key) || src);
+        return Promise.resolve(src);
     },
 
     /**
@@ -570,8 +593,8 @@ const Dressing = {
     /** 体の画像を塗り替える（まわしの色 mawId・肌を顔 faceSrc の色に）。できた画像の場所を返す */
     /** 塗り替えた体の絵を覚えておく名前（化粧まわしが無い時は前の版と同じ） */
     bodyKey(file, mawId, faceSrc, keshoId) {
-        // 化粧まわしの体は 1P・2P で同じ絵（白い化粧まわしの体から作る）
-        if (keshoId) file = file.replace(/^body\/p2/, 'body/p1');
+        // 1P・2P の体は同じ絵なので、塗り替えた絵も共有する（衣装の体は別の絵。片方だけ描き直す時は、ここを直す）
+        if (keshoId || this.SKIN_FILES.test(file)) file = file.replace(/^body\/p2/, 'body/p1');
         return file + '|' + (mawId || '') + '|' + (faceSrc || '') + (keshoId ? '|' + keshoId : '');
     },
 
@@ -1105,7 +1128,13 @@ const Dressing = {
             return;
         }
         if (head.dataset.zoomed) return;   // もう出してある（測り直すと動きがやり直しになる）
-        // 登場の動き（カードに入ってくる動き）の途中だと位置がずれるので、終わってから測る
+        // 登場の動き（カードに入ってくる動き：js/ui/card_dock.js）の途中だと位置がずれるので、終わってから測る
+        if (aw._dock) {
+            if (head.dataset.zoomWait) return;
+            head.dataset.zoomWait = '1';
+            aw._dock.then(() => { aw._dock = null; delete head.dataset.zoomWait; this.applyCardZoom(); });
+            return;
+        }
         const moving = aw.getAnimations().filter(a => a.playState === 'running' && isFinite(a.effect.getComputedTiming().endTime));
         if (moving.length) {
             if (head.dataset.zoomWait) return;

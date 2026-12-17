@@ -127,6 +127,7 @@ class TeamGameManager {
                     const teamScreen = document.getElementById('team-select-screen');
                     if (teamScreen) {
                         teamScreen.classList.add('active');
+                        layoutSelectScreen(document.getElementById('team-select-scaling-wrapper'));   // 外枠の位置が画面で変わることがあるので、開くたびに並べ直す
                         if (isReturningFromGame) {
                             const fastForward = () => {
                                 const anims = teamScreen.getAnimations({ subtree: true });
@@ -146,6 +147,7 @@ class TeamGameManager {
                     }
                 }).then(() => {
                     this.state.isTransitioning = false;
+                    CardDock.warmAll();
                     if (typeof SoundFX !== 'undefined') SoundFX.playRandomSelectBGM();
                 });
     }

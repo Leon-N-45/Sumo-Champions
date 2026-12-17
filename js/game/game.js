@@ -318,6 +318,7 @@ class GameManager {
             if (w) layoutSelectScreen(w);   // 外枠の位置が画面で変わることがあるので、開くたびに並べ直す
         }).then(() => {
             this.state.isTransitioning = false;
+            CardDock.warmAll();
             if (typeof SoundFX !== 'undefined') SoundFX.playRandomSelectBGM();
         });
     }
@@ -449,7 +450,7 @@ class GameManager {
     /** 稽古（js/room/keiko.js）の取組の間か */
     keikoOn() { return typeof Keiko !== 'undefined' && Keiko.active; }
 
-    /** 相撲形式の「ワンヒットマッチ」（お互いの体力を1にする） */
+    /** 相撲形式の「ゲキセンモード」（お互いの体力を1にする） */
     oneHitOn() {
         if (this.keikoOn()) return !!(Keiko.lesson && Keiko.lesson.oneHit);   // 稽古は「ゲキセン」の時だけ
         return !!document.getElementById(this.state.isTeamMode ? 'team-onehit-check' : 'onehit-check')?.checked;
@@ -756,7 +757,7 @@ class GameManager {
             }
         }
 
-        // ワンヒットマッチ：お互いの体力を1に（勝ち抜きの引き継ぎより後で）
+        // ゲキセンモード：お互いの体力を1に（勝ち抜きの引き継ぎより後で）
         if (this.oneHitOn()) [this.p1, this.p2].forEach(p => { p.stamina = 1; p.maxStamina = 1; p.initialMaxStamina = 1; });
 
         // 立ち合いの位置：体格によらず、前の足先がちょうど仕切り線に乗る所（Player.updateSize で決めた initialX）
@@ -1133,9 +1134,15 @@ class GameManager {
             //   ぶつかりは中では 'buchi' のまま（CPU・遠征の記録と同じ名前）
             // 選んだ手は相手には見せない。10秒何も選ばなかった力士は 'none'（相手に向かって歩くだけで、どの手にも負ける）。
             // 選んだ手は力士に覚えておくので、遠征で入力が少し遅れて届いても同じになる
+            // ゲキセンモードはじゃんけん無し：どれかの操作キーを押すと手をつき（'ready'）、二人とも手をついたら離れた所から始める（時間切れは無い）
+            const noJanken = this.oneHitOn();
             [[this.p1, this.p2], [this.p2, this.p1]].forEach(([p, opp]) => {
                 p.tachiaiT = (p.tachiaiT || 0) + 1;
                 if (p.tachiaiPick) return;
+                if (noJanken) {
+                    if (p.isCPU ? p.tachiaiT >= (p.id === 'p1' ? 40 : 55) : Object.values(p.controls).some(c => c && this.frameKeys.has(c))) p.tachiaiPick = 'ready';
+                    return;
+                }
                 if (p.isCPU) {
                     // CPU は少し間をおいて選ぶ（相手の選んだ手は見ない）
                     if (p.tachiaiT >= (p.id === 'p1' ? 40 : 55)) p.tachiaiPick = this.cpuTachiaiPick(p, opp);
@@ -1163,8 +1170,8 @@ class GameManager {
                 this.state.shikiri = false;
                 this.state.active = true;
                 // お互いに向かって走っていき、当たったところで選んだ手を使う（tachiaiRunStep）
-                this.p1.tachiaiRun = this.p1.tachiaiPick;
-                this.p2.tachiaiRun = this.p2.tachiaiPick;
+                this.p1.tachiaiRun = noJanken ? null : this.p1.tachiaiPick;
+                this.p2.tachiaiRun = noJanken ? null : this.p2.tachiaiPick;
                 // 手を選んだボタンを押したままでも、取組が始まってすぐ組む・いなすが出ないように（一度放してから）
                 [this.p1, this.p2].forEach(p => { p.gLock = true; p.uLock = true; });
                 this.boutFace('start');
@@ -1239,9 +1246,9 @@ class GameManager {
 
     /**
      * HP が残り 1（回復できない HP の上限も 1）で溜められないか。一時的に 1 になって戻る時は溜められる。
-     * 相撲形式のワンヒットマッチは初めから HP 1 なので除く（稽古の「ゲキセン」は除かない）
+     * 相撲形式のゲキセンモード（初めから HP 1）も同じく溜められない
      */
-    noChargeAt1(p) { return p.maxStamina <= 1 && p.stamina <= 1 && (this.keikoOn() || !this.oneHitOn()); }
+    noChargeAt1(p) { return p.maxStamina <= 1 && p.stamina <= 1; }
 
     checkStaminaEvents() {
         // 組まれた直後の「がっぷり四つにできる」猶予（startGrapple）

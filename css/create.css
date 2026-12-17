@@ -200,13 +200,15 @@
     background: #fff; cursor: pointer; font-family: 'M PLUS Rounded 1c', sans-serif;
 }
 .parts-cat.active { background: #111; color: #fff; }
-.parts-types { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+/* 種類が多い時は、種類の所だけがスクロールする（色とスライダーはいつも見える） */
+.parts-types { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; flex: 0 1 auto; min-height: 92px; overflow-y: auto; padding: 2px; scrollbar-width: thin; scrollbar-color: #745399 transparent; align-content: start; }
 .parts-type {
     display: flex; align-items: center; justify-content: center; padding: 2px;
     aspect-ratio: 1 / 1; min-width: 0;
     border: 2px solid #b9ab88; border-radius: 6px; background: #fff; cursor: pointer;
 }
 .parts-type canvas { width: 100%; height: 100%; display: block; }
+.parts-types:is([data-cat="eye"], [data-cat="brow"], [data-cat="mouth"]) .parts-type { aspect-ratio: 96 / 60; }
 .parts-type span { font-size: 0.68rem; font-weight: bold; white-space: nowrap; }
 .parts-type.active { border-color: #745399; box-shadow: 0 0 0 2px #c9b3e0; }
 .parts-colors { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
@@ -840,3 +842,10 @@
 #create-scaling-wrapper .create-tab-prof .prof-row:has(+ .prof-body-row) { border-bottom: 2px solid #111 !important; }
 #create-scaling-wrapper .create-tab-prof .prof-body-row:has(+ .prof-body-row) { border-bottom: none !important; }
 #create-scaling-wrapper .create-tab-prof .prof-body-row { flex: 0.5; min-height: 0; padding-top: 4px !important; padding-bottom: 4px !important; }
+
+/* 新弟子の枠の左上の番号：枠も地の色もなし、数字だけさりげなく（模様の上でも読めるよう、うっすら白いにじみ） */
+.create-list-no {
+    position: absolute; left: 4px; top: 2px; color: #222; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff;
+    font-family: 'M PLUS Rounded 1c', sans-serif; font-weight: 800; font-size: 0.75rem; line-height: 1.2; pointer-events: none;
+}
+.pick-mode .create-list-no { left: 8px; top: 4px; font-size: 1.2rem; }

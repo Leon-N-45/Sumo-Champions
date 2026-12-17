@@ -24,29 +24,25 @@
     transform-origin: center center;
 }
 
-/* --- 3. 左右パネル（レイアウト崩れ防止） --- */
+/* --- 3. 左右のチーム：個人戦のカードと同じ場所・大きさに（--side・--card-* は js/core/config.js の layoutSelectScreen） ---
+   上にコスト、下に力士の枠を3段に積む */
 .team-panel {
     position: absolute !important;
-    top: 185px !important;
-    width: 365px !important;   /* 中央のアイコン欄との間が空きすぎないよう広めにとる */
-    height: 700px !important; /* 固定高 */
-    display: flex;
-    flex-direction: column;
-    align-items: center;
+    --cost-h: 40px; --slot-gap: 6px; --slot-top: 48px;
+    top: var(--card-top) !important;
+    width: var(--card-w) !important;
+    height: var(--card-h) !important;
 }
-.p1-team-panel { left: 15px !important; }
-.p2-team-panel { right: 15px !important; }
+.p1-team-panel { left: var(--side) !important; }
+.p2-team-panel { right: var(--side) !important; }
 
-/* コスト表示エリア（中央揃え・フォント設定） */
-.team-cost-area {
-    width: 100%;
-    text-align: center;
-    margin-bottom: 10px;
-}
-
-/* コスト数値の表示 */
+/* コスト：外側に数字、残りにゲージ */
+.team-cost-area { display: flex; align-items: center; gap: 14px; height: var(--cost-h); margin-bottom: calc(var(--slot-top) - var(--cost-h)); }
+.p2-team-panel .team-cost-area { flex-direction: row-reverse; }
 .cost-val {
-    font-size: 3rem;
+    font-size: 2.2rem;
+    line-height: 1;
+    white-space: nowrap;
     font-weight: 900;
     font-family: "tamanegi", serif !important;
     color: #ffffff;
@@ -54,20 +50,14 @@
     paint-order: stroke;
 }
 
-/* --- 4. 力士カード（スロット）：サイズと間隔の縮小 --- */
-.slot-wrapper {
-    position: relative;
-    margin-bottom: 5px; /* 間隔を狭める */
-    width: 240px; /* 260から縮小 */
-    height: 190px; /* 220から縮小 */
-}
-
+/* --- 4. 力士の枠（スロット） --- */
+.slot-wrapper { position: relative; flex: 1; min-height: 0; width: 100%; }
 .team-slot {
     width: 100%; height: 100%;
     position: relative;
     /* 顔・体は枠線の上に重ねる（切り取るのは枠の外側の線まで） */
     overflow: clip; overflow-clip-margin: border-box;
-    border: 8px solid #0d0d0d !important;
+    border: 6px solid #0d0d0d !important;
     background: #222 !important; /* 深いグレー */
     z-index: 1;
 }
@@ -78,7 +68,7 @@
 }
 
 .team-slot .char-background {
-    position: absolute; inset: 0; transform: none !important;
+    position: absolute; inset: 0; width: auto; height: auto; transform: none !important;
     background-size: cover; background-position: center;
     opacity: 0.4; z-index: 1;
 }
@@ -92,8 +82,8 @@
 }
 .team-slot .random-slot-img {
     position: absolute;
-    left: 50%; top: 0;
-    height: 100%;
+    left: 50%; top: 8px;
+    height: calc(100% - 16px);   /* 内側の線にかからないように */
     transform: translateX(-50%);
     object-fit: contain;
     cursor: grab;
@@ -106,29 +96,24 @@
     left: 50% !important;
     margin-left: -150px !important;
     top: auto !important;
+    bottom: 20px !important;
+    transform: scale(0.4) !important;
     transform-origin: bottom center !important;
     pointer-events: none;
     z-index: 5;
 }
 
-/* --- タイプ別 登場アニメーション設定（個人戦・団体戦共通。ui.css側からも参照） --- */
-@keyframes dockBalance { 0% { transform: rotate(0) translateY(0) scale(1); } 22% { transform: rotate(-35deg) translateY(-18px); } 45% { transform: rotate(0) translateY(5px) scale(1.05, 0.95); } 55% { transform: rotate(0) translateY(0) scale(1); } 77% { transform: rotate(35deg) translateY(-18px); } 95% { transform: rotate(0) translateY(5px) scale(1.05, 0.95); } 100% { transform: rotate(0) translateY(0) scale(1); } }   /* しこふみ：普通→片方に傾く→普通（ドスン）→もう片方→普通 */
-@keyframes dockTech { 0% { transform: rotate(0); } 100% { transform: rotate(360deg); } }   /* 普通の姿勢から一回転 */
-@keyframes dockPower { 0% { transform: translateY(-300px) scale(1.5); opacity: 0; } 60% { transform: translateY(0) scale(1.4, 0.6); opacity: 1; } 75% { transform: translateY(-30px) scale(0.9, 1.1); } 85% { transform: translateY(5px) scale(1.05, 0.95); } 100% { transform: translateY(0) scale(1); } }
-@keyframes dockSpeed { 0% { transform: translateX(-300px) skewX(-45deg); opacity: 0; } 60% { transform: translateX(30px) skewX(20deg); opacity: 1; } 80% { transform: translateX(-10px) skewX(-10deg); } 100% { transform: translateX(0) skewX(0); } }
+/* カードの登場（タイプごとにポーズを切り替える動き）は js/ui/card_dock.js */
 @keyframes idleBreath { 0% { transform: scale(1); } 50% { transform: scale(1.02, 0.98) translateY(2px); } 100% { transform: scale(1); } }
 
-/* アニメーションクラスの紐付け */
-.dock-balance { animation: dockBalance 0.6s ease-in-out; }   /* 登場はどのタイプも 0.6s。変えたら、呼吸の始まり（animation-delay：下と ui.css）も同じにする */
-.dock-tech { animation: dockTech 0.6s cubic-bezier(0.45, 0, 0.25, 1); }
-.dock-power { animation: dockPower 0.6s cubic-bezier(0.6, -0.28, 0.735, 0.045) forwards; }
-.dock-speed { animation: dockSpeed 0.6s ease-out; }
+/* 待機呼吸モーション：全タイプ共通。登場が終わってから始まる（animation-delay は card_dock.js が入れる） */
+.preview-char-img.is-selected .rikishi-body { animation: idleBreath 2.0s infinite ease-in-out; }
 
-/* 待機呼吸モーション：全タイプ共通で早めに開始（バランスだけ長く静止する問題を解消） */
-.preview-char-img.is-selected .rikishi-body {
-    animation: idleBreath 2.0s infinite ease-in-out;
-    animation-delay: 0.6s;   /* 登場（どのタイプも 0.6s）が終わってから */
-}
+/* 登場の残像・影の相手・土煙（card_dock.js） */
+.dock-ghost { position: absolute; z-index: 9; pointer-events: none; }
+.dock-foe { position: absolute; z-index: 9; pointer-events: none; filter: brightness(0); opacity: 0.88; }
+.dock-ghost .rikishi-body, .dock-foe .rikishi-body { animation: none !important; }
+.dock-dust { position: absolute; z-index: 11; pointer-events: none; border-radius: 50%; background: radial-gradient(circle, rgba(226, 202, 152, 0.95) 0 35%, rgba(196, 164, 108, 0.65) 60%, rgba(196, 164, 108, 0) 72%); }
 
 /* 未選択時の位置 */
 .preview-char-img:not(.is-selected) .rikishi-body {
@@ -137,26 +122,27 @@
 
 /* ゲージの幅を固定 */
 .team-cost-bar-bg {
-    width: 200px;
-    height: 12px;
+    flex: 1; min-width: 0;
+    height: 14px;
     background: #111;
     border-radius: 6px;
     border: 2px solid #000;
     overflow: hidden;
-    margin: 5px auto;
 }
 
 /* 力士カードの入れ物：位置を固定 */
 .team-slots-container {
     display: flex;
     flex-direction: column;
-    margin-top: 10px;
+    gap: var(--slot-gap);
+    width: 100%;
+    height: calc(100% - var(--slot-top));
 }
 
 .vertical-name {
     position: absolute;
     top: 10px;
-    left: 10px !important;
+    left: 12px;
     writing-mode: vertical-rl;
     text-orientation: upright;
     color: #fff;
@@ -164,7 +150,7 @@
     font-size: 24px;
     text-shadow: 2px 2px 0px #000;
     z-index: 200;
-    letter-spacing: 4px;
+    letter-spacing: 1.5px;   /* 5文字までが1列に入る */
 
     /* 縦書きでは段が右→左へ進むため、column指定で名前の左に二段目が立つ。
        高さを持たせることで、二段目を下端へ寄せられるようにする。 */
@@ -175,6 +161,9 @@
     pointer-events: none;
 }
 
+/* コスト：右下（CPU の切り替えは右上） */
+.slot-wrapper .cost-badge { bottom: 14px !important; right: 14px !important; z-index: 260 !important; }
+
 /* 二段目の二つ名（幼少期・新郎など）。名前より小さく、下端に揃える */
 .vertical-name .vertical-nickname {
     align-self: flex-end;
@@ -182,35 +171,13 @@
     letter-spacing: 2px;
     margin-right: 2px;         /* 縦書きでは右方向が名前側 */
 }
-/* =========================================
-   団体戦のタイトル周りのレイアウト調整
-========================================= */
-
-/* 1. 黒幕（コンテナ）の位置とサイズは固定（カンペキな状態をキープ） */
-#team-char-title-container {
-    top: 35px !important;
-    height: 170px !important;
-}
-
-/* 画像の上側に余白を作って、中身（画像＋文章）だけを少し下げる */
-#team-select-header-img {
-    margin-top: 15px !important; /* ここの数値で下がり具合を調整します（例: 10px, 20px） */
-}
-
-/* 2. 補足テキストのフォントと【高さ固定】（コストオーバー等のズレを完全に防ぐ） */
-#team-select-instruction-text {
-    font-family: 'tamanegi', sans-serif !important;
-    font-weight: normal !important;
-    height: 45px !important;       /* 箱の高さを固定 */
-    line-height: 20px !important;  /* 文字の縦位置を固定 */
-}
-
-/* 3. 準備完了時（取り組み開始）の文字エフェクトを個人戦と同期 */
+/* 見出しの並びは個人戦と同じ（css/ui.css の「力士選択の並び」） */
+#team-select-instruction-text { font-family: 'tamanegi', sans-serif !important; font-weight: normal !important; }
+/* 準備完了時（取り組み開始）の文字エフェクトを個人戦と同期 */
 .torikumi-obi-mode #team-select-instruction-text {
     color: #fff !important;
     background: transparent !important;
     text-shadow: 3px 3px 0 rgba(0, 0, 0, 0.8) !important;
-    font-size: 1.3rem !important;
     position: relative !important;
     border: none !important;
 }
@@ -461,21 +428,21 @@
 
 /* === スロット単位CPUスイッチ（団体戦の各枠 右上・囲みボックス無し） === */
 .slot-cpu-switch {
-    position: absolute; top: 5px; right: 0px; z-index: 250;
-    display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
-    transform: scale(0.7); transform-origin: top right;
+    position: absolute; top: 12px; right: 12px; z-index: 250;
+    display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
     pointer-events: auto;
     background: none; border: none; box-shadow: none; padding: 0;
 }
-.slot-cpu-switch .switch { filter: drop-shadow(0 1px 2px rgba(0,0,0,0.7)); margin-right: 26px;margin-top: 5px;  }
+.slot-cpu-switch .switch { filter: drop-shadow(0 1px 2px rgba(0,0,0,0.7)); margin: 0; }
 .slot-cpu-switch .slider { background-color: rgba(255,255,255,0.55); }
 .slot-cpu-switch.is-cpu .slider { background-color: #7e22ce; }
 .slot-cpu-switch .slot-cpu-level {
-    font-size: 0.95rem; padding: 2px 8px; max-width: 86px; min-width: 0;
-    background: rgba(20,20,20,0.8); color: #fff;
-    border: 1px solid rgba(255,255,255,0.5); border-radius: 8px;
+    width: 84px !important; max-width: none !important; height: 34px !important; flex: none; margin: 0; padding: 0 !important; text-align: center; text-align-last: center; line-height: 1;
+    font-size: 1.15rem !important; font-weight: 800 !important; background: rgba(20,20,20,0.85); color: #fff;
+    border: 2px solid rgba(255,255,255,0.75) !important; border-radius: 8px;
     box-shadow: 0 1px 4px rgba(0,0,0,0.5);
 }
+.slot-cpu-switch .slot-cpu-level option { background: #fff; color: #333; }
 /* === 力士詳細カード（団体戦：選出グリッドの各顔アイコン左下のgumbai2クリックで中央表示） === */
 .char-select-icon { position: relative; }
 .icon-detail-btn {

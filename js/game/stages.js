@@ -253,34 +253,24 @@ const Stages = {
         grid.style.top = (cardTop + (cardH - 600) / 2).toFixed(1) + 'px';
     },
 
-    /** 相撲形式の「ランダムステージ」「バラエティステージ」（団体戦は団体戦の相撲形式） */
+    /** 相撲形式の「ランダム土俵」「文化的土俵で固定」（団体戦は団体戦の相撲形式） */
     pickerFlags() {
         const team = !!document.getElementById('team-select-screen')?.classList.contains('active');
         const box = id => document.getElementById((team ? 'team-' : '') + id);
         return {
             random: !!box('random-stage-check')?.checked,
-            variety: box('variety-stage-check') ? box('variety-stage-check').checked : true
+            fixed: !!box('fixed-stage-check')?.checked
         };
-    },
-
-    /** マジメなステージ（スプシのタイプが「マジメ」のもの） */
-    seriousKinds() {
-        const list = this.CARD_ORDER.filter(k => k !== 'random' && this.cardInfo(k).type === 'マジメ');
-        return list.length ? list : ['normal'];
     },
 
     /**
      * 土俵選択を出す。選んだら game.state.stagePick に入れて onPick を呼ぶ。戻るなら何もしない。
-     * 相撲形式で「バラエティステージ」を切っていればマジメなステージ、
-     * 「ランダムステージ」を入れていればランダムで、選ぶ画面を出さずにすぐ始める
+     * 相撲形式で「文化的土俵で固定」を入れていれば文化的な土俵（normal）、
+     * 「ランダム土俵」を入れていればランダムで、選ぶ画面を出さずにすぐ始める
      */
     openPicker(onPick) {
         const flags = this.pickerFlags();
-        if (!flags.variety) {
-            const list = this.seriousKinds();
-            game.state.stagePick = list[flags.random ? Math.floor(Math.random() * list.length) : 0];
-            onPick(); return;
-        }
+        if (flags.fixed) { game.state.stagePick = 'normal'; onPick(); return; }
         if (flags.random) { game.state.stagePick = 'random'; onPick(); return; }
 
         const el = document.getElementById('stage-pick');

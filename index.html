@@ -13,7 +13,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="assets/img/ui/icon_192.png">
   <meta name="apple-mobile-web-app-title" content="スモチャン">
   <meta name="theme-color" content="#111111">
-  <title>スモチャン -Sumo Champions- Ver.202612162248</title>
+  <title>スモチャン -Sumo Champions- Ver.202612172202</title>
   <script>
     // 遠隔から読み込み直した時は、幕を閉じたまま始める（読み込み中のタイトル画面を見せない）
     try { if (sessionStorage.getItem('sumocham-open') === 'expedition') document.documentElement.classList.add('net-resume'); } catch (e) {}
@@ -23,13 +23,13 @@
   <link rel="stylesheet" href="css/webfonts.css?v=5cfbe90b">
 
   <link rel="stylesheet" href="css/base.css?v=b256efa6">
-  <link rel="stylesheet" href="css/ui.css?v=5ee64e58">
+  <link rel="stylesheet" href="css/ui.css?v=a6d76626">
   <link rel="stylesheet" href="css/battle.css?v=2ef1041b">
-  <link rel="stylesheet" href="css/team.css?v=793b1339">
-  <link rel="stylesheet" href="css/create.css?v=504d53bb">
+  <link rel="stylesheet" href="css/team.css?v=61610cbc">
+  <link rel="stylesheet" href="css/create.css?v=1f8c2727">
   <link rel="stylesheet" href="css/online.css?v=cd403068">
   <link rel="stylesheet" href="css/dressing.css?v=a6aec278">
-  <link rel="stylesheet" href="css/touch.css?v=4d452b62">
+  <link rel="stylesheet" href="css/touch.css?v=92a76604">
   <link rel="stylesheet" href="css/gachanko.css?v=1b2b6666">
   <link rel="stylesheet" href="css/keiko.css?v=30d9157d">
   <link rel="stylesheet" href="css/card_view.css?v=c72060f9">
@@ -41,7 +41,7 @@
         <div id="team-select-scaling-wrapper" style="width: 1260px; height: 900px; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); transform-origin: center center; pointer-events: none;">
             <div style="pointer-events: auto; width: 100%; height: 100%; position: relative;">
                 
-                <div id="team-char-title-container" style="transition: all 0.5s ease; position: absolute; top: 40px; will-change: transform; width: 100%; text-align: center; z-index: 50;">
+                <div id="team-char-title-container" style="transition: all 0.5s ease; position: absolute; will-change: transform; width: 100%; text-align: center; z-index: 50;">
                     <img id="team-select-header-img" src="assets/img/ui/heading_select.png" alt="力士選択" class="char-select-title-img">
                     <div id="team-select-instruction-text" class="char-select-desc">コスト合計が<span style="color:#745399; -webkit-text-stroke:2px #000; font-size:1.6em; font-family:'tamanegi', sans-serif; font-weight:900; padding:0 4px; vertical-align:baseline;">8</span>以下になるように3人組を編成しろ！</div>
                 </div>
@@ -50,13 +50,19 @@
 
                 <div id="sumo-format-container">
                     <button class="back-to-top-btn format-btn" onclick="game.ui.openBgmModal()">選曲</button>
-                    <button class="back-to-top-btn format-btn format-rules-btn" onclick="document.getElementById('team-format-popover').classList.toggle('active')">相撲形式</button>
-                   <div id="team-format-popover" class="format-popover" style="position: absolute; top: 50px; right: 0; background: #fff; border: 3px solid #000; border-radius: 8px; z-index: 400; display: none; flex-direction: column; width: 320px;">
-                        <div class="popover-close-btn" onclick="document.getElementById('team-format-popover').classList.remove('active')" style="cursor:pointer; text-align:right; font-weight:bold;">✕</div>
-                        
+                </div>
+
+
+                <div id="icon-grid" class="char-icon-grid"></div>
+                <!-- コントローラ・キーボードで詳細カードを開くボタンの案内（MenuNav が中身を入れる） -->
+                <div id="team-detail-hint" class="char-select-desc"></div>
+
+                <!-- 相撲形式：個人戦と同じく、左右のカードの間にいつも出しておく（css/ui.css の「力士選択の並び」） -->
+                <div id="team-format-popover">
+                    <div class="format-body">
                         <div class="popover-row">
                             <label>コスト制限</label>
-                            <span class="pop-ctl"><select id="team-cost-limit-select" class="custom-select" style="font-size: 1.2rem; padding: 5px;">
+                            <span class="pop-ctl"><select id="team-cost-limit-select" class="custom-select">
                                 <option value="5">5</option>
                                 <option value="6">6</option>
                                 <option value="7">7</option>
@@ -73,24 +79,24 @@
                         </div>
                         <div class="popover-row">
                             <label>取り組み形式</label>
-                            <span class="pop-ctl"><select id="team-rule-select" class="custom-select" style="font-size: 1.2rem; padding: 5px;">
+                            <span class="pop-ctl"><select id="team-rule-select" class="custom-select">
                                 <option value="nihon" selected>二本先取</option>
                                 <option value="kachinuki">勝ち抜き</option>
                             </select></span>
                         </div>
                         <div class="popover-row">
                             <label>力士の重複</label>
-                            <span class="pop-ctl"><select id="team-dup-select" class="custom-select" style="font-size: 1.2rem; padding: 5px;">
+                            <span class="pop-ctl"><select id="team-dup-select" class="custom-select">
                                 <option value="off" selected>なし</option>
                                 <option value="on">あり</option>
                             </select></span>
                         </div>
                         <div class="popover-row">
-                            <label>パワーバランス調整</label>
+                            <label>ちからを50に統一</label>
                             <span class="pop-ctl"><input type="checkbox" id="team-adjust-check" onchange="window.teamGame && window.teamGame.ui.onAdjustChanged()"></span>
                         </div>
                         <div class="popover-row">
-                            <label>ワンヒットマッチ</label>
+                            <label>ゲキセンモード</label>
                             <span class="pop-ctl"><input type="checkbox" id="team-onehit-check"></span>
                         </div>
                         <div class="popover-row">
@@ -98,21 +104,15 @@
                             <span class="pop-ctl"><input type="checkbox" id="team-skill-check" checked></span>
                         </div>
                         <div class="popover-row">
-                            <label>ランダムステージ</label>
+                            <label>ランダム土俵</label>
                             <span class="pop-ctl"><input type="checkbox" id="team-random-stage-check"></span>
                         </div>
                         <div class="popover-row">
-                            <label>バラエティステージ</label>
-                            <span class="pop-ctl"><input type="checkbox" id="team-variety-stage-check" checked></span>
+                            <label>文化的土俵で固定</label>
+                            <span class="pop-ctl"><input type="checkbox" id="team-fixed-stage-check"></span>
                         </div>
                     </div>
-                    <style>#team-format-popover.active { display: flex !important; }</style>
                 </div>
-
-
-                <div id="icon-grid" class="char-icon-grid"></div>
-                <!-- コントローラ・キーボードで詳細カードを開くボタンの案内（MenuNav が中身を入れる） -->
-                <div id="team-detail-hint" class="char-select-desc"></div>
 
                 <div id="preview-area" class="team-preview-area">
                     <div class="team-panel p1-team-panel">
@@ -196,7 +196,7 @@
             </div>
         </div>
     </div>
-    <div class="version-info">© 2026 Okami-chan All Rights Reserved. Ver.202612162248</div>
+    <div class="version-info">© 2026 Okami-chan All Rights Reserved. Ver.202612172202</div>
   </div>
 
   <!-- 遠隔（オンライン対戦）の入口。中身の動きは js/online/online.js -->
@@ -977,28 +977,28 @@
                         <label>優勝決定戦モード</label>
                         <span class="pop-ctl"><input type="checkbox" id="deuce-check" checked></span>
                     </div>
-                    <!-- パワーバランス調整：全員の強さを50・コスト2にそろえる。力士の得意・不得意は残す -->
+                    <!-- ちからを50に統一：全員の強さを50・コスト2にそろえる。力士の得意・不得意は残す -->
                     <div class="popover-row">
-                        <label>パワーバランス調整</label>
+                        <label>ちからを50に統一</label>
                         <span class="pop-ctl"><input type="checkbox" id="adjust-check" onchange="game.onAdjustChanged()"></span>
                     </div>
-                    <!-- ワンヒットマッチ：お互いの体力を1にする。ギノウ：切ると技能が働かない -->
+                    <!-- ゲキセンモード：お互いの体力を1にし、初手じゃんけん無しで始める。ギノウ：切ると技能が働かない -->
                     <div class="popover-row">
-                        <label>ワンヒットマッチ</label>
+                        <label>ゲキセンモード</label>
                         <span class="pop-ctl"><input type="checkbox" id="onehit-check"></span>
                     </div>
                     <div class="popover-row">
                         <label>ギノウ</label>
                         <span class="pop-ctl"><input type="checkbox" id="skill-check" checked></span>
                     </div>
-                    <!-- ランダムステージ：入れると土俵選択を出さずにランダム。バラエティステージ：切るとマジメな土俵だけ -->
+                    <!-- ランダム土俵：入れると土俵選択を出さずにランダム。文化的土俵で固定：入れると土俵選択を出さずに文化的な土俵（両方入れた時はこちら） -->
                     <div class="popover-row">
-                        <label>ランダムステージ</label>
+                        <label>ランダム土俵</label>
                         <span class="pop-ctl"><input type="checkbox" id="random-stage-check"></span>
                     </div>
                     <div class="popover-row">
-                        <label>バラエティステージ</label>
-                        <span class="pop-ctl"><input type="checkbox" id="variety-stage-check" checked></span>
+                        <label>文化的土俵で固定</label>
+                        <span class="pop-ctl"><input type="checkbox" id="fixed-stage-check"></span>
                     </div>
                     <div class="popover-row" style="display:none;">
                         <label>BGM</label>
@@ -1138,33 +1138,41 @@
 
   <div id="transition-curtain"></div>
 
-  <script src="js/core/config.js?v=347bf198"></script>
-  <script src="js/core/data_local.js?v=c0f3af6a"></script>
+  <script src="js/core/config.js?v=5568a582"></script>
+  <script src="js/core/data_local.js?v=1c58d53d"></script>
   <script src="js/core/data.js?v=f6bb673a"></script>
-  <script src="js/room/face_parts.js?v=855ea4e1"></script>
-  <script src="js/room/custom_rikishi.js?v=a956c72e"></script>
+  <!-- 入門の輪郭・髪・目・眉・鼻・口の絵。ここでは読まず、入門を開いた時に face_parts.js の loadArt が読む -->
+  <link data-face-art href="js/room/hair_data.js?v=75efe87e">
+  <link data-face-art href="js/room/eye_data.js?v=1634d34e">
+  <link data-face-art href="js/room/brow_data.js?v=0ab3d949">
+  <link data-face-art href="js/room/nose_data.js?v=192c3abb">
+  <link data-face-art href="js/room/mouth_data.js?v=145d53dc">
+  <link data-face-art href="js/room/face_data.js?v=01da751e">
+  <script src="js/room/face_parts.js?v=c873a75d"></script>
+  <script src="js/room/custom_rikishi.js?v=aa9d8df6"></script>
   <script src="js/room/kesho_paint.js?v=c0b99cb6"></script>
-  <script src="js/room/dressing.js?v=a3307a68"></script>
+  <script src="js/room/dressing.js?v=55dcb8aa"></script>
   <script src="js/room/gachanko.js?v=16b66083"></script>
   <script src="js/room/keiko.js?v=88bad001"></script>
   <script src="js/core/settings.js?v=869196f3"></script>
   <script src="js/core/coin.js?v=d670239a"></script>
   <script src="js/ui/idle.js?v=da5a5146"></script>
-  <script src="js/ui/navigation.js?v=e4a9b0c7"></script>
+  <script src="js/ui/navigation.js?v=6b79f6bb"></script>
   <script src="js/ui/gamepad.js?v=ea792acf"></script>
   <script src="js/core/audio.js?v=36871b63"></script>
   <script src="js/room/yomi_voice.js?v=ed8cbbd0"></script>
   <script src="js/game/skills.js?v=a7027008"></script>
   <script src="js/game/player.js?v=4ac2b097"></script>
   <script src="js/game/ai.js?v=7a561d71"></script>
-  <script src="js/online/netplay.js?v=e8f2669e"></script>
-  <script src="js/online/online.js?v=e6e8e24f"></script>
-  <script src="js/ui/ui.js?v=effd17e8"></script>
-  <script src="js/game/stages.js?v=ef78bf09"></script>
+  <script src="js/online/netplay.js?v=fbe30db4"></script>
+  <script src="js/online/online.js?v=ee4d08fe"></script>
+  <script src="js/ui/card_dock.js?v=fb496ffe"></script>
+  <script src="js/ui/ui.js?v=69ad47d6"></script>
+  <script src="js/game/stages.js?v=32490432"></script>
   <script src="js/ui/terms.js?v=f740e6e4"></script>
-  <script src="js/game/game.js?v=d7b5ac33"></script>
-  <script src="js/ui/team_ui.js?v=260f544b"></script>
-  <script src="js/game/team_game.js?v=877410fa"></script>
+  <script src="js/game/game.js?v=9b01c242"></script>
+  <script src="js/ui/team_ui.js?v=f6cdbda2"></script>
+  <script src="js/game/team_game.js?v=dd2986cd"></script>
   <script src="js/ui/touch.js?v=1ea75aff"></script>
   <script src="js/online/banzuke_list.js?v=71d2cbc3"></script>
   <script src="js/room/mail.js?v=4d2780d4"></script>
@@ -1381,10 +1389,9 @@
         const selectWrapper = document.getElementById('select-scaling-wrapper');
         if (selectWrapper) layoutSelectScreen(selectWrapper);
 
-        // 団体戦の編成画面は、カードが基準枠の外へはみ出すため、外枠との余白を別に計算する（config.js）
-        const selectScale = Math.min(teamScreenScale(), tf ? Infinity : (window.innerHeight - 60 - HH) / baseH);
+        // 団体戦の力士選択も、個人戦と同じ並べ方
         const teamSelectWrapper = document.getElementById('team-select-scaling-wrapper');
-        if (teamSelectWrapper) teamSelectWrapper.style.transform = `translate(-50%, -50%) scale(${selectScale})`;
+        if (teamSelectWrapper) layoutSelectScreen(teamSelectWrapper);
 
         // シークレット選出画面も同様に自動拡縮させる
         const teamSecretWrapper = document.getElementById('team-secret-scaling-wrapper');

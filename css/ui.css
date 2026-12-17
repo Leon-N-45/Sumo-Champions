@@ -393,14 +393,6 @@
     transform-style: preserve-3d;
 }
 
-/* タイプ別登場アニメーション（dock〜）と待機呼吸モーション（idleBreath）の
-   keyframes・基本クラスは team.css 側で一括定義（個人戦・団体戦共通） */
-
-/* 登場アニメクラスを持っているのは .anim-wrapper なので、それ経由でdelayを指定 */
-.preview-char-img.is-selected .anim-wrapper.dock-tech .rikishi-body { animation-delay: 0.6s; }
-.preview-char-img.is-selected .anim-wrapper.dock-power .rikishi-body { animation-delay: 0.6s; }
-.preview-char-img.is-selected .anim-wrapper.dock-speed .rikishi-body { animation-delay: 0.6s; }
-
 /* --- 情報・ステータスエリア --- */
 .preview-info {
     /* コンテナ自体の設定 */
@@ -1749,17 +1741,16 @@ input:checked + .slider:before {
     right: auto !important;
 }
 
-/* 団体戦：アイコン欄の中央上に「力士の詳細を見る：START」（個人戦の操作案内と同じ文字） */
+/* 団体戦：「戻る」の下に「力士の詳細を見る：START」（個人戦の操作案内と同じ文字） */
 #team-detail-hint {
     position: absolute;
-    top: 262px;
-    left: 0;
-    width: 100%;
-    text-align: center;
+    top: calc(var(--grid-top) / 2 + 30px);
+    left: var(--side);
+    text-align: left;
     font-family: 'tamanegi', sans-serif !important;
     font-weight: normal !important;
-    font-size: 1.1rem;
-    line-height: 1.5;
+    font-size: 0.9rem;
+    line-height: 1.35;
     pointer-events: none;
     z-index: 40;
 }
@@ -1829,8 +1820,6 @@ input:checked + .slider:before {
 }
 .popover-row label { font-size: 1.05rem; color: #333; }
 .popover-row .pop-ctl { flex: none; width: 72px; display: flex; justify-content: center; }
-#team-format-popover { padding: 44px 24px 22px; gap: 14px; }
-#team-format-popover .pop-ctl { width: 140px; }
 .popover-row .pop-ctl select { width: 100%; cursor: pointer; }
 .popover-row .pop-ctl input[type="checkbox"] { width: 22px; height: 22px; margin: 0; accent-color: #745399; cursor: pointer; }
 
@@ -2852,30 +2841,31 @@ body.debug-hidden .title-debug-btn { display: none !important; }
 .control-layout .key-desc-list { white-space: nowrap; flex-shrink: 0; }
 
 /* =========================================================
-   力士選択の並び：上にアイコンを横一列に並べ、下の左右にカード、その間に相撲形式
+   力士選択（個人戦・団体戦）の並び：上にアイコンを横一列に並べ、下の左右にカード、その間に相撲形式
    位置と大きさは js/core/config.js の layoutSelectScreen が外枠の内側に合わせて決める
    （--g：余白・--side：左右の端・--grid-top / --grid-k：アイコン欄の上端と倍率・--card-*：カード）
    ========================================================= */
 /* 見出し：外枠の内側の線〜アイコン欄の真ん中（上下の余白が同じ） */
-#char-select-screen #char-title-container { top: 0; height: var(--grid-top); }
-#char-select-screen .char-select-title-img,
-#char-select-screen .torikumi-obi-mode img { height: 54px !important; margin-bottom: 4px !important; }
-#char-select-screen .char-select-desc { font-size: 1.05rem; line-height: 1.2; }
-#char-select-screen .torikumi-obi-mode #select-instruction-text { font-size: 0.85rem !important; text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.8); }   /* 取組開始の時の説明は小さめに（ふだんの説明より少し小さく） */
-#char-select-screen .torikumi-obi-mode::before { top: 50%; height: 100%; }   /* 帯は真ん中から上下へ（css/base.css）なので、見出しの欄（戻る・選曲の段）いっぱいに */
+#char-select-screen #char-title-container, #team-select-screen #team-char-title-container { top: 0; height: var(--grid-top); }
+#team-char-title-container { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+:is(#char-select-screen, #team-select-screen) .char-select-title-img,
+:is(#char-select-screen, #team-select-screen) .torikumi-obi-mode img { height: 54px !important; margin-bottom: 4px !important; }
+:is(#char-select-screen, #team-select-screen) .char-select-desc { font-size: 1.05rem; line-height: 1.2; }
+#char-select-screen .torikumi-obi-mode #select-instruction-text, #team-select-screen .torikumi-obi-mode #team-select-instruction-text { font-size: 0.85rem !important; text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.8); }   /* 取組開始の時の説明は小さめに（ふだんの説明より少し小さく） */
+:is(#char-select-screen, #team-select-screen) .torikumi-obi-mode::before { top: 50%; height: 100%; }   /* 帯は真ん中から上下へ（css/base.css）なので、見出しの欄（戻る・選曲の段）いっぱいに */
 /* 戻る・選曲：見出しと同じ高さの真ん中、左右は余白の分だけ内側 */
-#char-select-screen .back-to-top-btn:not(.format-btn) { left: var(--side) !important; top: calc(var(--grid-top) / 2); transform: translateY(-50%); }
-#char-select-screen #sumo-format-container { right: var(--side); top: calc(var(--grid-top) / 2); transform: translateY(-50%); }
+:is(#char-select-screen, #team-select-screen) .back-to-top-btn:not(.format-btn) { left: var(--side) !important; top: calc(var(--grid-top) / 2); transform: translateY(-50%); }
+:is(#char-select-screen, #team-select-screen) #sumo-format-container { right: var(--side); top: calc(var(--grid-top) / 2); transform: translateY(-50%); }
 
 /* アイコン：100px のマス12列（間8px）を、カードの外側の端から端までに合わせて縮める */
-#char-select-screen #icon-grid {
+:is(#char-select-screen, #team-select-screen) #icon-grid {
     grid-template-columns: repeat(12, 100px); gap: 8px;
     top: var(--grid-top) !important; left: var(--side) !important;
     transform: scale(var(--grid-k)) !important; transform-origin: top left;
 }
 
 /* カード：下の左右（アイコン欄・外枠・相撲形式の欄との間はどれも同じ余白） */
-#char-select-screen #preview-area { width: 100% !important; height: 100% !important; }
+:is(#char-select-screen, #team-select-screen) #preview-area { width: 100% !important; height: 100% !important; }
 #char-select-screen #preview-area .preview-box { top: var(--card-top); transform: scale(var(--card-c)); }
 #char-select-screen #preview-area .p1-box { left: var(--side); transform-origin: top left; }
 #char-select-screen #preview-area .p2-box { right: var(--side); transform-origin: top right; }
@@ -2887,7 +2877,7 @@ body.prepick-mode #char-select-screen .prepick-q { font-size: 7.5rem; }
 #char-select-screen #select-guide-p2 { left: auto; right: var(--side); text-align: right; }
 
 /* 相撲形式：カードの間に、カードより少し小さく（上下・左右を --fmt-in だけ内側へ）。白地に外が太く内が細い二重線、行は細い線で区切るだけ */
-#char-select-screen #format-popover {
+:is(#char-select-screen, #team-select-screen) :is(#format-popover, #team-format-popover) {
     display: flex; flex-direction: column; box-sizing: border-box;
     position: absolute; transform: none; animation: none; z-index: 20;
     --fmt-in: 16px;
@@ -2896,41 +2886,41 @@ body.prepick-mode #char-select-screen .prepick-q { font-size: 7.5rem; }
     padding: 5px; gap: 0; background: #fffdf5; border: 8px solid #111; border-radius: 0; box-shadow: none;
     font-family: 'M PLUS Rounded 1c', sans-serif;
 }
-#char-select-screen #format-popover::after { content: ''; position: absolute; inset: 3px; border: 2px solid #111; pointer-events: none; }
-#format-popover .format-body { flex: 1; display: flex; flex-direction: column; }
-#format-popover .popover-row {
+:is(#char-select-screen, #team-select-screen) :is(#format-popover, #team-format-popover)::after { content: ''; position: absolute; inset: 3px; border: 2px solid #111; pointer-events: none; }
+:is(#format-popover, #team-format-popover) .format-body { flex: 1; display: flex; flex-direction: column; }
+:is(#format-popover, #team-format-popover) .popover-row {
     flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px;
     padding: 0 26px; border-bottom: 1px solid #d9cfbd;
 }
-#format-popover .popover-row:nth-last-child(2) { border-bottom: none; }   /* 最後に見える行（その後ろは隠した BGM の行） */
-#format-popover .popover-row > label { font-weight: 800; font-size: 1.1rem; color: #333; letter-spacing: 0.04em; white-space: nowrap; }
-#format-popover .pop-ctl { display: flex; justify-content: flex-end; width: auto; }
+:is(#format-popover, #team-format-popover) .popover-row:nth-last-child(2) { border-bottom: none; }   /* 最後に見える行（その後ろは隠した BGM の行） */
+:is(#format-popover, #team-format-popover) .popover-row > label { font-weight: 800; font-size: 1.1rem; color: #333; letter-spacing: 0.04em; white-space: nowrap; }
+:is(#format-popover, #team-format-popover) .pop-ctl { display: flex; justify-content: flex-end; width: auto; }
 /* 入り切り：溝にへこんだ線、丸いつまみは影つきで滑る。入りは紫、切りは薄い灰色 */
-#format-popover input[type="checkbox"] {
+:is(#format-popover, #team-format-popover) input[type="checkbox"] {
     appearance: none; -webkit-appearance: none; position: relative; margin: 0; cursor: pointer; flex: none;
     width: 58px; height: 30px; border-radius: 15px; border: none;
     background: #ddd6cb; box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.22);
     transition: background-color 0.2s;
 }
-#format-popover input[type="checkbox"]::before {
+:is(#format-popover, #team-format-popover) input[type="checkbox"]::before {
     content: ''; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%;
     background: linear-gradient(180deg, #ffffff 0%, #f1eef5 100%);
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(0, 0, 0, 0.05);
     transition: transform 0.2s cubic-bezier(0.3, 1.4, 0.6, 1);
 }
-#format-popover input[type="checkbox"]:checked { background: linear-gradient(180deg, #6a4a8e 0%, #8a6bb0 100%); }
-#format-popover input[type="checkbox"]:checked::before { transform: translateX(28px); }
-#format-popover input[type="checkbox"]:hover::before { box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35), 0 0 0 4px rgba(116, 83, 153, 0.15); }
-#format-popover input[type="checkbox"].nav-focus { outline: 3px solid #f59e0b; outline-offset: 3px; }
-#format-popover .pop-ctl:has(> input[type="checkbox"].nav-focus) { background: none; }
+:is(#format-popover, #team-format-popover) input[type="checkbox"]:checked { background: linear-gradient(180deg, #6a4a8e 0%, #8a6bb0 100%); }
+:is(#format-popover, #team-format-popover) input[type="checkbox"]:checked::before { transform: translateX(28px); }
+:is(#format-popover, #team-format-popover) input[type="checkbox"]:hover::before { box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35), 0 0 0 4px rgba(116, 83, 153, 0.15); }
+:is(#format-popover, #team-format-popover) input[type="checkbox"].nav-focus { outline: 3px solid #f59e0b; outline-offset: 3px; }
+:is(#format-popover, #team-format-popover) .pop-ctl:has(> input[type="checkbox"].nav-focus) { background: none; }
 
-/* 団体戦・身支度のアイコン欄：36マスを横6列×6段に（力士選択の12列とは別） */
-#team-select-screen #icon-grid, #dress-icon-grid { grid-template-columns: repeat(6, 1fr); }
+/* 身支度のアイコン欄：36マスを横6列×6段に（力士選択の12列とは別） */
+#dress-icon-grid { grid-template-columns: repeat(6, 1fr); }
 /* 身支度：列が増えた分だけ縮めて、5列だった時と同じ幅に（カードと所持品の欄に重ならないように） */
 #dressing-screen #dress-icon-grid { transform: translate(-50%, -50%) scale(0.69) !important; }
 /* 取組数：押すとゲージが出る丸い札（選ぶ箱は隠して値の置き場にする。js/ui/ui.js の MatchCountGauge） */
 #format-popover select.fmt-count-hidden { display: none !important; }
-#format-popover .pop-ctl { position: relative; }
+:is(#format-popover, #team-format-popover) .pop-ctl { position: relative; }
 .fmt-count-btn {
     min-width: 64px; height: 36px; padding: 0 18px; cursor: pointer;
     border: 2px solid #745399; border-radius: 18px; background: #fff; color: #745399;
@@ -2990,3 +2980,17 @@ body.prepick-mode #char-select-screen .prepick-q { font-size: 7.5rem; }
 #cloud-dialog .cs-warn { color: #c8312b; font-size: 0.95rem; }
 #cloud-dialog .cs-id { margin-top: 16px; padding-top: 12px; border-top: 1px dashed #b9a9cc; font-size: 0.95rem; }
 #cloud-dialog .cs-id b { color: #745399; letter-spacing: 0.08em; user-select: all; -webkit-user-select: all; }
+/* 団体戦の相撲形式：選ぶ箱も、取組数の札と同じ丸い札に */
+#team-format-popover .popover-row .pop-ctl select {
+    appearance: none; -webkit-appearance: none; width: auto; min-width: 64px; height: 36px; margin: 0; padding: 0 18px !important; cursor: pointer;
+    border: 2px solid #745399 !important; border-radius: 18px; background: #fff; color: #745399; text-align: center; text-align-last: center;
+    font-family: 'M PLUS Rounded 1c', sans-serif !important; font-weight: 900 !important; font-size: 1.1rem; line-height: 1;
+    box-shadow: 0 2px 0 rgba(116, 83, 153, 0.25);
+}
+#team-format-popover .popover-row .pop-ctl select:hover { background: #745399; color: #fff; }
+#team-format-popover .popover-row .pop-ctl select option { background: #fff; color: #333; }
+#team-format-popover .popover-row .pop-ctl select.nav-focus { outline: 3px solid #f59e0b; outline-offset: 3px; }
+#team-format-popover .popover-row:nth-last-child(2) { border-bottom: 1px solid #d9cfbd; }
+#team-format-popover .popover-row:last-child { border-bottom: none; }
+/* 団体戦のルール欄：上の線は1人目の枠の上、下の線は3人目の枠の下とそろえる（48px はコストの段。css/team.css の --slot-top） */
+#team-select-screen #team-format-popover { top: calc(var(--card-top) + 48px); height: calc(var(--card-h) - 48px); }

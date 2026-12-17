@@ -153,7 +153,12 @@ const CreateScreen = {
     // ---------------------------------------------------------------
     // 画面の出し入れ
     // ---------------------------------------------------------------
-    open() {
+    async open() {
+        if (this._opening) return;
+        this._opening = true;
+        // パーツの髪と目の絵を先に読んでおく（読めなかった時も画面は開く）
+        try { await FaceParts.loadArt(); } catch (e) { console.warn('入門の絵を読めませんでした', e); }
+        this._opening = false;
         if (!this._built) this.build();
         if (typeof YomiVoice !== 'undefined') YomiVoice.load().catch(() => {});   // 呼び上げの声を先に読んでおく
         // まずは選ぶ画面から。作った力士がいれば1人目、いなければ空きの枠を選んでおく
@@ -454,6 +459,8 @@ const CreateScreen = {
 
         // 種類：そのパーツだけを、小さな見本で見せる（名前は出さない）
         const types = document.getElementById('parts-types');
+        const keepScroll = types.dataset.cat === cat ? types.scrollTop : null;   // 選ぶたびに一番上へ戻らないように
+        types.dataset.cat = cat;
         types.innerHTML = '';
         const area = FaceParts.PART_AREA[cat];
         const off = document.createElement('canvas');
@@ -463,14 +470,14 @@ const CreateScreen = {
             const b = document.createElement('button');
             b.className = 'parts-type' + (r[cat].type === id ? ' active' : '');
             const cv = document.createElement('canvas');
-            cv.width = cv.height = 96;
+            cv.width = 96; cv.height = ['eye', 'brow', 'mouth'].includes(cat) ? 54 : 96;   // 目・眉・口は横長の枠
             const trial = FaceParts.normalize(r);
             trial[cat] = { ...trial[cat], type: id };
             FaceParts.renderPart(octx, trial, cat);
             // パーツのある範囲を、見本の枠いっぱいに（縦横の比は保つ）
             // （範囲がキャンバスの外にはみ出しても、ブラウザがはみ出た分だけ切って縮尺は保つ）
-            const s = Math.max(area[2], area[3]);
-            cv.getContext('2d').drawImage(off, area[0] + (area[2] - s) / 2, area[1] + (area[3] - s) / 2, s, s, 0, 0, 96, 96);
+            const s = Math.max(area[2], area[3] * 96 / cv.height), sh = s * cv.height / 96;
+            cv.getContext('2d').drawImage(off, area[0] + (area[2] - s) / 2, area[1] + (area[3] - sh) / 2, s, sh, 0, 0, 96, cv.height);
             b.appendChild(cv);
             b.onclick = () => { r[cat].type = id; this.partsChanged(); };
             types.appendChild(b);
@@ -501,6 +508,12 @@ const CreateScreen = {
             input.onchange = () => this.renderPartsUI();
             sliders.appendChild(row);
         });
+        // 選んでいる物が見える所まで動かす（色とスライダーを並べて、欄の高さが決まってから）
+        if (keepScroll !== null) types.scrollTop = keepScroll;
+        else {
+            const a = types.querySelector('.active');
+            types.scrollTop = a ? Math.max(0, a.offsetTop - types.offsetTop - types.clientHeight + a.offsetHeight + 4) : 0;
+        }
     },
 
     // ---------------------------------------------------------------
@@ -1137,9 +1150,9 @@ const CreateScreen = {
             this._previewQueued = false;
             const box = document.getElementById('preview-create');
             if (!box || !this.form) return;
-            this.renderCard('create', box);
-            // 登場の動きは画面を開いた最初の1回だけ（数値を変えるたびに飛び込んでくると見づらい）
+            // 登場の動きは画面を開いた最初の1回だけ（数値を変えるたびに飛び込んでくると見づらい。描く前に付ける：js/ui/card_dock.js）
             if (this._cardShown) box.classList.add('no-dock');
+            this.renderCard('create', box);
             this._cardShown = true;
         });
     },
@@ -1301,6 +1314,7 @@ const CreateScreen = {
         box.innerHTML = '';
         // 新しく作っている間は、最初の空きマスを「いま作っているマス」として光らせる
         let newMarked = false;
+        const addNo = (b, i) => b.insertAdjacentHTML('beforeend', `<span class="create-list-no">${i + 1}</span>`);   // 枠の左上の番号
         const open = CustomRikishi.slotCount();
         for (let i = 0; i < CustomRikishi.MAX_COUNT; i++) {
             const r = list[i];
@@ -1311,6 +1325,7 @@ const CreateScreen = {
                 b.className = 'create-list-item create-list-locked' + (i === open ? ' next' : '');
                 b.innerHTML = `<span class="create-lock">🔒</span><span class="create-lock-cost"><span class="dc-mark" aria-label="DC"></span>${cost}</span>`;
                 b.onclick = () => this.buySlot(n);
+                addNo(b, i);
                 box.appendChild(b);
                 continue;
             }
@@ -1329,6 +1344,7 @@ const CreateScreen = {
                 b.innerHTML = '<span class="create-list-plus">＋</span>';
                 b.onclick = () => this.switchTo(null);
             }
+            addNo(b, i);
             box.appendChild(b);
         }
         document.getElementById('create-count').textContent = `${list.length} / ${open}`;

@@ -349,16 +349,16 @@ const WALK_STEP = [69, 84, 82, 108].map(v => v * WALK_STRIDE);
 const WALK_HOLD_MS = 90;
 /** 後ろへ下がる速さ（前へ歩く速さに対して） */
 const BACK_SPEED_RATE = 2 / 3;
-const POSE_HEAD_DROP = { stand: 0, sit: 0, ready: 113, win1: 0, win2: 0, win3: 0, yori: 50, yori_front: 50, inashi2: 0, harite: 63, buchikamashi: 72, walk1: 48, walk2: 48, walk3: 48, walk4: 48 };
+const POSE_HEAD_DROP = { stand: 0, sit: 0, ready: 113, win1: 0, win2: 0, win3: 0, yori: 50, yori_front: 50, inashi2: 0, harite: 63, buchikamashi: 72, walk1: 48, walk2: 48, walk3: 48, walk4: 48, shiko: -16 };
 /** 寄りの体（body/p1_yori.png など。tools/make_yori_body.ps1 で yori.png から作る）は腕が長いので横に広い絵（590×489）。
  *  POSE_FRAME_W：ポーズの絵の横幅（ふつうは 478）。POSE_HEAD_SHIFT：顔を前（向いている方）へずらす量（絵の画素） */
-const POSE_FRAME_W = { yori: 590, yori_front: 590, harite: 540, walk1: 640, walk2: 640, walk3: 640, walk4: 640 };
+const POSE_FRAME_W = { yori: 590, yori_front: 590, harite: 540, walk1: 640, walk2: 640, walk3: 640, walk4: 640, shiko: 680 };
 /** いなしの体（body/p1_inashi2.png など。tools/make_pose_body.ps1 で inashi2.png から作る。張り手・ぶちかましも同じ）は腕を上げているので縦に高い絵（478×640）。
  *  POSE_FRAME_H：ポーズの絵の縦（ふつうは 489）。足の裏をそろえて、上に伸びた分は箱の上にはみ出して出す */
-const POSE_FRAME_H = { inashi2: 640 };
-const POSE_HEAD_SHIFT = { yori: 50, yori_front: 50, harite: 8, buchikamashi: 196, walk1: 62, walk2: 62, walk3: 62, walk4: 62 };
+const POSE_FRAME_H = { inashi2: 640, shiko: 575 };
+const POSE_HEAD_SHIFT = { yori: 50, yori_front: 50, harite: 8, buchikamashi: 196, walk1: 62, walk2: 62, walk3: 62, walk4: 62, shiko: -92 };
 /** ポーズごとの顔の傾き（度。向いている方へ倒す） */
-const POSE_HEAD_TILT = { yori: 8, yori_front: 8, buchikamashi: 55, walk1: 5, walk2: 5, walk3: 5, walk4: 5 };
+const POSE_HEAD_TILT = { yori: 8, yori_front: 8, buchikamashi: 55, walk1: 5, walk2: 5, walk3: 5, walk4: 5, shiko: -33 };   // shiko（四股）はカードの登場だけで使う（js/ui/card_dock.js）
 /** ポーズごとの顔の大きさの倍率（あごの位置を軸に縮める）。ぶちかましは体が丸まって小さく見えるので顔も小さめに */
 /** 掴み投げで、投げる側が掴みの体（寄り）でいる割合（構えの長さ UI.SPECIAL_POSE_MS に対して）。
  *  そのあとはいなしの体。投げられる側は、この間は回らずに運ばれ、手を放されてから回り始める（js/ui/ui.js の animateThrowFlight） */
@@ -376,7 +376,7 @@ const POSE_HEAD_ADJUST = { sit: { 3: -3 }, win1: { 3: -3 }, win2: { 3: -3 }, win
 const POSE_HEAD_ADJUST_X = { buchikamashi: { 1: -3, 2: -3, 4: -4, 5: -5 } };
 /** 取組の画面でのポーズごとの体の大きさ [横, 縦]（足元を中心に縮める。当たりの判定は変えない） */
 //   力士が小さいとの声で、比はそのまま 1.1 倍に（stand 0.9・sit 0.8×0.7・ready 0.8×0.85 から）
-const POSE_BODY_SCALE = { stand: [0.99, 0.99], sit: [0.88, 0.77], ready: [0.88, 0.935], win1: [0.88, 0.77], win2: [0.88, 0.77], win3: [0.88, 0.77], yori: [0.99, 0.99], yori_front: [0.99, 0.99], inashi2: [0.99, 0.99], harite: [1.15, 1.15], buchikamashi: [1.25, 1.25], walk1: [0.99, 0.99], walk2: [0.99, 0.99], walk3: [0.99, 0.99], walk4: [0.99, 0.99] };   // 張り手は腰を落として小さく見えるので大きめに
+const POSE_BODY_SCALE = { stand: [0.99, 0.99], sit: [0.88, 0.77], ready: [0.88, 0.935], win1: [0.88, 0.77], win2: [0.88, 0.77], win3: [0.88, 0.77], yori: [0.99, 0.99], yori_front: [0.99, 0.99], inashi2: [0.99, 0.99], harite: [1.15, 1.15], buchikamashi: [1.25, 1.25], walk1: [0.99, 0.99], walk2: [0.99, 0.99], walk3: [0.99, 0.99], walk4: [0.99, 0.99], shiko: [0.99, 0.99] };   // 張り手は腰を落として小さく見えるので大きめに
 /** 仕切りで二人とも手をついてから立ち合うまでの刻み（1/60 秒）。後から手をついた方の構えも少し見せる */
 const TACHIAI_GO_FRAMES = 15;
 /** 寄り（組んでいる間）に、見た目だけ相手の方へ寄せる量（px・一人分）。位置・当たりの判定は変えない */
@@ -659,26 +659,13 @@ function costBadgeHtml(cost, isLarge = false) {
 }
 
 // 力士のマスは全部で36。並びは「スプシの力士30人 → 新弟子5人 → ランダム（いつも一番右下）」。
-// 力士選択は横12列×3段（css/ui.css）、団体戦・身支度は横6列×6段。
+// 力士選択（個人戦・団体戦）は横12列×3段（css/ui.css）、身支度は横6列×6段。
 // 列の数は画面の CSS で決まり、カーソルの上下は js/ui/navigation.js が CSS から列の数を読む
 const CHAR_GRID = { SIZE: 36, CUSTOM_COUNT: 5, COLS: 12 };
 CHAR_GRID.CUSTOM_START = CHAR_GRID.SIZE - 1 - CHAR_GRID.CUSTOM_COUNT;   // 新弟子の最初のマス（＝スプシの力士のマスの数）
 
-// 団体戦の編成画面の倍率。横幅で決まる時は「外枠の内側〜左右の枠」と「枠〜アイコン欄」の
-// 余白が同じになるように縮める（数値は前の力士選択画面と同じ：外枠16px・枠幅400px・左右-10px・アイコン欄550px×0.82）。
-function teamScreenScale() {
-    const tf = touchFit();
-    if (tf) return tf.scale;
-    const FRAME = 16;
-    const cardSpan = 1260 + 10 * 2;
-    const gridW = (5 * 100 + 4 * 10) * 0.82;
-    const innerGap = (1260 - gridW) / 2 - (400 - 10);
-    const byWidth = (window.innerWidth - FRAME * 2) / (cardSpan + innerGap * 2);
-    return Math.min(byWidth, (window.innerHeight - 60) / 900);
-}
-
 /**
- * 力士選択画面の並び（css/ui.css の「力士選択の並び」が使う値を入れる）。
+ * 力士選択画面（個人戦・団体戦）の並び（css/ui.css の「力士選択の並び」が使う値を入れる）。
  *   どの画面でも同じ釣り合いになるよう、基準の大きさ（SELECT_W×SELECT_H）で並べてから、外枠の内側に収まるように拡大縮小する
  *   （画面の縦横比が違う時は、余った分は外側の余白になる）。
  *   ・外枠の内側の線〜中身、アイコン欄〜カード、カード〜相撲形式の欄、の余白はすべて GAP

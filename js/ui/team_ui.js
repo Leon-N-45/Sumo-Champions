@@ -47,7 +47,7 @@ class TeamUIManager {
 
     /** 力士アイコンのグリッドを描く（一番下の段は新弟子） */
     renderCharGrid() {
-        const adj = this.adjustOn;   // パワーバランス調整（全員コスト2）か
+        const adj = this.adjustOn;   // ちからを50に統一（全員コスト2）か
         const iconGrid = document.querySelector('#team-select-screen #icon-grid') || document.getElementById('icon-grid');
         if (!iconGrid) return;
         iconGrid.innerHTML = '';
@@ -127,18 +127,18 @@ class TeamUIManager {
         return d ? this.costOf(d) : 0;
     }
 
-    /** パワーバランス調整（全員の強さを50・コスト2にそろえる）を使うか */
+    /** ちからを50に統一（全員の強さを50・コスト2にそろえる）を使うか */
     get adjustOn() {
         return !!document.getElementById('team-adjust-check')?.checked;
     }
 
-    /** その力士のコスト（パワーバランス調整の時は全員2） */
+    /** その力士のコスト（ちからを50に統一の時は全員2） */
     costOf(d, adj = this.adjustOn) {
         if (!d) return 0;
         return adj ? 2 : (parseInt(d['コスト']) || 0);
     }
 
-    /** パワーバランス調整を入れた・切った時：アイコンと編成のコストを描き直す */
+    /** ちからを50に統一を入れた・切った時：アイコンと編成のコストを描き直す */
     onAdjustChanged() {
         // 編成の枠は力士が替わった時だけ描き直すので、コストの札も描き直すよう印を外す
         document.querySelectorAll('#team-select-screen [id^="p1-slot-"], #team-select-screen [id^="p2-slot-"]')
@@ -398,6 +398,11 @@ class TeamUIManager {
                                 slot.innerHTML = (charId === RANDOM_CHAR_ID)
                                     ? this._getRandomSlotHtml(player, index)
                                     : this._getMiniPreviewHtml(c, player, index);
+                                // 登場：個人戦のカードと同じ動き（js/ui/card_dock.js）
+                                if (charId !== RANDOM_CHAR_ID) {
+                                    const bs = bodyScale(c.weight || 3, c.height || 3);
+                                    CardDock.play(slot, bodyImageFile(player, this._isSlotCPU(player, index), c), c, player, { x: bs.x * 0.8, y: bs.y * 0.8 });
+                                }
 
                                 const costValue = (charId === RANDOM_CHAR_ID) ? '?' : this.costOf(c);
 
@@ -431,14 +436,10 @@ class TeamUIManager {
         this.checkStartCondition();
     }
     _getMiniPreviewHtml(charData, playerId, slotIndex = 0) {
-        // タイプ別アニメーションと背景の復活
-        const typeMap = { "バランスタイプ": "dock-balance", "テクニックタイプ": "dock-tech", "パワータイプ": "dock-power", "スピードタイプ": "dock-speed" };
-        const dockClass = typeMap[charData.desc] || 'dock-balance';
         const isLegend = (charData.category === "レジェンド");
 
         const bodyAnimStyle = `animation-duration: ${speedAnimDuration(charData.speed)}s;`;
 
-        const combinedScale = 0.44;
         const wVal = charData.weight || 3;
         const hVal = charData.height || 3;
         const bs = bodyScale(wVal, hVal);   // 体重→横幅・身長→縦幅（config.js。4・5 は大きめ）
@@ -462,8 +463,8 @@ class TeamUIManager {
         return `
             ${switchHtml}
             <div class="char-background" style="background-image: ${bgCss};"></div>
-            <div class="preview-char-img is-selected" style="transform: scale(${combinedScale}) !important; bottom: 25px;">
-                <div class="anim-wrapper ${dockClass}">
+            <div class="preview-char-img is-selected">
+                <div class="anim-wrapper">
                     <div class="rikishi-body" style="${bodyAnimStyle}">
                         <img src="${Dressing.bodySrc(bodyImg, charData.id, playerId)}" class="body-img" style="${bodyImgStyle}">
                         <div class="head" style="background-image:url('${faceImagePath(charData.img)}'); top: ${headTop}px; display: block; width:100px; height:100px; transform: translateY(${(50 * 1.15 * (1 - headSizeMul(hVal))).toFixed(1)}px) scale(${(1.15 * headSizeMul(hVal)).toFixed(3)}); left:50%; transform-origin: center center; margin-left: -50px; position:absolute;">${typeof Dressing !== 'undefined' ? Dressing.headInner(charData.id, faceImagePath(charData.img), playerId) : ''}</div>
@@ -560,11 +561,10 @@ class TeamUIManager {
     }
     _getEmptySlotHtml(playerId) {
         const imgName = `assets/img/body/${playerId}.png`;
-        const combinedScale = 0.44;
         const emptyBodyScale = 0.912;
 
         return `
-            <div class="preview-char-img" style="transform: scale(${combinedScale}) !important; bottom: 25px;">
+            <div class="preview-char-img">
                 <div class="anim-wrapper">
                     <div class="rikishi-body" style="transform-origin: bottom center;">
                         <img src="${imgName}" class="body-img" style="transform: scale(${emptyBodyScale}, ${emptyBodyScale}); transform-origin: bottom center;">

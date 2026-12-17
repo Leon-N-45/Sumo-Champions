@@ -146,7 +146,8 @@ const NetSim = {
     // ---------------------------------------------------------------
     // 力士の中で、保存しない項目（見た目だけ・操作の割り当て・試合中に変わらない物）
     //   sonkyo：勝った方が座る（勝負ありの後、画面の時計で決まる）・flightAnim：飛ばされる動き（画面の部品）。どちらも見た目だけ
-    SKIP_KEYS: new Set(['id', 'controls', 'poseTimer', 'flightKind', 'flightLandAt', 'fallDir', 'animClass', 'sonkyo', 'flightAnim']),
+    //   faceBg：いつもの顔の絵。写すと、巻き戻しで前の取組の力士の顔が戻り、片方の画面だけ違う顔になる（団体戦）
+    SKIP_KEYS: new Set(['id', 'controls', 'poseTimer', 'flightKind', 'flightLandAt', 'fallDir', 'animClass', 'sonkyo', 'flightAnim', 'faceBg']),
 
     /** 力士の「数値・文字・真偽」の項目だけを写し取る（画面の部品や能力表は写さない） */
     snapPlayer(p) {

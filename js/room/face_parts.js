@@ -20,6 +20,7 @@ const FaceParts = {
     SIZE: 320,
     LINE: '#1f1a17',
     LW: 3.5,
+    FACE_LW: 2.7,     // 顔の輪郭の線（体の絵の線の太さに合わせる。design/parts/make_face.js の LT と同じ）
 
     // 顔の各部の基準の位置（スライダーでここから動かす）
     // （いまの力士の絵を測った割合：生え際33%・眉48%・目55%・鼻の下65%・口77%・あご95%）
@@ -38,15 +39,30 @@ const FaceParts = {
 
     // 各パーツ10種類（[記号, 名前]。名前は画面には出さず、説明用）
     TYPES: {
-        face: [['round', '丸'], ['egg', 'たまご'], ['square', '四角'], ['onigiri', 'おにぎり'], ['long', '面長'], ['pear', '下ぶくれ'], ['base', 'ベース'], ['wide', '横長'], ['chubby', 'まんまる'], ['slim', 'ほっそり']],
-        hair: [['chonmage', 'ちょんまげ'], ['oicho', '大銀杏'], ['bozu', '坊主'], ['short', '短髪'], ['center', 'まん中分け'], ['shichisan', '七三'], ['zanbara', 'ざんばら'], ['long', '長髪'], ['afro', 'もじゃ'], ['none', 'なし']],
-        // 眉は「形」が違うものだけを並べる（傾きは角度のスライダーで変えられるので、八の字・つりは種類にしない）
-        brow: [['thick', '太い'], ['straight', '一文字'], ['thin', '細い'], ['arch', '弓なり'], ['peak', '山形'], ['fude', '筆'], ['short', '短い'], ['bushy', 'げじげじ'], ['unibrow', 'つながり'], ['maro', 'まろ']],
-        // 目は大きさではなく「形」で分ける（大きさはスライダー）
-        eye: [['normal', '切れ長'], ['round', 'どんぐり'], ['big', 'ぱっちり'], ['narrow', '細目'], ['tsuri', 'つり目'], ['tare', 'たれ目'], ['sanpaku', '三白眼'], ['sleepy', '半目'], ['smile', 'にっこり'], ['closed', '閉じ']],
-        // 鼻：いまの絵の鼻2つ＋線や影で描くキャラクターらしい鼻
-        nose: [['standard', 'ふつう'], ['big', 'どっしり'], ['el', 'L字'], ['ku', 'くの字'], ['shadow', '影'], ['hook', 'わし鼻'], ['round', 'まる'], ['up', '上向き'], ['tiny', 'ちょん'], ['dot', '点']],
-        mouth: [['neutral', 'ふつう'], ['smile', 'にっこり'], ['teeth', '歯'], ['open', 'お'], ['frown', 'への字'], ['smirk', 'にやり'], ['thick', '厚い唇'], ['small', '小さい'], ['pout', 'とがり'], ['tongue', 'べー']],
+        // 輪郭は絵（js/room/face_data.js）。幅の違いだけのものはスライダーで作れるので種類にしない
+        face: [['egg', 'たまご'], ['round', '丸'], ['square', '四角'], ['pear', '下ぶくれ'], ['chubby', '二重あご'],
+            ['slim', 'ほっそり'], ['base', '骨太']],
+        // 髪：坊主と「なし」のほかは絵（js/room/hair_data.js）
+        hair: [['oicho', '大銀杏'], ['chonmage', 'ちょんまげ'], ['sakayaki', '月代'], ['allback', 'オールバック'], ['short', '短髪'],
+            ['maegami', '前髪'], ['shichisan', '七三'], ['center', 'まん中分け'], ['pompadour', 'リーゼント'], ['zanbara', 'ざんばら'],
+            ['afro', 'もじゃ'], ['curly', 'くせ毛'], ['nihongami', '日本髪'], ['odango', 'おだんご'], ['shaggy', 'シャギー'],
+            ['long', '長髪'], ['ponytail', 'ポニーテール'], ['longcurly', '長いくせ毛'], ['bozu', '坊主'], ['none', 'なし']],
+        // 眉は絵（js/room/brow_data.js）。少しの傾きは角度のスライダーで変えられる
+        brow: [['thick', '太い'], ['agari', 'つり上がり'], ['thin', '細い'], ['arch', '弓なり'], ['peak', '山形'],
+            ['komari', '困り'], ['fude', '筆'], ['short', '短い'], ['bushy', 'げじげじ'], ['unibrow', 'つながり'],
+            ['maro', 'まろ'], ['ikari', '怒り']],
+        // 目は絵（js/room/eye_data.js）。大きさはスライダーで変えられるので、形で分ける
+        eye: [['normal', '切れ長'], ['futae', '二重'], ['round', 'どんぐり'], ['big', 'ぱっちり'], ['narrow', '細目'],
+            ['tsuri', 'つり目'], ['tare', 'たれ目'], ['sanpaku', 'にらみ'], ['sleepy', '半目'], ['warai', '笑い目'],
+            ['smile', 'にっこり'], ['closed', '閉じ'], ['odoroki', 'おどろき'], ['itai', 'ぎゅっ'], ['wink', 'ウインク'],
+            ['uwame', '上目'], ['shiwa', '目尻のしわ'], ['bassari', 'ばっさり'], ['uruuru', 'うるうる'], ['kesho', '化粧']],
+        // 鼻は絵（js/room/nose_data.js）
+        nose: [['standard', 'ふつう'], ['big', 'どっしり'], ['round', 'だんご'], ['hook', 'わし鼻'], ['hirata', '平たい'],
+            ['up', '上向き'], ['nagai', '細長い'], ['el', 'L字'], ['ku', 'くの字'], ['tiny', '小さい']],
+        // 口は絵（js/room/mouth_data.js）。後ろの3つは唇のない線だけの口
+        mouth: [['neutral', 'ふつう'], ['smile', 'ほほえみ'], ['teeth', '歯'], ['warai', '大笑い'], ['frown', 'への字'],
+            ['smirk', 'にやり'], ['thick', '厚い唇'], ['kuishibari', '食いしばり'], ['open', 'お'], ['pout', 'とがり'],
+            ['tongue', 'べー'], ['ichi', '線・まっすぐ'], ['nikkori', '線・にっこり'], ['heno', '線・への字']],
         cheek: [['none', 'なし'], ['blush', 'うすピンク'], ['red', '赤'], ['lines', '笑いじわ'], ['puffy', 'ふっくら'], ['dimple', 'えくぼ'], ['freckles', 'そばかす'], ['mole', 'ほくろ'], ['scar', '傷'], ['sweat', '汗']],
         beard: [['none', 'なし'], ['stubble', '無精ひげ'], ['shadow', 'ひげ剃りあと'], ['glasses', '眼鏡'], ['sunglasses', 'サングラス'], ['hachimaki', 'はちまき'], ['bandage', 'ばんそうこう'], ['kumadori', '隈取'], ['eyepatch', '眼帯'], ['mask', 'マスク']]
     },
@@ -91,15 +107,18 @@ const FaceParts = {
         const hairColor = pick(this.COLORS.hair.slice(0, 3));
         return {
             face: { type: typeOf('face'), color: pick(this.COLORS.face.slice(0, 6)), w: +between(0.94, 1.08).toFixed(2) },
-            hair: { type: pick(['chonmage', 'chonmage', 'chonmage', 'chonmage', 'oicho', 'oicho', 'bozu', 'short', 'zanbara', 'shichisan']), color: hairColor },
-            brow: { type: pick(['thick', 'thick', 'straight', 'straight', 'thin', 'arch', 'peak', 'fude', 'short', 'bushy']), color: '#2e2a26', y: Math.round(between(-3, 3)), angle: Math.round(between(-8, 8)) },
-            eye: { type: pick(['normal', 'normal', 'normal', 'round', 'big', 'narrow', 'tsuri', 'tare', 'sanpaku', 'sleepy', 'smile', 'closed']), color: pick(this.COLORS.eye.slice(0, 3)), y: Math.round(between(-3, 3)), gap: Math.round(between(-3, 3)), size: +between(0.95, 1.1).toFixed(2) },
-            nose: { type: pick(['standard', 'standard', 'standard', 'big', 'big', 'el', 'ku', 'shadow', 'hook', 'round', 'up', 'tiny']), y: Math.round(between(-3, 3)), size: +between(0.95, 1.12).toFixed(2) },
-            mouth: { type: pick(['neutral', 'neutral', 'neutral', 'smile', 'teeth', 'frown', 'thick', 'small', 'smirk', 'pout']), color: pick(this.COLORS.mouth.slice(0, 3)), y: Math.round(between(-3, 3)), size: +between(0.95, 1.1).toFixed(2) },
+            hair: { type: pick(['chonmage', 'chonmage', 'chonmage', 'chonmage', 'oicho', 'oicho', 'bozu', 'short', 'zanbara', 'shichisan', 'allback', 'maegami']), color: hairColor },
+            brow: { type: pick(['thick', 'thick', 'thick', 'thin', 'arch', 'peak', 'fude', 'short', 'bushy', 'agari']), color: '#2e2a26', y: Math.round(between(-3, 3)), angle: Math.round(between(-8, 8)) },
+            eye: { type: pick(['normal', 'normal', 'normal', 'round', 'big', 'narrow', 'tsuri', 'tare', 'sanpaku', 'sleepy', 'futae', 'futae', 'smile', 'closed']), color: pick(this.COLORS.eye.slice(0, 3)), y: Math.round(between(-3, 3)), gap: Math.round(between(-3, 3)), size: +between(0.95, 1.1).toFixed(2) },
+            nose: { type: pick(['standard', 'standard', 'standard', 'big', 'big', 'round', 'hook', 'hirata', 'up', 'nagai', 'el', 'ku', 'tiny']), y: Math.round(between(-3, 3)), size: +between(0.95, 1.12).toFixed(2) },
+            mouth: { type: pick(['neutral', 'neutral', 'neutral', 'smile', 'teeth', 'frown', 'thick', 'smirk', 'pout', 'ichi', 'heno', 'kuishibari']), color: pick(this.COLORS.mouth.slice(0, 3)), y: Math.round(between(-3, 3)), size: +between(0.95, 1.1).toFixed(2) },
             cheek: { type: pick(['none', 'none', 'none', 'blush', 'blush', 'lines', 'puffy', 'dimple', 'mole']) },
             beard: { type: 'none' }   // 装飾はやめたので、おまかせでも付けない
         };
     },
+
+    // 前にあった種類 → 今のいちばん近い種類
+    OLD_TYPES: { face: { onigiri: 'pear', long: 'egg', wide: 'round' }, brow: { straight: 'thick' }, nose: { shadow: 'el', dot: 'tiny' }, mouth: { small: 'neutral' } },
 
     /** 保存されていたレシピの欠けた所を初期値で補う（パーツの種類が変わっても古いデータを開けるように） */
     normalize(r) {
@@ -107,6 +126,8 @@ const FaceParts = {
         const out = {};
         for (const k of Object.keys(d)) {
             out[k] = { ...d[k], ...((r && r[k]) || {}) };
+            const old = this.OLD_TYPES[k];
+            if (old && old[out[k].type]) out[k].type = old[out[k].type];
             if (!this.TYPES[k].some(([id]) => id === out[k].type)) out[k].type = d[k].type;
         }
         // 装飾（beard）はやめたので、前に付けていても外す（飾りは身支度でつける）
@@ -123,6 +144,7 @@ const FaceParts = {
         ctx.scale(size / this.SIZE, size / this.SIZE);
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
+        ctx.imageSmoothingQuality = 'high';
     },
 
     /**
@@ -132,27 +154,23 @@ const FaceParts = {
      */
     fitScale(r) {
         const g = this.faceGeom(r.face);
-        const need = Math.max(
-            Math.hypot(g.cheekW + 14, g.cheekY - 160),   // ほお＋耳
-            Math.hypot(g.jawW, g.jawY - 160),
-            g.chinY - 160 + 4
-        );
+        let need = Math.max(Math.hypot(g.cheekW + 22, 40), g.chinY - 160 + 2);   // 耳・あご先
+        g.hw.forEach((w, i) => { need = Math.max(need, Math.hypot(w, g.top + i * 2 - 160) + 2); });
         return Math.min(1, 154 / need);
     },
 
     render(ctx, recipe, size = this.SIZE) {
         const r = this.normalize(recipe);
+        if (this.HAIR_IMG(r)) r.face.full = true;          // 髪の絵の生え際とのすき間が出ないように、額の横までいっぱいの肌
         this.begin(ctx, size);
         const k = this.fitScale(r);
         if (k < 1) { ctx.translate(160, 160); ctx.scale(k, k); ctx.translate(-160, -160); }
 
         this.drawHairBack(ctx, r);
-        this.drawEars(ctx, r);
         this.drawFace(ctx, r);
         this.drawFaceShading(ctx, r);
         this.drawCheeks(ctx, r);
         this.drawBeardArea(ctx, r);
-        this.drawBun(ctx, r);
         this.drawHair(ctx, r);
         this.drawSweat(ctx, r);
         this.drawEyes(ctx, r);
@@ -169,10 +187,10 @@ const FaceParts = {
         this.begin(ctx, size);
         const type = r[cat].type;
         if (type === 'none') { this.drawNoneMark(ctx, cat); ctx.restore(); return; }
-        const skin = () => { this.facePath(ctx, r.face); ctx.fillStyle = r.face.color; ctx.fill(); };
+        const skin = () => { ctx.fillStyle = r.face.color; ctx.fillRect(0, 0, this.SIZE, this.SIZE); };   // 見本の肌は枠いっぱい
         switch (cat) {
-            case 'face': this.drawEars(ctx, r); this.drawFace(ctx, r); this.drawFaceShading(ctx, r); break;
-            case 'hair': this.drawHairBack(ctx, r); this.drawBun(ctx, r); this.drawHair(ctx, r, true); break;
+            case 'face': this.drawFace(ctx, r); break;
+            case 'hair': this.drawHairBack(ctx, r); this.drawHair(ctx, r, true); break;
             case 'brow': skin(); this.drawBrows(ctx, r); break;
             case 'eye': skin(); this.drawEyes(ctx, r); break;
             case 'nose': skin(); this.drawNose(ctx, r); break;
@@ -185,9 +203,9 @@ const FaceParts = {
 
     /** パーツの見本で大きく見せる範囲（分類ごと）：[左, 上, 幅, 高さ] */
     PART_AREA: {
-        face: [0, 0, 320, 320], hair: [0, 0, 320, 320],
-        brow: [64, 124, 192, 52], eye: [84, 156, 152, 42],
-        nose: [98, 136, 124, 116], mouth: [98, 222, 124, 56],
+        face: [12, 56, 296, 272], hair: [0, 0, 320, 320],
+        brow: [75, 124, 170, 54], eye: [90, 150, 140, 54],
+        nose: [105, 140, 110, 100], mouth: [106, 220, 108, 62],
         cheek: [24, 118, 272, 182], beard: [16, 70, 288, 250]
     },
 
@@ -200,88 +218,74 @@ const FaceParts = {
     },
 
     // --- 輪郭 -------------------------------------------------------
+    FACE_TOP: 74, FACE_CHIN: 312,   // 頭のてっぺんとあご先の y（どの輪郭も同じ。絵を作る時にそろえてある）
+    EGG_HW: null,                   // 絵を読む前に使う、たまご形のおおよその幅
+
     /**
-     * 輪郭の寸法（中心からの横幅）：額の横 topW、ほお cheekW（cheekY の高さ）、あご jawW（jawY）、あご先 chinY。
-     * いまの力士の絵は縦長の大きな卵形で、ほおから下がふっくら広い。
+     * 輪郭の寸法：hw は横幅の半分を、頭のてっぺん top からあご先 chinY まで 2 ごとに並べたもの（耳は入らない）。
+     * cheekW は耳の高さの幅、topW は額の幅、jawW はあごの幅。
+     * f.full（髪の絵がある時）は、額が細い輪郭でも生え際との間があかないように、額の横をたまご形の幅まで広げる
      */
-    FACE_SHAPES: {
-        round:   { top: 92, topW: 100, cheekW: 120, cheekY: 216, jawW: 98,  jawY: 280, chinY: 310 },
-        egg:     { top: 90, topW: 102, cheekW: 114, cheekY: 210, jawW: 86,  jawY: 282, chinY: 312 },
-        square:  { top: 92, topW: 106, cheekW: 118, cheekY: 210, jawW: 108, jawY: 278, chinY: 306 },
-        onigiri: { top: 96, topW: 84,  cheekW: 116, cheekY: 222, jawW: 108, jawY: 282, chinY: 310 },
-        long:    { top: 84, topW: 96,  cheekW: 104, cheekY: 212, jawW: 84,  jawY: 288, chinY: 314 },
-        pear:    { top: 96, topW: 92,  cheekW: 120, cheekY: 230, jawW: 108, jawY: 286, chinY: 312 },
-        base:    { top: 92, topW: 104, cheekW: 116, cheekY: 206, jawW: 106, jawY: 276, chinY: 304, angular: true },
-        wide:    { top: 96, topW: 110, cheekW: 128, cheekY: 214, jawW: 108, jawY: 278, chinY: 304 },
-        chubby:  { top: 94, topW: 104, cheekW: 126, cheekY: 226, jawW: 116, jawY: 284, chinY: 312 },
-        slim:    { top: 86, topW: 98,  cheekW: 104, cheekY: 200, jawW: 74,  jawY: 280, chinY: 312 }
-    },
-
     faceGeom(f) {
-        const s = this.FACE_SHAPES[f.type] || this.FACE_SHAPES.egg;
-        const w = (f.w || 1) * 0.9;   // いまの力士の絵は、横より縦が長い
-        return { ...s, topW: s.topW * w, cheekW: s.cheekW * w, jawW: s.jawW * w };
-    },
-
-    /** 点の列を通るなめらかな閉じた線（キャットムル–ロム曲線） */
-    smoothClosed(ctx, pts) {
-        const n = pts.length;
-        ctx.beginPath();
-        ctx.moveTo(pts[0][0], pts[0][1]);
-        for (let i = 0; i < n; i++) {
-            const p0 = pts[(i - 1 + n) % n], p1 = pts[i], p2 = pts[(i + 1) % n], p3 = pts[(i + 2) % n];
-            ctx.bezierCurveTo(
-                p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6,
-                p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6,
-                p2[0], p2[1]);
-        }
-        ctx.closePath();
+        const w = f.w || 1, imgs = this.faceImgs;
+        if (!this.EGG_HW) this.EGG_HW = Array.from({ length: 120 }, (_, i) => 103 * Math.sqrt(1 - Math.pow((i - 60) / 60, 2)));
+        const egg = imgs ? imgs.egg.hw : this.EGG_HW, src = (imgs && imgs[f.type]) ? imgs[f.type].hw : egg;
+        const at = (a, y) => a[Math.round((y - this.FACE_TOP) / 2)];
+        const hairW = Math.max(at(src, 154), at(src, 200));
+        const stretch = src.map((v, i) => {
+            const y = this.FACE_TOP + i * 2;
+            if (!f.full || !v || y > 214) return 1;
+            const k = Math.max(1, egg[i] * hairW / 103 / v);
+            return y <= 180 ? k : 1 + (k - 1) * (214 - y) / 34;
+        });
+        const hw = src.map((v, i) => v * stretch[i] * w);
+        return { top: this.FACE_TOP, chinY: this.FACE_CHIN, hw, stretch, hairW: hairW * w,
+            topW: at(hw, 134), cheekW: at(hw, 200), cheekY: 210, jawW: at(hw, 282), jawY: 282 };
     },
 
     facePath(ctx, f) {
-        const g = this.faceGeom(f), cx = 160;
-        const R = [
-            [cx + g.topW * 0.62, g.top + 6],
-            [cx + g.topW, g.top + 42],
-            [cx + g.cheekW, g.cheekY],
-            [cx + g.jawW, g.jawY],
-            [cx + g.jawW * 0.5, g.chinY - 6]
-        ];
-        if (g.angular) R.splice(4, 0, [cx + g.jawW * 0.78, g.jawY + 18]);
-        const pts = [[cx, g.top], ...R, [cx, g.chinY], ...[...R].reverse().map(([x, y]) => [cx * 2 - x, y])];
-        this.smoothClosed(ctx, pts);
+        const g = this.faceGeom(f), n = g.hw.length;
+        ctx.beginPath();
+        ctx.moveTo(160, g.top);
+        for (let i = 1; i < n; i++) ctx.lineTo(160 + g.hw[i], g.top + i * 2);
+        for (let i = n - 2; i > 0; i--) ctx.lineTo(160 - g.hw[i], g.top + i * 2);
+        ctx.closePath();
     },
 
     halfWidth(f) { return this.faceGeom(f).cheekW; },
 
-    drawEars(ctx, r) {
-        const g = this.faceGeom(r.face);
-        const skin = r.face.color, line = this.LINE;
-        [-1, 1].forEach(s => {
-            const x = 160 + s * (g.cheekW - 4), y = g.cheekY - 14;
-            ctx.beginPath(); ctx.ellipse(x, y, 13, 25, s * 0.15, 0, Math.PI * 2);
-            ctx.fillStyle = skin; ctx.fill();
-            ctx.strokeStyle = line; ctx.lineWidth = this.LW; ctx.stroke();
-            ctx.beginPath(); ctx.arc(x + s * 1, y + 2, 8, s > 0 ? Math.PI * 0.55 : -Math.PI * 0.45, s > 0 ? Math.PI * 1.45 : Math.PI * 0.45);
-            ctx.strokeStyle = this.shade(skin, -0.32); ctx.lineWidth = 1.8; ctx.stroke();
-        });
+    /** 選んだ肌の色の、顔の土台の絵（耳と影つき。線は黒いまま） */
+    faceImage(f) {
+        const d = this.faceImgs && this.faceImgs[f.type];
+        if (!d) return null;
+        const key = f.type + f.color + (f.full ? 'F' : '');
+        if (this.faceCache[key]) return this.faceCache[key];
+        const cv = document.createElement('canvas');
+        cv.width = d.im.width; cv.height = d.im.height;
+        const c = cv.getContext('2d');
+        // 額の横を広げる所は、1行ずつ横に伸ばして写す
+        const st = this.faceGeom({ ...f, w: 1 }).stretch, W = cv.width;
+        for (let y = 0; y < cv.height; y++) {
+            const i = (y / 2 - 20 - this.FACE_TOP) / 2, i0 = Math.floor(i), v = j => st[Math.max(0, Math.min(st.length - 1, j))];
+            const k = v(i0) + (v(i0 + 1) - v(i0)) * (i - i0);
+            c.drawImage(d.im, 0, y, W, 1, W / 2 - W * k / 2, y, W * k, 1);
+        }
+        const g = c.getImageData(0, 0, W, cv.height), p = g.data;
+        const n = parseInt(f.color.slice(1), 16), to = [n >> 16, (n >> 8) & 255, n & 255], BASE = [252, 199, 169];   // BASE：元の絵の肌の色
+        const table = to.map((t, z) => Array.from({ length: 256 }, (_, l) => Math.min(255, t * l / BASE[z])));
+        for (let i = 0; i < p.length; i += 4) if (p[i + 3]) for (let z = 0; z < 3; z++) p[i + z] = table[z][p[i + z]];
+        c.putImageData(g, 0, 0);
+        return (this.faceCache[key] = cv);
     },
 
-    /** 顔の塗り：真ん中が明るく、ふちに向かって少し濃くなる */
     drawFace(ctx, r) {
-        const g = this.faceGeom(r.face), skin = r.face.color;
-        const grad = ctx.createRadialGradient(160, 196, 30, 160, 206, g.cheekW * 1.15);
-        grad.addColorStop(0, this.shade(skin, 0.06));
-        grad.addColorStop(0.7, skin);
-        grad.addColorStop(1, this.shade(skin, -0.1));
-        this.facePath(ctx, r.face);
-        ctx.fillStyle = grad; ctx.fill();
-        ctx.strokeStyle = this.LINE; ctx.lineWidth = this.LW; ctx.stroke();
+        const im = this.faceImage(r.face), w = r.face.w || 1;
+        if (im) ctx.drawImage(im, 160 - 180 * w, -20, 360 * w, 360);
     },
 
-    /** やわらかい影：眉の下・目の周り・あご（いまの力士の絵の、茶色がかった影） */
+    /** やわらかい影：眉の下・目の周り（いまの力士の絵の、茶色がかった影） */
     drawFaceShading(ctx, r) {
-        const g = this.faceGeom(r.face), skin = r.face.color;
+        const skin = r.face.color;
         const shadow = this.mix(skin, '#9a6a4a', 0.32);
         ctx.save();
         this.facePath(ctx, r.face); ctx.clip();
@@ -292,153 +296,104 @@ const FaceParts = {
             gr.addColorStop(0, this.withAlpha(shadow, 0.55)); gr.addColorStop(1, this.withAlpha(shadow, 0));
             ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(160 + s * (p.dx + 6), p.y - 9, 32, 15, 0, 0, Math.PI * 2); ctx.fill();
         });
-        // あごの下の影
-        const cg = ctx.createLinearGradient(0, g.chinY - 40, 0, g.chinY);
-        cg.addColorStop(0, this.withAlpha(shadow, 0)); cg.addColorStop(1, this.withAlpha(shadow, 0.35));
-        ctx.fillStyle = cg; ctx.fillRect(0, g.chinY - 40, 320, 40);
         ctx.restore();
-        // あご先の下の線（ふっくらしたあご）
-        ctx.beginPath(); ctx.moveTo(160 - 26, g.chinY - 20); ctx.quadraticCurveTo(160, g.chinY - 12, 160 + 26, g.chinY - 20);
-        ctx.strokeStyle = this.withAlpha(this.shade(skin, -0.38), 0.7); ctx.lineWidth = 1.6; ctx.stroke();
     },
 
     // --- 髪 -------------------------------------------------------
-    /** 力士の髪の形か（こめかみの張り出し＋生え際） */
-    isSumoHair(t) { return t === 'chonmage' || t === 'oicho'; },
+    HAIR_IMG(r) { return r.hair.type !== 'bozu' && r.hair.type !== 'none'; },
+    hairImgs: null,     // 髪の絵（名前 → Image）
+    eyeImgs: null,      // 目の絵（名前 → { im, iris }）
+    faceImgs: null,     // 輪郭の絵（名前 → { im, hw }）
+    faceCache: {},      // 肌に色を付けた輪郭
+    mouthImgs: null,    // 口の絵（名前 → Image）
+    mouthCache: {},     // 唇に色を付けた口（名前＋色 → canvas）
+    noseImgs: null,     // 鼻の絵（名前 → Image）
+    browImgs: null,     // 眉の絵（名前 → Image）
+    browCache: {},      // 色を付けた眉（名前＋色 → canvas）
+    eyeCache: {},       // 瞳に色を付けた目（名前＋色 → canvas）
+    hairCache: {},      // 色を付けた髪（名前＋色 → canvas）
 
-    /**
-     * 力士の髪：頭のてっぺんから、こめかみの横で四角っぽく張り出して耳の上まで。
-     * 下の辺は生え際（額の上で、中央が少し下がる）。顔の上に重ねて描く。
-     */
-    sumoHairPath(ctx, r) {
-        const g = this.faceGeom(r.face), cx = 160, hl = this.POS.hairline;
-        const wing = g.cheekW + 22;                 // こめかみの張り出し（顔の横から外へはみ出す）
-        const low = g.cheekY - 26;                  // 髪の横の下の端（耳の上あたりまで下りてくる）
-        ctx.beginPath();
-        ctx.moveTo(cx - g.cheekW + 4, low + 10);                           // 左の耳の上
-        ctx.lineTo(cx - wing, low - 8);                                    // 張り出しの下の角
-        ctx.bezierCurveTo(cx - wing - 8, 130, cx - wing + 4, 74, cx - 72, 54);
-        ctx.bezierCurveTo(cx - 36, 40, cx + 36, 40, cx + 72, 54);          // 頭のてっぺん
-        ctx.bezierCurveTo(cx + wing - 4, 74, cx + wing + 8, 130, cx + wing, low - 8);
-        ctx.lineTo(cx + g.cheekW - 4, low + 10);                           // 右の耳の上
-        // 生え際（右のこめかみ → 額の中央の少し下がった所 → 左のこめかみ）
-        ctx.bezierCurveTo(cx + g.topW - 6, low - 20, cx + g.topW - 6, hl + 20, cx + 52, hl + 2);
-        ctx.quadraticCurveTo(cx + 22, hl - 4, cx, hl + 8);
-        ctx.quadraticCurveTo(cx - 22, hl - 4, cx - 52, hl + 2);
-        ctx.bezierCurveTo(cx - g.topW + 6, hl + 20, cx - g.topW + 6, low - 20, cx - g.cheekW + 4, low + 10);
-        ctx.closePath();
+    /** 輪郭・髪・目・眉・鼻・口の絵を読む（入門を開いた時に 1 回だけ。場所は index.html の link[data-face-art]。?v= の印を付けるため） */
+    loadArt() {
+        if (this.artLoading) return this.artLoading;
+        const image = async src => { const im = new Image(); im.src = src; await im.decode(); return im; };
+        this.artLoading = Promise.all([...document.querySelectorAll('link[data-face-art]')].map(l => new Promise((ok, ng) => {
+            const s = document.createElement('script');
+            s.src = l.href; s.onload = ok; s.onerror = ng;
+            document.head.appendChild(s);
+        }))).then(async () => {
+            const hair = {}, eye = {}, brow = {}, nose = {}, mouth = {}, face = {};
+            await Promise.all([
+                ...Object.entries(window.HAIR_DATA).map(async ([id, src]) => { hair[id] = await image(src); }),
+                ...Object.entries(window.BROW_DATA).map(async ([id, src]) => { brow[id] = await image(src); }),
+                ...Object.entries(window.NOSE_DATA).map(async ([id, src]) => { nose[id] = await image(src); }),
+                ...Object.entries(window.MOUTH_DATA).map(async ([id, src]) => { mouth[id] = await image(src); }),
+                ...Object.entries(window.FACE_DATA).map(async ([id, d]) => { face[id] = { im: await image(d.src), hw: d.hw }; }),
+                ...Object.entries(window.EYE_DATA).map(async ([id, d]) => { eye[id] = { im: await image(d.src), iris: d.iris, cy: d.cy }; })
+            ]);
+            this.hairImgs = hair; this.eyeImgs = eye; this.browImgs = brow; this.noseImgs = nose; this.mouthImgs = mouth; this.faceImgs = face;
+        }).catch(e => { this.artLoading = null; throw e; });
+        return this.artLoading;
     },
 
-    /** 顔の後ろに広がる髪（ざんばら・長髪・もじゃ） */
-    drawHairBack(ctx, r) {
-        const t = r.hair.type, c = r.hair.color, g = this.faceGeom(r.face);
-        const path = () => {
-            ctx.beginPath();
-            if (t === 'long') {
-                ctx.moveTo(160, 46);
-                ctx.bezierCurveTo(160 + g.cheekW + 34, 46, 160 + g.cheekW + 30, 200, 160 + g.cheekW + 12, 316);
-                ctx.lineTo(160 - g.cheekW - 12, 316);
-                ctx.bezierCurveTo(160 - g.cheekW - 30, 200, 160 - g.cheekW - 34, 46, 160, 46);
-            } else if (t === 'afro') {
-                const n = 18;
-                for (let i = 0; i <= n; i++) {
-                    const a = Math.PI * 2 * i / n;
-                    const x = 160 + Math.cos(a) * (g.cheekW + 18), y = 140 + Math.sin(a) * 112;
-                    const x2 = 160 + Math.cos(a + Math.PI / n) * (g.cheekW + 32), y2 = 140 + Math.sin(a + Math.PI / n) * 126;
-                    if (i === 0) ctx.moveTo(x, y); else ctx.quadraticCurveTo(x2, y2, x, y);
-                }
-            } else if (t === 'zanbara') {
-                const n = 17;
-                for (let i = 0; i <= n; i++) {
-                    const a = Math.PI * (0.95 + 1.1 * i / n);
-                    const rad = (i % 2 === 0) ? g.cheekW + 26 : g.cheekW + 4;
-                    const x = 160 + Math.cos(a) * rad, y = 186 + Math.sin(a) * rad * 1.08;
-                    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-                }
-            } else return false;
-            ctx.closePath();
-            return true;
-        };
-        if (!path()) return;
-        ctx.fillStyle = c; ctx.fill();
-        ctx.strokeStyle = this.LINE; ctx.lineWidth = this.LW; ctx.stroke();
-    },
-
-    /** まげ（ちょんまげ：丸いかたまり／大銀杏：いちょうの葉の形）。髪の下に一部隠れる */
-    drawBun(ctx, r) {
-        const t = r.hair.type, c = r.hair.color;
-        if (t === 'chonmage') {
-            const path = () => { ctx.beginPath(); ctx.ellipse(160, 36, 36, 28, 0, 0, Math.PI * 2); };
-            path(); ctx.fillStyle = c; ctx.fill();
-            path(); ctx.strokeStyle = this.LINE; ctx.lineWidth = this.LW; ctx.stroke();
-        } else if (t === 'oicho') {
-            const path = () => {
-                ctx.beginPath();
-                ctx.moveTo(160, 62);
-                ctx.quadraticCurveTo(104, 52, 108, 22);
-                ctx.quadraticCurveTo(160, 2, 212, 22);
-                ctx.quadraticCurveTo(216, 52, 160, 62);
-                ctx.closePath();
-            };
-            path(); ctx.fillStyle = c; ctx.fill();
-            path(); ctx.strokeStyle = this.LINE; ctx.lineWidth = this.LW; ctx.stroke();
+    /** 選んだ色の髪の絵（白黒の絵の、線は黒いまま・地は選んだ色・つやは明るく） */
+    hairImage(type, color) {
+        const im = this.hairImgs && this.hairImgs[type];
+        if (!im) return null;
+        const key = type + color;
+        if (this.hairCache[key]) return this.hairCache[key];
+        const cv = document.createElement('canvas');
+        cv.width = im.width; cv.height = im.height;
+        const c = cv.getContext('2d');
+        c.drawImage(im, 0, 0);
+        const d = c.getImageData(0, 0, cv.width, cv.height), p = d.data;
+        const n = parseInt(color.slice(1), 16), base = [n >> 16, (n >> 8) & 255, n & 255], BASE = 46;
+        const table = base.map(b => Array.from({ length: 256 }, (_, l) =>
+            l < BASE ? 14 + (b - 14) * Math.pow(l / BASE, 1.3) : b + (255 - b) * Math.min(1, (l - BASE) / 209) * 0.9));
+        for (let i = 0; i < p.length; i += 4) {
+            if (!p[i + 3]) continue;
+            const l = p[i];
+            p[i] = table[0][l]; p[i + 1] = table[1][l]; p[i + 2] = table[2][l];
         }
+        c.putImageData(d, 0, 0);
+        return (this.hairCache[key] = cv);
     },
 
-    /** 頭の上の髪 */
+    /** 髪の絵を置く（絵はたまご形の顔に合わせてあるので、輪郭の幅に合わせて横だけ伸び縮みさせる） */
+    putHair(ctx, r) {
+        const im = this.hairImage(r.hair.type, r.hair.color);
+        if (!im) return;
+        const k = this.faceGeom(r.face).hairW / 103;
+        ctx.drawImage(im, 160 - 180 * k, -20, 360 * k, 360);
+    },
+
+    /** 顔の後ろに見える髪 */
+    drawHairBack(ctx, r) { this.putHair(ctx, r); },
+
+    /** 顔の手前の髪：耳の真ん中より上と、顔の輪郭の外側（耳にかかる髪） */
     drawHair(ctx, r, alone = false) {
-        const t = r.hair.type, c = r.hair.color, g = this.faceGeom(r.face);
-        if (this.isSumoHair(t) || t === 'zanbara' || t === 'long') {
-            const path = () => this.sumoHairPath(ctx, r);
-            path(); ctx.fillStyle = c; ctx.fill();
-            path(); ctx.strokeStyle = this.LINE; ctx.lineWidth = this.LW; ctx.stroke();
-        } else if (t === 'shichisan') {
-            // 七三分け：横分けの前髪
-            const path = () => {
-                ctx.beginPath();
-                ctx.moveTo(160 - g.cheekW - 4, g.cheekY - 50);
-                ctx.bezierCurveTo(160 - g.cheekW - 10, 80, 120, 44, 166, 46);
-                ctx.bezierCurveTo(222, 48, 160 + g.cheekW + 10, 86, 160 + g.cheekW + 4, g.cheekY - 50);
-                ctx.bezierCurveTo(160 + g.topW, 130, 210, 112, 136, 108);
-                ctx.quadraticCurveTo(84, 112, 160 - g.cheekW - 4, g.cheekY - 50);
-                ctx.closePath();
-            };
-            path(); ctx.fillStyle = c; ctx.fill();
-            path(); ctx.strokeStyle = this.LINE; ctx.lineWidth = this.LW; ctx.stroke();
-        } else if (t === 'short' || t === 'center') {
-            // 短髪：頭にぴったりの髪、生え際はまっすぐ／まん中分け：額の中央で左右に分かれる
-            const hl = this.POS.hairline;
-            const path = () => {
-                ctx.beginPath();
-                ctx.moveTo(160 - g.cheekW + 2, g.cheekY - 46);
-                ctx.bezierCurveTo(160 - g.cheekW - 8, 90, 118, 52, 160, 52);
-                ctx.bezierCurveTo(202, 52, 160 + g.cheekW + 8, 90, 160 + g.cheekW - 2, g.cheekY - 46);
-                if (t === 'short') {
-                    ctx.bezierCurveTo(160 + g.topW - 8, 140, 160 + g.topW - 12, hl - 2, 160 + 40, hl - 2);
-                    ctx.lineTo(160 - 40, hl - 2);
-                    ctx.bezierCurveTo(160 - g.topW + 12, hl - 2, 160 - g.topW + 8, 140, 160 - g.cheekW + 2, g.cheekY - 46);
-                } else {
-                    ctx.bezierCurveTo(160 + g.topW, 150, 160 + 60, hl + 14, 160 + 6, hl - 16);
-                    ctx.lineTo(160 - 6, hl - 16);
-                    ctx.bezierCurveTo(160 - 60, hl + 14, 160 - g.topW, 150, 160 - g.cheekW + 2, g.cheekY - 46);
-                }
-                ctx.closePath();
-            };
-            path(); ctx.fillStyle = c; ctx.fill();
-            path(); ctx.strokeStyle = this.LINE; ctx.lineWidth = this.LW; ctx.stroke();
+        const t = r.hair.type, c = r.hair.color;
+        if (t !== 'bozu' && t !== 'none') {
+            if (alone) return;
+            const ear = 204;
+            // 顔の中に下りる髪は、耳から下で輪郭に向かって細くなるように（まっすぐ切れて見えないように）
+            const g = this.faceGeom(r.face), e = g.cheekW + 2;
+            ctx.save(); ctx.beginPath();
+            ctx.moveTo(-40, -40); ctx.lineTo(360, -40); ctx.lineTo(360, ear);
+            ctx.lineTo(160 + e, ear + 11); ctx.quadraticCurveTo(160 + e - 12, ear + 2, 160 + e - 46, ear - 14);
+            ctx.lineTo(160 - e + 46, ear - 14); ctx.quadraticCurveTo(160 - e + 12, ear + 2, 160 - e, ear + 11);
+            ctx.lineTo(-40, ear); ctx.closePath(); ctx.clip(); this.putHair(ctx, r); ctx.restore();
+            ctx.save();
+            ctx.beginPath(); ctx.rect(-40, ear, 400, 200); ctx.clip();
+            ctx.save(); this.facePath(ctx, r.face); ctx.rect(-40, -40, 400, 400); ctx.clip('evenodd'); this.putHair(ctx, r); ctx.restore();
+            this.facePath(ctx, r.face); ctx.strokeStyle = this.LINE; ctx.lineWidth = this.FACE_LW; ctx.stroke();
+            ctx.restore();
         } else if (t === 'bozu') {
             // 坊主：頭の上をうすく塗り、細かい点
             ctx.save(); this.facePath(ctx, r.face); ctx.clip();
             ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(320, 0); ctx.lineTo(320, 150);
             ctx.quadraticCurveTo(160, this.POS.hairline - 6, 0, 150); ctx.closePath();
             ctx.fillStyle = this.withAlpha(c, alone ? 0.7 : 0.42); ctx.fill();
-            ctx.restore();
-        } else if (t === 'afro') {
-            // もじゃ：額の上を覆う
-            ctx.save(); this.facePath(ctx, r.face); ctx.clip();
-            ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(320, 0); ctx.lineTo(320, 140);
-            for (let i = 0; i <= 8; i++) ctx.quadraticCurveTo(320 - i * 40 + 20, 140 - 14, 320 - (i + 1) * 40, 136);
-            ctx.closePath(); ctx.fillStyle = c; ctx.fill();
             ctx.restore();
         } else if (t === 'none' && !alone) {
             // つるつる頭の光り
@@ -453,440 +408,115 @@ const FaceParts = {
         return { y: this.POS.eye + (e.y || 0), dx: 44 + (e.gap || 0), k: (e.size || 1) * 1.3 };
     },
 
-    drawEyes(ctx, r) {
-        const e = r.eye, p = this.eyePos(r), k = p.k;
-        const skin = r.face.color, line = this.LINE;
-        const soft = this.withAlpha(this.shade(skin, -0.45), 0.8);
-        [-1, 1].forEach(s => {
-            ctx.save();
-            ctx.translate(160 + s * p.dx, p.y);
-            ctx.scale(s, 1);   // x の正の向きが顔の外側
-            const eye = o => this.almond(ctx, { color: e.color, skin, ...o });
-            switch (e.type) {
-                // どんぐり：まん丸に近い白目に、瞳が丸ごと見える
-                case 'round':  eye({ w: 12 * k, h: 9.5 * k, top: 1.15, bot: 1.15, iris: 6.4 * k, lidW: 2.6, fold: false }); break;
-                // ぱっちり：大きな目、二重、目尻にまつげ、光が2つ
-                case 'big':    eye({ w: 17 * k, h: 10 * k, top: 1.35, bot: 1.0, iris: 8.2 * k, lidW: 3.6, lashes: true, sparkle: true }); break;
-                // 細目：線のように細く、瞳は少しだけ
-                case 'narrow': eye({ w: 17 * k, h: 3 * k, top: 1.3, bot: 0.9, iris: 5 * k, irisY: 1 * k, lidW: 3.2, fold: false, lower: false }); break;
-                // つり目：目尻が上がり、目尻がとがる
-                case 'tsuri':  eye({ w: 17 * k, h: 6 * k, rot: -0.26, top: 1.2, bot: 0.8, iris: 5.8 * k, lidW: 3.2, sharp: true }); break;
-                // たれ目：目尻が下がり、目の下にふくらみ
-                case 'tare':   eye({ w: 16 * k, h: 7 * k, rot: 0.24, top: 1.4, bot: 1.0, iris: 6.2 * k });
-                    this.eyeBag(ctx, k, skin, 1.4); break;
-                // 三白眼：白目が多く、小さな瞳が上の方に
-                case 'sanpaku': eye({ w: 17 * k, h: 7.5 * k, top: 1.2, bot: 1.1, iris: 4 * k, irisY: -2.2 * k, lidW: 3.2, sharp: true, fold: false }); break;
-                // 半目：重いまぶたが瞳の上半分を隠す（眠そう・落ち着いた顔）
-                case 'sleepy': eye({ w: 16 * k, h: 7 * k, top: 1.3, bot: 1.0, iris: 6.4 * k, irisY: 1 * k, lid: 0.55 });
-                    this.eyeBag(ctx, k, skin, 1); break;
-                case 'smile':
-                    // にっこり：上に弧を描いた目と、目尻のしわ
-                    ctx.beginPath(); ctx.moveTo(-15 * k, 3 * k); ctx.quadraticCurveTo(0, -9 * k, 16 * k, 2 * k);
-                    ctx.strokeStyle = line; ctx.lineWidth = 3.2; ctx.stroke();
-                    ctx.beginPath(); ctx.moveTo(-10 * k, 7 * k); ctx.quadraticCurveTo(0, 4 * k, 12 * k, 7 * k);
-                    ctx.strokeStyle = soft; ctx.lineWidth = 1.3; ctx.stroke();
-                    ctx.beginPath(); ctx.moveTo(19 * k, -1 * k); ctx.lineTo(25 * k, -4 * k); ctx.moveTo(19 * k, 3 * k); ctx.lineTo(25 * k, 4 * k);
-                    ctx.stroke();
-                    break;
-                case 'closed': {
-                    // 閉じた目（いまの絵の閉じ目）：下向きの長い弧、まぶたのふくらみと影
-                    const gr = ctx.createLinearGradient(0, -12 * k, 0, 2 * k);
-                    gr.addColorStop(0, this.withAlpha(this.shade(skin, -0.2), 0)); gr.addColorStop(1, this.withAlpha(this.shade(skin, -0.2), 0.6));
-                    ctx.beginPath(); ctx.moveTo(-17 * k, 0); ctx.quadraticCurveTo(0, -14 * k, 19 * k, 0); ctx.quadraticCurveTo(0, 6 * k, -17 * k, 0);
-                    ctx.fillStyle = gr; ctx.fill();
-                    ctx.beginPath(); ctx.moveTo(-17 * k, -1 * k); ctx.quadraticCurveTo(0, 6 * k, 19 * k, 0);
-                    ctx.strokeStyle = line; ctx.lineWidth = 3; ctx.stroke();
-                    ctx.beginPath(); ctx.moveTo(-12 * k, -6 * k); ctx.quadraticCurveTo(2 * k, -12 * k, 16 * k, -5 * k);
-                    ctx.strokeStyle = soft; ctx.lineWidth = 1.2; ctx.stroke();
-                    break;
-                }
-                default:       eye({ w: 16 * k, h: 6.5 * k, top: 1.35, bot: 1.05, iris: 6.2 * k });   // normal：切れ長（いまの絵）
+    /** 選んだ色の瞳の目の絵（瞳の丸の中の、茶色い所だけ色を替える） */
+    eyeImage(type, color) {
+        const d = this.eyeImgs && this.eyeImgs[type];
+        if (!d) return null;
+        const key = type + color;
+        if (this.eyeCache[key]) return this.eyeCache[key];
+        const cv = document.createElement('canvas');
+        cv.width = d.im.width; cv.height = d.im.height;
+        const c = cv.getContext('2d');
+        c.drawImage(d.im, 0, 0);
+        const n = parseInt(color.slice(1), 16), to = [n >> 16, (n >> 8) & 255, n & 255];
+        d.iris.forEach(i => {
+            if (!i) return;
+            const [cx, cy, R] = i, x0 = cx - R, y0 = Math.max(0, cy - R), g = c.getImageData(x0, y0, R * 2, R * 2), p = g.data;
+            for (let k = 0; k < p.length; k += 4) {
+                const x = (k / 4) % (R * 2) - R, y = Math.floor(k / 4 / (R * 2)) + y0 - cy;
+                if (x * x + y * y > R * R) continue;
+                const l = (p[k] + p[k + 1] + p[k + 2]) / 3, w = Math.max(0, Math.min(1, (p[k] - p[k + 2] - 5) / 20));
+                for (let z = 0; z < 3; z++) p[k + z] += (Math.min(255, to[z] * l / 62) - p[k + z]) * w;
             }
-            ctx.restore();
+            c.putImageData(g, x0, y0);
         });
+        return (this.eyeCache[key] = cv);
     },
 
-    /**
-     * 目（いまの力士の絵）：白目は少しだけ、茶色い瞳が大きめに見え、上まぶたは濃く太い線。下まぶたは細くうすい線。
-     * o: w 半分の幅 h 高さ rot 傾き top/bot 上下のふくらみ iris 瞳の半径 irisY 瞳の上下
-     *    lid 上まぶたが下りる割合（半目） lidW 上まぶたの線の太さ sharp 目尻をとがらせる
-     *    lashes まつげ sparkle 光を2つ fold 二重の線 lower 下まぶたの線
-     */
-    almond(ctx, o) {
-        const { w, h, color, skin } = o;
-        const rot = o.rot || 0, top = o.top || 1.35, bot = o.bot || 1.05;
-        const iris = o.iris, iy = o.irisY || 0;
-        const tipY = o.sharp ? -h * 0.4 : 1;          // 目尻の高さ（とがった目は少し上）
-        ctx.save();
-        ctx.rotate(rot);
-        const shape = () => {
-            ctx.beginPath();
-            ctx.moveTo(-w, 1);
-            ctx.bezierCurveTo(-w * 0.45, -h * top, w * 0.45, -h * top * 1.07, w, tipY);
-            ctx.bezierCurveTo(w * 0.45, h * bot, -w * 0.45, h * bot, -w, 1);
-            ctx.closePath();
-        };
-        shape(); ctx.fillStyle = '#f7f2ec'; ctx.fill();
-        ctx.save(); shape(); ctx.clip();
-        ctx.beginPath(); ctx.arc(0.5, iy, iris, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill();
-        ctx.beginPath(); ctx.arc(0.5, iy, iris * 0.5, 0, Math.PI * 2); ctx.fillStyle = '#151010'; ctx.fill();
-        ctx.beginPath(); ctx.arc(0.5 - iris * 0.3, iy - iris * 0.35, Math.max(1.3, iris * 0.22), 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
-        if (o.sparkle) { ctx.beginPath(); ctx.arc(0.5 + iris * 0.38, iy + iris * 0.32, Math.max(1, iris * 0.13), 0, Math.PI * 2); ctx.fill(); }
-        // 上まぶたの影（白目の上の方が少し暗い）
-        ctx.fillStyle = 'rgba(80,50,30,0.25)'; ctx.fillRect(-w, -h * 1.6, w * 2, h * 0.75);
-        // 半目：上まぶた（肌の色）が下りてくる
-        let lidY = null;
-        if (o.lid) {
-            lidY = -h * top + h * (top + bot) * o.lid;
-            ctx.fillStyle = this.shade(skin, -0.06);
-            ctx.fillRect(-w - 2, -h * 2, w * 2 + 4, lidY + h * 2);
-        }
-        ctx.restore();
-        // 上まぶた：濃く太い線（半目はまぶたのふち）
-        ctx.beginPath();
-        if (lidY !== null) {
-            ctx.moveTo(-w - 1, 1.5); ctx.quadraticCurveTo(-w * 0.6, lidY, 0, lidY); ctx.quadraticCurveTo(w * 0.6, lidY, w + 2, tipY + 0.5);
-        } else {
-            ctx.moveTo(-w - 1, 1.5); ctx.bezierCurveTo(-w * 0.45, -h * top, w * 0.45, -h * top * 1.07, w + 2, tipY + 0.5);
-        }
-        ctx.strokeStyle = this.LINE; ctx.lineWidth = o.lidW || 2.8; ctx.stroke();
-        // まつげ（目尻に3本）
-        if (o.lashes) {
-            ctx.lineWidth = 2;
-            [[0.62, -0.95, 0.75, -1.6], [0.82, -0.6, 1.02, -1.15], [0.97, -0.15, 1.2, -0.5]].forEach(([a, b, c, d]) => {
-                ctx.beginPath(); ctx.moveTo(w * a, h * b); ctx.lineTo(w * c, h * d); ctx.stroke();
-            });
-        }
-        // 下まぶた：細くうすい線
-        if (o.lower !== false) {
-            ctx.beginPath(); ctx.moveTo(-w * 0.6, h * bot * 0.72); ctx.bezierCurveTo(-w * 0.2, h * bot, w * 0.4, h * bot * 0.95, w * 0.9, tipY + h * 0.3);
-            ctx.strokeStyle = this.withAlpha(this.shade(skin, -0.45), 0.8); ctx.lineWidth = 1.2; ctx.stroke();
-        }
-        // 二重の線
-        if (o.fold !== false) {
-            const fy = lidY !== null ? lidY - h * 0.5 : -h * top * 0.92;
-            ctx.beginPath(); ctx.moveTo(-w * 0.55, fy); ctx.quadraticCurveTo(w * 0.1, fy - h * 0.6, w * 0.85, fy + h * 0.45);
-            ctx.strokeStyle = this.withAlpha(this.shade(skin, -0.45), 0.7); ctx.lineWidth = 1.2; ctx.stroke();
-        }
-        ctx.restore();
+    /** 目：両目の絵を左右に分けて置く（絵の中の目の真ん中は x=152・432、y=cy） */
+    drawEyes(ctx, r) {
+        const p = this.eyePos(r), im = this.eyeImage(r.eye.type, r.eye.color);
+        if (!im) return;
+        const k = 0.31 * (r.eye.size || 1), half = im.width / 2, cy = this.eyeImgs[r.eye.type].cy;
+        ctx.drawImage(im, 0, 0, half, im.height, 160 - p.dx - 152 * k, p.y - cy * k, half * k, im.height * k);
+        ctx.drawImage(im, half, 0, half, im.height, 160 + p.dx - (432 - half) * k, p.y - cy * k, half * k, im.height * k);
     },
 
-    /** 目の下のふくらみ（たれ目・寝不足顔の線） */
-    eyeBag(ctx, k, skin, a = 1) {
-        ctx.beginPath(); ctx.moveTo(-12 * k, 12 * k); ctx.quadraticCurveTo(2 * k, 17 * k, 15 * k, 10 * k);
-        ctx.strokeStyle = this.withAlpha(this.shade(skin, -0.38), 0.6 * a); ctx.lineWidth = 1.3; ctx.stroke();
+    /** 選んだ色の眉の絵 */
+    browImage(type, color) {
+        const im = this.browImgs && this.browImgs[type];
+        if (!im) return null;
+        const key = type + color;
+        if (this.browCache[key]) return this.browCache[key];
+        const cv = document.createElement('canvas');
+        cv.width = im.width; cv.height = im.height;
+        const c = cv.getContext('2d');
+        c.drawImage(im, 0, 0);
+        c.globalCompositeOperation = 'source-in';
+        c.fillStyle = color; c.fillRect(0, 0, cv.width, cv.height);
+        return (this.browCache[key] = cv);
     },
 
+    /** 眉：両眉の絵を左右に分けて置く（絵の中の眉の真ん中は x=147・437、y=115） */
     drawBrows(ctx, r) {
-        const b = r.brow;
-        if (b.type === 'none') return;
-        const p = this.eyePos(r);
+        const b = r.brow, im = this.browImage(b.type, b.color);
+        if (!im) return;
+        const p = this.eyePos(r), k = 0.3, half = im.width / 2;
         const y = this.POS.brow + (b.y || 0) + Math.min(0, (r.eye.y || 0));
-        const deg = b.angle || 0;                   // プラスで外側が上がる（全部の形で共通）
-        ctx.fillStyle = b.color; ctx.strokeStyle = b.color;
-
-        // つながり眉：眉間でつながった1本（左右を別々には描かない）
-        if (b.type === 'unibrow') {
-            ctx.save();
-            ctx.translate(160, y);
-            ctx.beginPath();
-            const a = Math.tan(deg * Math.PI / 180) * 70;
-            ctx.moveTo(-92, 2 - a); ctx.quadraticCurveTo(-46, -12, -6, -3); ctx.quadraticCurveTo(0, -1, 6, -3);
-            ctx.quadraticCurveTo(46, -12, 92, 2 - a);
-            ctx.lineTo(92, 5 - a); ctx.quadraticCurveTo(46, -2, 6, 6); ctx.quadraticCurveTo(0, 7, -6, 6);
-            ctx.quadraticCurveTo(-46, -2, -92, 5 - a); ctx.closePath(); ctx.fill();
-            ctx.restore();
-            return;
-        }
-
+        const rad = (b.angle || 0) * Math.PI / 180;         // プラスで外側が上がる
+        // 眉間でつながっている眉は、離れないように真ん中を軸に傾け、目の間隔にも合わせない
+        const joined = b.type === 'unibrow' || b.type === 'ikari';
         [-1, 1].forEach(s => {
+            const px = joined ? half : (s < 0 ? 147 : 437);   // 傾ける軸（絵の中の x）
             ctx.save();
-            ctx.translate(160 + s * (p.dx + 4), y);
-            ctx.scale(s, 1);                        // x の正の向きが顔の外側
-            ctx.rotate(-deg * Math.PI / 180);
-            ctx.beginPath();
-            switch (b.type) {
-                case 'maro':     // まろ眉：額の高い所に、小さな丸
-                    ctx.ellipse(-6, -14, 11, 7, 0, 0, Math.PI * 2); break;
-                case 'thin':     // 細い：同じ細さの1本の弧
-                    ctx.moveTo(-26, 2); ctx.quadraticCurveTo(4, -9, 34, 1);
-                    ctx.quadraticCurveTo(4, -5, -26, 5); break;
-                case 'arch':     // 弓なり：真ん中が高く持ち上がった弧、外側へ細く
-                    ctx.moveTo(-26, 5); ctx.lineTo(-25, -3);
-                    ctx.quadraticCurveTo(2, -22, 34, 2);
-                    ctx.quadraticCurveTo(2, -13, -26, 5); break;
-                case 'peak':     // 山形：外寄りに角のある太い眉（きりっとした形）
-                    ctx.moveTo(-26, 6); ctx.lineTo(-26, -5);
-                    ctx.lineTo(16, -12); ctx.lineTo(34, 3);
-                    ctx.lineTo(16, -4); ctx.lineTo(-26, 6); break;
-                case 'straight': // 一文字：まっすぐな太い帯。眉頭は毛の流れでぼかす（いまの絵の眉）
-                    ctx.moveTo(-20, 6); ctx.lineTo(-20, -6); ctx.lineTo(34, -6); ctx.lineTo(34, 4); ctx.lineTo(-20, 6);
-                    ctx.closePath(); ctx.fill();
-                    ctx.lineWidth = 1.8;
-                    for (let i = 0; i < 5; i++) {
-                        ctx.beginPath(); ctx.moveTo(-20 - i * 1.6, 5 - i * 0.4); ctx.lineTo(-24 - i * 1.6, -5 + i * 1.6); ctx.stroke();
-                    }
-                    ctx.beginPath(); break;
-                case 'fude':     // 筆：眉頭が太く、外へ向かって筆ではらうように細くはね上がる
-                    ctx.moveTo(-26, 7); ctx.quadraticCurveTo(-28, -2, -22, -7);
-                    ctx.quadraticCurveTo(10, -10, 40, -12);
-                    ctx.quadraticCurveTo(10, -2, -26, 7); break;
-                case 'short':    // 短い：太くて短い四角っぽい眉
-                    ctx.moveTo(-18, 7); ctx.lineTo(-18, -6); ctx.quadraticCurveTo(4, -9, 14, -5);
-                    ctx.lineTo(14, 5); ctx.quadraticCurveTo(0, 4, -18, 7); break;
-                case 'bushy':    // げじげじ：とても太く、上下のふちがぎざぎざ
-                    ctx.moveTo(-26, 9);
-                    for (let i = 0; i <= 10; i++) ctx.lineTo(-26 + i * 6, -9 - (i % 2) * 3 - Math.sin(i / 10 * Math.PI) * 3);
-                    ctx.lineTo(36, 2);
-                    for (let i = 10; i >= 0; i--) ctx.lineTo(-26 + i * 6, 6 + (i % 2) * 3 - Math.sin(i / 10 * Math.PI) * 2);
-                    break;
-                default:         // 太い：いまの力士の絵の、ほぼまっすぐで太く濃い眉。外側へやや細く
-                    ctx.moveTo(-26, 6); ctx.lineTo(-25, -6);
-                    ctx.quadraticCurveTo(4, -10, 34, -2);
-                    ctx.lineTo(34, 2);
-                    ctx.quadraticCurveTo(4, 0, -26, 6);
-            }
-            ctx.closePath(); ctx.fill();
+            ctx.translate(joined ? 160 : 160 + s * p.dx, y);
+            ctx.rotate(-s * rad);
+            ctx.drawImage(im, s < 0 ? 0 : half, 0, half, im.height, ((s < 0 ? 0 : half) - px) * k, -115 * k, half * k, im.height * k);
             ctx.restore();
         });
     },
 
     // --- 鼻 -------------------------------------------------------
-    /**
-     * いまの力士たち（ゲームの絵）の鼻：
-     *   - 鼻すじ：眉間の下から鼻先の横へ下りる線（向かって左は濃く、右はうすく）
-     *   - 鼻先：丸いかたまり。両わきにうすい線、上に光、下に影
-     *   - 小鼻：外へふくらむ「（ ）」の太い線。下の端は鼻の穴へ巻きこむ
-     *   - 鼻の穴：濃い色のしずく形、間を鼻先の下の線でつなぐ
-     *   - 小鼻の横から外へ下りる短いしわ（大きな鼻）
-     * どの種類もこの描き方で、幅・高さ・鼻すじ・しわを変える。
-     */
+    /** 鼻の絵を置く（絵の中の鼻の真ん中は x=220、下の端は y=280） */
     drawNose(ctx, r) {
-        const n = r.nose, k = (n.size || 1) * 1.22, y = this.POS.nose + (n.y || 0), x = 160;
-        if (n.type === 'none') return;
-        const skin = r.face.color, line = this.LINE;
-        const brown = this.shade(skin, -0.42);
-        const soft = this.withAlpha(brown, 0.75);
-        const P = (dx, dy) => [x + dx * k, y + dy * k];
-
-        // wd：小鼻の外までの幅 ht：鼻先の高さ
-        // o.bridge：鼻すじの長さ（0で無し） o.both：右の鼻すじも o.crease：小鼻の横のしわ o.up：上向き（穴が大きく見える）
-        const draw = (wd, ht, o = {}) => {
-            const bridge = o.bridge || 0;
-            // 鼻の下のうすい影
-            ctx.save();
-            ctx.filter = 'blur(3px)';
-            ctx.beginPath(); ctx.ellipse(...P(0, ht * 0.95), wd * 0.75 * k, ht * 0.22 * k, 0, 0, Math.PI * 2);
-            ctx.fillStyle = this.withAlpha(this.shade(skin, -0.3), 0.35); ctx.fill();
-            ctx.restore();
-            // 鼻先のかたまり：上が明るく、下と横が少し暗い
-            const [bx, by] = P(0, -ht * 0.05);
-            const gr = ctx.createRadialGradient(bx - wd * 0.15 * k, by - ht * 0.35 * k, 1, bx, by, wd * 0.75 * k);
-            gr.addColorStop(0, this.withAlpha(this.shade(skin, 0.08), 0.9));
-            gr.addColorStop(0.6, this.withAlpha(skin, 0));
-            gr.addColorStop(1, this.withAlpha(this.shade(skin, -0.18), 0.55));
-            ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(bx, by, wd * 0.7 * k, ht * 0.8 * k, 0, 0, Math.PI * 2); ctx.fill();
-
-            // 鼻すじ（向かって左：濃い線、右：うすい線）
-            if (bridge) {
-                ctx.beginPath(); ctx.moveTo(...P(-9, -bridge));
-                ctx.bezierCurveTo(...P(-11, -bridge * 0.55), ...P(-wd * 0.42, -ht * 1.1), ...P(-wd * 0.55, -ht * 0.55));
-                ctx.strokeStyle = this.withAlpha(line, 0.85); ctx.lineWidth = 2.2; ctx.stroke();
-                ctx.beginPath(); ctx.moveTo(...P(9, -bridge * (o.both ? 1 : 0.6)));
-                ctx.bezierCurveTo(...P(11, -bridge * 0.4), ...P(wd * 0.42, -ht * 1.05), ...P(wd * 0.55, -ht * 0.55));
-                ctx.strokeStyle = o.both ? this.withAlpha(brown, 0.85) : soft; ctx.lineWidth = o.both ? 1.8 : 1.5; ctx.stroke();
-            }
-            // 鼻先の両わきのうすい線（丸いかたまりに見せる）
-            [-1, 1].forEach(s => {
-                ctx.beginPath(); ctx.moveTo(...P(s * wd * 0.52, -ht * 0.5));
-                ctx.quadraticCurveTo(...P(s * wd * 0.62, ht * 0.05), ...P(s * wd * 0.44, ht * 0.32));
-                ctx.strokeStyle = soft; ctx.lineWidth = 1.5; ctx.stroke();
-            });
-            // 小鼻の横のしわ
-            if (o.crease) {
-                [-1, 1].forEach(s => {
-                    ctx.beginPath(); ctx.moveTo(...P(s * wd * 1.1, -ht * 0.25));
-                    ctx.quadraticCurveTo(...P(s * wd * 1.4, ht * 0.35), ...P(s * wd * 1.38, ht * 1.0));
-                    ctx.strokeStyle = this.withAlpha(line, 0.7); ctx.lineWidth = 1.8; ctx.stroke();
-                });
-            }
-            // 小鼻：外へふくらむ太い線。下の端は内側（鼻の穴）へ巻きこむ
-            [-1, 1].forEach(s => {
-                ctx.beginPath();
-                ctx.moveTo(...P(s * wd * 0.62, -ht * 0.42));
-                ctx.bezierCurveTo(...P(s * wd * 1.1, -ht * 0.5), ...P(s * wd * 1.18, ht * 0.5), ...P(s * wd * 0.7, ht * 0.52));
-                ctx.quadraticCurveTo(...P(s * wd * 0.6, ht * 0.5), ...P(s * wd * 0.54, ht * 0.46));
-                ctx.strokeStyle = line; ctx.lineWidth = 3.2; ctx.stroke();
-            });
-            // 鼻の穴（しずく形）
-            const ny = o.up ? ht * 0.34 : ht * 0.42;
-            const nrx = wd * (o.up ? 0.2 : 0.17), nry = ht * (o.up ? 0.16 : 0.09);
-            ctx.fillStyle = this.mix(line, this.shade(skin, -0.6), 0.4);
-            [-1, 1].forEach(s => {
-                ctx.beginPath(); ctx.ellipse(...P(s * wd * 0.37, ny), nrx * k, nry * k, s * -0.15, 0, Math.PI * 2); ctx.fill();
-            });
-            // 鼻先の下の線（鼻の穴の間をくぐる）
-            ctx.beginPath(); ctx.moveTo(...P(-wd * 0.3, ny + nry * 1.1));
-            ctx.bezierCurveTo(...P(-wd * 0.2, ht * 0.8), ...P(wd * 0.2, ht * 0.8), ...P(wd * 0.3, ny + nry * 1.1));
-            ctx.strokeStyle = line; ctx.lineWidth = 2.2; ctx.stroke();
-            // 鼻先の光
-            ctx.beginPath(); ctx.ellipse(...P(-wd * 0.1, -ht * 0.3), wd * 0.16 * k, ht * 0.14 * k, -0.3, 0, Math.PI * 2);
-            ctx.fillStyle = 'rgba(255,248,242,0.55)'; ctx.fill();
-        };
-        // 線だけで描くキャラクターらしい鼻の道具
-        const stroke = (w = 3, c = line) => { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.stroke(); };
-        const shadowFill = (a = 0.45) => { ctx.fillStyle = this.withAlpha(this.shade(skin, -0.3), a); ctx.fill(); };
-        const nostril = (dx, dy, rx, ry, rot = 0) => {
-            ctx.beginPath(); ctx.ellipse(...P(dx, dy), rx * k, ry * k, rot, 0, Math.PI * 2);
-            ctx.fillStyle = this.mix(line, this.shade(skin, -0.6), 0.4); ctx.fill();
-        };
-        switch (n.type) {
-            case 'big':     draw(31, 21, { bridge: 48, both: true, crease: true }); break; // どっしり：大きく、しわも
-            case 'el': {    // L字：鼻すじの線が下で横に折れる、漫画の定番の鼻
-                ctx.beginPath(); ctx.moveTo(...P(-4, -40)); ctx.quadraticCurveTo(...P(-6, -16), ...P(-12, 2)); ctx.lineTo(...P(-12, 8)); ctx.lineTo(...P(-4, 4)); ctx.closePath(); shadowFill(0.35);
-                ctx.beginPath(); ctx.moveTo(...P(-4, -40)); ctx.quadraticCurveTo(...P(-6, -16), ...P(-13, 3));
-                ctx.quadraticCurveTo(...P(-6, 12), ...P(10, 8)); stroke(3);
-                nostril(2, 6, 3, 1.8, -0.2);
-                break;
-            }
-            case 'ku': {    // くの字：横を向いたようなとがった鼻
-                ctx.beginPath(); ctx.moveTo(...P(4, -36)); ctx.lineTo(...P(-12, 4)); ctx.lineTo(...P(6, 10)); ctx.closePath(); shadowFill(0.3);
-                ctx.beginPath(); ctx.moveTo(...P(4, -36)); ctx.quadraticCurveTo(...P(-4, -14), ...P(-13, 4));
-                ctx.quadraticCurveTo(...P(-6, 9), ...P(6, 10)); stroke(3);
-                break;
-            }
-            case 'shadow': { // 影：線を使わず、鼻の横と下の影だけで形を見せる（アニメ風）
-                ctx.beginPath(); ctx.moveTo(...P(-2, -34)); ctx.quadraticCurveTo(...P(-12, -6), ...P(-12, 6));
-                ctx.quadraticCurveTo(...P(-2, 2), ...P(-2, -34)); shadowFill(0.5);
-                ctx.beginPath(); ctx.moveTo(...P(-10, 9)); ctx.quadraticCurveTo(...P(2, 15), ...P(12, 8));
-                stroke(2.4, this.withAlpha(brown, 0.9));
-                break;
-            }
-            case 'dot':     // 点：鼻の穴の2つの点だけ
-                nostril(-7, 4, 3.2, 3.2); nostril(7, 4, 3.2, 3.2);
-                break;
-            case 'round': { // まる：丸い玉のような鼻
-                const [cx, cy] = P(0, -2);
-                const gr = ctx.createRadialGradient(cx - 5 * k, cy - 6 * k, 1, cx, cy, 16 * k);
-                gr.addColorStop(0, this.shade(skin, 0.1)); gr.addColorStop(1, this.mix(skin, '#e0806e', 0.35));
-                ctx.beginPath(); ctx.arc(cx, cy, 15 * k, 0, Math.PI * 2); ctx.fillStyle = gr; ctx.fill(); stroke(3);
-                ctx.beginPath(); ctx.ellipse(cx - 5 * k, cy - 6 * k, 4.5 * k, 3 * k, -0.5, 0, Math.PI * 2);
-                ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fill();
-                break;
-            }
-            case 'hook': {  // わし鼻：長い鼻すじが大きく曲がって、とがった鼻先が下を向く
-                ctx.beginPath(); ctx.moveTo(...P(-6, -46)); ctx.bezierCurveTo(...P(4, -36), ...P(16, -14), ...P(14, 6));
-                ctx.quadraticCurveTo(...P(12, 14), ...P(2, 10)); ctx.lineTo(...P(-2, 10)); ctx.closePath(); shadowFill(0.3);
-                ctx.beginPath(); ctx.moveTo(...P(-6, -46)); ctx.bezierCurveTo(...P(4, -36), ...P(16, -14), ...P(14, 6));
-                ctx.quadraticCurveTo(...P(12, 14), ...P(2, 10)); stroke(3);
-                ctx.beginPath(); ctx.moveTo(...P(-12, 4)); ctx.quadraticCurveTo(...P(-10, 10), ...P(-3, 9)); stroke(2.4);
-                nostril(-4, 6, 3, 1.6, 0.2);
-                break;
-            }
-            case 'up': {    // 上向き：小さく上を向いて、丸い鼻の穴が2つ見える
-                ctx.beginPath(); ctx.moveTo(...P(-13, -2)); ctx.quadraticCurveTo(...P(-14, 10), ...P(0, 10));
-                ctx.quadraticCurveTo(...P(14, 10), ...P(13, -2)); stroke(2.8);
-                nostril(-5, 3, 2.8, 3.6, 0.2); nostril(5, 3, 2.8, 3.6, -0.2);
-                ctx.beginPath(); ctx.ellipse(...P(-2, -8), 4 * k, 3 * k, 0, 0, Math.PI * 2);
-                ctx.fillStyle = 'rgba(255,248,242,0.6)'; ctx.fill();
-                break;
-            }
-            case 'tiny':    // ちょん：小さな「く」の線だけ
-                ctx.beginPath(); ctx.moveTo(...P(2, -10)); ctx.quadraticCurveTo(...P(-6, 0), ...P(-5, 4)); ctx.quadraticCurveTo(...P(0, 6), ...P(5, 4)); stroke(2.8);
-                break;
-            default:        draw(25, 17, { bridge: 42, crease: true });                 // ふつう（いまの力士の絵の鼻）
-        }
+        const n = r.nose, im = this.noseImgs && this.noseImgs[n.type];
+        if (!im) return;
+        const k = 0.285 * (n.size || 1);
+        ctx.drawImage(im, 160 - 220 * k, this.POS.nose + 16 + (n.y || 0) - 280 * k, im.width * k, im.height * k);
     },
 
     // --- 口 -------------------------------------------------------
-    /**
-     * いまの力士の絵の唇：まわりを黒い線で囲まず、色の濃淡で形を出す。
-     * 唇の色は選べる（下唇は上唇より少し明るく）。唇の合わせ目だけ濃い線。
-     */
-    drawMouth(ctx, r) {
-        const m = r.mouth, k = (m.size || 1) * 1.25, y = this.POS.mouth + (m.y || 0), x = 160;
-        const up = m.color || '#c98375';
-        const lo = this.shade(up, 0.18);
-        const seam = this.mix(up, '#3a1a14', 0.55);
-        const lips = (wd, upH, loH, curve, seamCurve = 0) => {
-            // 下唇
-            ctx.beginPath();
-            ctx.moveTo(x - wd * k, y + curve * k);
-            ctx.bezierCurveTo(x - wd * 0.6 * k, y + loH * 1.25 * k, x + wd * 0.6 * k, y + loH * 1.25 * k, x + wd * k, y + curve * k);
-            ctx.quadraticCurveTo(x, y + 2 * k, x - wd * k, y + curve * k);
-            ctx.fillStyle = lo; ctx.fill();
-            // 上唇（中央が少しへこんだ形）
-            ctx.beginPath();
-            ctx.moveTo(x - wd * k, y + curve * k);
-            ctx.bezierCurveTo(x - wd * 0.6 * k, y - upH * k, x - 8 * k, y - upH * 1.15 * k, x, y - upH * 0.7 * k);
-            ctx.bezierCurveTo(x + 8 * k, y - upH * 1.15 * k, x + wd * 0.6 * k, y - upH * k, x + wd * k, y + curve * k);
-            ctx.quadraticCurveTo(x, y + 2 * k, x - wd * k, y + curve * k);
-            ctx.fillStyle = up; ctx.fill();
-            // 下唇の光
-            ctx.beginPath(); ctx.ellipse(x + 4 * k, y + loH * 0.55 * k, wd * 0.25 * k, 2.2 * k, 0, 0, Math.PI * 2);
-            ctx.fillStyle = 'rgba(255,240,235,0.45)'; ctx.fill();
-            // 下唇の下のふちだけ、うすい線
-            ctx.beginPath(); ctx.moveTo(x - wd * 0.8 * k, y + (curve + loH * 0.5) * k);
-            ctx.bezierCurveTo(x - wd * 0.5 * k, y + loH * 1.25 * k, x + wd * 0.5 * k, y + loH * 1.25 * k, x + wd * 0.8 * k, y + (curve + loH * 0.5) * k);
-            ctx.strokeStyle = this.withAlpha(this.shade(up, -0.3), 0.6); ctx.lineWidth = 1.4; ctx.stroke();
-            // 合わせ目の線
-            ctx.beginPath(); ctx.moveTo(x - (wd + 3) * k, y + (curve + 0.5) * k);
-            ctx.quadraticCurveTo(x, y + (2 + seamCurve) * k, x + (wd + 3) * k, y + (curve + 0.5) * k);
-            ctx.strokeStyle = seam; ctx.lineWidth = 2.4; ctx.stroke();
-        };
-        switch (m.type) {
-            case 'smile':  lips(26, 6, 8, -5, 4); break;
-            case 'frown':  lips(23, 7, 9, 6, -3); break;
-            case 'thick':  lips(27, 9, 13, 1); break;
-            case 'small':  lips(15, 5, 6, 1); break;
-            case 'smirk':
-                lips(23, 6, 8, 1);
-                ctx.beginPath(); ctx.moveTo(x + 20 * k, y + 1 * k); ctx.quadraticCurveTo(x + 27 * k, y - 2 * k, x + 30 * k, y - 7 * k);
-                ctx.strokeStyle = seam; ctx.lineWidth = 2; ctx.stroke(); break;
-            case 'open':
-                ctx.beginPath(); ctx.ellipse(x, y + 4 * k, 12 * k, 14 * k, 0, 0, Math.PI * 2);
-                ctx.fillStyle = up; ctx.fill();
-                ctx.beginPath(); ctx.ellipse(x, y + 4 * k, 8 * k, 10 * k, 0, 0, Math.PI * 2);
-                ctx.fillStyle = '#5a1e1a'; ctx.fill(); break;
-            case 'pout':   // とがり：小さく前に突き出した唇
-                lips(13, 8, 10, 2);
-                ctx.beginPath(); ctx.moveTo(x - 17 * k, y - 6 * k); ctx.quadraticCurveTo(x - 20 * k, y + 2 * k, x - 16 * k, y + 10 * k);
-                ctx.moveTo(x + 17 * k, y - 6 * k); ctx.quadraticCurveTo(x + 20 * k, y + 2 * k, x + 16 * k, y + 10 * k);
-                ctx.strokeStyle = this.withAlpha(this.shade(r.face.color, -0.4), 0.6); ctx.lineWidth = 1.4; ctx.stroke(); break;
-            case 'tongue': {   // べー：口の端から舌を出す
-                lips(23, 6, 7, 1);
-                ctx.beginPath(); ctx.moveTo(x - 9 * k, y + 2 * k);
-                ctx.bezierCurveTo(x - 10 * k, y + 20 * k, x + 10 * k, y + 20 * k, x + 9 * k, y + 2 * k); ctx.closePath();
-                ctx.fillStyle = '#e8737a'; ctx.fill();
-                ctx.strokeStyle = this.mix('#e8737a', '#3a1a14', 0.5); ctx.lineWidth = 2; ctx.stroke();
-                ctx.beginPath(); ctx.moveTo(x, y + 5 * k); ctx.lineTo(x, y + 12 * k); ctx.lineWidth = 1.4; ctx.stroke();
-                ctx.beginPath(); ctx.moveTo(x - (23 + 3) * k, y + 1.5 * k); ctx.quadraticCurveTo(x, y + 2 * k, x + 26 * k, y + 1.5 * k);
-                ctx.strokeStyle = seam; ctx.lineWidth = 2.4; ctx.stroke();
-                break;
+    /** 選んだ色の唇の口の絵（赤みのある所だけ色を替える。線と歯はそのまま） */
+    mouthImage(type, color) {
+        const im = this.mouthImgs && this.mouthImgs[type];
+        if (!im) return null;
+        const key = type + color;
+        if (this.mouthCache[key]) return this.mouthCache[key];
+        const cv = document.createElement('canvas');
+        cv.width = im.width; cv.height = im.height;
+        const c = cv.getContext('2d');
+        c.drawImage(im, 0, 0);
+        const d = c.getImageData(0, 0, cv.width, cv.height), p = d.data;
+        const n = parseInt(color.slice(1), 16), to = [n >> 16, (n >> 8) & 255, n & 255], BASE = 150;   // BASE：元の絵の唇の明るさ
+        for (let i = 0; i < p.length; i += 4) {
+            if (!p[i + 3] || p[i] < 12) continue;
+            const w = Math.max(0, Math.min(1, ((p[i] - p[i + 2]) / p[i] - 0.06) / 0.14));
+            if (!w) continue;
+            const t = (p[i] + p[i + 1] + p[i + 2]) / 3 / BASE;
+            for (let z = 0; z < 3; z++) {
+                const v = t <= 1 ? to[z] * t : to[z] + (255 - to[z]) * Math.min(1, (t - 1) / 0.7);
+                p[i + z] += (v - p[i + z]) * w;
             }
-            case 'teeth': {
-                // 歯を見せて笑う（いまの絵の、上の歯が見える笑顔）
-                const wd = 30;
-                ctx.beginPath();
-                ctx.moveTo(x - wd * k, y - 4 * k);
-                ctx.quadraticCurveTo(x, y - 9 * k, x + wd * k, y - 4 * k);
-                ctx.quadraticCurveTo(x + 4 * k, y + 22 * k, x - wd * k, y - 4 * k);
-                ctx.closePath();
-                ctx.fillStyle = '#6a2622'; ctx.fill();
-                ctx.save(); ctx.clip();
-                ctx.fillStyle = '#fbf8f4'; ctx.fillRect(x - 32 * k, y - 10 * k, 64 * k, 12 * k);
-                ctx.fillStyle = '#e88a8a'; ctx.beginPath(); ctx.ellipse(x, y + 16 * k, 14 * k, 6 * k, 0, 0, Math.PI * 2); ctx.fill();
-                ctx.restore();
-                ctx.beginPath(); ctx.moveTo(x - wd * k, y - 4 * k); ctx.quadraticCurveTo(x + 4 * k, y + 22 * k, x + wd * k, y - 4 * k);
-                ctx.strokeStyle = lo; ctx.lineWidth = 4; ctx.stroke();
-                ctx.beginPath(); ctx.moveTo(x - wd * k, y - 4 * k); ctx.quadraticCurveTo(x, y - 9 * k, x + wd * k, y - 4 * k);
-                ctx.strokeStyle = up; ctx.lineWidth = 3; ctx.stroke();
-                ctx.beginPath(); ctx.moveTo(x - (wd + 2) * k, y - 4 * k); ctx.quadraticCurveTo(x + 4 * k, y + 23 * k, x + (wd + 2) * k, y - 4 * k);
-                ctx.strokeStyle = seam; ctx.lineWidth = 1.4; ctx.stroke();
-                break;
-            }
-            default:       lips(25, 7, 9, 1);   // neutral
         }
+        c.putImageData(d, 0, 0);
+        return (this.mouthCache[key] = cv);
+    },
+
+    drawMouth(ctx, r) {
+        const m = r.mouth, im = this.mouthImage(m.type, m.color || '#c98375');
+        if (!im) return;
+        const k = 0.24 * (m.size || 1);
+        ctx.drawImage(im, 160 - 200 * k, this.POS.mouth + 1 + (m.y || 0) - 130 * k, im.width * k, im.height * k);
     },
 
     // --- ほお -----------------------------------------------------
