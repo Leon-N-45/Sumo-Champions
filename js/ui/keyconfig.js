@@ -39,7 +39,8 @@ const KeyConfig = {
         if (tab === 'kbmouse') {
             const L = p === 'p1' ? 'KeyA' : 'ArrowLeft', R = p === 'p1' ? 'KeyD' : 'ArrowRight', mv = p === 'p1' ? 'A D' : '← →';
             return [
-                { name: '標準', sub: `${mv} で動き、右クリックでいなし、Space で溜め、左クリックで掴む`, b: { l: L, r: R, u: 'Mouse2', d: 'Space', g: 'Mouse0' } },
+                { name: '標準', sub: `${mv} で動き、${p === 'p1' ? 'W' : '↑'} でいなし、${p === 'p1' ? 'S' : '↓'} で溜め、左クリックで掴む`, b: { l: L, r: R, u: p === 'p1' ? 'KeyW' : 'ArrowUp', d: p === 'p1' ? 'KeyS' : 'ArrowDown', g: 'Mouse0' } },
+                { name: 'クリックでいなし', sub: '右クリックでいなし、Space で溜め、左クリックで掴む', b: { l: L, r: R, u: 'Mouse2', d: 'Space', g: 'Mouse0' } },
                 { name: 'クリック入れ替え', sub: '左クリックでいなし、右クリックで掴む', b: { l: L, r: R, u: 'Mouse0', d: 'Space', g: 'Mouse2' } },
                 { name: 'キーで溜め', sub: `${mv} で動き、${p === 'p1' ? 'S' : '↓'} で溜め`, b: { l: L, r: R, u: 'Mouse2', d: p === 'p1' ? 'KeyS' : 'ArrowDown', g: 'Mouse0' } }
             ];
@@ -62,7 +63,17 @@ const KeyConfig = {
     /** 前に保存した割り当て（選んだ物の印が無い）：プリセットと同じならその番号、違えば「自分で決める」 */
     ensureChoice() {
         const b = this.B();
-        if (b.choice) return;
+        if (b.choice) {
+            // プリセットの中身を変えた時（キーマウの標準を W・S に）：選んでいた番号の中身と今の割り当てが違えば、合う物を選び直す（無ければ「自分で決める」）
+            this.TABS.forEach(({ id }) => ['p1', 'p2'].forEach(p => {
+                const ch = (b.choice[id] || {})[p], list = this.presets(id, p), now = b[id][p];
+                if (typeof ch !== 'number' || !list[ch] || this.same(id, list[ch].b, now)) return;
+                const i = list.findIndex(x => this.same(id, x.b, now));
+                b.choice[id][p] = i >= 0 ? i : 'custom';
+                if (i < 0) { if (!b.custom) b.custom = { keyboard: {}, kbmouse: {}, gamepad: {} }; b.custom[id][p] = now ? { ...now } : null; }
+            }));
+            return;
+        }
         b.choice = { keyboard: {}, kbmouse: {}, gamepad: {} };
         if (!b.custom) b.custom = { keyboard: {}, kbmouse: {}, gamepad: {} };
         this.TABS.forEach(({ id }) => ['p1', 'p2'].forEach(p => {

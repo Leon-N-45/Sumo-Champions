@@ -16,6 +16,8 @@
  *   読んだ・受け取ったは、この端末に保存する（KEY）。読んでいない手紙の数を、ボタンの右上の紫の丸に出す。
  *
  *   ゲームが自分で届ける手紙（addLocal。引継ぎコードのお知らせなど）は、スプシの手紙と一緒に並べる（KEY の local に覚える）。
+ *     引継ぎコードのお知らせの文は、Mail シートの ID が keep-code の行（送信のチェックは要らない。みんなには配らない）の件名・本文を使う。
+ *     その行が無ければ js/core/cloud_save.js の KEEP_MAIL の文。
  *     本文の {引継ぎコード} は、出す時に今の引継ぎコード（js/core/cloud_save.js）に置き換える（端末を移るとコードが変わるので、手紙には書き込まない）
  */
 const Mail = {
@@ -56,7 +58,10 @@ const Mail = {
 
     /** スプシの手紙と、ゲームが届けた手紙を、新しい順に並べる */
     merge() {
-        const local = (this.state().local || []).map(m => ({ ...m, dc: 0, moto: 0, goods: '', date: m.at ? new Date(m.at) : null }));
+        const local = (this.state().local || []).map(m => {
+            const t = m.id === 'local:keep-code' && this.keepTpl;   // スプシの文があればそちら
+            return { ...m, title: (t && t.title) || m.title, body: (t && t.body.trim()) ? t.body : m.body, dc: 0, moto: 0, goods: '', date: m.at ? new Date(m.at) : null };
+        });
         this.list = [...(this.sheet || []), ...local].sort((a, b) => (b.date ? b.date.getTime() : 0) - (a.date ? a.date.getTime() : 0));
     },
 
@@ -89,6 +94,8 @@ const Mail = {
         const now = new Date();
         return parseCSV(text).map(r => {
             const id = String(r['ID'] || '').trim();
+            // 引継ぎコードのお知らせの文（配る手紙ではない）
+            if (id === 'keep-code') { this.keepTpl = { title: String(r['件名'] || '').trim(), body: String(r['本文'] || '') }; return null; }
             const sent = /^(true|1|○|〇|済|はい)$/i.test(String(r['送信'] || '').trim());
             if (!id || !sent) return null;
             const from = day(r['開始日']), to = day(r['終了日']);

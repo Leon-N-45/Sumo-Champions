@@ -74,8 +74,8 @@ class SettingsManager {
                     p2: { l: 'ArrowLeft', r: 'ArrowRight', u: 'ArrowUp', d: 'ArrowDown', g: 'Enter' }
                 },
                 kbmouse: {
-                    p1: { l: 'KeyA', r: 'KeyD', u: 'Mouse2', d: 'Space', g: 'Mouse0' },
-                    p2: { l: 'ArrowLeft', r: 'ArrowRight', u: 'Mouse2', d: 'Space', g: 'Mouse0' }
+                    p1: { l: 'KeyA', r: 'KeyD', u: 'KeyW', d: 'KeyS', g: 'Mouse0' },
+                    p2: { l: 'ArrowLeft', r: 'ArrowRight', u: 'ArrowUp', d: 'ArrowDown', g: 'Mouse0' }
                 },
                 gamepad: { p1: null, p2: null },
                 // どのプリセットを選んでいるか（番号。'custom' は「自分で決める」）と、「自分で決める」の割り当て（無ければ null）

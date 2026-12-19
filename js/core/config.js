@@ -19,7 +19,7 @@ const SHEET_GID = {
     STAGES: '612947285',
     GOODS:  '672717964',   // ガチャんこの景品（装飾・まわし・特殊スキン）
     MAIL:   '1000001',     // お手紙（お知らせ・プレゼント。js/room/mail.js。tools/build_data.js が写す）
-    KEIKO:  ''             // 稽古の文（js/room/keiko.js の applySheet）。シートを作ったら、その gid の数字を入れる（空の間は写さない）
+    KEIKO:  '81993549'           // 稽古の文（js/room/keiko.js の applySheet）。シートを作ったら、その gid の数字を入れる（空の間は写さない）
 };
 
 const sheetCsvUrl = (gid) =>
