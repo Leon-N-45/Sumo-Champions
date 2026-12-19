@@ -161,3 +161,7 @@
 .rs-tm.back { filter: brightness(0.55) saturate(0.8); z-index: 1; }
 .rs-tm.back.l { transform: translateX(-185px) translateY(-14px) scale(2.05); }
 .rs-tm.back.r { transform: translateX(185px) translateY(-14px) scale(2.05); }
+
+/* 個人戦の勝った力士：少し左へ、少し大きく（負けた力士に少しかかってもよい） */
+.rs:not(.rs-team) .rs-fig { left: 235px; }
+.rs:not(.rs-team) .rs-fig-box .preview-char-img { transform: translateX(-50%) scale(2.1); }

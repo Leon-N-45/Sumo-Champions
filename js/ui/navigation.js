@@ -383,7 +383,7 @@ const MenuNav = {
         const sel = '.back-to-top-btn, .cpu-switch-container input[type="checkbox"], .cpu-switch-container select, '
             + '.slot-cpu-switch input[type="checkbox"], .slot-cpu-switch select, '
             + '#format-popover select, #format-popover .fmt-count-btn, #format-popover input[type="checkbox"], '
-            + '#team-format-popover .fmt-sel-btn, #team-format-popover input[type="checkbox"]';   // 力士選択：真ん中の相撲形式の欄
+            + '#team-format-popover .fmt-sel-btn, #team-format-popover .fmt-stage-btn, #team-format-popover input[type="checkbox"]';   // 力士選択：真ん中の相撲形式の欄
         // 遠隔：相手の側のスイッチは触れない
         const side = this.onlineSide();
         const other = side ? (side === 'p1' ? 'p2' : 'p1') : null;
@@ -449,6 +449,12 @@ const MenuNav = {
             const next = this.neighborButton(items, this.focus, action);
             if (next < 0) { if (action === 'down') this.exitHeader(); return true; }
             this.focus = next; this.paintButtons(items); return true;
+        }
+        // 土俵設定の札：右で開く・左で閉じる（決定でも開け閉め）
+        if (el.classList.contains('fmt-stage-btn') && (action === 'left' || action === 'right')) {
+            StageMenu.toggle(el, action === 'right');
+            this.paintButtons(this.headerItems(screen));
+            return true;
         }
         // 取組数の札：左右で数を変える（決定でゲージを開け閉め）
         if (el.classList.contains('fmt-count-btn') && (action === 'left' || action === 'right')) {
@@ -842,7 +848,7 @@ const MenuNav = {
         if (!this.isSelectable(cell)) return;
         // ランダムのマスは、決めるまで誰になるか分からないので下見を出さない
         const charId = parseInt(cell.dataset.id);
-        game.ui.updatePreview(playerId, charId === RANDOM_CHAR_ID ? null : charId);
+        game.ui.updatePreview(playerId, charId === RANDOM_CHAR_ID ? null : charId, { noDock: true });   // 登場の動きは決めた時だけ
     },
 
     /**

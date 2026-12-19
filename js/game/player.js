@@ -250,7 +250,7 @@ class Player {
         this.stGrab = 0;     // 組んだ数（自分から掴んで組んだ時）
         this.stCharge = 0;   // いちばん溜まった量
         this.stT = 0;        // 取組の長さ（刻み。1P の分だけ数える）
-        this.isDefeated = false;
+        this.isDefeated = false; this._fallKind = null; this._fallDirAt = 0;
         this.isThrown = false;
         this.isPushing = false;
         this.isCharging = false;

@@ -215,7 +215,6 @@
     border: 2px solid #b9ab88; border-radius: 6px; background: #fff; cursor: pointer;
 }
 .parts-type canvas { width: 100%; height: 100%; display: block; }
-.parts-types:is([data-cat="eye"], [data-cat="brow"], [data-cat="mouth"]) .parts-type { aspect-ratio: 96 / 60; }
 .parts-type span { font-size: 0.68rem; font-weight: bold; white-space: nowrap; }
 .parts-type.active { border-color: #745399; box-shadow: 0 0 0 2px #c9b3e0; }
 .parts-colors { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
@@ -394,10 +393,10 @@
 .create-edit-actions .create-go-edit { width: 200px !important; }
 .create-list-panel > .create-edit-actions { right: -4px; bottom: calc(100% + 20px); }   /* 箱の枠(4px)の分だけ外へ。編集画面の「保存」と同じ所に */
 
-/* 削除・保存：3列の下のあいている所に、画面の真ん中にそろえて置く */
+/* 保存：画面の右上（「戻る」と左右対称の所）。並びの箱（.create-layout：上 160px・右 20px）から測る */
 .edit-mode .create-right-col { position: static; }
 .edit-mode .create-right-col > .create-edit-actions {
-    left: 0; right: 0; top: calc(100% + 18px); bottom: auto; justify-content: center;
+    left: auto; right: 20px; top: -124px; bottom: auto; justify-content: flex-end;
 }
 
 /* =========================================================
@@ -856,3 +855,37 @@
     font-family: 'M PLUS Rounded 1c', sans-serif; font-weight: 800; font-size: 0.75rem; line-height: 1.2; pointer-events: none;
 }
 .pick-mode .create-list-no { left: 8px; top: 4px; font-size: 1.2rem; }
+
+/* =========================================================
+   入門の確認：力士カードと同じ色（黒い枠、茶色 #9e6c3b の地、文は白い札の中）
+   ========================================================= */
+#create-confirm .nyumon-card-pop {
+    background: #9e6c3b; border: 6px solid #111; border-radius: 10px;
+    padding: 18px 20px; min-width: 420px; max-width: 560px;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);   /* 外側の白い縁は付けない */
+}
+#create-confirm .create-confirm-msg {
+    background: #fffdf5; border: 4px solid #111; border-radius: 4px;
+    padding: 20px 24px; margin-bottom: 16px; color: #111;
+}
+#create-confirm .create-confirm-btns .btn { margin: 0; }
+
+/* 保存：「戻る」（左上 10px）と左右対称の右上。形も「戻る」と同じ。いつも白く、乗せた時だけ紫（「戻る」と同じ） */
+#create-scaling-wrapper > .create-save-top { left: auto !important; right: 10px; }
+
+/* 選ぶ画面の新弟子一覧：見出しの下線〜アイコン、アイコン〜「編集」、「編集」〜内側の細い枠線 の3つの間を同じに
+   （3つのすき間を auto で等しく分ける。内側の細い線は箱の内から 5px なので、下の余白を 5px に） */
+.pick-mode .create-list-panel { gap: 0; padding-bottom: 5px; }
+.pick-mode .create-list { flex: none; padding-bottom: 0; margin-top: auto; }
+.pick-mode .create-pick-actions { margin-top: auto; margin-bottom: auto; justify-content: center; }
+/* 「編集」は真ん中。削除は右の端に。見た目と大きさは「編集」と同じ（白地に紫の字。押す所に乗ると紫地に白） */
+.pick-mode .create-pick-actions .create-delete-btn {
+    position: absolute; right: 0; top: 50%; transform: translateY(-50%); margin: 0;
+    width: 150px; font-size: 1.3rem; padding: 8px 0; color: #745399;
+}
+.pick-mode .create-pick-actions .create-delete-btn::after { background-color: #fffdf5; }
+.pick-mode .create-pick-actions .create-delete-btn:hover, .pick-mode .create-pick-actions .create-delete-btn:focus-visible, .pick-mode .create-pick-actions .create-delete-btn.nav-focus { color: #fff; }
+.pick-mode .create-pick-actions .create-delete-btn:hover::after, .pick-mode .create-pick-actions .create-delete-btn:focus-visible::after, .pick-mode .create-pick-actions .create-delete-btn.nav-focus::after { background-color: #745399 !important; }
+.pick-mode .create-pick-actions .create-save-btn { margin: 0; }
+/* 入門の選ぶ画面で、まだ誰も選んでいない時：顔の無い体は出さない（js/room/custom_rikishi.js の updatePreview） */
+#preview-create.create-empty .anim-wrapper, #preview-create.create-empty .rikishi-body { visibility: hidden; }

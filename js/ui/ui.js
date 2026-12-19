@@ -691,7 +691,7 @@ class UIManager {
         document.querySelectorAll('.damage-popup').forEach(e => e.remove());
 
         [p1, p2].forEach(p => {
-                p.el.className = 'rikishi'; p.fallDir = null;
+                p.el.className = 'rikishi'; p.fallDir = null; p._fallKind = null; p._fallDirAt = 0;
                 p.el.style.left = `${p.initialX}px`; p.el.style.transform = '';
                 p.el.classList.remove('reversal-glow', 'stunned', 'stunned-plain');
                 // 本体の回転（転倒ポーズ等）はトランジション無しで即リセットし、起き上がりアニメを起こさない
@@ -1170,8 +1170,24 @@ class UIManager {
 
         if (p.isDefeated) {
             classStr += ' is-defeated';
-            if (p.fallDir === 'left') classStr += ' fall-left';
-            if (p.fallDir === 'right') classStr += ' fall-right';
+            if (/^fall/.test(p._pose || '')) {
+                // 倒れの絵：1枚目の間に、足元を軸に倒れる方へ傾けていく。
+                //   前に落ちる時の2枚目（手・膝をつく）は床に着いた絵なのでまっすぐ。後ろへ倒れる時の2枚目（崩れ落ちる）は宙にいる絵なので、そのまま回し続けて寝かせる
+                classStr += ' fall-art pose-' + p._pose;
+                // 回した時に土俵へ沈む・浮く量（css/battle.css）は体の大きさに比例するので、その倍率を渡す
+                //   回す軸は足の裏（箱の上から 160 − 13.5×縦の倍率）なので、縦の倍率も渡す
+                const vs = p.visualScale ? p.visualScale() : { x: 1, y: 1 };
+                const fs = ((Math.abs(vs.x) + Math.abs(vs.y)) / 2).toFixed(3);
+                const fsy = (Math.abs(vs.y) * (POSE_BODY_SCALE[p._pose] || [1, 1])[1]).toFixed(3);
+                if (p.el.style.getPropertyValue('--fall-s') !== fs) p.el.style.setProperty('--fall-s', fs);
+                if (p.el.style.getPropertyValue('--fall-sy') !== fsy) p.el.style.setProperty('--fall-sy', fsy);
+                const fp = FALL_POSES[p._fallKind];
+                const dir = (p._fallKind === 'fwd' ? 1 : -1) * (p._face === -1 ? -1 : 1);   // 右へ倒れるなら +
+                if (fp && p._pose === fp[0] && p._fallDirAt) classStr += dir > 0 ? ' fall-tip-r' : ' fall-tip-l';
+                else if (fp && p._pose === fp[1] && p._fallKind === 'back') classStr += dir > 0 ? ' fall-roll-r' : ' fall-roll-l';
+            }
+            else if (p.fallDir === 'left') classStr += ' fall-left';
+            else if (p.fallDir === 'right') classStr += ' fall-right';
         } else {
             if (p.charge >= p.nageNeed()) classStr += ' charge-max';
             else if (p.charge >= 50) classStr += ' charge-mid';
@@ -1239,7 +1255,7 @@ class UIManager {
         const box = p.el.querySelector('.rikishi-body');
         if (!box) return;
         p._bodyFile = file; p._bodyChar = charId; p._bodyFace = null;   // recolorBody で使う
-        ['sit', 'ready', 'win1', 'win2', 'yori', 'yori_front', 'inashi2', 'harite', 'buchikamashi', ...WALK_POSES].forEach(pose => {
+        ['sit', 'ready', 'win1', 'win2', 'yori', 'yori_front', 'inashi2', 'harite', 'buchikamashi', ...WALK_POSES, ...FALL_POSES.fwd, ...FALL_POSES.back].forEach(pose => {
             let img = box.querySelector(`img.body-img[data-pose="${pose}"]`);
             const pf = bodyPoseFile(file, pose);
             if (pf === file) { if (img) img.remove(); return; }
@@ -1311,7 +1327,7 @@ class UIManager {
     /** 体の色を変える絵を、先に作っておく（取組の準備の時に） */
     warmBody(p, faceSrc) {
         if (!p._bodyFile) return;
-        ['stand', 'sit', 'ready', 'win1', 'win2', 'yori', 'yori_front', 'yori_back', 'inashi2', 'harite', 'buchikamashi', ...WALK_POSES].forEach(pose => {
+        ['stand', 'sit', 'ready', 'win1', 'win2', 'yori', 'yori_front', 'yori_back', 'inashi2', 'harite', 'buchikamashi', ...WALK_POSES, ...FALL_POSES.fwd, ...FALL_POSES.back].forEach(pose => {
             const file = pose === 'stand' ? p._bodyFile : bodyPoseFile(p._bodyFile, pose);
             Dressing.bodySrc(file, p._bodyChar, p.id, faceSrc);
         });
@@ -1333,7 +1349,9 @@ class UIManager {
             const fl = (POSE_HEAD_SHIFT[ip] && p._face === -1) ? -1 : 1;
             const t = `scale(${s.x * ix * fl}, ${s.y * iy})`;
             if (img.style.transform !== t) img.style.transform = t;
-            img.style.transformOrigin = 'bottom center';
+            // 縮める軸は箱の下の端（ふつうの絵は箱いっぱいで、絵の下に 13.5 の余白）。縦に高い絵（POSE_FRAME_H）は足の裏が絵の下の端なので、
+            //   軸を 13.5 下にずらしてそろえる（そうしないと、大きい力士ほど足が土俵に沈み、小さい力士ほど浮く）
+            img.style.transformOrigin = POSE_FRAME_H[ip] ? 'center calc(100% + 13.5px)' : 'bottom center';
             const o = ip === pose ? '1' : '0';
             if (img.style.opacity !== o) img.style.opacity = o;
         });
@@ -1346,7 +1364,12 @@ class UIManager {
         //   （箱の中で絵の上の端が 133×(1-py) 下がり、力士ごと 13.5×(1-py) 上がるので、合わせて 146.5×(1-py)）
         const hv = (p.baseStats && p.baseStats.height) || 3;
         const adj = (POSE_HEAD_ADJUST[pose] && POSE_HEAD_ADJUST[pose][hv]) || 0;   // ポーズ・身長ごとの手直し
-        const drop = Math.round(s.y * (146.5 * (1 - py) + (POSE_HEAD_DROP[pose] || 0) * (130 / 478) * py)) + adj;
+        let drop = Math.round(s.y * (146.5 * (1 - py) + (POSE_HEAD_DROP[pose] || 0) * (130 / 478) * py)) + adj;
+        if (/^fall/.test(pose)) {
+            // 倒れの絵：あご（顔の箱の下の端）を、体の絵の上の決まった所へ（足の裏は箱の上から 146.5）。身長で顔の高さがずれないように
+            const ht = p.headTop ? p.headTop() : -35;
+            drop = Math.round(146.5 - s.y * py * (130 / 478) * (FALL_STAND_CHIN - (POSE_HEAD_DROP[pose] || 0)) - ht - 80) + (FALL_HEAD_ADJUST[hv] || 0);
+        }
         const m = drop ? drop + 'px' : '';
         // 顔を前へずらす（寄りの体は前かがみで、頭が向いている方に出る）
         const adjX = (POSE_HEAD_ADJUST_X[pose] && POSE_HEAD_ADJUST_X[pose][hv]) || 0;   // ポーズ・身長ごとの横の手直し
@@ -1406,6 +1429,61 @@ class UIManager {
                 if (hidden && hidden.style.display !== 'none') hidden.style.display = 'none';
             }
         }
+        this.yoriArmFront(p, opp, half);
+    }
+
+    /**
+     * 片方だけの寄り：相手の胴より外に出ている所（腕）を、寄っている側の体より手前に出す。
+     *   寄っている側の体は相手の胴の端の縦の線で切っているので、そのままだと相手の腕が体の下に隠れ、腕がまっすぐ切れて見える。
+     *   相手の体の絵をもう1枚、寄っている側より手前の層（z-index 13）に重ね、胴の端より外・寄っている側の顔より下だけを見せる。
+     *   位置・大きさ・呼吸の動きは毎回相手の体から写す
+     */
+    yoriArmFront(p, opp, on) {
+        if (!on || !opp || !opp.el) { if (p._armEl && p._armEl.style.display !== 'none') p._armEl.style.display = 'none'; return; }
+        const src = [...opp.el.querySelectorAll('.rikishi-body img.body-img')].find(im => im.style.opacity !== '0' && im.getAttribute('src'));
+        const oBody = opp.el.querySelector('.rikishi-body');
+        if (!src || !oBody) { if (p._armEl) p._armEl.style.display = 'none'; return; }
+        if (p._armEl && !p._armEl.isConnected) p._armEl = null;   // 取組を作り直した時
+        if (!p._armEl) {
+            const el = document.createElement('div');
+            el.className = 'rikishi-yori-arm';
+            el.style.cssText = 'position:absolute; width:130px; height:160px; left:0; bottom:35px; z-index:13; pointer-events:none;';
+            const body = document.createElement('div');
+            body.style.cssText = 'position:relative; width:100%; height:100%; transform-origin:bottom center;';
+            const img = document.createElement('img');
+            img.className = 'body-img';
+            body.appendChild(img); el.appendChild(body);
+            opp.el.parentNode.appendChild(el);
+            p._armEl = el; p._armBody = body; p._armImg = img;
+        }
+        const el = p._armEl, img = p._armImg;
+        if (el.style.display !== '') el.style.display = '';
+        el.style.left = opp.el.style.left; el.style.bottom = opp.el.style.bottom;
+        const ot = getComputedStyle(opp.el).transform, bt = getComputedStyle(oBody).transform;
+        el.style.transform = ot === 'none' ? '' : ot;
+        p._armBody.style.transform = bt === 'none' ? '' : bt;
+        if (img.getAttribute('src') !== src.getAttribute('src')) img.src = src.getAttribute('src');
+        for (const k of ['position', 'top', 'bottom', 'left', 'width', 'height', 'maxWidth', 'transform', 'transformOrigin']) if (img.style[k] !== src.style[k]) img.style[k] = src.style[k];
+        // 見せる所（相手の箱の中の座標）：胴の端より寄っている側。寄っている側の顔の所だけは丸く抜く（顔はいつも手前）
+        const myL = parseFloat(p.el.style.left) || 0, opL = parseFloat(opp.el.style.left) || 0;
+        const os = opp.visualScale ? opp.visualScale() : { x: 1, y: 1 };
+        const op = opp._pose || 'stand', [ox] = POSE_BODY_SCALE[op] || [1, 1];
+        const ow = 130 * (POSE_FRAME_W[op] || 478) / 478 * Math.abs(os.x * ox);
+        const toMe = myL >= opL ? 1 : -1;
+        const edge = 65 + toMe * ow * YORI_CLIP_BODY;
+        const x = edge.toFixed(1);
+        const clip = toMe > 0 ? `polygon(${x}px -999px, 999px -999px, 999px 999px, ${x}px 999px)`
+                              : `polygon(-999px -999px, ${x}px -999px, ${x}px 999px, -999px 999px)`;
+        if (el.style.clipPath !== clip) el.style.clipPath = clip;
+        const head = p.el.querySelector('.head'), br = opp.el.getBoundingClientRect();
+        let mask = '';
+        if (head && br.height) {
+            const hr = head.getBoundingClientRect(), k = 160 / br.height;
+            const cx = ((hr.left + hr.right) / 2 - br.left) * k, cy = ((hr.top + hr.bottom) / 2 - br.top) * k;
+            const rx = hr.width * k * 0.46, ry = hr.height * k * 0.5;
+            mask = `radial-gradient(${rx.toFixed(1)}px ${ry.toFixed(1)}px at ${cx.toFixed(1)}px ${cy.toFixed(1)}px, transparent 96%, #000 100%)`;
+        }
+        if (el.style.maskImage !== mask) { el.style.maskImage = mask; el.style.webkitMaskImage = mask; }
     }
 
     /**
@@ -1469,6 +1547,7 @@ class UIManager {
         this.animTimer = setTimeout(() => {
                 if (loser.x < winner.x) loser.fallDir = 'left';
                 else loser.fallDir = 'right';
+                loser._fallDirAt = performance.now();   // 倒れの絵の2枚目はここから FALL_FIRST_MS 後（game.js の updatePoses）
                 this.draw(this.game.p1, this.game.p2);
                 this.animTimer = null;
             }, delay);
@@ -1877,11 +1956,16 @@ class UIManager {
 
         el.textContent = amount < 1 ? amount.toFixed(1) : Math.floor(amount);
 
-        const randX = (Math.random() * 40) - 20;
+        // 数字は力士の外側（相手の左にいれば左、右にいれば右）に出す。体の幅（見た目の倍率）の分だけ外へ
+        const gm = this.game, opp = gm && gm.p1 && gm.p2 ? (target === gm.p1 ? gm.p2 : gm.p1) : null;
+        const out = opp ? (target.x <= opp.x ? -1 : 1) : 0;
+        const vs = target.visualScale ? Math.abs(target.visualScale().x) : 1;
+        const randX = (Math.random() * 16) - 8;
         const randY = (Math.random() * 20) - 10;
-        const x = target.x + 65 + randX;
+        const x = target.x + 65 + out * 62 * vs + randX;
         const y = 200 + randY;
         el.style.left = `${x}px`;
+        el.style.translate = "-50% 0";   // x は数字の真ん中
         el.style.top = `${y}px`;
         this.els.stage.appendChild(el);
 
@@ -2176,6 +2260,10 @@ class UIManager {
                 const icons = document.querySelectorAll('.char-select-icon:not(.inactive):not(.secret-hidden)');
 
                 for (let ic of icons) { const r = ic.getBoundingClientRect(); if (this.isHit(e.clientX, e.clientY, r)) { hitIconID = parseInt(ic.dataset.id); break; } }
+                // カードの顔を押して同じカードの上で離した（＝ただ押しただけ）、またはもう選んでいる力士を同じカードへ置いた時は何もしない
+                //   （選び直しにすると、押すたびに名前の読み上げと登場の動きが出てしまう）
+                const chars = this.game.state.chars;
+                if ((hitP1 && (dragSource === 'p1' || chars.p1 === dragId)) || (hitP2 && (dragSource === 'p2' || chars.p2 === dragId))) return;
                 if (hitP1) {
                     this.game.selectChar('p1', dragId);
                     if (dragSource === 'p2') this.game.selectChar('p2', null);
@@ -2195,7 +2283,8 @@ class UIManager {
     moveGhost(ghost, x, y) { ghost.style.left = x + 'px'; ghost.style.top = y + 'px'; }
     isHit(x, y, rect) { return (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom); }
 
-    updatePreview(playerId, charId) {
+    /** opts.noDock：登場の動きをしない（キーでカーソルを動かした時の下見。動くのは決めた時だけ） */
+    updatePreview(playerId, charId, opts = {}) {
         const container = document.getElementById(`preview-${playerId}`);
         if (!container) return;
 
@@ -2425,7 +2514,7 @@ class UIManager {
         }
         container.innerHTML = html;
         // 登場：タイプごとにポーズを切り替えて入ってくる（js/ui/card_dock.js）
-        if (charData) CardDock.play(container, bodyImageFile(playerId, isCPU, previewChar), charData, playerId, bodyScale(charData.weight || 3, charData.height || 3));
+        if (charData && !opts.noDock) CardDock.play(container, bodyImageFile(playerId, isCPU, previewChar), charData, playerId, bodyScale(charData.weight || 3, charData.height || 3));
     }
 
     /**
@@ -3151,7 +3240,10 @@ const FmtSelect = {
         it.pop.classList.toggle('open', open);
         it.btn.classList.toggle('open', open);
     },
-    closeAll() { this.list.forEach(it => { it.pop.classList.remove('open'); it.btn.classList.remove('open'); }); },
+    closeAll() {
+        this.list.forEach(it => { it.pop.classList.remove('open'); it.btn.classList.remove('open'); });
+        if (typeof StageMenu !== 'undefined') StageMenu.closeAll();
+    },
 
     refresh(it) {
         const opts = [...it.sel.options];
@@ -3165,6 +3257,41 @@ document.addEventListener('DOMContentLoaded', () => FmtSelect.init());
 if (document.readyState !== 'loading') FmtSelect.init();
 
 /**
+ * 相撲形式の「土俵設定」：→ の札を押すと、土俵の決め方（ランダム土俵・文化的土俵で固定）の小さなメニューが札の下に出る。
+ * 中のスイッチはこれまでと同じ id なので、遠隔の同期・土俵の決め方（stages.js）はそのまま
+ */
+const StageMenu = {
+    init() {
+        document.querySelectorAll('.fmt-stage-btn').forEach(btn => {
+            if (btn.dataset.stageMenu) return;
+            btn.dataset.stageMenu = '1';
+            const menu = btn.parentElement.querySelector('.fmt-stage-menu');
+            btn.addEventListener('pointerdown', e => e.stopPropagation());
+            menu.addEventListener('pointerdown', e => e.stopPropagation());
+            btn.addEventListener('click', e => { e.stopPropagation(); this.toggle(btn); });
+        });
+        if (!this._doc) { this._doc = true; document.addEventListener('pointerdown', () => this.closeAll()); }
+    },
+    toggle(btn, open = !btn.classList.contains('open')) {
+        const menu = btn.parentElement.querySelector('.fmt-stage-menu');
+        if (open) {
+            if (typeof FmtSelect !== 'undefined') FmtSelect.closeAll();
+            if (typeof MatchCountGauge !== 'undefined') MatchCountGauge.toggle(false);
+            if (typeof RuleHelp !== 'undefined') RuleHelp.closeAll();
+        }
+        btn.classList.toggle('open', open);
+        if (menu) menu.classList.toggle('open', open);
+    },
+    closeAll() {
+        document.querySelectorAll('.fmt-stage-btn.open').forEach(b => b.classList.remove('open'));
+        document.querySelectorAll('.fmt-stage-menu.open').forEach(m => m.classList.remove('open'));
+    }
+};
+window.StageMenu = StageMenu;
+document.addEventListener('DOMContentLoaded', () => StageMenu.init());
+if (document.readyState !== 'loading') StageMenu.init();
+
+/**
  * 相撲形式の欄（個人戦・団体戦）：それぞれのルールの名前の横に虫眼鏡を付け、押すとそのルールの説明を出す。
  * 説明はルールの欄の入れ物（select・checkbox）の id ごと。もう一度押すか、ほかの所を押すと閉じる
  */
@@ -3174,7 +3301,9 @@ const RuleHelp = {
         'deuce-check': '全部取り終えて勝った数が並んだ時に、優勝決定戦を行います。決定戦は2勝の差がつくまで続きます。切ると、並んだ時は引き分けで終わります。',
         'adjust-check': '全員の強さを50、コストを2にそろえます。力士ごとの得意・不得意は残ります。',
         'onehit-check': 'お互いのタイリョクを1にして、初手じゃんけん無しで始めます。',
+        'janken-check': '立ち合いで、つかみ・かわし・ぶつかりのじゃんけんをします。切ると、じゃんけん無しで始めます（ゲキセン形式の時はいつも無し）。',
         'skill-check': '切ると、力士のギノウが働かなくなります。',
+        'stage-menu-btn': '土俵の決め方を変えます。→ を押すと、選べる物が出ます。',
         'random-stage-check': '土俵を選ばずに、ランダムな土俵で戦います。',
         'fixed-stage-check': '土俵を選ばずに、文化的土俵で戦います。ランダム土俵と両方入れた時は、こちらになります。',
         'team-cost-limit-select': '三人のコストの合計の上限です。',
@@ -3182,7 +3311,9 @@ const RuleHelp = {
         'team-dup-select': '「あり」にすると、同じ組に同じ力士を入れられます。',
         'team-adjust-check': '全員の強さを50、コストを2にそろえます。力士ごとの得意・不得意は残ります。',
         'team-onehit-check': 'お互いのタイリョクを1にして、初手じゃんけん無しで始めます。',
+        'team-janken-check': '立ち合いで、つかみ・かわし・ぶつかりのじゃんけんをします。切ると、じゃんけん無しで始めます（ゲキセン形式の時はいつも無し）。',
         'team-skill-check': '切ると、力士のギノウが働かなくなります。',
+        'team-stage-menu-btn': '土俵の決め方を変えます。→ を押すと、選べる物が出ます。',
         'team-random-stage-check': '土俵を選ばずに、ランダムな土俵で戦います。',
         'team-fixed-stage-check': '土俵を選ばずに、文化的土俵で戦います。ランダム土俵と両方入れた時は、こちらになります。'
     },

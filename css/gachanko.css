@@ -790,7 +790,7 @@
     35% { transform: translateY(-78px) scale(3.49); }
     50% { transform: translateY(-100px) scale(5.52); }
     70% { transform: translateY(-100px) scale(8.63); }
-    100% { transform: translateY(-100px) scale(14.00); }
+    100% { transform: translateY(-100px) scale(14.00); opacity: 1; }   /* 濃さを書いておかないと、元の濃さ 0 へ向かって薄れていき、景品の前に一瞬湯気が消える */
 }
 
 body.touch-mode .gc-room { background-image: url('../assets/img/gachanko/haikei_s.webp'); }
@@ -798,3 +798,7 @@ body.touch-mode .gc-room { background-image: url('../assets/img/gachanko/haikei_
     position: absolute; left: 50%; top: 40px; width: 43.75%; height: auto; transform: translateX(-50%);
     filter: drop-shadow(0 10px 9px rgba(70, 45, 20, 0.4));
 }
+/* 景品の間：噴き出した湯気（上の .gc-fog.go .gc-cloud）より強く効かせて、湯気を薄くし、後ろの霧のむらが見えるように。
+   噴き出しの最後の形（上へ 100px・14倍）から続ける */
+.gc-fog.go.hold .gc-cloud { animation: gcCloudHold3 1.2s ease-out forwards; }
+@keyframes gcCloudHold3 { from { opacity: 1; transform: translateY(-100px) scale(14); } to { opacity: 0.12; transform: translateY(-100px) scale(14); } }

@@ -977,7 +977,10 @@ const Keiko = {
         g.state.active = false;
         g.endGrapple && g.endGrapple();
         g.ui.stopOttoto && (g.ui.stopOttoto(g.p1), g.ui.stopOttoto(g.p2));
-        if (winner && loser) g.ui.triggerSlowMotion(loser, winner);
+        if (winner && loser) {
+            if (g.setFallKind) g.setFallKind(loser, winner, g.kimariteOf(winner, loser, reason));   // 倒れの絵（本番と同じ向き）
+            g.ui.triggerSlowMotion(loser, winner);
+        }
         else if (!winner) g.ui.triggerDoubleSlowMotion(g.p1, g.p2);
         if (this.cleared) return;
         let msg;

@@ -149,6 +149,22 @@ body:not(.touch-mode) #dressing-screen .dr-parts { right: 8px; scale: 0.95; tran
 .dr-fcard .cpu-switch-container, .dr-fcard .preview-badge-control, .dr-fcard .empty-dock-face { display: none !important; }
 .dr-fcard .rikishi-body { animation: none !important; }
 
-/* 直す段：カードと所持品を真ん中寄せに */
-body #dressing-screen.dr-edit #preview-dress.dr-card { left: 190px !important; }
-body #dressing-screen.dr-edit .dr-parts { right: 190px !important; }
+/* 直す段：カードと所持品を大きくして、題の下をいっぱいに使う（カード 400×600 を 1.2 倍＝480×720、所持品も同じ高さ）。
+   どちらも上下は題の下の真ん中（505px）にそろえる */
+body #dressing-screen.dr-edit #preview-dress.dr-card {
+    left: 90px !important; top: 148px !important; transform: none !important;
+    scale: 1.2 !important; transform-origin: left top !important;
+}
+body #dressing-screen.dr-edit .dr-parts {
+    right: 90px !important; top: 508px !important; transform: translateY(-50%) !important;
+    scale: 1 !important; width: 560px; height: 720px; padding: 22px 26px;
+}
+#dressing-screen.dr-edit .dr-parts .create-heading { font-size: 1.5rem; }
+#dressing-screen.dr-edit .dr-tabs .parts-cat { font-size: 1.25rem; padding: 9px 0; }
+#dressing-screen.dr-edit .dr-list { gap: 14px; }
+#dressing-screen.dr-edit .dr-part { height: 154px; }
+#dressing-screen.dr-edit .dr-part-name { font-size: 1.05rem !important; bottom: 7px; }
+#dressing-screen.dr-edit .dr-face.head { width: 100px; height: 100px; }
+#dressing-screen.dr-edit .dr-body { width: 112px; height: 112px; }
+#dressing-screen.dr-edit .dr-acc-icon { width: 108px; height: 100px; }
+#dressing-screen.dr-edit .dr-note { font-size: 1rem; }

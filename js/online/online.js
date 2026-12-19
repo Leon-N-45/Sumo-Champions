@@ -569,7 +569,7 @@ const Online = {
     //   公式戦は先に二勝した方の勝ち（三番勝負）。終わるとレートと番付が動く。
     // ---------------------------------------------------------------
     BEST_OF: 3,   // 公式戦の取組数（過半数＝2勝で決着）
-    NET_VERSION: 28,   // 遠征のやり取りの版。相手と違う時は対戦しない（古い版どうしだと途中で止まるため）
+    NET_VERSION: 29,   // 遠征のやり取りの版。相手と違う時は対戦しない（古い版どうしだと途中で止まるため）
     START_TIMEOUT_MS: 25000,   // 相手が見つかってから、これだけ待っても取組が始まらなければ取りやめる
     RANDOM_RULES: { matches: 2, deuce: true },   // ランダムマッチ：二番勝負・優勝決定戦あり（固定）
 
@@ -624,7 +624,7 @@ const Online = {
         set('team-dup-select', r.dup);
         const adj = document.getElementById('team-adjust-check');
         if (adj) adj.checked = false;   // 公式戦は「ちからを50に統一」なし
-        this.setChecks({ 'team-onehit-check': false, 'team-skill-check': true });   // ゲキセンモードなし・ギノウあり
+        this.setChecks({ 'team-onehit-check': false, 'team-skill-check': true, 'team-janken-check': true });   // ゲキセンモードなし・ギノウあり・じゃんけんあり
         if (window.teamGame && window.teamGame.ui) {
             window.teamGame.ui.updateTeamDisplay();
             window.teamGame.ui.checkStartCondition();
@@ -736,17 +736,19 @@ const Online = {
         this.closeLobby();
         this.leave();
         this.hideSearchPop();
-        this.prepick = false;
-        this.active = false;
-        this.started = false;
-        this.teamMode = false;
-        this.matchOver = false;
-        this.syncBodyClasses();
-        if (typeof game !== 'undefined' && game.state) {
-            game.state.isTeamMode = false;
-            game.state.teamCPUOverride = null;
-        }
+        // 遠征の印（体の class）と団体戦の印は、幕が閉じてから外す（先に外すと、幕が閉じるまでの間に
+        //   ふつうの個人戦・団体戦の選ぶ画面が一瞬見える）
         this.show('expedition-screen', () => {
+            this.prepick = false;
+            this.active = false;
+            this.started = false;
+            this.teamMode = false;
+            this.matchOver = false;
+            this.syncBodyClasses();
+            if (typeof game !== 'undefined' && game.state) {
+                game.state.isTeamMode = false;
+                game.state.teamCPUOverride = null;
+            }
             // 選ぶ画面を「選んでいない」状態に戻しておく（次に入った時に前の選択が残らないように）
             try { game.selectChar('p1', null, { silent: true }); game.selectChar('p2', null, { silent: true }); } catch (e) {}
             this.paintSeason();
@@ -917,7 +919,7 @@ const Online = {
         if (deuce) deuce.checked = rules.deuce;
         const adjust = document.getElementById('adjust-check');
         if (adjust) adjust.checked = false;   // ランダムマッチ・公式戦は能力調整なし
-        this.setChecks({ 'onehit-check': false, 'skill-check': true });   // ゲキセンモードなし・ギノウあり
+        this.setChecks({ 'onehit-check': false, 'skill-check': true, 'janken-check': true });   // ゲキセンモードなし・ギノウあり・じゃんけんあり
         document.getElementById('char-select-screen').classList.remove('active');
         game.startGame();
     },
@@ -1728,8 +1730,8 @@ const Online = {
     // ---------------------------------------------------------------
     // 友人戦：相撲形式は部屋を作った人が決める。入った側には同じ値を見せる（変えられない）
     // ---------------------------------------------------------------
-    FMT_IDS: ['match-count-select', 'deuce-check', 'adjust-check', 'onehit-check', 'skill-check', 'random-stage-check', 'fixed-stage-check',
-        'team-cost-limit-select', 'team-rule-select', 'team-dup-select', 'team-adjust-check', 'team-onehit-check', 'team-skill-check',
+    FMT_IDS: ['match-count-select', 'deuce-check', 'adjust-check', 'onehit-check', 'janken-check', 'skill-check', 'random-stage-check', 'fixed-stage-check',
+        'team-cost-limit-select', 'team-rule-select', 'team-dup-select', 'team-adjust-check', 'team-onehit-check', 'team-janken-check', 'team-skill-check',
         'team-random-stage-check', 'team-fixed-stage-check'],
 
     formatValues() {
@@ -1744,11 +1746,18 @@ const Online = {
     /** 部屋を作った側：相撲形式の今の値を送る（changed：変えた欄。つながった時は無し） */
     sendFormat(changed = null) {
         if (!this.link || !this.connected || !this.isHost || this.mode !== 'friend') return;
-        this.link.send({ t: 'fmt', vals: this.formatValues(), changed });
+        // 続けて変えた時に知らせが前後して届いても、古い値で上書きしないよう番号を付ける（sid：この端末の印）
+        this._fmtSid = this._fmtSid || Math.random().toString(36).slice(2, 10);
+        this._fmtSeq = (this._fmtSeq || 0) + 1;
+        this.link.send({ t: 'fmt', vals: this.formatValues(), changed, sid: this._fmtSid, seq: this._fmtSeq });
     },
 
     /** 入った側：届いた相撲形式を欄に入れる。変わった欄があれば知らせる */
     applyFormat(msg) {
+        if (msg.sid && msg.seq) {
+            if (msg.sid === this._fmtGotSid && msg.seq <= this._fmtGotSeq) return;   // 後から届いた古い知らせ
+            this._fmtGotSid = msg.sid; this._fmtGotSeq = msg.seq;
+        }
         const vals = msg.vals || {};
         this._applyingFmt = true;
         try {
@@ -2168,6 +2177,7 @@ const Online = {
         this.link.send({ t: 'tstart', rule: val('team-rule-select'), cost: val('team-cost-limit-select'), dup: val('team-dup-select'), bgm: this.chooseMatchBgm(),
             adjust: !!document.getElementById('team-adjust-check')?.checked,
             onehit: !!document.getElementById('team-onehit-check')?.checked,
+            janken: document.getElementById('team-janken-check')?.checked !== false,
             skills: document.getElementById('team-skill-check')?.checked !== false,
             stage: Stages.valid(game.state.stagePick),
             slotCPU: tst.slotCPU, slotLevel: tst.slotLevel, rand });
@@ -2185,7 +2195,7 @@ const Online = {
         set('team-dup-select', msg.dup);
         const adj = document.getElementById('team-adjust-check');
         if (adj) adj.checked = !!msg.adjust;
-        this.setChecks({ 'team-onehit-check': !!msg.onehit, 'team-skill-check': msg.skills !== false });
+        this.setChecks({ 'team-onehit-check': !!msg.onehit, 'team-skill-check': msg.skills !== false, 'team-janken-check': msg.janken !== false });
         game.state.stagePick = Stages.valid(msg.stage);   // 土俵も部屋を作った側の選んだものにそろえる
         // CPU の枠は部屋を作った側の記録にそろえる（途中の知らせが前後して届いても同じになるように）
         const tst = window.teamGame.state;
@@ -2297,7 +2307,8 @@ const Online = {
         const stage = Stages.valid(game.state.stagePick);
         const onehit = !!document.getElementById('onehit-check')?.checked;
         const skills = document.getElementById('skill-check')?.checked !== false;
-        this.link.send({ t: 'start', matches, deuce, adjust, onehit, skills, stage, bgm: this.chooseMatchBgm(), cpu: this.cpuState(), rand });
+        const janken = document.getElementById('janken-check')?.checked !== false;
+        this.link.send({ t: 'start', matches, deuce, adjust, onehit, janken, skills, stage, bgm: this.chooseMatchBgm(), cpu: this.cpuState(), rand });
         game.startGame();
     },
 
@@ -2329,7 +2340,7 @@ const Online = {
         if (deuce) deuce.checked = !!msg.deuce;
         const adjust = document.getElementById('adjust-check');
         if (adjust) adjust.checked = !!msg.adjust;   // 能力調整も部屋を作った側の設定にそろえる
-        this.setChecks({ 'onehit-check': !!msg.onehit, 'skill-check': msg.skills !== false });   // ゲキセンモード・ギノウも
+        this.setChecks({ 'onehit-check': !!msg.onehit, 'skill-check': msg.skills !== false, 'janken-check': msg.janken !== false });   // ゲキセンモード・ギノウ・じゃんけんも
         game.state.stagePick = Stages.valid(msg.stage);   // 土俵も部屋を作った側の選んだものにそろえる
         if (msg.cpu) ['p1', 'p2'].forEach(p => msg.cpu[p] && this.setCpu(p, msg.cpu[p].on, msg.cpu[p].level));
         if (msg.rand) ['p1', 'p2'].forEach(p => { if (msg.rand[p] !== undefined && msg.rand[p] !== null) game.state.chars[p] = msg.rand[p]; });

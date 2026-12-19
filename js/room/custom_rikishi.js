@@ -126,8 +126,9 @@ function clampInt(v, min, max, def) {
 // ■ 新力士入門の画面
 // ============================================================
 const CreateScreen = {
-    CANVAS_W: 320,          // キャンバスは真円（顔の形）
+    CANVAS_W: 320,          // キャンバスは真円（顔の形）。描く時の座標はこの大きさで数える
     CANVAS_H: 320,
+    RES: 2,                 // 絵そのものはこの倍の細かさで持つ（640×640 で保存。カードを大きくしてもぼやけないように）
     // 10色×4段。1段目は肌・髪など顔によく使う色。
     // 2〜4段目は同じ並び（赤・橙・黄・黄緑・緑・水色・青・藍・紫・桃）で、白に近い明るい色 → 鮮やかな色 → 濃い色
     COLORS: ['#111111', '#4a4a4a', '#9e9e9e', '#ffffff', '#fff1e0', '#fde3c8', '#f6d2b0', '#e8b08a', '#c47f55', '#8a5a3c',
@@ -136,7 +137,7 @@ const CreateScreen = {
              '#8e1b1b', '#a0522d', '#9e7e00', '#827717', '#1b5e20', '#006064', '#0d47a1', '#1a237e', '#4a148c', '#ad1457'],
 
     editingId: null,
-    // 保存していない変更があるか。あれば「保存」のボタンを紫にして目立たせる（css/create.css の .is-dirty）
+    // 保存していない変更があるか（「保存」のボタンの色はいつも白。.is-dirty は印だけ）
     _dirty: false,
     get dirty() { return this._dirty; },
     set dirty(v) {
@@ -183,7 +184,8 @@ const CreateScreen = {
     /** 保存していない変更があれば、捨ててよいか聞く。進んでよければ true */
     async confirmDiscard() {
         if (!this.dirty) return true;
-        return this.ask('保存していない変更があります。\n保存せずに移りますか？', '保存せずに移る');
+        // 「やめる」だと、移るのをやめるのか編集をやめるのか分からないので、戻る先をはっきり書く
+        return this.ask('保存していない変更があります。\n保存せずに移ると、変更は消えます。', '保存せずに移る', { cancelLabel: '編集にもどる' });
     },
 
     markDirty() { this.dirty = true; },
@@ -211,6 +213,7 @@ const CreateScreen = {
         w.classList.toggle('pick-mode', mode === 'pick');
         w.classList.toggle('edit-mode', mode === 'edit');
         this.renderList();
+        this.updatePreview();   // 何も選んでいない時の空のカード（create-empty）の出し入れ
     },
 
     /** 編集画面の「戻る」：保存していない変更は捨てて（確かめてから）、選ぶ画面へ */
@@ -338,7 +341,6 @@ const CreateScreen = {
         document.getElementById('create-accent').onclick = (e) => { if (e.target.id === 'create-accent') this.cancelAccent(); };
         this.setupAccentGraph();
         document.getElementById('create-save').onclick = () => this.save();
-        document.getElementById('create-delete').onclick = () => this.remove();
         // 新弟子一覧の下：選んでいる力士を直す（読み上げはしない）／消す
         document.getElementById('create-pick-edit').onclick = () => this.setMode('edit');
         document.getElementById('create-pick-delete').onclick = () => this.remove();
@@ -411,8 +413,10 @@ const CreateScreen = {
             if (!this.parts) this.parts = FaceParts.randomRecipe();
             this.drawnOver = false;
             this.faceMode = 'parts';
-            this.markDirty();
+            // パーツに切り替えただけ（おまかせの顔が入っただけ）では「保存していない変更」にしない。描いた物を消した時だけ
+            const was = this.dirty;
             this.renderParts();
+            this.dirty = was || hasDrawing;
         } else {
             // パーツで作った顔はそのまま残り、その上から描き足せる
             this.faceMode = 'draw';
@@ -472,7 +476,7 @@ const CreateScreen = {
             const b = document.createElement('button');
             b.className = 'parts-type' + (r[cat].type === id ? ' active' : '');
             const cv = document.createElement('canvas');
-            cv.width = 96; cv.height = ['eye', 'brow', 'mouth'].includes(cat) ? 54 : 96;   // 目・眉・口は横長の枠
+            cv.width = cv.height = 96;   // どのパーツも輪郭と同じ大きさの四角い枠
             const trial = FaceParts.normalize(r);
             trial[cat] = { ...trial[cat], type: id };
             FaceParts.renderPart(octx, trial, cat);
@@ -548,7 +552,7 @@ const CreateScreen = {
     //   描く道具はキャンバスに直接描き、次にズーム・移動する時に world へ書き写す。
     //   保存されるのは、キャンバスに見えている部分（これまでどおり）
     // ---------------------------------------------------------------
-    WORLD_K: 1.5,                     // world の細かさ（キャンバスの1点を何点で持つか）
+    WORLD_K: 2,                       // world の細かさ（キャンバスの1点を何点で持つか。RES と同じにして細かさを落とさない）
     WORLD_KEEP: 4,                    // 元に戻すの記録のうち、見切れ分まで持つ回数
     world: null,
     view: { s: 1, x: 0, y: 0 },       // world をキャンバスへ出す時の倍率とずらし
@@ -588,7 +592,7 @@ const CreateScreen = {
         l.clearRect(0, 0, lay.width, lay.height);
         l.imageSmoothingQuality = 'high';
         toWorld(l);
-        l.drawImage(this.canvas, 0, 0);
+        l.drawImage(this.canvas, 0, 0, W, H);
         l.globalCompositeOperation = 'destination-in';
         ellipse(l);
         c.globalCompositeOperation = 'lighter';
@@ -605,10 +609,11 @@ const CreateScreen = {
         const { s, x, y } = this.view, cx = W / 2, cy = H / 2;
         const ctx = this.ctx;
         ctx.save();
+        const P = this.RES;
         ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.clearRect(0, 0, W, H);
+        ctx.clearRect(0, 0, W * P, H * P);
         ctx.imageSmoothingQuality = 'high';
-        ctx.setTransform(s / k, 0, 0, s / k, cx + x - (cx + W) * s, cy + y - (cy + H) * s);
+        ctx.setTransform(P * s / k, 0, 0, P * s / k, P * (cx + x - (cx + W) * s), P * (cy + y - (cy + H) * s));
         ctx.drawImage(this.world, 0, 0);
         ctx.restore();
         this.applyMask();
@@ -644,9 +649,10 @@ const CreateScreen = {
     // ---------------------------------------------------------------
     setupCanvas() {
         const cv = document.getElementById('create-canvas');
-        cv.width = this.CANVAS_W; cv.height = this.CANVAS_H;
+        cv.width = this.CANVAS_W * this.RES; cv.height = this.CANVAS_H * this.RES;
         this.canvas = cv;
         this.ctx = cv.getContext('2d');
+        this.ctx.setTransform(this.RES, 0, 0, this.RES, 0, 0);   // 描く時は CANVAS_W×CANVAS_H の座標のまま
 
         // 画面の拡縮に関係なく、キャンバス上の座標へ直す
         const pos = (e) => {
@@ -669,7 +675,7 @@ const CreateScreen = {
                 return;
             }
             if (this.tool === 'fill') {
-                this.floodFill(Math.floor(p.x), Math.floor(p.y), this.color);
+                this.floodFill(p.x, p.y, this.color);
                 this.applyMask();
                 this.updatePreview();
                 return;
@@ -740,7 +746,8 @@ const CreateScreen = {
 
     /** 塗りつぶし：押した所とつながっている同じ色の範囲を塗る（線のふちのにじみも少し許す） */
     floodFill(x, y, hex) {
-        const W = this.CANVAS_W, H = this.CANVAS_H;
+        const W = this.CANVAS_W * this.RES, H = this.CANVAS_H * this.RES;
+        x = Math.floor(x * this.RES); y = Math.floor(y * this.RES);
         if (x < 0 || y < 0 || x >= W || y >= H) return;
         const img = this.ctx.getImageData(0, 0, W, H);
         const d = img.data;
@@ -779,7 +786,7 @@ const CreateScreen = {
         // パーツで作った顔に描き足した印（パーツに戻る時は、描き足した分が消えると知らせる）
         if (this.faceMode === 'draw') this.drawnOver = true;
         this.worldFresh = false;   // この後キャンバスが変わる
-        this.history.push({ img: this.ctx.getImageData(0, 0, this.CANVAS_W, this.CANVAS_H), world: this.world, view: { ...this.view } });
+        this.history.push({ img: this.ctx.getImageData(0, 0, this.canvas.width, this.canvas.height), world: this.world, view: { ...this.view } });
         if (this.history.length > 30) this.history.shift();
         // 大きな絵をたくさん持ちすぎないよう、直近 WORLD_KEEP 回より前は見切れ分の記録を手放す（そこまで戻すと見切れ分は消える）
         const old = this.history.length - 1 - this.WORLD_KEEP;
@@ -814,14 +821,22 @@ const CreateScreen = {
     },
 
     isCanvasEmpty() {
-        const d = this.ctx.getImageData(0, 0, this.CANVAS_W, this.CANVAS_H).data;
+        const d = this.ctx.getImageData(0, 0, this.canvas.width, this.canvas.height).data;
         for (let i = 3; i < d.length; i += 4) if (d[i] > 20) return false;
         return true;
     },
 
     /** 描いた顔を、他の力士と同じように「下の端に合わせて」使う画像にする */
     exportFace() {
-        return this.canvas.toDataURL('image/png');
+        // 640×640 を WebP で（PNG だと 1枚 300KB 近くになり、クラウド保存・対戦の送り合いが重くなる。WebP なら 40KB ほど）
+        const webp = this.canvas.toDataURL('image/webp', 0.9);
+        if (webp.startsWith('data:image/webp')) return webp;
+        // WebP で書き出せない端末（古い Safari など）は PNG。大きすぎる時は前と同じ 320×320 に縮める
+        const png = this.canvas.toDataURL('image/png');
+        if (png.length <= 160000) return png;
+        const c = document.createElement('canvas'); c.width = this.CANVAS_W; c.height = this.CANVAS_H;
+        const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(this.canvas, 0, 0, c.width, c.height);
+        return c.toDataURL('image/png');
     },
 
     loadFace(dataUrl) {
@@ -1117,8 +1132,7 @@ const CreateScreen = {
         document.querySelectorAll('.create-bg-swatch')
             .forEach(b => b.classList.toggle('active', b.dataset.color === f.bgColor));
 
-        // 新しく作る時は「保存」だけ、作った力士を直す時は「削除」「保存」
-        document.getElementById('create-delete').style.display = this.editingId ? '' : 'none';
+        // 削除は、選ぶ画面（新弟子一覧の下）だけに置く。作る画面は「保存」だけ（右上）
         document.getElementById('create-pick-delete').disabled = !this.editingId;
         document.getElementById('create-pick-edit').textContent = this.editingId ? '編集' : '作成';   // まだ作っていない番号を選んだ時は「作成」
         this.updatePreview();
@@ -1164,8 +1178,12 @@ const CreateScreen = {
             const box = document.getElementById('preview-create');
             if (!box || !this.form) return;
             // 登場の動きは画面を開いた最初の1回だけ（数値を変えるたびに飛び込んでくると見づらい。描く前に付ける：js/ui/card_dock.js）
-            if (this._cardShown) box.classList.add('no-dock');
+            // 選ぶ画面で、まだ誰も選んでいない（新しく作る枠）時は、顔の無い体を出さず、動かさない
+            const empty = this.mode === 'pick' && !this.editingId;
+            box.classList.toggle('create-empty', empty);
+            box.classList.toggle('no-dock', !!this._cardShown || empty);
             this.renderCard('create', box);
+            if (empty) return;   // 次に誰かを選んだ時に一度だけ登場の動きを見せる
             this._cardShown = true;
         });
     },
@@ -1219,7 +1237,7 @@ const CreateScreen = {
     },
 
     /** はい／いいえを選ぶ小さな画面を出す。はいなら true（single なら「OK」だけ） */
-    ask(message, okLabel = 'はい', { single = false, cancelLabel = 'やめる' } = {}) {
+    ask(message, okLabel = 'はい', { single = false, cancelLabel = 'キャンセル' } = {}) {
         return new Promise(resolve => {
             const wrap = document.getElementById('create-confirm');
             document.getElementById('create-confirm-msg').textContent = message;
@@ -1248,7 +1266,7 @@ const CreateScreen = {
 
         // 登録できない理由があれば、まとめて知らせる
         const errors = [];
-        if (!name) errors.push('四股名を入れてください');
+        if (!name) errors.push('ナマエを入れてください');
         else if (name.length > CustomRikishi.NAME_MAX) errors.push(`四股名は${CustomRikishi.NAME_MAX}文字までです`);
         if (!this.yomiOk(this.form.yomi)) errors.push(`ヨミは${this.YOMI_MAX}文字以内のひらがなで入力してください`);
         if (this.isCanvasEmpty()) errors.push('顔を描いてください');

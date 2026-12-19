@@ -423,6 +423,12 @@ class GameManager {
         if (this.keikoOn()) return !!(Keiko.lesson && Keiko.lesson.oneHit);   // 稽古は「ゲキセン」の時だけ
         return !!document.getElementById(this.state.isTeamMode ? 'team-onehit-check' : 'onehit-check')?.checked;
     }
+    /** 相撲形式の「初手じゃんけん」（切ると立ち合いのじゃんけん無し。稽古はゲキセンの時だけ無し） */
+    jankenOn() {
+        if (this.keikoOn()) return true;
+        const el = document.getElementById(this.state.isTeamMode ? 'team-janken-check' : 'janken-check');
+        return el ? el.checked : true;
+    }
     /** 相撲形式の「ギノウ」（切ると技能が働かない） */
     skillsOn() {
         if (this.keikoOn()) return false;
@@ -929,9 +935,9 @@ class GameManager {
 
     /**
      * 優勝の画面の秒読み。ボタンに「label (n)」と出し、0 になった時か押した時に onDone。
-     * 中断メニューを開いている間は止まる。戻り値はタイマー（呼んだ側の finalAdvanceTimer に入れる）
+     * 中断メニューを開いている間は止まる。戻り値はタイマー（呼んだ側の finalAdvanceTimer に入れる）。「力士選択へ」は 20 秒、ほかの「戻る」は 5 秒
      */
-    startFinalCountdown(btn, label, onDone, seconds = 5) {
+    startFinalCountdown(btn, label, onDone, seconds = (label === '力士選択へ' ? 20 : 5)) {
         let count = seconds;
         let timer = null;
         const done = () => { clearInterval(timer); onDone(); };
@@ -1115,7 +1121,7 @@ class GameManager {
             // 選んだ手は相手には見せない。10秒何も選ばなかった力士は 'none'（相手に向かって歩くだけで、どの手にも負ける）。
             // 選んだ手は力士に覚えておくので、遠征で入力が少し遅れて届いても同じになる
             // ゲキセンモードはじゃんけん無し：どれかの操作キーを押すと手をつき（'ready'）、二人とも手をついたら離れた所から始める（時間切れは無い）
-            const noJanken = this.oneHitOn();
+            const noJanken = this.oneHitOn() || !this.jankenOn();
             [[this.p1, this.p2], [this.p2, this.p1]].forEach(([p, opp]) => {
                 p.tachiaiT = (p.tachiaiT || 0) + 1;
                 if (p.tachiaiPick) return;
@@ -3103,6 +3109,13 @@ class GameManager {
         this.p2.spiritActive = false;
         this.p1.reversalActive = false;
         this.p2.reversalActive = false;
+        const kimarite = this.kimariteOf(winner, loser, reason);
+        this.stopInashiSound();
+        this.startSlowMotion(winner.name, loser, kimarite);
+    }
+
+    /** 決まり手（勝負ありの時の様子から。稽古でも倒れ方を決めるのに使う） */
+    kimariteOf(winner, loser, reason) {
         let kimarite = "決まり手不明";
 
         const hitDist = contactDist(this.p1, this.p2);
@@ -3135,9 +3148,7 @@ class GameManager {
                 }
             }
         }
-
-        this.stopInashiSound();
-        this.startSlowMotion(winner.name, loser, kimarite);
+        return kimarite;
     }
 
     /**
@@ -3189,6 +3200,11 @@ class GameManager {
                 pose = 'harite'; p._face = opp.x >= p.x ? 1 : -1;
             }
             if (pose === 'stand') pose = this.walkPose(p); else p._walkAt = 0;
+            // 負けて倒れる：倒れの絵があれば、1枚目 → 横に倒れ始める時（ui.js の triggerSlowMotion）から FALL_FIRST_MS 後に2枚目
+            if (p.isDefeated && p._fallKind && p.el && p.el.querySelector('img.body-img[data-pose="fall1"]')) {
+                const fp = FALL_POSES[p._fallKind];
+                pose = (p._fallDirAt && performance.now() - p._fallDirAt >= FALL_FIRST_MS) ? fp[1] : fp[0];
+            }
             this.ui.setPose(p, pose);
             // 片方だけの寄りは、寄っている側を手前（上の重なり）に出す。がっぷり四つ・寄りでない時はいつもの重なり
             const front = this.grapple.active && !this.grapple.mutual && this.grapple.master === p && !p.isDefeated;
@@ -3219,6 +3235,18 @@ class GameManager {
         return WALK_POSES[i];
     }
 
+    /** 倒れの絵の向き（前に落ちる／後ろへ倒れる）を決める。本番と稽古の両方から */
+    setFallKind(loser, winner, kimarite) {
+        loser._fallKind = null; loser._fallDirAt = 0;
+        if (loser.isThrown || kimarite.includes('不戦勝')) return;
+        const away = loser.x >= winner.x ? 1 : -1;
+        // 勇み足でも、後ずさり（後ろへ歩くキー）で出た時は、相手の方を向いたまま後ろへ倒れる
+        if (kimarite === '突き落とし' || (kimarite === '勇み足' && loser._walkDir !== -1)) {
+            loser._fallKind = 'fwd';
+            loser._face = (kimarite === '突き落とし' && loser.inashiStumble > 0 && loser._ottoDir) ? loser._ottoDir : away;
+        } else { loser._fallKind = 'back'; loser._face = -away; }
+    }
+
     startSlowMotion(wName, loser, kimarite) {
         this.state.shikiri = false;
         this.state.active = false;
@@ -3229,6 +3257,9 @@ class GameManager {
         loser.isDefeated = true;
         if(kimarite.includes('投げ')) loser.isThrown = true;
         const winner = (loser === this.p1) ? this.p2 : this.p1;
+        // 倒れの絵（config.js の FALL_POSES）：前に落ちる負けは向いている方へ、後ろへ倒れる負けは相手の方を向いたまま後ろへ。
+        //   投げ・不戦勝は今までどおり横に倒す。向きは見た目だけ（両方の画面で同じに決まる）
+        this.setFallKind(loser, winner, kimarite);
         this.ui.triggerSlowMotion(loser, winner);
         this.transitionAction = () => { this.endRound(wName, loser, kimarite); };
         this.transitionTimer = 90; // 1.5秒 (60fps × 1.5)
@@ -3317,7 +3348,7 @@ class GameManager {
             const onlineFinal = (typeof Online !== 'undefined' && Online.active);
             if (onlineFinal) Online.onFinalShown();   // 押せるようにする（観戦中なら、待っていた再戦などを進める）
             const rematchCall = onlineFinal ? "Online.finalAction('rematch')" : "game.rematch()";
-            const backLabel = onlineFinal ? btnLabel : `${btnLabel} (5)`;
+            const backLabel = onlineFinal ? btnLabel : `${btnLabel} (20)`;   // 力士選択へは 20 秒（startFinalCountdown）
             // ランダムマッチ・公式戦は、終わったら遠征の画面へ戻るだけ（公式戦はレートの変化も出す）
             const randomFinal = onlineFinal && Online.mode !== 'friend';
             const btnsHtml = randomFinal
@@ -3359,7 +3390,7 @@ class GameManager {
                                     return;
                                 }
                                 if (onlineFinal) {
-                                    // 友人戦：再戦するかは部屋を作った人が決める。何もしなければ5秒で力士選択へ（オフラインと同じ）
+                                    // 友人戦：再戦するかは部屋を作った人が決める。何もしなければ20秒で力士選択へ（オフラインと同じ）
                                     if (!Online.isHost) { Online.showFinalWait(container); return; }
                                     this.finalAdvanceTimer = this.startFinalCountdown(autoBtn, btnLabel, () => Online.finalAction('select'));
                                     return;

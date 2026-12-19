@@ -675,7 +675,7 @@ class TeamGameManager {
         // 公式戦・団体戦は、終わったら遠征の画面へ戻るだけ（レートの変化も出す）
         const btnsHtml = officialFinal
             ? `<div id="final-btn-container"><button id="auto-top-btn" class="btn" onclick="Online.finishAndReturn()">戻る (5)</button></div>`
-            : `<div id="final-btn-container"><button class="btn" onclick="${rematchCall}">同じ条件で再戦</button><button id="auto-top-btn" class="btn">力士選択へ${online ? '' : ' (5)'}</button></div>`;
+            : `<div id="final-btn-container"><button class="btn" onclick="${rematchCall}">同じ条件で再戦</button><button id="auto-top-btn" class="btn">力士選択へ${online ? '' : ' (20)'}</button></div>`;
         html += btnsHtml;
         const matchInfo = document.getElementById('match-info');
         // 勝ち負けが付いた時は、個人戦と同じリザルト画面（js/ui/result_screen.js）。引き分けは前のまま
@@ -713,7 +713,7 @@ class TeamGameManager {
                     return;
                 }
                 if (online) {
-                    // 友人戦：再戦するかは部屋を作った人が決める。何もしなければ5秒で編成へ（オフラインと同じ）
+                    // 友人戦：再戦するかは部屋を作った人が決める。何もしなければ20秒で編成へ（オフラインと同じ）
                     if (!Online.isHost) { Online.showFinalWait(container); return; }
                     countdown('力士選択へ', () => Online.finalAction('team-select'));
                     return;

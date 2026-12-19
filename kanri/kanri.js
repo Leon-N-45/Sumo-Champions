@@ -17,6 +17,17 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbxa6j1hZC4MS6TDBZPjEV2N
 // 表ごとの見せ方
 // ---------------------------------------------------------------
 const STAT = { kind: 'num', min: 1, max: 10 };
+// 引継ぎコードのお知らせの文の初め（ゲームの js/core/cloud_save.js の KEEP_MAIL と同じ文。{引継ぎコード} はゲームがその人のコードに置き換える）
+const KEEP_MAIL = {
+    'ID': 'keep-code', '送信': 'FALSE', '件名': '引継ぎコードのお知らせ',
+    '本文': '部屋名の登録ありがとうございます。\n'
+        + '機種を変える時などに、ドスコイン・ちゃんこの素・持ち物・入門した力士・部屋名・番付を別の端末へ移すための「引継ぎコード」をお送りします。\n\n'
+        + '引継ぎコード\n{引継ぎコード}\n\n'
+        + '新しい端末で「設定 → データの引継ぎ → この端末へ受け取る」から入れてください。\n'
+        + 'このコードは、設定の「データの引継ぎ」からもいつでも確かめられます。\n\n'
+        + 'コードを知っている人は、あなたのデータを持って行けてしまいます。人には教えないでください。\n'
+        + '一度使うと、新しいコードに変わります。'
+};
 const SHEET_UI = {
     CHARS: {
         title: '力士', icon: '力', card: true, nameCol: '名前', square: true,
@@ -81,7 +92,8 @@ const SHEET_UI = {
     },
     MAIL: {
         title: 'お手紙', icon: '手', nameCol: '件名', mark: '✉',
-        sub: r => [r['送信'] === 'TRUE' ? '届ける' : '止めている', (r['開始日'] || r['終了日']) ? `${r['開始日'] || ''}〜${r['終了日'] || ''}` : ''].filter(Boolean).join('・'),
+        // ID が keep-code の行は、引継ぎコードのお知らせの文（部屋名を登録した人に、ゲームが届ける。送信のチェックは使わない）
+        sub: r => String(r['ID'] || '').trim() === 'keep-code' ? '引継ぎコードのお知らせ（部屋名を登録した人に届く）' : [r['送信'] === 'TRUE' ? '届ける' : '止めている', (r['開始日'] || r['終了日']) ? `${r['開始日'] || ''}〜${r['終了日'] || ''}` : ''].filter(Boolean).join('・'),
         defaults: () => {
             const d = new Date(), z = n => String(n).padStart(2, '0');
             return { 'ID': `mail_${String(d.getFullYear()).slice(2)}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}`, '送信': 'FALSE' };
@@ -715,8 +727,11 @@ const App = {
                     ${ui.plain ? '<span class="k-plain">＋</span>' : ui.square ? '<span class="k-face k-face-new">＋</span>' : '<span class="k-thumb"><em>＋</em></span>'}<span class="k-item-main"><span class="k-item-name">${esc(a.values[ui.nameCol] || '新しい行')}<i class="k-tag new">追加</i></span>
                     <span class="k-item-sub">申請・保存すると行が足されます</span></span></button>`).join('');
             const cols = Data.head(sh).filter(Boolean);
+            // 引継ぎコードのお知らせの文（ID が keep-code の行）がまだ無ければ、作るボタンを出す
+            const hasKeep = sh === 'MAIL' && (Data.rows(sh).some(({ row }) => String(Draft.value(sh, row, 'ID') || '').trim() === 'keep-code') || adds.some(a => a.values['ID'] === 'keep-code'));
             return `<section class="k-sec"><h2 class="k-h2">${ui.title}<small>${q ? `${rows.length} / ${total}件` : `${total}件`}</small></h2>
                 <button class="k-btn k-add" data-add="${sh}">＋ ${ui.title}を足す</button>
+                ${sh === 'MAIL' && !hasKeep ? '<button class="k-btn k-add-keep">＋ 引継ぎコードのお知らせの文を作る</button>' : ''}
                 <div class="k-findbar"><input type="search" class="k-in k-find" data-sheet="${sh}" value="${esc((this._q || {})[sh] || '')}" placeholder="探す" enterkeyhint="search"></div>`
                 + (q && !rows.length ? '<div class="k-empty">見つかりません</div>' : '') + `
                 <div class="k-sortbar"><span>並び</span><select class="k-in k-sort" data-sheet="${sh}">
@@ -727,6 +742,7 @@ const App = {
         $('#k-main').innerHTML = (Data.demo ? this.demoNote() : '') + block(sheet) + (sheet2 ? block(sheet2) : '');
         $$('#k-main .k-item').forEach(b => { b.onclick = () => this.go({ tab: this.view.tab, sheet: b.dataset.sheet, row: +b.dataset.row }, true); });
         $$('#k-main .k-add').forEach(b => { b.onclick = () => this.addRow(b.dataset.add); });
+        $$('#k-main .k-add-keep').forEach(b => { b.onclick = () => this.addRow('MAIL', KEEP_MAIL); });
         this._sort = this._sort || {};
         $$('#k-main .k-sort').forEach(sel => { sel.onchange = () => { const cur = this._sort[sel.dataset.sheet] || { dir: 1 }; this._sort[sel.dataset.sheet] = { col: sel.value, dir: cur.dir || 1 }; this.paint(); }; });
         this._q = this._q || {};
@@ -755,12 +771,13 @@ const App = {
 
     demoNote() { return '<div class="k-demo">お試し中：スプシにはつながっていません（申請・保存はこの端末の中だけ）</div>'; },
 
-    addRow(sheet) {
+    addRow(sheet, preset = null) {
         const tempRow = Draft.newTempRow();
         const values = {};
         Data.head(sheet).forEach(h => { values[h] = ''; });
         const ui = SHEET_UI[sheet];
         if (ui.defaults) Object.assign(values, ui.defaults());
+        if (preset) Object.assign(values, preset);
         Draft.d.adds.push({ sheet, tempRow, values, label: '新しい行' });
         Draft.save();
         this.go({ tab: this.view.tab, sheet, row: tempRow }, true);
@@ -779,6 +796,9 @@ const App = {
         }).filter(g => g[1].length);
         const rest = head.filter(h => !used.has(h) && !adminOnly(h) && !(ui.hide || []).includes(h));
         if (rest.length) groups.push([groups.length ? 'そのほか' : ui.title, rest]);
+        // 引継ぎコードのお知らせの文（ID が keep-code）は、件名と本文だけ（プレゼント・期間は使わない。ID は変えると届かなくなる）
+        const keepMail = sheet === 'MAIL' && String(Draft.value(sheet, row, 'ID') || '').trim() === 'keep-code';
+        if (keepMail) groups.splice(0, groups.length, ...groups.filter(g => g[0] === '手紙'));
 
         let html = Data.demo ? this.demoNote() : '';
         // 一番上に、その物の絵（力士の顔・景品・土俵・曲のジャケット）
@@ -789,6 +809,7 @@ const App = {
             html += `<section class="k-sec"><h2 class="k-h2">画像</h2><div class="k-bigimg${sheet === 'CHARS' ? ' k-bigface' : ''}" style="${style}">${src ? `<img src="${esc(src)}" alt="" onerror="this.replaceWith('画像がありません')">` : '画像がありません'}</div></section>`;
         }
         if (ui.card) html += `<button class="k-btn k-btn-main k-cardbtn">カードを見る</button>`;
+        if (keepMail) html += '<div class="k-demo">部屋名を登録した人に、ゲームが届けます。本文の {引継ぎコード} の所に、その人のコードが入ります</div>';
         html += groups.map(([name, cols]) => `<section class="k-sec"><h2 class="k-h2">${esc(name)}</h2><div class="k-form">${cols.map(c => this.fieldHtml(sheet, row, c, ui)).join('')}</div></section>`).join('');
         // 最終更新日は直せない（スプシに書き込んだ時に Apps Script が入れる）。見るだけ
         if (head.includes('最終更新日')) {

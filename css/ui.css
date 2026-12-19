@@ -3107,3 +3107,39 @@ body.prepick-mode #char-select-screen .prepick-q { font-size: 7.5rem; }
 .app-header .nr-delta.down { color: #ff9b8a; }
 .app-header .nr-delta.out { opacity: 0; }
 @keyframes nrDeltaIn { from { opacity: 0; margin-top: 6px; } }
+
+/* 1P・2P の札は、マスの鉤枠（「」）の内側へ（上のマスの右下に出るコストを隠さないように）。
+   鉤枠（太さ 4px）のすぐ内側の上の端に置く */
+.nav-cursor .nav-cursor-tag,
+#team-select-screen .nav-cursor .nav-cursor-tag { top: 6px; min-width: 0; padding: 2px 5px 3px; font-size: 13px; }
+.nav-cursor.p1 .nav-cursor-tag { left: 6px; }
+.nav-cursor.p2 .nav-cursor-tag { right: 6px; }
+
+/* 見出し「力士選択」は「取組開始」と同じ大きさ・同じ所に（そろったら字だけが入れ替わって見えるように）。
+   下の説明の字の大きさもそろえて、見出しの高さがずれないようにする */
+:is(#char-select-screen, #team-select-screen) .char-select-title-img { height: min(92px, calc(var(--grid-top) - 52px)) !important; margin-bottom: 2px !important; }
+:is(#char-select-screen, #team-select-screen) .char-select-desc:not(.select-card-guide) { font-size: 0.85rem !important; line-height: 1.2; }
+/* 1P・2P の札は、カードの上の「Player1・Player2」と同じ見た目（色の字に黒い太いふち。箱は無し） */
+.nav-cursor .nav-cursor-tag,
+#team-select-screen .nav-cursor .nav-cursor-tag {
+    background: none !important; border: none; padding: 0; top: 4px;
+    font-family: "M PLUS Rounded 1c", sans-serif; font-weight: 800; font-size: 17px; line-height: 1;
+    -webkit-text-stroke: 4px #000; paint-order: stroke; text-shadow: none;
+}
+.nav-cursor.p1 .nav-cursor-tag { color: #7fb6d6; left: 7px; }
+.nav-cursor.p2 .nav-cursor-tag { color: #d46a6a; right: 7px; }
+/* 見出しの下の説明は、高さを1行分に決めておく（団体戦の「コスト合計が 9 以下に…」は大きな数字の字で背が高く、その分だけ見出しが上にずれていたので）。
+   はみ出す分は上下に半分ずつ */
+:is(#char-select-screen, #team-select-screen) .char-select-desc:not(.select-card-guide) { height: 1.2em; display: flex; align-items: center; justify-content: center; white-space: nowrap; }
+
+/* --- 土俵設定：→ の札（取組数の札と同じ形）と、札の上に出る小さなメニュー（js/ui/ui.js の StageMenu） --- */
+.fmt-stage-btn { display: inline-flex; align-items: center; justify-content: center; }   /* 矢印は絵（字だと上下の真ん中に来ない） */
+.fmt-stage-btn svg { width: 20px; height: 20px; display: block; }
+.fmt-stage-btn.open { background: #745399; color: #fff; }
+.fmt-gauge.fmt-stage-menu { top: auto; bottom: calc(100% + 12px); width: 300px; padding: 4px 0; }
+.fmt-gauge.fmt-stage-menu::before { top: auto; bottom: -8px; transform: rotate(225deg); }
+:is(#format-popover, #team-format-popover) .fmt-stage-menu .popover-row { flex: none; height: 56px; padding: 0 20px 0 22px; border-bottom: 1px solid #d9cfbd; }
+:is(#format-popover, #team-format-popover) .fmt-stage-menu .popover-row:last-child { border-bottom: none; }
+/* 団体戦は土俵設定が一番下の行（個人戦は隠した BGM の行が後ろにある） */
+#team-format-popover .format-body > .popover-row:nth-last-child(2) { border-bottom: 1px solid #d9cfbd; }
+#team-format-popover .format-body > .popover-row:last-child { border-bottom: none; }

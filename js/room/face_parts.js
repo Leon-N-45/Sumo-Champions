@@ -69,7 +69,7 @@ const FaceParts = {
 
     // パーツごとに選べる色（1つ目が初期の色。肌と髪は元の絵から拾った色を先頭に置く）
     COLORS: {
-        face: ['#fbc5a6', '#fdac75', '#e6a273', '#f6d4c4', '#d99a6c', '#b87a52', '#8a5a3a', '#f2c9b8'],
+        face: ['#f6d4c4', '#f2c9b8', '#fbc5a6', '#fdac75', '#e6a273', '#d99a6c', '#b87a52', '#8a5a3a'],   // 左が一番明るく、右へいくほど暗く
         hair: ['#31322b', '#232323', '#474745', '#3d2b20', '#6a4a32', '#9e9e9e', '#e2e2e2', '#7a2a24'],
         brow: ['#2e2a26', '#232323', '#4a3a2e', '#7a6a5a', '#d8d8d8'],
         eye: ['#6b4430', '#4a2e1e', '#2a1a12', '#4f7fa8', '#4f7f4f', '#7a4f9a'],
@@ -79,7 +79,7 @@ const FaceParts = {
 
     // スライダー：[項目, 名前, 最小, 最大, 刻み]
     SLIDERS: {
-        face: [['w', '幅', 0.88, 1.12, 0.01]],
+        face: [['w', '横幅', 0.88, 1.12, 0.01], ['h', '縦幅', 0.88, 1.12, 0.01]],
         brow: [['y', '高さ', -12, 12, 1], ['angle', '角度', -18, 18, 1]],
         eye: [['y', '高さ', -12, 12, 1], ['gap', '間隔', -12, 12, 1], ['size', '大きさ', 0.8, 1.3, 0.05]],
         nose: [['y', '高さ', -12, 12, 1], ['size', '大きさ', 0.8, 1.35, 0.05]],
@@ -88,7 +88,7 @@ const FaceParts = {
 
     defaultRecipe() {
         return {
-            face: { type: 'egg', color: '#fbc5a6', w: 1 },
+            face: { type: 'egg', color: '#fbc5a6', w: 1, h: 1 },
             hair: { type: 'chonmage', color: '#31322b' },
             brow: { type: 'thick', color: '#2e2a26', y: 0, angle: 0 },
             eye: { type: 'normal', color: '#6b4430', y: 0, gap: 0, size: 1 },
@@ -106,7 +106,7 @@ const FaceParts = {
         const between = (a, b) => a + Math.random() * (b - a);
         const hairColor = pick(this.COLORS.hair.slice(0, 3));
         return {
-            face: { type: typeOf('face'), color: pick(this.COLORS.face.slice(0, 6)), w: +between(0.94, 1.08).toFixed(2) },
+            face: { type: typeOf('face'), color: pick(this.COLORS.face.slice(0, 6)), w: +between(0.94, 1.08).toFixed(2), h: +between(0.96, 1.05).toFixed(2) },
             hair: { type: pick(['chonmage', 'chonmage', 'chonmage', 'chonmage', 'oicho', 'oicho', 'bozu', 'short', 'zanbara', 'shichisan', 'allback', 'maegami']), color: hairColor },
             brow: { type: pick(['thick', 'thick', 'thick', 'thin', 'arch', 'peak', 'fude', 'short', 'bushy', 'agari']), color: '#2e2a26', y: Math.round(between(-3, 3)), angle: Math.round(between(-8, 8)) },
             eye: { type: pick(['normal', 'normal', 'normal', 'round', 'big', 'narrow', 'tsuri', 'tare', 'sanpaku', 'sleepy', 'futae', 'futae', 'smile', 'closed']), color: pick(this.COLORS.eye.slice(0, 3)), y: Math.round(between(-3, 3)), gap: Math.round(between(-3, 3)), size: +between(0.95, 1.1).toFixed(2) },
@@ -141,6 +141,8 @@ const FaceParts = {
     begin(ctx, size) {
         ctx.save();
         ctx.clearRect(0, 0, size, size);
+        // 絵の点の細かさ（入門の顔は 320 の座標を 640 の点で描く）。ぼかしの幅はこれに合わせる
+        this._px = ctx.canvas && size ? Math.max(1, ctx.canvas.width / size) : 1;
         ctx.scale(size / this.SIZE, size / this.SIZE);
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
@@ -177,18 +179,21 @@ const FaceParts = {
         const k = this.fitScale(r);
         ctx.translate(160, this.BASE_Y); ctx.scale(k, k); ctx.translate(-160, -312);   // 312：あご先
 
-        this.drawHairBack(ctx, r);
-        this.drawFace(ctx, r);
-        this.drawFaceShading(ctx, r);
-        this.drawCheeks(ctx, r);
-        this.drawBeardArea(ctx, r);
-        this.drawHair(ctx, r);
-        this.drawSweat(ctx, r);
-        this.drawEyes(ctx, r);
-        this.drawBrows(ctx, r);
-        this.drawNose(ctx, r);
-        this.drawMouth(ctx, r);
-        this.drawAccessory(ctx, r);
+        // 縦幅（face.h）：輪郭・髪・影はあご先を中心に縦に伸び縮みさせる。目・眉・鼻・口などは形を変えず、位置だけ同じ割合で動かす
+        const h = r.face.h || 1;
+        const tall = fn => { ctx.save(); ctx.translate(0, 312); ctx.scale(1, h); ctx.translate(0, -312); fn(); ctx.restore(); };
+        const at = (y, fn) => { ctx.save(); ctx.translate(0, (312 - y) * (1 - h)); fn(); ctx.restore(); };
+        const P = this.POS;
+        tall(() => { this.drawHairBack(ctx, r); this.drawFace(ctx, r); this.drawFaceShading(ctx, r); });
+        at(P.nose, () => this.drawCheeks(ctx, r));
+        at(P.mouth, () => this.drawBeardArea(ctx, r));
+        tall(() => this.drawHair(ctx, r));
+        at(P.brow, () => this.drawSweat(ctx, r));
+        at(P.eye, () => this.drawEyes(ctx, r));
+        at(P.brow, () => this.drawBrows(ctx, r));
+        at(P.nose, () => this.drawNose(ctx, r));
+        at(P.mouth, () => this.drawMouth(ctx, r));
+        at(P.eye, () => this.drawAccessory(ctx, r));
         ctx.restore();
     },
 
@@ -646,7 +651,7 @@ const FaceParts = {
         } else {
             // ひげ剃りあと：あご周りがうっすら暗い
             // ひげ剃りあと：口のまわりからあごへ、ふちをぼかした青っぽい影
-            ctx.filter = 'blur(7px)';
+            ctx.filter = `blur(${7 * (this._px || 1)}px)`;
             ctx.beginPath();
             ctx.moveTo(160 - g.jawW - 14, g.jawY - 30);
             ctx.quadraticCurveTo(160 - 46, top + 8, 160, top + 10);

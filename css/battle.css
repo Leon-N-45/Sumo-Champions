@@ -793,3 +793,23 @@
 /* 合図（オセ）の光は、三つまとめて光るように箱の外の光をそろえる。大きくなる動きはやめて、ぱっと明るくする */
 .gappuri-clock.gp-go, .gappuri-kind.gp-go, .gappuri-hint.gp-go { box-shadow: 0 0 16px rgba(90, 255, 110, 0.8); }
 @keyframes gpGo { 0% { filter: brightness(2); } 100% { filter: brightness(1); } }
+/* 倒れの絵（js/core/config.js の FALL_POSES）：横倒しの回転はしない。1枚目の間は足元を軸に倒れる方へ傾けていく（FALL_FIRST_MS と同じ長さ）。
+   2枚目（床に着いた絵）はまっすぐのまま、すぐに切りかえる */
+.rikishi.is-defeated.fall-art .rikishi-body { transition: none !important; }
+.rikishi.is-defeated.fall-art:not(.fall-roll-r):not(.fall-roll-l) .rikishi-body { transform: none !important; }   /* 回し続ける間（下の animation）は外す（!important は animation より強いので） */
+/* 回す軸は足の裏の線の真ん中（箱の上から 160 − 13.5×縦の倍率 --fall-sy）。回すと体の一番下が土俵より沈む・浮くので、その分（design/taore/7_yuka.js で測った px。
+   身長3・体重3の時の値に、体の大きさの倍率 --fall-s を掛ける）だけ上下させて、一番下がいつも土俵に着くように */
+.rikishi.is-defeated.fall-art .rikishi-body { transform-origin: 50% calc(160px - var(--fall-sy, 1) * 13.5px) !important; }
+.rikishi.is-defeated.fall-art.fall-tip-r .rikishi-body { transition: transform 0.32s ease-in !important; }
+.rikishi.is-defeated.fall-art.fall-tip-l .rikishi-body { transition: transform 0.32s ease-in !important; }
+.rikishi.is-defeated.fall-art.pose-fall1.fall-tip-r .rikishi-body { transform: translateY(calc(var(--fall-s, 1) * -7px)) rotate(28deg) !important; }
+.rikishi.is-defeated.fall-art.pose-fall1.fall-tip-l .rikishi-body { transform: translateY(calc(var(--fall-s, 1) * -7px)) rotate(-28deg) !important; }
+.rikishi.is-defeated.fall-art.pose-fall3.fall-tip-r .rikishi-body { transform: translateY(calc(var(--fall-s, 1) * -14.3px)) rotate(28deg) !important; }
+.rikishi.is-defeated.fall-art.pose-fall3.fall-tip-l .rikishi-body { transform: translateY(calc(var(--fall-s, 1) * -14.3px)) rotate(-28deg) !important; }
+/* 後ろへ倒れる時の2枚目（崩れ落ちる）：絵そのものが1枚目より寝ているので少し戻した所から、倒れる方へ回し続けて背中から落ちる。
+   最後は背中・お尻が土俵に着く所まで寝かせる */
+.rikishi.is-defeated.fall-art.fall-roll-r .rikishi-body { animation: fallRollR 0.5s linear forwards !important; }
+.rikishi.is-defeated.fall-art.fall-roll-l .rikishi-body { animation: fallRollL 0.5s linear forwards !important; }
+/* 8度 → 40度を減速しながら（コマの間はまっすぐ）。各コマの上下は design/taore/7_yuka.js roll が出した値 */
+@keyframes fallRollR { 0% { transform: translateY(calc(var(--fall-s, 1) * 3.6px)) rotate(8.0deg); } 10% { transform: translateY(calc(var(--fall-s, 1) * 5.8px)) rotate(14.1deg); } 20% { transform: translateY(calc(var(--fall-s, 1) * 7.8px)) rotate(19.5deg); } 30% { transform: translateY(calc(var(--fall-s, 1) * 5.0px)) rotate(24.3deg); } 40% { transform: translateY(calc(var(--fall-s, 1) * 1.7px)) rotate(28.5deg); } 50% { transform: translateY(calc(var(--fall-s, 1) * -1.2px)) rotate(32.0deg); } 60% { transform: translateY(calc(var(--fall-s, 1) * -3.5px)) rotate(34.9deg); } 70% { transform: translateY(calc(var(--fall-s, 1) * -5.4px)) rotate(37.1deg); } 80% { transform: translateY(calc(var(--fall-s, 1) * -6.8px)) rotate(38.7deg); } 90% { transform: translateY(calc(var(--fall-s, 1) * -7.6px)) rotate(39.7deg); } 100% { transform: translateY(calc(var(--fall-s, 1) * -7.9px)) rotate(40.0deg); } }
+@keyframes fallRollL { 0% { transform: translateY(calc(var(--fall-s, 1) * 3.6px)) rotate(-8.0deg); } 10% { transform: translateY(calc(var(--fall-s, 1) * 5.8px)) rotate(-14.1deg); } 20% { transform: translateY(calc(var(--fall-s, 1) * 7.8px)) rotate(-19.5deg); } 30% { transform: translateY(calc(var(--fall-s, 1) * 5.0px)) rotate(-24.3deg); } 40% { transform: translateY(calc(var(--fall-s, 1) * 1.7px)) rotate(-28.5deg); } 50% { transform: translateY(calc(var(--fall-s, 1) * -1.2px)) rotate(-32.0deg); } 60% { transform: translateY(calc(var(--fall-s, 1) * -3.5px)) rotate(-34.9deg); } 70% { transform: translateY(calc(var(--fall-s, 1) * -5.4px)) rotate(-37.1deg); } 80% { transform: translateY(calc(var(--fall-s, 1) * -6.8px)) rotate(-38.7deg); } 90% { transform: translateY(calc(var(--fall-s, 1) * -7.6px)) rotate(-39.7deg); } 100% { transform: translateY(calc(var(--fall-s, 1) * -7.9px)) rotate(-40.0deg); } }
