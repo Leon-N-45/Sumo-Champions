@@ -1,4 +1,50 @@
 /**
+ * キーの名前（画面に出す字）。キーボードの code と、マウスのボタン（Mouse0 など）
+ */
+const KeyNames = {
+    // 割り当ては e.code（キーの場所）で持つので、配列（US・日本語）が違っても同じ場所のキーが効く。
+    // 名前だけは配列に合わせる：ブラウザが教えてくれれば（navigator.keyboard.getLayoutMap）その字、無ければ言語で日本語配列か決める
+    SPECIAL: {
+        ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Space: 'Space', Enter: 'Enter', NumpadEnter: 'テンキーEnter',
+        ShiftLeft: '左Shift', ShiftRight: '右Shift', ControlLeft: '左Ctrl', ControlRight: '右Ctrl', AltLeft: '左Alt', AltRight: '右Alt',
+        Tab: 'Tab', Backspace: 'BS', CapsLock: 'Caps', Comma: ',', Period: '.', Slash: '/',
+        Mouse0: '左クリック', Mouse1: 'ホイール押し', Mouse2: '右クリック', Mouse3: 'マウス戻る', Mouse4: 'マウス進む'
+    },
+    // 記号のキー（配列で字が違う）
+    US: { Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']', Backslash: '\\', Semicolon: ';', Quote: "'", Backquote: '`', IntlYen: '¥', IntlRo: '\\' },
+    JIS: { Minus: '-', Equal: '^', IntlYen: '¥', BracketLeft: '@', BracketRight: '[', Backslash: ']', Semicolon: ';', Quote: ':', Backquote: '半角', IntlRo: '\\' },
+    map: null,       // getLayoutMap の結果（使えるブラウザだけ）
+    jis: typeof navigator !== 'undefined' && /^ja/i.test(navigator.language || ''),
+    /** 配列を調べる（起動時に1回。使えないブラウザでは言語で決めたまま） */
+    detect() {
+        try {
+            if (!navigator.keyboard || !navigator.keyboard.getLayoutMap) return Promise.resolve();
+            return navigator.keyboard.getLayoutMap().then(m => {
+                this.map = m;
+                this.jis = m.get('Quote') === ':' || m.get('BracketLeft') === '@';
+            }).catch(() => {});
+        } catch (e) { return Promise.resolve(); }
+    },
+    layoutName() { return this.jis ? '日本語配列' : 'US配列'; },
+    label(code) {
+        if (!code) return '';
+        if (this.SPECIAL[code]) return this.SPECIAL[code];
+        const sym = (this.jis ? this.JIS : this.US)[code];
+        if (sym) {
+            const c = this.map && this.map.get(code);
+            return (c && c.length === 1 && code !== 'Backquote') ? c : sym;
+        }
+        if (code.startsWith('Key')) return code.slice(3);
+        if (code.startsWith('Digit')) return code.slice(5);
+        if (code.startsWith('Numpad')) return 'テンキー' + code.slice(6).replace('Add', '+').replace('Subtract', '-').replace('Multiply', '*').replace('Divide', '/').replace('Decimal', '.');
+        return code;
+    },
+    isMouse(code) { return /^Mouse\d$/.test(code || ''); }
+};
+KeyNames.detect();
+window.KeyNames = KeyNames;
+
+/**
  * settings.js
  * 環境設定（音量・キーコンフィグ等）の保存・読込・適用を担当するクラス
  */
@@ -16,6 +62,26 @@ class SettingsManager {
             controls: {
                 p1: { l: 'KeyA', r: 'KeyD', u: 'KeyW', d: 'KeyS', g: 'KeyE' },
                 p2: { l: 'ArrowLeft', r: 'ArrowRight', u: 'ArrowUp', d: 'ArrowDown', g: 'Enter' }
+            },
+            // 操作方法ごとの割り当て（操作設定の画面 js/ui/keyconfig.js で変える）。1つの操作に1つ。
+            //   keyboard … キーボードのみ（キーの code）
+            //   kbmouse  … キーボード＋マウス（キーの code か、マウスのボタン Mouse0=左・Mouse1=真ん中・Mouse2=右）
+            //   gamepad  … コントローラ（u・d・g にボタンの番号。null は「標準」＝パッドの配置に合わせた今までの割り当て）
+            //   取組で使う controls は、その人の操作方法の割り当てから作る（syncControls）
+            binds: {
+                keyboard: {
+                    p1: { l: 'KeyA', r: 'KeyD', u: 'KeyW', d: 'KeyS', g: 'KeyE' },
+                    p2: { l: 'ArrowLeft', r: 'ArrowRight', u: 'ArrowUp', d: 'ArrowDown', g: 'Enter' }
+                },
+                kbmouse: {
+                    p1: { l: 'KeyA', r: 'KeyD', u: 'Mouse2', d: 'Space', g: 'Mouse0' },
+                    p2: { l: 'ArrowLeft', r: 'ArrowRight', u: 'Mouse2', d: 'Space', g: 'Mouse0' }
+                },
+                gamepad: { p1: null, p2: null },
+                // どのプリセットを選んでいるか（番号。'custom' は「自分で決める」）と、「自分で決める」の割り当て（無ければ null）
+                //   上の keyboard・kbmouse・gamepad は、選んでいる物の割り当て（取組はこちらを使う）
+                choice: { keyboard: { p1: 0, p2: 0 }, kbmouse: { p1: 0, p2: 0 }, gamepad: { p1: 0, p2: 0 } },
+                custom: { keyboard: { p1: null, p2: null }, kbmouse: { p1: null, p2: null }, gamepad: { p1: null, p2: null } }
             }
         };
         this.current = JSON.parse(JSON.stringify(this.defaultSettings));
@@ -45,14 +111,35 @@ class SettingsManager {
                     this.current.bgmDefault80 = true;
                     try { localStorage.setItem(this.saveKey, JSON.stringify(this.current)); } catch (e) {}
                 }
+                const db = this.defaultSettings.binds, pb = parsed.binds;
+                if (pb && pb.keyboard) {
+                    this.current.binds = {
+                        keyboard: { p1: { ...db.keyboard.p1, ...pb.keyboard.p1 }, p2: { ...db.keyboard.p2, ...pb.keyboard.p2 } },
+                        kbmouse: { p1: { ...db.kbmouse.p1, ...(pb.kbmouse || {}).p1 }, p2: { ...db.kbmouse.p2, ...(pb.kbmouse || {}).p2 } },
+                        gamepad: { p1: (pb.gamepad || {}).p1 || null, p2: (pb.gamepad || {}).p2 || null },
+                        choice: pb.choice || null,    // 無い時は KeyConfig.ensureChoice が、プリセットと見比べて決める
+                        custom: pb.custom || JSON.parse(JSON.stringify(db.custom))
+                    };
+                } else {
+                    // 操作設定ができる前に保存した人：キーボードは今までのキー、マウスは今までどおり（左右だけ今までのキー）
+                    const c = this.current.controls;
+                    this.current.binds = JSON.parse(JSON.stringify(db));
+                    this.current.binds.choice = null;
+                    ['p1', 'p2'].forEach(p => {
+                        Object.assign(this.current.binds.keyboard[p], c[p]);
+                        Object.assign(this.current.binds.kbmouse[p], { l: c[p].l, r: c[p].r });
+                    });
+                }
                 if (!parsed.p2GrabEnter) {
                     if (this.current.controls.p2.g === 'ShiftRight') this.current.controls.p2.g = 'Enter';
+                    if (this.current.binds.keyboard.p2.g === 'ShiftRight') this.current.binds.keyboard.p2.g = 'Enter';
                     this.current.p2GrabEnter = true;
                     try { localStorage.setItem(this.saveKey, JSON.stringify(this.current)); } catch (e) {}
                 }
             } catch(e) { console.error(e); }
         }
 
+        this.syncControls();
         // 読み込んだ音量データを設定画面のスライダーへ反映してから適用する
         this.syncVolumeUI();
         this.apply();
@@ -106,6 +193,7 @@ class SettingsManager {
     cancelMenu() {
         if (this.backup) {
             this.current = JSON.parse(JSON.stringify(this.backup));
+            this.syncControls();
             this.apply();
             this.updateUI();
         }
@@ -127,6 +215,32 @@ class SettingsManager {
         return this.inputModeOf(playerId) !== 'kbmouse';
     }
 
+    /** その人が取組で使う割り当ての組（キーボード＋マウスは、マウスが1つなので先の人だけ。二人ともならP2はキーボードのみの割り当て） */
+    bindSetOf(playerId, p1Cpu = false) {
+        const m = this.current.inputMode || {};
+        const mode = m[playerId] || 'kbmouse';
+        if (mode === 'kbmouse' && !(playerId === 'p2' && !p1Cpu && (m.p1 || 'kbmouse') === 'kbmouse')) return 'kbmouse';
+        return 'keyboard';
+    }
+
+    /** 割り当てから、取組で使うキー（controls）を作る。コントローラの人もキーボードの割り当てを使う（パッドの入力はそのキーとして流す） */
+    syncControls(p1Cpu = false) {
+        const b = this.current.binds || (this.current.binds = JSON.parse(JSON.stringify(this.defaultSettings.binds)));
+        ['p1', 'p2'].forEach(p => { this.current.controls[p] = { ...b[this.bindSetOf(p, p1Cpu)][p] }; });
+    }
+
+    /** 画面を動かすキー：マウスのボタンが入っている時は、キーボードのみの割り当て（選出の画面などはキーで選ぶため） */
+    menuKeys(playerId) {
+        // 団体戦の選出などで使う ←・まん中・→ のキー。今の割り当ての中のキーを使う（使っていないキーを出さない）。
+        //   マウスのボタン（キーボード＋マウス）はキーの代わりにならないので、まん中はほかの操作のキー（溜めなど）にする
+        const c = this.current.controls[playerId];
+        if (!c || !Object.values(c).some(k => KeyNames.isMouse(k))) return c;
+        const key = k => k && !KeyNames.isMouse(k);
+        const kb = (this.current.binds && this.current.binds.keyboard[playerId]) || {};
+        const mid = ['u', 'd', 'g'].map(a => c[a]).find(key) || kb.u;
+        return { ...c, l: key(c.l) ? c.l : kb.l, r: key(c.r) ? c.r : kb.r, u: mid };
+    }
+
     isGamepadAvailable() {
         return (typeof GamepadInput !== 'undefined') && GamepadInput.getPads().length > 0;
     }
@@ -134,6 +248,7 @@ class SettingsManager {
     setInputMode(playerId, mode) {
         if (!this.current.inputMode) this.current.inputMode = {};
         this.current.inputMode[playerId] = mode;
+        this.syncControls();
         this.updateInputModeUI();
         // 選択画面を開いている場合は、カーソルの表示をすぐ切り替える
         if (typeof MenuNav !== 'undefined') MenuNav.refreshCursors();
@@ -157,6 +272,9 @@ class SettingsManager {
                 sel.value = mode;
             });
 
+        // 設定の「操作」のカード：1P・2P の操作方法と割り当て（js/ui/keyconfig.js）
+        const sum = document.getElementById('setting-input-summary');
+        if (sum && typeof KeyConfig !== 'undefined') sum.innerHTML = KeyConfig.summaryHtml();
         const note = document.getElementById('input-mode-note');
         if (note) {
             note.textContent = available
@@ -203,13 +321,7 @@ class SettingsManager {
     updateKeyBtn(p, k) {
         const btn = document.getElementById(`key-${p}-${k}`);
         if(btn) {
-            let code = this.current.controls[p][k];
-            code = code.replace('Key', '');
-            if (code === 'ArrowUp') code = '↑';
-            if (code === 'ArrowDown') code = '↓';
-            if (code === 'ArrowLeft') code = '←';
-            if (code === 'ArrowRight') code = '→';
-            btn.textContent = code;
+            btn.textContent = KeyNames.label(this.current.controls[p][k]);
             btn.classList.remove('waiting');
         }
     }
@@ -223,6 +335,7 @@ class SettingsManager {
 
     handleKeyDown(e) {
         if (!this.waitingForKey) return false;
+        if (this.waitingForKey.keyconfig) return true;   // 操作設定の画面（js/ui/keyconfig.js）が受け取る
         e.preventDefault(); e.stopPropagation();
         const { p, k } = this.waitingForKey;
         this.current.controls[p][k] = e.code;

@@ -245,6 +245,11 @@ class Player {
         this.reversalActive = false;
 
         this.charge = (typeof cfg === 'function') ? cfg('CHARGE.START', 50) : 50;   // 取組の始めは溜めが半分ある
+        // リザルトに出す、この取組の成績（js/ui/result_screen.js）。数値なので遠隔の巻き戻しでも一緒に戻る
+        this.stInashi = 0;   // いなしが決まった数
+        this.stGrab = 0;     // 組んだ数（自分から掴んで組んだ時）
+        this.stCharge = 0;   // いちばん溜まった量
+        this.stT = 0;        // 取組の長さ（刻み。1P の分だけ数える）
         this.isDefeated = false;
         this.isThrown = false;
         this.isPushing = false;

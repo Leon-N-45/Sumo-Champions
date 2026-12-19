@@ -335,16 +335,32 @@ export class Ranking {
         // 復旧用：ゲームのセーブそのもの（localStorage の値。入門した力士は chars）。データが消えた人に、管理部屋から復旧コードを出して戻す
         addCol('saves', 'raw TEXT');
         // 引継ぎのコードの種類：'move'（本人が出した引継ぎ）・'restore'（管理部屋が出した復旧）
+        //   ・'keep'（部屋名を登録した人の、ずっと使える引継ぎコード。お手紙と設定に出す。期限なし・受け取る時にサーバーにある最後のセーブを渡す）
         addCol('transfers', "kind TEXT NOT NULL DEFAULT 'move'");
     }
 
-    /** 引継ぎ・復旧のコードを作って預ける（その人の前のコードで、まだ使われていない物は使えなくする） */
+    /**
+     * 引継ぎ・復旧のコードを作って預ける（その人の前のコードで、まだ使われていない物は使えなくする）。
+     *   ずっと使えるコード（keep）と、ほかの物（move・restore）は別に数える（片方を出しても、もう片方は消さない）
+     */
     newTransfer(player, bundle, kind) {
         const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // 見間違えやすい 0 O 1 I は使わない
         const code = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => A[b % A.length]).join('');
-        this.sql.exec('DELETE FROM transfers WHERE player = ? AND used IS NULL', player);
+        if (kind === 'keep') this.sql.exec("DELETE FROM transfers WHERE player = ? AND used IS NULL AND kind = 'keep'", player);
+        else this.sql.exec("DELETE FROM transfers WHERE player = ? AND used IS NULL AND kind != 'keep'", player);
         this.sql.exec('INSERT INTO transfers (code, player, bundle, created, kind) VALUES (?, ?, ?, ?, ?)', code, player, bundle, Date.now(), kind);
-        return { ok: true, code, expires: Date.now() + TRANSFER_MS };
+        return { ok: true, code, expires: kind === 'keep' ? null : Date.now() + TRANSFER_MS };
+    }
+
+    /** サーバーにある最後のセーブを、引継ぎと同じ形にする（無ければ null） */
+    savedBundle(p) {
+        const sv = this.sql.exec('SELECT raw, chars FROM saves WHERE id = ?', p.id).toArray()[0];
+        if (!sv || !sv.raw) return null;
+        let bundle = {};
+        try { bundle = JSON.parse(sv.raw); } catch (e) { bundle = {}; }
+        if (sv.chars) bundle.sumochamp_custom_rikishi = sv.chars;
+        bundle.sumochamp_player = JSON.stringify({ name: p.name || '', registered: !!p.name });
+        return bundle;
     }
 
     json(obj, status = 200) {
@@ -465,25 +481,40 @@ export class Ranking {
                 if (bundle.length > 1800000) return this.json({ error: 'too big' }, 413);
                 return this.json(this.newTransfer(me.id, bundle, 'move'));
             }
+            // ずっと使える引継ぎコード（部屋名を登録した人だけ。まだ使っていない物があればそれ、無ければ作る）
+            case '/rank/transfer/keep': {
+                const me = this.auth(body.id, body.secret);
+                if (!me) return this.json({ error: 'forbidden' }, 403);
+                if (me.banned) return this.json({ error: 'banned' }, 403);
+                if (!me.name) return this.json({ error: 'no name' }, 400);
+                const t = this.sql.exec("SELECT code FROM transfers WHERE player = ? AND used IS NULL AND kind = 'keep'", me.id).toArray()[0];
+                return this.json(t ? { ok: true, code: t.code, expires: null } : this.newTransfer(me.id, '{}', 'keep'));
+            }
             // 引継ぎのコードを入れて受け取る（新しい合言葉とセーブを返す）
             case '/rank/transfer/claim': {
                 const code = String(body.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
                 const t = this.sql.exec('SELECT * FROM transfers WHERE code = ?', code).toArray()[0];
-                if (!t || t.used || Date.now() - t.created > TRANSFER_MS) return this.json({ ok: false, error: 'コードが違うか、使えなくなっています' }, 404);
+                const keep = t && t.kind === 'keep';
+                if (!t || t.used || (!keep && Date.now() - t.created > TRANSFER_MS)) return this.json({ ok: false, error: 'コードが違うか、使えなくなっています' }, 404);
                 const p = this.player(t.player);
                 if (!p) return this.json({ ok: false, error: 'このデータはもうありません' }, 404);
                 if (p.banned) return this.json({ ok: false, error: 'このアカウントは止められています' }, 403);
+                // ずっと使えるコードは、受け取る時にサーバーにある最後のセーブを渡す
+                const kept = keep ? this.savedBundle(p) : null;
+                if (keep && !kept) return this.json({ ok: false, error: 'まだデータを預かっていません。前の端末でゲームを開いてから、もう一度試してください' }, 404);
                 const hex = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => b.toString(16).padStart(2, '0')).join('');
                 const secret = hex(16);
                 this.sql.exec('UPDATE players SET secret = ? WHERE id = ?', secret, p.id);
                 this.sql.exec('UPDATE transfers SET used = ?, old_secret = ?, bundle = ? WHERE code = ?', Date.now(), p.secret, '{}', code);
+                // 合言葉が変わるので、この人のほかのまだ使っていないコードも使えなくする（ずっと使えるコードは、新しい端末で出し直す）
+                this.sql.exec('DELETE FROM transfers WHERE player = ? AND used IS NULL', p.id);
                 // 受け取る端末が先に作っていた、まだ何もしていない名簿（名前も成績も無い）は消す
                 const old = body.old && this.auth(body.old.id, body.old.secret);
                 if (old && old.id !== p.id && !old.name && !old.games && !old.games_team) {
                     ['players WHERE id', 'saves WHERE id', 'cmds WHERE player'].forEach(w => this.sql.exec('DELETE FROM ' + w + ' = ?', old.id));
                 }
-                let bundle = {};
-                try { bundle = JSON.parse(t.bundle); } catch (e) { bundle = {}; }
+                let bundle = kept || {};
+                if (!kept) { try { bundle = JSON.parse(t.bundle); } catch (e) { bundle = {}; } }
                 return this.json({ ok: true, id: p.id, secret, name: p.name, bundle });
             }
             // 自分のレート・番付を見る
@@ -589,12 +620,8 @@ export class Ranking {
             case '/rank/admin/restore': {
                 const p = target();
                 if (!p) return this.json({ ok: false, error: 'その人はいません' }, 404);
-                const sv = this.sql.exec('SELECT raw, chars FROM saves WHERE id = ?', p.id).toArray()[0];
-                if (!sv || !sv.raw) return this.json({ ok: false, error: 'この人のセーブはまだ預かっていません（ゲームを新しくしてから開いていない）' }, 404);
-                let bundle = {};
-                try { bundle = JSON.parse(sv.raw); } catch (e) { bundle = {}; }
-                if (sv.chars) bundle.sumochamp_custom_rikishi = sv.chars;
-                bundle.sumochamp_player = JSON.stringify({ name: p.name || '', registered: !!p.name });
+                const bundle = this.savedBundle(p);
+                if (!bundle) return this.json({ ok: false, error: 'この人のセーブはまだ預かっていません（ゲームを新しくしてから開いていない）' }, 404);
                 return this.json(this.newTransfer(p.id, JSON.stringify(bundle), 'restore'));
             }
             // 頼む：{ t:'dc'|'moto', add:数（引くならマイナス）} ／ { t:'item', item:'acc_3', on:true（渡す）|false（取り上げる）}

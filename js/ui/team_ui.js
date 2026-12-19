@@ -67,7 +67,7 @@ class TeamUIManager {
             else if (charData) {
                 icon.dataset.id = charData.id;
                 const bgCss = charBgCss(charData);
-                const faceImg = faceImagePath(charData.img);
+                const faceImg = IconFace.path(charData.img);
 
                 if (bgCss) {
                     // 顔 → 専用背景 → タイプ別背景 の順に重ねる
@@ -191,7 +191,7 @@ class TeamUIManager {
             const charData = RIKISHI_DATA.find(d => d.id === id);
             if (charData || id === RANDOM_CHAR_ID) {
                 const faceImg = !charData ? RANDOM_CHAR_IMG
-                              : faceImagePath(charData.img);
+                              : IconFace.path(charData.img);
                 this.els.ghost.style.backgroundImage = `url('${faceImg}')`;
                 this.els.ghost.innerHTML = charData ? (typeof Dressing !== 'undefined' ? Dressing.iconAccHtml(charData.id) : '') : '';   // 身支度の装飾も一緒に
                 this.els.ghost.style.display = 'block';
@@ -471,7 +471,7 @@ class TeamUIManager {
                     </div>
                 </div>
             </div>
-            <div class="vertical-name"><span class="vertical-main">${charData.name}</span>${charData.nickname ? `<span class="vertical-nickname">${charData.nickname}</span>` : ''}</div>
+            <div class="vertical-name"><span class="vertical-main" style="--n:${[...String(charData.name || '')].length}">${charData.name}</span>${charData.nickname ? `<span class="vertical-nickname">${charData.nickname}</span>` : ''}</div>
         `;
     }
 

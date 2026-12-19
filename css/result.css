@@ -1,0 +1,163 @@
+/* =========================================================
+   リザルト画面（js/ui/result_screen.js）
+   .rs は body の直下・画面いっぱい（地はここ）。中身の .rs-stage は外枠（#game-wrapper）と同じ場所・大きさに重ねる（ResultScreen.fit）
+   上の帯（ヘッダー z-index:4）は、リザルトの上に出す（もらったドスコインを数字で見せる）
+   色：墨 #15100c・金 #c9a24a・紺／臙脂（勝った方：--wa・--wb）・江戸紫 #5a3a85・檜の木札 #e6cf9c・和紙 #f3ebd8
+   ========================================================= */
+.rs {
+    position: fixed; inset: 0; z-index: 3; overflow: hidden; text-align: left;
+    font-family: 'M PLUS Rounded 1c', sans-serif; color: #f3ebd8;
+    background: #f3ecd8;   /* 外枠の太い線と細い線の間（ほかの画面と同じ和紙の色） */
+}
+/* 細い線の内側（ResultScreen.fit が場所を決める） */
+.rs-clip { position: absolute; overflow: hidden; }
+/* 墨の地に、うすい青海波（画面いっぱい） */
+.rs-bg {
+    position: absolute; inset: 0; background-color: #15100c;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='40' viewBox='0 0 80 40'%3E%3Cg fill='none' stroke='%23c9a24a' stroke-width='1.2'%3E%3Cpath d='M0 40a20 20 0 0 1 40 0M8 40a12 12 0 0 1 24 0M16 40a4 4 0 0 1 8 0M40 40a20 20 0 0 1 40 0M48 40a12 12 0 0 1 24 0M56 40a4 4 0 0 1 8 0M-20 20a20 20 0 0 1 40 0M-12 20a12 12 0 0 1 24 0M20 20a20 20 0 0 1 40 0M28 20a12 12 0 0 1 24 0M60 20a20 20 0 0 1 40 0M68 20a12 12 0 0 1 24 0'/%3E%3C/g%3E%3C/svg%3E");
+    background-size: 80px 40px;
+}
+.rs-bg::after { content: ''; position: absolute; inset: 0; background: rgba(21, 16, 12, 0.9); }
+.rs-stage { position: absolute; left: 0; top: 0; width: 1240px; height: 900px; transform-origin: 0 0; }
+
+/* 勝った方の色で、斜めに割る。上下・左は画面の端まで伸ばす（外枠より画面が広くても切れない） */
+.rs-band, .rs-band2, .rs-gold {
+    position: absolute; top: -300%; bottom: -300%; transform: skewX(-9deg); transform-origin: 50% 50%;
+    animation: rsBand 0.45s cubic-bezier(.2,.8,.2,1) both;
+}
+.rs-band { left: -400%; right: 46%; background: var(--wa); }
+.rs-band2 { left: -400%; right: 76%; background: var(--wb); opacity: 0.5; animation-delay: 0.08s; }
+.rs-gold { left: 53.6%; right: 45.2%; background: #c9a24a; animation-delay: 0.12s; }
+@keyframes rsBand { from { translate: -60vw 0; } }
+.rs-flash { position: absolute; inset: -300%; background: #fff; pointer-events: none; animation: rsFlash 0.5s ease-out both; }
+@keyframes rsFlash { from { opacity: 0.9; } to { opacity: 0; } }
+
+/* 勝った力士（力士選択のカードの絵を写して大きく。動きは登場と同じ） */
+.rs-fig { position: absolute; left: 260px; bottom: 100px; width: 400px; height: 480px; z-index: 2; }
+.rs-fig-box { position: absolute; inset: 0; animation: rsFig 0.5s 0.15s cubic-bezier(.2,.9,.3,1) both; }
+.rs-fig-box .preview-char-img { position: absolute !important; left: 50% !important; bottom: 0 !important; top: auto !important; transform: translateX(-50%) scale(1.95); transform-origin: bottom center; margin: 0 !important; }
+.rs-fig-box .icon-detail-btn, .rs-fig-box .preview-cpu-badge { display: none !important; }
+@keyframes rsFig { from { opacity: 0; } }
+/* 負けた力士：勝った力士の左下に、小さく暗く */
+.rs-lose { position: absolute; left: 70px; bottom: 50px; width: 130px; height: 160px; z-index: 1; filter: brightness(0.3) saturate(0.5); }
+.rs-lose-in { position: absolute; left: 0; bottom: 0; transform: scale(1.35); transform-origin: bottom left; animation: rsLose 0.5s 0.5s ease-out both; }
+.rs-lose .rikishi-body { animation: none !important; }
+@keyframes rsLose { from { opacity: 0; translate: -30px 0; } }
+
+/* 左上：縦書きの「優勝」の幟と、名前 */
+.rs-head { position: absolute; left: 44px; top: 64px; display: flex; align-items: flex-start; gap: 14px; z-index: 3; }
+.rs-nobori {
+    position: relative; padding: 26px 14px 30px; background: #15100c;
+    border: 3px solid #c9a24a; outline: 1.5px solid #c9a24a; outline-offset: 4px;
+    box-shadow: 8px 8px 0 rgba(0, 0, 0, 0.35);
+    animation: rsDrop 0.5s 0.3s cubic-bezier(.3,1.4,.5,1) both;
+}
+/* 幟の上の竿 */
+.rs-nobori::before { content: ''; position: absolute; left: -16px; right: -16px; top: -14px; height: 7px; background: #c9a24a; border-radius: 4px; box-shadow: 0 2px 0 rgba(0, 0, 0, 0.4); }
+.rs-title {
+    display: block; writing-mode: vertical-rl; text-orientation: upright;
+    font-family: 'tamanegi', 'Yuji Syuku', serif; font-size: 7.4rem; line-height: 1; letter-spacing: 0.04em; color: #fff;
+    text-shadow: 4px 4px 0 var(--wa);
+}
+@keyframes rsDrop { from { opacity: 0; transform: translateY(-60px); } }
+.rs-namecol { display: flex; flex-direction: column; align-items: center; gap: 10px; padding-top: 10px; animation: rsIn 0.4s 0.55s ease-out both; }
+.rs-wname {
+    writing-mode: vertical-rl; text-orientation: upright; font-family: 'tamanegi', 'Yuji Syuku', serif;
+    font-size: 2.6rem; line-height: 1.05; color: #e9c86a; letter-spacing: 0.06em; text-shadow: 3px 3px 0 rgba(0, 0, 0, 0.5);
+}
+.rs-wname .tcy { text-combine-upright: all; }
+@keyframes rsIn { from { opacity: 0; transform: translateY(-12px); } }
+
+/* 右：順位の札（斜めに傾けた和紙の札） */
+.rs-right { position: absolute; right: 44px; top: 40px; bottom: 100px; width: 560px; display: flex; flex-direction: column; gap: 16px; z-index: 3; }
+.rs-cards { display: flex; flex-direction: column; gap: 10px; }
+.rs-card { transform: skewX(-10deg); animation: rsCard 0.38s calc(0.55s + var(--d) * 0.15s) cubic-bezier(.2,.85,.3,1) both; }
+@keyframes rsCard { from { opacity: 0; transform: skewX(-10deg) translateX(120px); } }
+.rs-card-in {
+    padding: 10px 18px 12px 22px; background: #f3ebd8; color: #1d140e;
+    border-left: 14px solid var(--pc); box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.4);
+}
+.rs-card.p1 { --pc: #2b4a8a; }
+.rs-card.p2 { --pc: #a2302e; }
+.rs-card.second .rs-card-in { background: #d8d0c0; margin-left: 40px; padding-top: 7px; padding-bottom: 9px; }
+.rs-card.second .rs-face { filter: grayscale(1) brightness(0.9); }
+.rs-card-top, .rs-stats { transform: skewX(10deg); }
+.rs-card-top { display: flex; align-items: center; gap: 12px; }
+.rs-rank { font-family: 'tamanegi', serif; font-size: 2.6rem; line-height: 1; color: #b8892a; width: 34px; text-align: center; }
+.rs-card.second .rs-rank { font-size: 2rem; color: #6b6158; }
+/* アイコン：力士選択の升目（.char-select-icon）を写して小さく */
+.rs .rs-face.char-select-icon { width: 56px; height: 56px; flex: none; border-width: 3px; cursor: default; transform: none !important; box-shadow: none; }
+.rs .rs-face.char-select-icon::after { top: 1px; left: 1px; right: 1px; bottom: 1px; border-width: 1.5px; }
+.rs-card.second .rs-face.char-select-icon { width: 44px; height: 44px; }
+.rs-cname { font-family: 'tamanegi', serif; font-size: 1.55rem; line-height: 1.1; display: flex; flex-direction: column; }
+.rs-cname small { font-family: 'M PLUS Rounded 1c', sans-serif; font-size: 0.75rem; font-weight: 900; color: var(--pc); }
+.rs-card.second .rs-cname { font-size: 1.25rem; }
+.rs-rec { margin-left: auto; font-weight: 900; font-size: 1.3rem; color: var(--pc); }
+.rs-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 22px; margin-top: 8px; padding-top: 7px; border-top: 1.5px solid rgba(29, 20, 14, 0.25); }
+.rs-stats span { display: flex; align-items: baseline; justify-content: space-between; font-size: 0.95rem; }
+.rs-stats i { font-style: normal; font-weight: 800; color: #5a3a85; }
+.rs-stats b { font-weight: 900; font-size: 1.1rem; }
+.rs-card.second .rs-stats span { font-size: 0.85rem; }
+.rs-card.second .rs-stats b { font-size: 0.98rem; }
+
+/* 星取表：墨の板に金の細線。大きさは決まっていて、取組が多い時は中をスクロール */
+.rs-hoshi {
+    position: relative; flex: 1; min-height: 0; box-sizing: border-box; display: flex; flex-direction: column;
+    padding: 16px 18px 12px; background: rgba(10, 7, 5, 0.88);
+    border: 2px solid #c9a24a; outline: 1px solid rgba(201, 162, 74, 0.6); outline-offset: -7px;
+    animation: rsIn 0.35s 0.95s ease-out both;
+}
+.rs-hhead, .rs-hrow { display: grid; grid-template-columns: 64px 44px 1fr 44px 58px; align-items: center; gap: 8px; }
+.rs-hhead { margin: 0 4px; font-size: 0.75rem; font-weight: 800; color: #a8998a; padding-bottom: 4px; border-bottom: 1px solid rgba(201, 162, 74, 0.45); }
+.rs-hhead span, .rs-hrow > span { text-align: center; }
+.rs-hbody {
+    flex: 1; min-height: 0; overflow-y: auto; margin: 0 4px 2px; padding-right: 4px;
+    scrollbar-width: thin; scrollbar-color: #c9a24a rgba(243, 235, 216, 0.08);
+}
+.rs-hbody::-webkit-scrollbar { width: 8px; }
+.rs-hbody::-webkit-scrollbar-track { background: rgba(243, 235, 216, 0.08); }
+.rs-hbody::-webkit-scrollbar-thumb { background: #c9a24a; border-radius: 4px; }
+.rs-hrow { padding: 7px 0; border-bottom: 1px solid rgba(243, 235, 216, 0.1); animation: rsRow 0.3s calc(1.1s + var(--d) * 0.12s) ease-out both; }
+@keyframes rsRow { from { opacity: 0; transform: translateY(-8px); } }
+.rs-hno { font-family: 'Yuji Syuku', serif; font-size: 1rem; color: #d8cdb8; }
+.rs-star { display: block; width: 22px; height: 22px; margin: 0 auto; border-radius: 50%; box-sizing: border-box; }
+.rs-star.white { background: #fff; border: 2px solid #fff; box-shadow: 0 0 0 2px #15100c, 0 0 0 3.5px #c9a24a; }
+.rs-star.black { background: #0b0806; border: 2px solid #b8a890; }
+/* 決まり手の木札（檜の色・墨の字・上の角を落とした形） */
+.rs-fuda { display: flex; justify-content: center; }
+.rs-fuda span {
+    min-width: 132px; padding: 3px 14px; background: #e6cf9c; color: #1d140e; border: 2px solid #5a3d1e;
+    font-family: 'tamanegi', 'Yuji Syuku', serif; font-size: 1.15rem; letter-spacing: 0.1em; text-align: center;
+    clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%, 0 8px);
+    animation: rsFuda 0.28s calc(1.18s + var(--d) * 0.12s) cubic-bezier(.3,1.6,.5,1) both;
+}
+@keyframes rsFuda { from { opacity: 0; transform: rotate(-8deg) scale(1.3); } }
+.rs-htime { font-size: 0.9rem; font-weight: 800; color: #a8998a; }
+
+/* 遠征：部屋名・レートの変化 */
+.rs-extra { text-align: center; font-family: 'Yuji Syuku', serif; font-size: 1.3rem; color: #f3ebd8; animation: rsIn 0.35s 1.3s ease-out both; }
+.rs-extra .net-rate-result { font-size: 1.3rem; color: #fff; margin-top: 4px; }
+
+/* 右下：ボタン（game.js の #final-btn-container を、ここに並べ直す） */
+/* 星取表の下の線と、外枠の線のまん中に */
+.rs-btns { position: absolute; right: 44px; bottom: 0; height: 100px; display: flex; align-items: center; z-index: 3; }
+.rs #final-btn-container { position: static; width: auto; gap: 16px; justify-content: flex-end; }
+.rs #final-btn-container .btn { font-size: 1.25rem; padding: 12px 26px; }
+
+/* 団体戦 */
+.rs-faces { display: flex; gap: 4px; }
+.rs-team .rs-face.char-select-icon { width: 46px; height: 46px; }
+.rs-team .rs-card.second .rs-face.char-select-icon { width: 38px; height: 38px; }
+.rs-hoshi.team .rs-hhead, .rs-hoshi.team .rs-hrow { grid-template-columns: 52px 1fr 26px 136px 26px 1fr 42px; gap: 6px; }
+.rs-hwho { font-family: 'tamanegi', serif; font-size: 0.98rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rs-hwho.p1 { text-align: right !important; color: #b9cdf3; }
+.rs-hwho.p2 { text-align: left !important; color: #f3b8ae; }
+.rs-hoshi.team .rs-fuda span { min-width: 0; width: 100%; padding: 3px 6px; font-size: 1.02rem; letter-spacing: 0.04em; }
+/* 三人：勝った方の色の地のまん中に大きく（真ん中の一人を手前に） */
+.rs-team .rs-fig { left: 40px; width: 600px; bottom: 70px; height: 520px; }
+.rs-team-fig { display: flex; align-items: flex-end; justify-content: center; }
+.rs-tm { position: absolute; bottom: 0; left: 50%; width: 130px; height: 160px; margin-left: -65px; transform-origin: bottom center; }
+.rs-tm.mvp { transform: scale(2.5); z-index: 3; }
+.rs-tm.back { filter: brightness(0.55) saturate(0.8); z-index: 1; }
+.rs-tm.back.l { transform: translateX(-185px) translateY(-14px) scale(2.05); }
+.rs-tm.back.r { transform: translateX(185px) translateY(-14px) scale(2.05); }

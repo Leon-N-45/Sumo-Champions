@@ -12,6 +12,9 @@
  *   引継ぎ：コードを出すと、この端末のセーブ（TRANSFER_KEYS）を全部預ける。新しい端末でコードを入れると受け取り、
  *     前の端末は次につながった時に「引き継がれた」と分かって、自分のデータを消す（同じ物が2つにならないように）
  *
+ *   ずっと使える引継ぎコード（keep）：部屋名を登録した人に、サーバーが1人1つ出す（期限なし。受け取る時に、サーバーにある最後のセーブを渡す）。
+ *     お手紙（KEEP_MAIL）で届け、設定の「データの引継ぎ」でも見られる。一度使うと、新しい端末で新しいコードに変わる
+ *
  *   手元で試す時（localhost）は送らない（本物の名簿に試しの人を作らないように）。
  *   ?cloudtest=http://localhost:8787 を付けると、その試しのサーバー（wrangler dev）へ送る
  */
@@ -21,6 +24,19 @@ const CloudSave = {
     // 引継ぎで運ぶ物（この端末の遊んだ記録。音量・キーの設定など端末ごとの物は運ばない）
     TRANSFER_KEYS: ['sumocham-dosucoin', 'sumocham-gachanko', 'sumocham_dressing_v2', 'sumochamp_custom_rikishi',
         'sumocham-keiko', 'sumocham-mail', 'sumocham-header-ranks', 'sumocham-terms'],
+
+    // 引継ぎコードのお知らせ（js/room/mail.js の addLocal で届ける。{引継ぎコード} は出す時に今のコードに置き換わる）
+    KEEP_MAIL: {
+        id: 'local:keep-code',
+        title: '引継ぎコードのお知らせ',
+        body: '部屋名の登録ありがとうございます。\n'
+            + '機種を変える時などに、ドスコイン・ちゃんこの素・持ち物・入門した力士・部屋名・番付を別の端末へ移すための「引継ぎコード」をお送りします。\n\n'
+            + '引継ぎコード\n{引継ぎコード}\n\n'
+            + '新しい端末で「設定 → データの引継ぎ → この端末へ受け取る」から入れてください。\n'
+            + 'このコードは、設定の「データの引継ぎ」からもいつでも確かめられます。\n\n'
+            + 'コードを知っている人は、あなたのデータを持って行けてしまいます。人には教えないでください。\n'
+            + '一度使うと、新しいコードに変わります。'
+    },
 
     get on() {
         if (typeof ONLINE_SIGNAL_URL === 'undefined' || window.CARD_ONLY) return false;
@@ -170,7 +186,7 @@ const CloudSave = {
         if (typeof Gachanko !== 'undefined') hook(Gachanko, 'save');
         if (typeof Dressing !== 'undefined') hook(Dressing, 'save');
         if (typeof CustomRikishi !== 'undefined') hook(CustomRikishi, 'saveAll');
-        setTimeout(() => this.sync(), 3000);
+        setTimeout(() => this.sync().then(() => this.keepMail()), 3000);
         document.addEventListener('visibilitychange', () => {
             if (document.hidden) { if (this._t) { clearTimeout(this._t); this._t = null; this.sync({ leaving: true }); } }
             else this.sync();
@@ -185,6 +201,33 @@ const CloudSave = {
         const out = {};
         this.TRANSFER_KEYS.forEach(k => { if (k === 'sumochamp_custom_rikishi') return; const v = localStorage.getItem(k); if (v !== null) out[k] = v; });
         return out;
+    },
+
+    // ---------------------------------------------------------------
+    // ずっと使える引継ぎコード
+    // ---------------------------------------------------------------
+    get registered() { const p = this.player(); return !!(p.registered && p.name); },
+    /** 覚えている引継ぎコード（つながらない時もこれを出す） */
+    get keepCode() { return this.st().keep || ''; },
+    fmtCode(c) { return String(c || '').replace(/(.{4})(?=.)/g, '$1-'); },
+
+    /** サーバーから引継ぎコードをもらって覚える（部屋名を登録していなければ出さない） */
+    async fetchKeep() {
+        if (!this.on || this._frozen || !this.registered) return this.keepCode;
+        try {
+            const p = this.player();
+            const res = await fetch(this.url + '/rank/transfer/keep', { method: 'POST', body: JSON.stringify({ id: p.id, secret: p.secret }) });
+            const r = await res.json().catch(() => ({}));
+            if (res.ok && r.code) { const s = this.st(); if (s.keep !== r.code) { s.keep = r.code; this.put(s); } }
+        } catch (e) { /* つながらない時は覚えている物 */ }
+        return this.keepCode;
+    },
+
+    /** 引継ぎコードをもらい、まだならお手紙で届ける（開いた時・部屋名を登録した時） */
+    async keepMail() {
+        const c = await this.fetchKeep();
+        if (!c || typeof Mail === 'undefined' || !Mail.addLocal) return;
+        if (!Mail.addLocal(this.KEEP_MAIL) && Mail.isOpen()) Mail.render();   // 届いている時は、コードが変わった分を描き直す
     },
 
     /** 運営に伝える番号（遠征IDの頭8文字。データが消えた時に、これで本人を探す） */
@@ -215,16 +258,28 @@ const CloudSave = {
             this._dlg.querySelector('.cs-close').onclick = () => this.closeDialog();
             return;
         }
+        // 部屋名を登録した人は、ずっと使える引継ぎコードを見せる（まだの人は、今までどおりその場でコードを出す）
+        const reg = this.registered;
+        const keepHtml = c => `<div class="cs-keep"><div class="cs-keep-cap">あなたの引継ぎコード</div>
+            <div class="cs-code">${c ? this.fmtCode(c) : '…'}</div>
+            <small>新しい端末で「この端末へ受け取る」から入れてください。人には教えないでください。一度使うと新しいコードに変わります。</small></div>`;
         this.dialog(`<div class="cs-title">データの引継ぎ</div>
             <p>機種を変える時などに、ドスコイン・ちゃんこの素・持ち物・入門した力士・部屋名・番付を、別の端末へ移せます。</p>
-            <div class="cs-row"><button class="btn cs-issue">この端末から移す<br><small>コードを出す</small></button>
+            ${reg ? keepHtml(this.keepCode) : ''}
+            <div class="cs-row">${reg ? '' : '<button class="btn cs-issue">この端末から移す<br><small>コードを出す</small></button>'}
             <button class="btn cs-claim">この端末へ受け取る<br><small>コードを入れる</small></button></div>
+            ${reg ? '' : '<p class="cs-note"><small>遠征で部屋名を登録すると、いつでも使える引継ぎコードがお手紙で届きます。</small></p>'}
             <div class="cs-row"><button class="btn cs-close">閉じる</button></div>
             <p class="cs-id">あなたの番号：<b>${this.shortId}</b><br><small>データが消えてしまった時は、この番号を運営に伝えると戻せることがあります。控えておいてください。</small></p>`);
         const d = this._dlg;
         d.querySelector('.cs-close').onclick = () => this.closeDialog();
-        d.querySelector('.cs-issue').onclick = () => this.issue();
+        const iss = d.querySelector('.cs-issue');
+        if (iss) iss.onclick = () => this.issue();
         d.querySelector('.cs-claim').onclick = () => this.claimForm();
+        if (reg) this.fetchKeep().then(c => {
+            const el = this._dlg === d && d.querySelector('.cs-keep .cs-code');
+            if (el) el.textContent = c ? this.fmtCode(c) : 'つながった時に出します';
+        });
     },
 
     async issue() {

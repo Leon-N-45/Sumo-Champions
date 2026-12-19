@@ -1217,7 +1217,7 @@ const App = {
                 ${r.canRestore ? `<p class="k-note">データが消えてしまった時に、サーバーにある最後のセーブ（${this.day(r.saved)}）を戻すコードを出します。コードを本人に伝え、ゲームの「設定 → データの引継ぎ → この端末へ受け取る」で入れてもらいます（24時間・1回だけ）。本人の番号は、ゲームの引継ぎの画面に出ている「${esc(u.short.toUpperCase())}」です。</p>
                 <button class="k-btn k-btn-main k-u-restore">復旧コードを出す</button><div class="k-restore-code" hidden></div>`
                 : '<p class="k-note">この人のセーブはまだ預かっていません（ゲームを新しくしてから開くと届きます）。</p>'}</section>
-            ${(r.transfers || []).length ? `<section class="k-sec"><h2 class="k-h2">引継ぎ・復旧の記録</h2>${r.transfers.map(t => `<div class="k-ucmd${t.used ? ' done' : ''}"><span>${t.kind === 'restore' ? '復旧コードを出した' : 'コードを出した'} ${this.day(t.created)}</span><small>${t.used ? '受け取った ' + this.day(t.used) : (Date.now() - t.created > 86400000 ? '使われずに切れた' : 'まだ受け取っていない')}</small></div>`).join('')}</section>` : ''}
+            ${(r.transfers || []).length ? `<section class="k-sec"><h2 class="k-h2">引継ぎ・復旧の記録</h2>${r.transfers.map(t => `<div class="k-ucmd${t.used ? ' done' : ''}"><span>${t.kind === 'restore' ? '復旧コードを出した' : t.kind === 'keep' ? '引継ぎコード（お手紙）を出した' : 'コードを出した'} ${this.day(t.created)}</span><small>${t.used ? '受け取った ' + this.day(t.used) : t.kind === 'keep' ? 'まだ使っていない' : (Date.now() - t.created > 86400000 ? '使われずに切れた' : 'まだ受け取っていない')}</small></div>`).join('')}</section>` : ''}
             <section class="k-sec"><h2 class="k-h2">アカウント</h2>
                 <button class="k-btn k-u-ban">${u.banned ? '停止を解く' : '論理削除（アカウント停止）'}</button>
                 <div class="k-note">停止すると、遠隔（対戦・相手探し・番付）を使えなくなり、番付表からも消えます。成績やセーブは残るので、解くと元に戻ります。</div>

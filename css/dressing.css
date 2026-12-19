@@ -122,3 +122,33 @@
    少しだけ小さくして（95%）枠の内側へ入れる（真ん中の力士の一覧にはかからない） */
 body:not(.touch-mode) #dressing-screen #preview-dress { left: 8px; scale: 0.95; transform-origin: left center; }
 body:not(.touch-mode) #dressing-screen .dr-parts { right: 8px; scale: 0.95; transform-origin: right center; }
+
+/* ===== 力士を選ぶ段：カードの扇（土俵選択と同じ並び。js/room/dressing.js の layoutFan） ===== */
+#dress-icon-grid { display: none !important; }   /* 力士はカードの扇で選ぶ */
+#dressing-screen.dr-picking #preview-dress, #dressing-screen.dr-picking .dr-parts { display: none !important; }
+#dressing-screen:not(.dr-picking) .dr-fan { display: none; }
+.dr-fan {
+    position: absolute; left: 50%; top: 255px; width: 400px; height: 600px;
+    transform: translateX(-50%);
+}
+.dr-fcard {
+    position: absolute; left: 0; top: 0; width: 400px; height: 600px; cursor: pointer;
+    transform-origin: 50% 50%;
+    transition: transform 0.3s cubic-bezier(.25,.8,.25,1), opacity 0.25s, filter 0.25s, box-shadow 0.12s;
+    filter: brightness(var(--dark, 1));
+}
+.dr-fan.fast .dr-fcard { transition-duration: 0.12s, 0.12s, 0.12s, 0.12s; }
+.dr-fcard.is-center { filter: none; }
+.dr-fcard.is-side:hover { filter: brightness(calc(var(--dark, 1) + 0.25)); }
+.dr-fcard.is-center:hover, .dr-fcard.is-center.nav-focus { border-radius: 12px; box-shadow: 0 0 0 5px #745399, 0 0 26px 8px rgba(116, 83, 153, 0.75); }
+.dr-fcard .preview-box {
+    position: relative !important; top: auto !important; left: auto !important; right: auto !important;
+    transform: none !important; margin: 0 !important;
+}
+.dr-fcard .preview-box * { pointer-events: none !important; }
+.dr-fcard .cpu-switch-container, .dr-fcard .preview-badge-control, .dr-fcard .empty-dock-face { display: none !important; }
+.dr-fcard .rikishi-body { animation: none !important; }
+
+/* 直す段：カードと所持品を真ん中寄せに */
+body #dressing-screen.dr-edit #preview-dress.dr-card { left: 190px !important; }
+body #dressing-screen.dr-edit .dr-parts { right: 190px !important; }

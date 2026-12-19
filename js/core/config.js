@@ -18,7 +18,8 @@ const SHEET_GID = {
     ALBUMS: '848223505',
     STAGES: '612947285',
     GOODS:  '672717964',   // ガチャんこの景品（装飾・まわし・特殊スキン）
-    MAIL:   '1000001'      // お手紙（お知らせ・プレゼント。js/room/mail.js。tools/build_data.js が写す）
+    MAIL:   '1000001',     // お手紙（お知らせ・プレゼント。js/room/mail.js。tools/build_data.js が写す）
+    KEIKO:  ''             // 稽古の文（js/room/keiko.js の applySheet）。シートを作ったら、その gid の数字を入れる（空の間は写さない）
 };
 
 const sheetCsvUrl = (gid) =>
@@ -376,13 +377,15 @@ const POSE_HEAD_ADJUST = { sit: { 3: -3 }, win1: { 3: -3 }, win2: { 3: -3 }, win
 const POSE_HEAD_ADJUST_X = { buchikamashi: { 1: -3, 2: -3, 4: -4, 5: -5 } };
 /** 取組の画面でのポーズごとの体の大きさ [横, 縦]（足元を中心に縮める。当たりの判定は変えない） */
 //   力士が小さいとの声で、比はそのまま 1.1 倍に（stand 0.9・sit 0.8×0.7・ready 0.8×0.85 から）
-const POSE_BODY_SCALE = { stand: [0.99, 0.99], sit: [0.88, 0.77], ready: [0.88, 0.935], win1: [0.88, 0.77], win2: [0.88, 0.77], win3: [0.88, 0.77], yori: [0.99, 0.99], yori_front: [0.99, 0.99], inashi2: [0.99, 0.99], harite: [1.15, 1.15], buchikamashi: [1.25, 1.25], walk1: [0.99, 0.99], walk2: [0.99, 0.99], walk3: [0.99, 0.99], walk4: [0.99, 0.99], shiko: [0.99, 0.99] };   // 張り手は腰を落として小さく見えるので大きめに
+const POSE_BODY_SCALE = { stand: [0.99, 0.99], sit: [0.99, 0.88], ready: [1.04, 1.04], win1: [1.0, 0.88], win2: [1.0, 0.88], win3: [1.0, 0.88], yori: [0.99, 0.99], yori_front: [0.99, 0.99], inashi2: [0.92, 0.92], harite: [1.15, 1.15], buchikamashi: [1.25, 1.25], walk1: [0.99, 0.99], walk2: [0.99, 0.99], walk3: [0.99, 0.99], walk4: [0.99, 0.99], shiko: [0.99, 0.99] };   // 張り手は腰を落として小さく見えるので大きめに
 /** 仕切りで二人とも手をついてから立ち合うまでの刻み（1/60 秒）。後から手をついた方の構えも少し見せる */
 const TACHIAI_GO_FRAMES = 15;
 /** 寄り（組んでいる間）に、見た目だけ相手の方へ寄せる量（px・一人分）。位置・当たりの判定は変えない */
 const GRAPPLE_VISUAL_PULL = 7;
 /** がっぷり四つの重ね方：寄りの体（590×489）のこの行より上だけ、二人の真ん中の線で切る（腕・胸）。下（足）は切らない */
 const MUTUAL_CLIP_WAIST = 330;
+// 片方だけの寄りで、手前の体を切る所：相手の体の絵の幅のこの割合だけ、相手の真ん中からこちらへ（js/ui/ui.js の applyPose）
+const YORI_CLIP_BODY = 0.36;
 
 // ============================================================
 // ■ 画像の置き場所（assets/img の中）
@@ -440,6 +443,66 @@ function faceImagePath(img) {
     if (typeof Dressing !== 'undefined') img = Dressing.mapFace(img);
     return `assets/img/faces/${img}`;
 }
+
+/**
+ * アイコン用の顔。入門で作った顔（画像データ data:〜）は、体に付ける大きさに合わせて余白があるので、
+ * そのままではアイコンの中で小さくなる。余白を除いて四角く切り出した絵を作っておき、アイコンではそれを使う。
+ * 体に付ける顔（.head）には使わない。ふつうの力士の顔はそのまま
+ */
+const IconFace = {
+    FILL_W: 0.8,       // 顔の横幅を、アイコンの箱のこの割合までにする
+    ZOOM: 1.1,         // そうして決めた大きさから、さらにこれだけ大きく見せる（はみ出した上下・左右は切れる）
+    MIN: 150,          // これより小さくは切り出さない（小さな落書きを大きく拡大しすぎないように。元の絵は 320）
+    map: new Map(),    // 元の絵 → { url, x, y, s }（x・y・s は切り出した所。元の絵を 100 とした割合）／作っている途中は null
+
+    path(img) {
+        const p = faceImagePath(img);
+        if (!p.startsWith('data:')) return p;
+        const e = this.map.get(p);
+        if (e) return e.url;
+        this.make(p);
+        return p;      // できたら refresh で差しかえる
+    },
+
+    box(img) { return (img && this.map.get(img)) || null; },
+
+    make(src) {
+        if (!src || !src.startsWith('data:') || this.map.has(src)) return;
+        this.map.set(src, null);
+        const im = new Image();
+        im.onload = () => {
+            const W = im.naturalWidth, H = im.naturalHeight;
+            const c = document.createElement('canvas'); c.width = W; c.height = H;
+            const g = c.getContext('2d', { willReadFrequently: true });
+            g.drawImage(im, 0, 0);
+            const d = g.getImageData(0, 0, W, H).data;
+            let l = W, r = -1, t = H, b = -1;
+            for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (d[(y * W + x) * 4 + 3] > 40) {
+                if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y;
+            }
+            if (r < 0) return;
+            // 横幅は箱の 8 割まで（ぴったり切ると、丸い顔が箱いっぱいになって大きすぎる。ほかの力士の顔も横に少しすき間がある）
+            const s = Math.max((r - l + 1) / this.FILL_W, b - t + 1, this.MIN * W / 320) / this.ZOOM;
+            // 左右は真ん中。上下は、切り出しが絵より高い時（横に広い顔）は真ん中に（下にそろえると、顔が箱の下に寄って見える）
+            const x = (l + r + 1 - s) / 2, y = Math.max(0, Math.min(H - s, (t + b + 1 - s) / 2));
+            const o = document.createElement('canvas'); o.width = o.height = Math.round(s);
+            o.getContext('2d').drawImage(im, -x, -y);
+            const e = { url: o.toDataURL('image/png'), x: x / W * 100, y: y / H * 100, s: s / W * 100 };
+            this.map.set(src, e);
+            this.refresh(src, e.url);
+        };
+        im.src = src;
+    },
+
+    /** もう画面に出ているアイコンを、切り出した絵に差しかえる（体に付ける顔は除く） */
+    refresh(src, url) {
+        document.querySelectorAll('.char-select-icon, .create-list-item, .secret-char-icon, .nf-face, .control-face-icon').forEach(el => {
+            const bg = el.style.backgroundImage;
+            if (bg.includes(src)) el.style.backgroundImage = bg.replace(src, url);
+            if (el.dataset.faceBg && el.dataset.faceBg.includes(src)) el.dataset.faceBg = el.dataset.faceBg.replace(src, url);
+        });
+    }
+};
 
 /** アルバム画像の場所（ファイル名だけなら albums/ の中） */
 function albumImagePath(img) {

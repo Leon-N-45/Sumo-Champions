@@ -164,6 +164,10 @@
 /* コスト：右下（CPU の切り替えは右上） */
 .slot-wrapper .cost-badge { bottom: 14px !important; right: 14px !important; z-index: 260 !important; }
 
+/* 名前は1列に収める（入門は8文字まで）。長い名前は、枠の高さに入るように字を小さくする（--n は名前の文字数） */
+.team-slot { container-type: size; }
+.vertical-name .vertical-main { font-size: min(1em, calc((100cqh - 26px) / var(--n, 5) - 1.5px)); white-space: nowrap; }
+
 /* 二段目の二つ名（幼少期・新郎など）。名前より小さく、下端に揃える */
 .vertical-name .vertical-nickname {
     align-self: flex-end;

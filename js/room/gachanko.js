@@ -263,6 +263,7 @@ const Gachanko = {
             document.querySelectorAll('.screen.active').forEach(s => s.classList.remove('active'));
             this.el('gacha-screen').classList.add('active');
             if (typeof initFastScale === 'function') initFastScale();
+            this.placeTitle();
         });
         this.startAmbient();
     },
@@ -278,8 +279,20 @@ const Gachanko = {
         });
     },
 
+    /** 見出しは、画面の枠の上の端と、鍋のつまみのちょうど真ん中に */
+    placeTitle() {
+        const t = document.querySelector('.gc-title'), wrap = document.querySelector('.gc-wrap'), lid = this.el('gc-lid'), frame = this.el('sumo-frame');
+        if (!t || !lid || !frame || !lid.offsetWidth) return;
+        const w = wrap.getBoundingClientRect(), s = w.height / wrap.offsetHeight, top = frame.getBoundingClientRect().top + (document.body.classList.contains('touch-mode') ? 11 : 24);   // 二重線の内側まで
+        const room = document.querySelector('.gc-room'), hood = room.querySelector('.gc-fan');
+        if (hood) hood.style.top = `${((top - room.getBoundingClientRect().top) / (room.getBoundingClientRect().height / room.offsetHeight) - 8).toFixed(1)}px`;   // 換気扇は枠の下に付ける
+        const stage = this.el('gc-stage'), lidTop = w.top + (stage.offsetTop + lid.offsetTop * 0.94) * s;   // 0.94＝鍋まわりの縮み（css の .gc-stage）
+        t.style.top = `${(((top + lidTop) / 2 - w.top) / s - t.offsetHeight / 2 + 2).toFixed(1)}px`;
+    },
+
     build() {
         this._built = true;
+        window.addEventListener('resize', () => setTimeout(() => this.placeTitle(), 60));
         const root = this.el('gacha-screen');
         root.querySelector('.gc-back').onclick = () => this.close();
         root.querySelector('.gc-pull-1').onclick = () => this.start(1);
@@ -301,6 +314,8 @@ const Gachanko = {
                 else this.close();
             } else if ((e.key === 'Enter' || e.key === ' ') && this._reelStop) { e.preventDefault(); this._reelStop(); }
         });
+        // 流れる鍋の絵を先に読んでおく（最初に引いた時に、鍋が遅れて出ないように）
+        this._pre = this.TIERS.flatMap(t => ['nabe_', 'futa_'].map(f => { const im = new Image(); im.src = `assets/img/gachanko/${f}${t.id}.webp`; return im; }));
         // 湯気・泡（鍋の上に重ねる部品）
         const steam = this.el('gc-steam');
         steam.innerHTML = Array.from({ length: 7 }, (_, i) => `<span class="gc-wisp" style="--i:${i}; left:${18 + i * 10.5}%; animation-delay:${(i * 0.53).toFixed(2)}s"></span>`).join('');
@@ -310,7 +325,10 @@ const Gachanko = {
     refresh() {
         if (typeof DosuCoin !== 'undefined') DosuCoin.paint();
         const moto = this.motoCount(), bal = DosuCoin.balance();
-        document.querySelectorAll('.gc-moto-val').forEach(e => { e.textContent = this.motoText(moto); });
+        document.querySelectorAll('.gc-moto-val').forEach(e => {
+            if (typeof NumRoll !== 'undefined' && e.closest('.ah-chip')) NumRoll.set(e, moto, n => this.motoText(n));   // 上の帯の数字は回す
+            else e.textContent = this.motoText(moto);
+        });
         const b1 = document.querySelector('.gc-pull-1'), b10 = document.querySelector('.gc-pull-10');
         if (b1) b1.classList.toggle('short', bal < this.COST);
         if (b10) b10.classList.toggle('short', bal < this.COST * this.MULTI);
@@ -319,15 +337,41 @@ const Gachanko = {
         if (c) c.textContent = `${owned} / ${this.items().length}`;
     },
 
+    // --- コンロの火：バーナーの手前の縁に沿って立つ、根元のつながった炎。高さと傾きを少しずつ変えて揺らす ---
+    /** 炎の形（コンロの絵 1360×765 の中の場所）。n＝山の数 h＝高さ ex＝外への広がり w＝傾き seed＝山ごとのばらつき */
+    fireShape(t, n, h, ex, w, seed) {
+        const rnd = q => { const r = Math.sin(q * 127.1 + 11.7) * 43758.5; return r - Math.floor(r); };
+        const A0 = 0.14, A1 = Math.PI - A0, at = (a, up, out) => [680 - Math.cos(a) * (102 + out), 296 + Math.sin(a) * (62 + out * 0.35) - up];
+        const f = v => v.map(z => z.toFixed(1)).join(' ');
+        const V = Array.from({ length: n + 1 }, (_, i) => at(A0 + (A1 - A0) * i / n, i && i < n ? h * (0.16 + 0.1 * rnd(i + seed)) : 0, ex * 0.15));
+        let d = 'M' + f(V[0]);
+        for (let i = 0; i < n; i++) {
+            const u = (i + 0.5) / n, a = A0 + (A1 - A0) * (u + (rnd(i * 3 + seed) - 0.5) * 0.35 / n);
+            const up = h * (0.55 + 0.55 * rnd(i * 7 + seed)) * (0.75 + 0.25 * Math.sin(Math.PI * u)) * (1 + 0.16 * Math.sin(t * 7 + i * 2.1) + 0.08 * Math.sin(t * 13 + i * 4.7));
+            const C = at(a, up, ex * (0.6 + 0.6 * rnd(i * 5 + seed))), k = (Math.sin(t * 5 + i * 1.9) - Math.cos(a)) * w * 0.5, A = V[i], B = V[i + 1], y = (A[1] + B[1]) / 2 - C[1];
+            d += 'C' + f([A[0] - y * 0.05, A[1] - y * 0.45, C[0] - k * 0.9 - y * 0.1, C[1] + y * 0.42, C[0] + k * 0.35, C[1]]);
+            d += 'C' + f([C[0] - k * 0.25 + y * 0.1, C[1] + y * 0.4, B[0] + y * 0.07, B[1] - y * 0.4, B[0], B[1]]);
+        }
+        for (let i = 12; i >= 0; i--) d += 'L' + f(at(A0 + (A1 - A0) * i / 12, -2, 0));
+        return d + 'Z';
+    },
+    paintFire() {
+        const t = performance.now() / 1000, o = document.querySelector('.gc-fire-out'), i = document.querySelector('.gc-fire-in');
+        if (o) o.setAttribute('d', this.fireShape(t, 17, 52, 16, 5, 3));
+        if (i) i.setAttribute('d', this.fireShape(t, 15, 26, 5, 3, 9));
+    },
+
     // --- 鍋の上の湯気・泡（何もしていない時も少し） ---
     startAmbient() {
         this.stopAmbient();
+        this.paintFire();
+        this._fire = setInterval(() => { if (!document.hidden && !this.el('gacha-screen').classList.contains('gc-focus')) this.paintFire(); }, 70);
         this._amb = setInterval(() => {
             if (!this.el('gacha-screen').classList.contains('active')) return;
             if (Math.random() < (this.busy ? 0.9 : 0.25)) this.sBubble();
         }, 180);
     },
-    stopAmbient() { if (this._amb) clearInterval(this._amb); this._amb = null; },
+    stopAmbient() { clearInterval(this._amb); clearInterval(this._fire); this._amb = this._fire = null; },
 
     sleep(ms) {
         // 早送り中は短く
@@ -371,14 +415,7 @@ const Gachanko = {
 
     /** 小さなちゃんこ鍋（格の色） */
     miniPot(tier) {
-        return `<div class="gc-mini tier-${tier}"><svg viewBox="0 0 120 110" aria-hidden="true">
-            <path d="M14 52 C6 50 2 56 6 62 C9 66 14 66 18 64 Z M106 52 C114 50 118 56 114 62 C111 66 106 66 102 64 Z" class="gm-ear"/>
-            <path d="M16 50 C15 76 22 92 42 98 L78 98 C98 92 105 76 104 50 Z" class="gm-body"/>
-            <path d="M18 60 Q60 72 102 60" class="gm-band"/>
-            <path d="M12 52 Q16 22 60 18 Q104 22 108 52 Q60 62 12 52 Z" class="gm-lid"/>
-            <ellipse cx="60" cy="17" rx="9" ry="4.5" class="gm-knob"/>
-            <path d="M34 34 Q48 26 60 25" class="gm-shine"/>
-        </svg></div>`;
+        return `<div class="gc-mini tier-${tier}"><div class="gm"><i class="gm-body"></i><i class="gm-lid"></i></div></div>`;   // 絵は css（格の印で替わる）
     },
 
     /** 鍋の並び（見た目だけ。止まる所は後で決める） */

@@ -362,13 +362,13 @@ const Dressing = {
     },
 
     /** 装飾の絵（つけている数だけ重ねる。後につけた物が手前） */
-    accSvg(eq, cls = 'dress-acc') {
+    accSvg(eq, cls = 'dress-acc', view = '0 0 100 100') {
         const gs = (eq.accs || []).map((x, i) => {
             const a = this.acc(x.id);
             return a ? `<g class="acc-g" data-i="${i}" transform="${this.accTransform(a, x.pos || { x: 0, y: 0 }, x.size, x.rot)}">${a.svg}</g>` : '';
         }).join('');
         if (!gs) return '';
-        return `<svg class="${cls}" viewBox="0 0 100 100" overflow="visible" aria-hidden="true">${gs}</svg>`;
+        return `<svg class="${cls}" viewBox="${view}" overflow="visible" aria-hidden="true">${gs}</svg>`;
     },
 
     /**
@@ -384,7 +384,9 @@ const Dressing = {
             const cx = a.anchor[0] + x.pos.x, cy = a.anchor[1] + x.pos.y;
             return cx >= -m && cx <= 100 + m && cy >= -m && cy <= 100 + m;
         });
-        return this.accSvg({ ...eq, accs }, 'icon-acc');
+        // 作った顔のアイコンは余白を除いた絵なので（IconFace）、装飾も同じ所を切り出して重ねる
+        const d = RIKISHI_DATA.find(x => x.id === charId), b = d && IconFace.box(d.img);
+        return this.accSvg({ ...eq, accs }, 'icon-acc', b ? `${b.x} ${b.y} ${b.s} ${b.s}` : undefined);
     },
 
     /** 顔（.head）の中に入れる HTML（装飾） */
@@ -980,19 +982,129 @@ const Dressing = {
         if (!list.length) return;
         if (!this._built) this.build();
         if (this.current === null || !list.some(d => d.id === this.current)) this.current = list[0].id;
-        this.renderGrid();
-        this.renderCard();
-        this.renderParts();
         const swap = () => {
             document.getElementById('start-screen').classList.remove('active');
             document.getElementById('dressing-screen').classList.add('active');
             if (typeof initFastScale === 'function') initFastScale();
-            // 画面を切り替えた後にカードを描く（切り替えの時にカードの欄が空に戻されるため）
-            this.renderCard();
-            // 装飾の見本の大きさは、見えている時でないと計れないので描き直す
-            this.renderParts();
+            // はじめは力士を選ぶ段（カードの扇）。前に選んでいた力士を真ん中に
+            this.showPick();
         };
         if (typeof Curtain !== 'undefined') Curtain.run(swap); else swap();
+    },
+
+    // ---------------------------------------------------------------
+    // 力士を選ぶ段：土俵選択（js/game/stages.js）と同じように、カードを扇に並べて左右に流す。
+    // 真ん中のカードを押すと、その力士で留めて直す段（カード・所持品）へ。横のカードを押すとそのカードが真ん中へ
+    // ---------------------------------------------------------------
+    phase: 'pick',
+    fanAt: 0,            // 真ん中の場所の番号（回した分だけ増え減りする。力士は人数で割った余り）
+    FAN_SHOW: 3,         // 左右に見せる枚数
+    FAN_STEP_MS: 80,     // 2枚以上回す時、1枚ずつ回す間隔
+    FAN_SCALES: [1.05, 0.7, 0.6, 0.5, 0.45],
+    FAN_DARKS: [1, 0.62, 0.45, 0.32, 0.25],
+    FAN_X: [0, 300, 455, 575, 660],
+    FAN_Y: [0, 46, 118, 200, 285],
+    FAN_DEG: [0, 13, 24, 35, 45],
+
+    setPhase(p) {
+        this.phase = p;
+        const el = document.getElementById('dressing-screen');
+        el.classList.toggle('dr-picking', p === 'pick');
+        el.classList.toggle('dr-edit', p === 'edit');
+    },
+
+    showPick() {
+        this.setMoveMode(false);
+        document.getElementById('char-detail-overlay')?.remove();
+        this.setPhase('pick');
+        const list = this.roster(), i = list.findIndex(d => d.id === this.current);
+        this.fanAt = i >= 0 ? i : 0;
+        this.layoutFan(true);
+        if (typeof MenuNav !== 'undefined' && MenuNav.paintButtons) MenuNav.paintButtons(MenuNav.buttonsOf('dressing'));
+    },
+
+    /** 真ん中の力士で留めて、直す段へ */
+    pickCenter() {
+        const list = this.roster();
+        const d = list[((this.fanAt % list.length) + list.length) % list.length];
+        if (!d) return;
+        if (d.voice && typeof SoundFX !== 'undefined') SoundFX.playVoice(d.voice);
+        this.current = d.id;
+        this.sel = 0;
+        this.setPhase('edit');
+        this.renderGrid();
+        this.renderCard();
+        this.renderParts();
+        this.repaintNav();
+    },
+
+    fanSlot(d) {
+        const a = Math.min(Math.abs(d), 4), sg = Math.sign(d);
+        return {
+            transform: `translate(${sg * this.FAN_X[a]}px, ${this.FAN_Y[a]}px) rotate(${sg * this.FAN_DEG[a]}deg) scale(${this.FAN_SCALES[a]})`,
+            z: String(10 - a), opacity: Math.abs(d) > this.FAN_SHOW ? '0' : '1', dark: this.FAN_DARKS[a]
+        };
+    },
+
+    /** 扇のカードを並べる。回す時はどのカードも1つとなりの場所へ動き、外へ出たカードは片付ける */
+    layoutFan(instant = false) {
+        const fan = document.querySelector('#dressing-screen .dr-fan');
+        const list = this.roster();
+        if (!fan || !list.length) return;
+        if (instant || !this._fan) { fan.innerHTML = ''; this._fan = new Map(); }
+        const n = list.length, R = this.FAN_SHOW + 1;
+        this._fan.forEach((el, k) => { if (Math.abs(k - this.fanAt) > R) { el.remove(); this._fan.delete(k); } });
+        for (let k = this.fanAt - R; k <= this.fanAt + R; k++) {
+            const d = k - this.fanAt, st = this.fanSlot(d);
+            let el = this._fan.get(k);
+            const apply = () => { el.style.transform = st.transform; el.style.zIndex = st.z; el.style.opacity = st.opacity; el.style.setProperty('--dark', String(st.dark)); };
+            if (!el) {
+                const c = list[((k % n) + n) % n];
+                el = document.createElement('div');
+                el.className = 'dr-fcard';
+                el._k = k;
+                const pid = 'drf' + (this._fid = (this._fid || 0) + 1);
+                el.innerHTML = `<div class="preview-box no-dock" id="preview-${pid}"></div>`;   // 扇のカードは登場の動きなし
+                el.style.transition = 'none';
+                fan.appendChild(el);
+                this._fan.set(k, el);
+                apply();
+                if (game && game.ui && game.ui.updatePreview) game.ui.updatePreview(pid, c.id);
+                void el.offsetWidth;
+                el.style.transition = '';
+                el.addEventListener('click', () => {
+                    if (this._swiped) return;
+                    const dd = el._k - this.fanAt;
+                    if (dd === 0) this.pickCenter(); else this.rotateFan(dd);
+                });
+            } else apply();
+            el.style.pointerEvents = Math.abs(d) > this.FAN_SHOW ? 'none' : '';
+            el.classList.toggle('is-center', d === 0);
+            el.classList.toggle('is-side', d !== 0);
+        }
+    },
+
+    rotateFan(step) {
+        if (!step || this.phase !== 'pick') return;
+        const dir = Math.sign(step);
+        const fan = document.querySelector('#dressing-screen .dr-fan');
+        const one = () => {
+            this.fanAt += dir;
+            this.layoutFan();
+            if (typeof MenuNav !== 'undefined' && MenuNav.paintButtons) MenuNav.paintButtons(MenuNav.buttonsOf('dressing'));
+        };
+        clearTimeout(this._fanTimer);
+        if (fan) fan.classList.toggle('fast', Math.abs(step) > 1);
+        one();
+        let left = Math.abs(step) - 1;
+        const next = () => { if (left-- > 0) { one(); this._fanTimer = setTimeout(next, this.FAN_STEP_MS); } };
+        if (left > 0) this._fanTimer = setTimeout(next, this.FAN_STEP_MS);
+    },
+
+    /** 戻る：直す段なら選ぶ段へ、選ぶ段ならタイトルへ */
+    back() {
+        if (this.phase === 'edit') this.showPick();
+        else this.close();
     },
 
     close() {
@@ -1010,7 +1122,27 @@ const Dressing = {
     build() {
         this._built = true;
         const screen = document.getElementById('dressing-screen');
-        screen.querySelector('.dr-back').addEventListener('click', () => this.close());
+        screen.querySelector('.dr-back').addEventListener('click', () => this.back());
+        // 選ぶ段：ホイール・左右になぞるとカードを回す（なぞった後の「押した」ではカードを選ばない）
+        screen.addEventListener('wheel', e => {
+            if (this.phase !== 'pick') return;
+            e.preventDefault();
+            const now = performance.now();
+            if (now - (this._wheelAt || 0) < 160 || Math.abs(e.deltaY) + Math.abs(e.deltaX) < 4) return;
+            this._wheelAt = now;
+            this.rotateFan((Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX) > 0 ? 1 : -1);
+        }, { passive: false });
+        screen.addEventListener('pointerdown', e => { this._swipe = this.phase === 'pick' ? { x: e.clientX, y: e.clientY } : null; this._swiped = false; });
+        screen.addEventListener('pointerup', e => {
+            const s = this._swipe; this._swipe = null;
+            if (!s) return;
+            const dx = e.clientX - s.x, dy = e.clientY - s.y;
+            if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) {
+                this._swiped = true;
+                this.rotateFan(dx < 0 ? 1 : -1);
+                setTimeout(() => { this._swiped = false; }, 0);
+            }
+        });
         // 力士選択の画面のドラッグ（顔を体にくっつける）が、この画面で動かないようにする
         screen.addEventListener('mousedown', e => e.stopPropagation());
         screen.addEventListener('pointerdown', e => e.stopPropagation());
@@ -1020,8 +1152,11 @@ const Dressing = {
             if (g) this.startMove(e, g);
         });
         // カードを押すと、カードを大きく見せる（装飾を動かした後の「押した」は除く）
-        document.getElementById('preview-dress').addEventListener('click', () => {
+        document.getElementById('preview-dress').addEventListener('click', e => {
             if (this._skipClick) return;
+            // 顔を大きく出している間（装飾のタブ）は、背景の四角の中を押しても大きく見せない（装飾を置く所なので）
+            const bg = this.tab === 'acc' && document.querySelector('#preview-dress .char-background');
+            if (bg) { const r = bg.getBoundingClientRect(); if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) return; }
             this.showBigCard();
         });
     },
@@ -1071,7 +1206,7 @@ const Dressing = {
             if (!dragging && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return;
             if (!dragging && ghost) {
                 dragging = true;
-                ghost.style.backgroundImage = `url('${faceImagePath(d.img)}')`;
+                ghost.style.backgroundImage = `url('${IconFace.path(d.img)}')`;
                 ghost.innerHTML = this.iconAccHtml(d.id);
                 ghost.style.display = 'block';
             }
@@ -1296,7 +1431,7 @@ const Dressing = {
             });
         } else {
             if (!this.hasSkin(d)) {
-                add(true, true, faceBox(faceImagePath(d.img)), '通常', () => {});
+                add(true, true, faceBox(IconFace.path(d.img)), '通常', () => {});
             } else {
                 add(!eq.skin, true, faceBox(`assets/img/faces/${d.img}`), '通常', () => { this.setEquip(this.current, { skin: false }); this.afterChange(true); });
                 // 特殊スキンは、持っている時だけ並べる
@@ -1354,6 +1489,12 @@ const Dressing = {
 
     /** 身支度の画面での決定・方向（navigation.js から）。処理したら true */
     navHandle(action) {
+        // 選ぶ段：左右で回し、決定で真ん中の力士に決める（戻るボタンを選んでいる時は戻る）
+        if (this.phase === 'pick') {
+            if (action === 'left' || action === 'right') { this.rotateFan(action === 'right' ? 1 : -1); return true; }
+            if (action === 'confirm' && !document.querySelector('#dressing-screen .dr-back.nav-focus')) { this.pickCenter(); return true; }
+            return false;
+        }
         // 装飾を動かしている間：方向キーで動かし、決定で次の装飾へ（最後の装飾なら終わる）、取消で終わる
         if (this.moveMode) {
             const d = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[action];

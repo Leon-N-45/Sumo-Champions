@@ -53,14 +53,15 @@ const CardDock = {
             }
         },
         balance: {
-            ms: 1420,
+            ms: 1830,
             // 選んですぐ足を上げ始める。足を下ろしたら、座りの絵は挟まずに立ち姿へ。顔は体に固定したまま（顔だけ動かすとぐらついて見える）
-            poses: [[0, 'shiko'], [480, 'stand'], [610, 'shiko', -1], [1100, 'stand']],
+            // 上げた足はしばらく止めてから、ゆっくり下ろし（傾きを戻しながら沈む）、着いた所で少しつぶれる。立ち姿で一度落ち着いてから反対の足
+            poses: [[0, 'shiko'], [640, 'stand'], [860, 'shiko', -1], [1500, 'stand']],
             move: [
-                [0, 8, 6, 1, 1, 12, 'cubic-bezier(.2,.7,.3,1)'], [200, 14, 0, 1, 1, 0, 'linear'], [370, 14, 0, 1, 1, 0, 'cubic-bezier(.5,0,.8,.6)'], [479, 6, 4, 1, 1, 9, 'linear'],
-                [480, 0, 0, 1.01, 0.98, 0, 'ease-out'], [540, 0, 0, 1.02, 0.965, 0, 'ease-in-out'], [609, 0, 0, 1, 1, 0, 'linear'],
-                [610, -6, 4, 1, 1, -9, 'cubic-bezier(.2,.7,.3,1)'], [800, -14, 0, 1, 1, 0, 'linear'], [990, -14, 0, 1, 1, 0, 'cubic-bezier(.5,0,.8,.6)'], [1099, -6, 4, 1, 1, -9, 'linear'],
-                [1100, 0, 0, 1.01, 0.98, 0, 'ease-out'], [1170, 0, 0, 1.02, 0.965, 0, 'ease-in-out'], [1420, 0, 0, 1, 1, 0]]
+                [0, 8, 6, 1, 1, 12, 'cubic-bezier(.15,.8,.3,1)'], [140, 14, 0, 1, 1, 0, 'linear'], [470, 14, 0, 1, 1, 0, 'cubic-bezier(.45,0,.75,.5)'], [639, 6, 8, 1, 1, 10, 'linear'],
+                [640, 0, 3, 1.03, 0.955, 0, 'ease-out'], [760, 0, 0, 0.99, 1.01, 0, 'ease-in-out'], [859, 0, 0, 1, 1, 0, 'linear'],
+                [860, -8, 6, 1, 1, -12, 'cubic-bezier(.15,.8,.3,1)'], [1000, -14, 0, 1, 1, 0, 'linear'], [1330, -14, 0, 1, 1, 0, 'cubic-bezier(.45,0,.75,.5)'], [1499, -6, 8, 1, 1, -10, 'linear'],
+                [1500, 0, 3, 1.03, 0.955, 0, 'ease-out'], [1630, 0, 0, 0.99, 1.01, 0, 'ease-in-out'], [1830, 0, 0, 1, 1, 0]]
         }
     },
 
@@ -116,12 +117,12 @@ const CardDock = {
      * root：カード（.preview-box か .team-slot）。中身を作った直後に呼ぶ
      * file：体の絵（body/p1.png など）　d：力士　scale：体の絵に掛けている倍率 { x, y }
      */
-    play(root, file, d, side, scale) {
+    play(root, file, d, side, scale, actName = null) {
         const aw = root && root.querySelector('.anim-wrapper');
         const body = aw && aw.querySelector('.rikishi-body'), stand = body && body.querySelector('img.body-img');
         const head = body && body.querySelector('.head');
         if (!stand || !head || !aw.animate || root.classList.contains('no-dock')) return;
-        const act = this.act(d), dir = side === 'p2' ? -1 : 1;
+        const act = (actName && this.ACTS[actName]) || this.act(d), dir = side === 'p2' ? -1 : 1;
         // 色付けを頼む（できあがりを待つのは下）。力士のデータはこの場でしか読めないこともあるので、先に全部呼ぶ
         const items = this.poseNames(act).map(pose => ({ pose, pf: bodyPoseFile(file, pose) })).filter(o => o.pf !== file);
         items.forEach(o => {
@@ -207,6 +208,8 @@ const CardDock = {
         const stop = () => {
             if (done) return;
             done = true;
+            // hold：最後のポーズのまま止める（体の絵は残す）
+            if (act.hold) { const last = act.poses[act.poses.length - 1]; show(last[1], last[2]); end(); return; }
             show('stand');
             if (foe) foe.remove();
             head.style.transition = keep.transition;

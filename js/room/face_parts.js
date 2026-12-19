@@ -20,7 +20,7 @@ const FaceParts = {
     SIZE: 320,
     LINE: '#1f1a17',
     LW: 3.5,
-    FACE_LW: 2.7,     // 顔の輪郭の線（体の絵の線の太さに合わせる。design/parts/make_face.js の LT と同じ）
+    FACE_LW: 3.4,     // 顔の輪郭の線（体の絵の線の太さに合わせる。design/parts/make_face.js の LT と同じ）
 
     // 顔の各部の基準の位置（スライダーでここから動かす）
     // （いまの力士の絵を測った割合：生え際33%・眉48%・目55%・鼻の下65%・口77%・あご95%）
@@ -147,24 +147,35 @@ const FaceParts = {
         ctx.imageSmoothingQuality = 'high';
     },
 
-    /**
-     * 円いキャンバスに収めるための縮める割合。
-     * 輪郭（と耳）だけで決める。髪型では決めないので、髪型を変えても顔の大きさは変わらない
-     * （大きな髪型は、はみ出した分が円で切れるだけ）。
-     */
+    FIT: 0.8,        // 顔の大きさ（普通の力士の顔と同じくらいになる値。大きいと、いなしで上げた腕に顔がかぶさる）
+    BASE_Y: 304,     // 大きさを変えた後の、あご先の高さ（下に残すすき間は、肩に落ちる長い髪の分）
+    /** 顔の倍率。横に大きな髪は、キャンバスからはみ出さない所まで少しだけ小さくする */
     fitScale(r) {
-        const g = this.faceGeom(r.face);
-        let need = Math.max(Math.hypot(g.cheekW + 22, 40), g.chinY - 160 + 2);   // 耳・あご先
-        g.hw.forEach((w, i) => { need = Math.max(need, Math.hypot(w, g.top + i * 2 - 160) + 2); });
-        return Math.min(1, 154 / need);
+        const e = this.HAIR_IMG(r) ? this.hairExtent(r.hair.type) : 0;
+        return Math.min(this.FIT, e ? 158 / (e * this.faceGeom(r.face).hairW / 103) : 1);
     },
+
+    /** 髪の絵が真ん中から左右にどれだけ広がっているか（種類ごとに1回だけ測る） */
+    hairExtent(type) {
+        this._hairExt = this._hairExt || {};
+        if (this._hairExt[type]) return this._hairExt[type];
+        const d = this.hairImage(type, '#111111');
+        if (!d) return 0;
+        const c = document.createElement('canvas'); c.width = c.height = 180;
+        const g = c.getContext('2d'); g.drawImage(d, 0, 0, 180, 180);
+        const p = g.getImageData(0, 0, 180, 180).data;
+        let m = 0;
+        for (let y = 0; y < 180; y++) for (let x = 0; x < 180; x++) if (p[(y * 180 + x) * 4 + 3] > 60) m = Math.max(m, Math.abs(x + 0.5 - 90) * 2);
+        return (this._hairExt[type] = m);
+    },
+
 
     render(ctx, recipe, size = this.SIZE) {
         const r = this.normalize(recipe);
         if (this.HAIR_IMG(r)) r.face.full = true;          // 髪の絵の生え際とのすき間が出ないように、額の横までいっぱいの肌
         this.begin(ctx, size);
         const k = this.fitScale(r);
-        if (k < 1) { ctx.translate(160, 160); ctx.scale(k, k); ctx.translate(-160, -160); }
+        ctx.translate(160, this.BASE_Y); ctx.scale(k, k); ctx.translate(-160, -312);   // 312：あご先
 
         this.drawHairBack(ctx, r);
         this.drawFace(ctx, r);
@@ -337,6 +348,21 @@ const FaceParts = {
     },
 
     /** 選んだ色の髪の絵（白黒の絵の、線は黒いまま・地は選んだ色・つやは明るく） */
+    /** 絵の下の端で切れている長い髪は、毛先を外側ほど短く丸くして、輪郭の線を付ける */
+    roundHairEnds(c, W, H, p) {
+        let n = 0;
+        for (let i = (H - 3) * W * 4 + 3; i < (H - 2) * W * 4; i += 4) if (p[i] > 60) n++;
+        if (n < W * 0.03) return;
+        const u = W / 360;   // 絵は顔の座標で 360 の幅
+        const curve = () => { c.moveTo(0, 296 * u); c.quadraticCurveTo(44 * u, 350 * u, 180 * u, 354 * u); c.quadraticCurveTo(W - 44 * u, 350 * u, W, 296 * u); };
+        c.save();
+        c.globalCompositeOperation = 'destination-in';
+        c.beginPath(); curve(); c.lineTo(W, 0); c.lineTo(0, 0); c.closePath(); c.fill();
+        c.globalCompositeOperation = 'source-atop';
+        c.beginPath(); curve(); c.strokeStyle = this.LINE; c.lineWidth = 5 * u; c.stroke();
+        c.restore();
+    },
+
     hairImage(type, color) {
         const im = this.hairImgs && this.hairImgs[type];
         if (!im) return null;
@@ -356,6 +382,7 @@ const FaceParts = {
             p[i] = table[0][l]; p[i + 1] = table[1][l]; p[i + 2] = table[2][l];
         }
         c.putImageData(d, 0, 0);
+        this.roundHairEnds(c, cv.width, cv.height, p);
         return (this.hairCache[key] = cv);
     },
 

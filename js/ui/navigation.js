@@ -107,9 +107,10 @@ const MenuNav = {
     // 画面そのもの（力士選択・タイトルより後に判定する）
     SCREEN_LAYERS: [
         // 身支度：ドラッグの代わりに決定で選ぶ（顔＝カードへ・装飾＝つける・カード＝装飾を方向キーで動かす）
-        { name: 'dressing', root: '#dressing-screen', items: '.dr-back, #preview-dress, #dress-icon-grid .char-select-icon:not(.inactive), .dr-tabs .parts-cat, .dr-part, .dr-reset', focus: '#dress-icon-grid .p1-active',
+        // 選ぶ段（カードの扇）は真ん中のカード、直す段はカード・所持品
+        { name: 'dressing', root: '#dressing-screen', items: '.dr-back, .dr-fcard.is-center, #preview-dress, .dr-tabs .parts-cat, .dr-part, .dr-reset', focus: '.dr-fcard.is-center, #preview-dress',
           handle: (action) => Dressing.navHandle(action),
-          cancel: () => Dressing.close() },
+          cancel: () => Dressing.back() },
         // 稽古の一覧（js/room/keiko.js）
         { name: 'keiko', root: '#keiko-screen', items: '.kk-back, .kk-ch-fig, .kk-item', focus: '.kk-item:not(.done), .kk-item',
           cancel: () => Keiko.close() },
@@ -186,8 +187,8 @@ const MenuNav = {
                 .filter(b => b.offsetParent !== null && !b.disabled);
         }
         if (screen === 'settings') {
-            // 設定画面は下の「保存して戻る」「キャンセル」だけを選ぶ
-            return [...document.querySelectorAll('#settings-modal .settings-actions button')]
+            // 設定画面はカードのボタン（操作設定・引継ぎ・初期化）と、下の「保存して戻る」「キャンセル」
+            return [...document.querySelectorAll('#settings-modal .set-card button, #settings-modal .settings-actions button')]
                 .filter(b => b.offsetParent !== null && !b.disabled);
         }
         if (screen === 'result') {
@@ -382,7 +383,7 @@ const MenuNav = {
         const sel = '.back-to-top-btn, .cpu-switch-container input[type="checkbox"], .cpu-switch-container select, '
             + '.slot-cpu-switch input[type="checkbox"], .slot-cpu-switch select, '
             + '#format-popover select, #format-popover .fmt-count-btn, #format-popover input[type="checkbox"], '
-            + '#team-format-popover select, #team-format-popover input[type="checkbox"]';   // 力士選択：真ん中の相撲形式の欄
+            + '#team-format-popover .fmt-sel-btn, #team-format-popover input[type="checkbox"]';   // 力士選択：真ん中の相撲形式の欄
         // 遠隔：相手の側のスイッチは触れない
         const side = this.onlineSide();
         const other = side ? (side === 'p1' ? 'p2' : 'p1') : null;
@@ -416,6 +417,7 @@ const MenuNav = {
     exitHeader() {
         this.headerMode = false;
         if (typeof MatchCountGauge !== 'undefined') MatchCountGauge.toggle(false);
+        if (typeof FmtSelect !== 'undefined') FmtSelect.closeAll();
         this.clearFocus();
         this.paintCursors();
     },
@@ -451,6 +453,11 @@ const MenuNav = {
         // 取組数の札：左右で数を変える（決定でゲージを開け閉め）
         if (el.classList.contains('fmt-count-btn') && (action === 'left' || action === 'right')) {
             MatchCountGauge.step(action === 'right' ? 1 : -1);
+            return true;
+        }
+        // 団体戦の選ぶ札：左右でとなりの物へ（決定で一覧を開け閉め）
+        if (el.classList.contains('fmt-sel-btn') && (action === 'left' || action === 'right')) {
+            FmtSelect.step(el, action === 'right' ? 1 : -1);
             return true;
         }
         if (el.type === 'checkbox' && action === 'confirm') { el.click(); this.paintButtons(this.headerItems(screen)); return true; }
@@ -682,6 +689,7 @@ const MenuNav = {
     // ---------------------------------------------------------------
     /** キーコードを画面表示用の名前にする（KeyE → E など） */
     keyLabel(code) {
+        if (typeof KeyNames !== 'undefined') return KeyNames.label(code);
         if (!code) return '';
         const arrows = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' };
         if (arrows[code]) return arrows[code];

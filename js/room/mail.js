@@ -14,6 +14,9 @@
  *     開始日・終了日 … この間だけ届く（例：2026/12/10。空なら いつでも）
  *
  *   読んだ・受け取ったは、この端末に保存する（KEY）。読んでいない手紙の数を、ボタンの右上の紫の丸に出す。
+ *
+ *   ゲームが自分で届ける手紙（addLocal。引継ぎコードのお知らせなど）は、スプシの手紙と一緒に並べる（KEY の local に覚える）。
+ *     本文の {引継ぎコード} は、出す時に今の引継ぎコード（js/core/cloud_save.js）に置き換える（端末を移るとコードが変わるので、手紙には書き込まない）
  */
 const Mail = {
     KEY: 'sumocham-mail',
@@ -45,9 +48,36 @@ const Mail = {
         // 公開した時の写し（js/core/data_local.js。tools/build_data.js がスプシから作る）だけを読む。
         //   前はゲームを開くたびにスプシを直接読んでいたので、送信にチェックを付けた瞬間に届いてしまった。今は公開するまで届かない
         const text = (typeof LOCAL_CSV !== 'undefined' && LOCAL_CSV.MAIL) ? LOCAL_CSV.MAIL : null;
-        this.list = text ? this.parse(text) : [];
+        this.sheet = text ? this.parse(text) : [];
+        this.merge();
         this.paintBadge();
         if (this.isOpen()) this.render();
+    },
+
+    /** スプシの手紙と、ゲームが届けた手紙を、新しい順に並べる */
+    merge() {
+        const local = (this.state().local || []).map(m => ({ ...m, dc: 0, moto: 0, goods: '', date: m.at ? new Date(m.at) : null }));
+        this.list = [...(this.sheet || []), ...local].sort((a, b) => (b.date ? b.date.getTime() : 0) - (a.date ? a.date.getTime() : 0));
+    },
+
+    /** ゲームが手紙を届ける（同じ id の手紙は1回だけ）。m = { id, title, body } */
+    addLocal(m) {
+        const s = this.state();
+        if (!Array.isArray(s.local)) s.local = [];
+        if (s.local.some(x => x.id === m.id)) return false;
+        s.local.push({ id: m.id, title: m.title, body: m.body, at: Date.now() });
+        this.save();
+        this.merge();
+        this.paintBadge();
+        if (this.isOpen()) this.render();
+        return true;
+    },
+
+    /** 本文の差し込み（エスケープした後に置き換える） */
+    fill(html) {
+        if (!html.includes('{引継ぎコード}')) return html;
+        const c = typeof CloudSave !== 'undefined' ? CloudSave.keepCode : '';
+        return html.split('{引継ぎコード}').join(`<span class="mail-code">${c ? CloudSave.fmtCode(c) : '（つながった時に出します）'}</span>`);
     },
 
     parse(text) {
@@ -156,7 +186,7 @@ const Mail = {
             const claimed = this.isClaimed(m);
             detail.innerHTML = `<div class="mail-d-title">${this.esc(m.title)}</div>
                 <div class="mail-d-date">${m.date ? `${m.date.getFullYear()}年${m.date.getMonth() + 1}月${m.date.getDate()}日` : ''}</div>
-                <div class="mail-d-text">${this.esc(m.body).replace(/\n/g, '<br>')}</div>
+                <div class="mail-d-text">${this.fill(this.esc(m.body).replace(/\n/g, '<br>'))}</div>
                 ${gifts.length ? `<div class="mail-gifts"><div class="mail-gifts-head">プレゼント</div>${gifts.join('')}
                   <button class="btn mail-claim" type="button"${claimed ? ' disabled' : ''}>${claimed ? '受け取り済み' : '受け取る'}</button></div>` : ''}`;
             const claimBtn = detail.querySelector('.mail-claim');

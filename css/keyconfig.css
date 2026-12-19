@@ -1,0 +1,201 @@
+/* =========================================================
+   操作設定（js/ui/keyconfig.js）。設定の窓より手前に出す
+   箱は 1180×780 で作り、画面に収まるように縮める（KeyConfig.fit）
+   枠は外が太く内が細い二重線、ボタンは白地に紫の字
+   ========================================================= */
+#keyconfig-modal {
+    position: fixed; inset: 0; z-index: 10010; display: none; align-items: center; justify-content: center;
+    background: rgba(0, 0, 0, 0.6);
+}
+#keyconfig-modal.active { display: flex; }
+.kc-box {
+    flex: none; width: 1180px; height: 780px; box-sizing: border-box; padding: 26px 34px 20px; position: relative;
+    display: flex; flex-direction: column; gap: 14px; transform-origin: center center;
+    background: var(--bg-paper, #f3ebd8); border: 12px solid #111; box-shadow: 0 0 50px rgba(0, 0, 0, 0.8);
+    font-family: 'M PLUS Rounded 1c', sans-serif; color: #222;
+}
+.kc-box::after { content: ''; position: absolute; inset: 4px; border: 3px solid #111; pointer-events: none; }
+
+.kc-head { display: flex; align-items: center; justify-content: space-between; }
+.kc-title { font-family: 'Yuji Syuku', serif; font-weight: 700; font-size: 2.4rem; line-height: 1; }
+.kc-players { display: flex; gap: 8px; }
+.kc-player {
+    width: 86px; height: 44px; cursor: pointer; border-radius: 8px; background: #fff;
+    font-family: inherit; font-weight: 900; font-size: 1.3rem; border: 3px solid var(--pc); color: var(--pc);
+}
+.kc-player.p1 { --pc: var(--p1-color, #2f6fb3); }
+.kc-player.p2 { --pc: var(--p2-color, #c8312b); }
+.kc-player.on, .kc-player:hover { background: var(--pc); color: #fff; }
+
+/* 操作方法のタブ */
+.kc-tabs { display: flex; gap: 10px; border-bottom: 3px solid #745399; }
+.kc-tab {
+    position: relative; flex: 1; height: 50px; cursor: pointer; margin-bottom: -3px;
+    background: #fff; color: #745399; border: 3px solid #745399; border-radius: 10px 10px 0 0;
+    font-family: inherit; font-weight: 900; font-size: 1.2rem;
+}
+.kc-tab.on { background: #745399; color: #fff; }
+.kc-tab:not(.on):hover { background: #f1ebf8; }
+.kc-inuse {
+    position: absolute; top: -11px; right: 10px; padding: 1px 8px; border-radius: 4px;
+    background: #c8312b; color: #fff; font-size: 0.72rem; font-weight: 800;
+}
+
+.kc-content { flex: 1; min-height: 0; }
+.kc-body { display: flex; gap: 22px; }
+.kc-head { gap: 24px; justify-content: flex-start; }
+.kc-sub { font-weight: 900; font-size: 1.35rem; color: #333; display: flex; align-items: center; gap: 10px; }
+.kc-sub-p { padding: 2px 14px; border-radius: 6px; color: #fff; background: var(--p1-color, #2f6fb3); }
+.kc-sub-p.p2 { background: var(--p2-color, #c8312b); }
+
+/* 一覧：1P・2P の操作方法と割り当て */
+.kc-list { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+.kc-card {
+    --pc: var(--p1-color, #2f6fb3);
+    position: relative; display: flex; flex-direction: column; padding: 0 22px 18px; box-sizing: border-box;
+    background: #fff; border: 5px solid var(--pc); outline: 1.5px solid var(--pc); outline-offset: -11px;
+}
+.kc-card.p2 { --pc: var(--p2-color, #c8312b); }
+.kc-card-head {
+    align-self: flex-start; margin: 8px 0 14px -14px;   /* 二重線の内側の線より内に置く */ padding: 4px 26px 6px; background: var(--pc); color: #fff;
+    font-weight: 900; font-size: 1.6rem; line-height: 1;
+}
+.kc-card .kc-cap { margin-top: 4px; }
+.kc-modes { margin-bottom: 16px; }
+.kc-modes { display: flex; gap: 8px; }
+.kc-mode {
+    flex: 1; height: 46px; cursor: pointer; border-radius: 8px; background: #fff; color: #745399;
+    border: 3px solid #745399; font-family: inherit; font-weight: 900; font-size: 0.86rem; letter-spacing: -0.03em; white-space: nowrap; padding: 0 2px;
+}
+.kc-mode:hover:not(:disabled) { background: #f1ebf8; }
+.kc-mode.on { background: #745399; color: #fff; }
+.kc-mode:disabled { cursor: default; color: #b9b0c2; border-color: #d8d0e0; background: #f6f3f8; }
+.kc-mode-note { min-height: 1.4em; margin: 5px 0 8px; font-size: 0.8rem; font-weight: 800; color: #8a7f96; }
+.kc-assign { display: flex; align-items: center; gap: 14px; padding: 10px 14px; border-radius: 8px; background: #f6f1e7; }
+.kc-assign-name { flex: 1; display: flex; flex-direction: column; }
+.kc-assign-name small { font-size: 0.78rem; font-weight: 800; color: #8a7f96; }
+.kc-assign-name b { font-size: 1.4rem; font-weight: 900; color: #333; }
+.kc-edit { padding: 9px 18px; font-size: 1rem; }
+.kc-sum { margin-top: 12px; display: flex; flex-direction: column; }
+.kc-sum-row { display: flex; align-items: center; padding: 7px 4px; border-bottom: 1px solid #e6dece; }
+.kc-sum-key { flex: 1; text-align: right; font-weight: 900; font-size: 1.1rem; color: #333; }
+.kc-preset:disabled { cursor: default; opacity: 0.45; }
+.kc-preset:disabled:hover { background: #fff; }
+.kc-cap { font-weight: 900; font-size: 1.05rem; color: #745399; margin: 0 0 8px; }
+.kc-cap-note { margin-left: 12px; font-size: 0.82rem; font-weight: 700; color: #6b6176; }
+
+/* 左：割り当て方（プリセットと「自分で決める」） */
+.kc-side { flex: none; width: 290px; display: flex; flex-direction: column; }
+.kc-presets { display: flex; flex-direction: column; gap: 9px; }
+.kc-preset {
+    position: relative; text-align: left; cursor: pointer; padding: 9px 14px 9px 40px; border-radius: 10px;
+    background: #fff; color: #745399; border: 3px solid #745399; font-family: inherit;
+}
+/* 丸い印：選んでいる物は塗りつぶし */
+.kc-preset::before {
+    content: ''; position: absolute; left: 12px; top: 13px; width: 16px; height: 16px; box-sizing: border-box;
+    border-radius: 50%; border: 3px solid currentColor; background: #fff;
+}
+.kc-preset.on::before { background: #fff; box-shadow: inset 0 0 0 3px #745399; }
+.kc-preset b { display: block; font-size: 1.12rem; font-weight: 900; }
+.kc-preset small { display: block; margin-top: 3px; font-size: 0.76rem; font-weight: 700; line-height: 1.4; color: #6b6176; }
+.kc-preset:hover { background: #f1ebf8; }
+.kc-preset.on { background: #745399; color: #fff; }
+.kc-preset.on small { color: #eee6f6; }
+/* 「自分で決める」は、決まった物と少し離す */
+.kc-preset.kc-custom { margin-top: 10px; border-style: dashed; }
+.kc-preset.kc-custom.on { border-style: solid; }
+
+.kc-use { margin-top: auto; font-size: 0.9rem; font-weight: 800; line-height: 1.5; }
+.kc-use .btn { width: 100%; padding: 10px 0; font-size: 1.02rem; }
+.kc-use-on {
+    padding: 10px 12px; border-radius: 8px; text-align: center;
+    background: #e9f3e6; color: #2f6b2c; border: 2px solid #3f8a3c;
+}
+.kc-use-off { padding: 10px 12px; border-radius: 8px; text-align: center; color: #6b6176; border: 2px dashed #c9c1b4; }
+
+/* 右：図と表 */
+.kc-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.kc-figure {
+    flex: none; height: 270px; margin-bottom: 12px; padding: 12px 16px; box-sizing: border-box;
+    display: flex; align-items: center; justify-content: center; gap: 18px;
+    background: #fff; border: 3px solid #111; outline: 1px solid #111; outline-offset: -8px;
+    overflow: hidden;
+}
+
+/* キーボードの図（キーボードのみ・キーボード＋マウスで同じ絵）：割り当てたキーは操作の色、下に操作の名前 */
+.kc-kb { display: flex; gap: 10px; align-items: flex-end; }
+.kc-main-keys { width: 450px; display: flex; flex-direction: column; gap: 4px; }
+.kc-krow { display: flex; gap: 4px; }
+.kc-key {
+    position: relative; flex: 1 1 0; min-width: 0; height: 34px; box-sizing: border-box;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: #f4f1ec; border: 1px solid #c9c1b4; border-bottom-width: 3px; border-radius: 5px;
+    font-size: 0.68rem; font-weight: 800; color: #9a9184; line-height: 1; white-space: nowrap; overflow: hidden;
+}
+.kc-key.on { background: var(--c); border-color: rgba(0, 0, 0, 0.35); color: #fff; font-size: 0.75rem; }
+.kc-key em { font-style: normal; font-size: 0.62rem; margin-top: 2px; }
+.kc-gap { flex: 1 1 0; }
+.kc-right-keys { width: 100px; }
+.kc-arrows { display: flex; flex-direction: column; gap: 4px; }
+.kc-num { width: 100px; display: flex; flex-direction: column; gap: 4px; }
+/* キーボード（とマウス）は KeyConfig.fitFigure で枠に収まる大きさに縮める */
+.kc-fig-in { flex: none; display: flex; align-items: center; gap: 14px; transform-origin: center center; }
+
+/* マウスの図 */
+.kc-mouse { width: 230px; height: auto; flex: none; overflow: visible; }
+.kc-mpart { fill: #f4f1ec; stroke: #111; stroke-width: 3; }
+.kc-mbody { fill: #f4f1ec; stroke: #111; stroke-width: 3; }
+.kc-mwheel { fill: #ddd6cb; stroke: #111; stroke-width: 2.5; }
+.kc-mname { fill: #9a9184; font-size: 15px; font-weight: 900; text-anchor: middle; font-family: 'M PLUS Rounded 1c', sans-serif; }
+.kc-tagtext { fill: #fff; font-size: 14px; font-weight: 900; text-anchor: middle; font-family: 'M PLUS Rounded 1c', sans-serif; }
+.kc-lead { stroke: #555; stroke-width: 2; fill: none; }
+
+/* コントローラの図：本体と、左右に並べた名前の札（ボタンから線でつなぐ） */
+.kc-pad { width: 100%; height: 100%; }
+.kc-pbody { fill: #f4f1ec; stroke: #111; stroke-width: 3; }
+.kc-dpad { fill: #3f8a3c; stroke: #111; stroke-width: 2.5; }
+.kc-stick-base { fill: #ddd6cb; stroke: #111; stroke-width: 2.5; }
+.kc-stick { fill: #9a9184; stroke: #111; stroke-width: 2; }
+.kc-small { fill: #ddd6cb; stroke: #111; stroke-width: 1.5; }
+.kc-pbtn { fill: #fff; stroke: #111; stroke-width: 2.5; }
+.kc-ptext { fill: #555; font-size: 12px; font-weight: 900; text-anchor: middle; font-family: 'M PLUS Rounded 1c', sans-serif; }
+.kc-ptext.small { font-size: 10px; }
+.kc-ptext.on { fill: #fff; }
+.kc-ptext.warn { fill: #c8312b; font-size: 13px; }
+.kc-tname { font-size: 15px; font-weight: 900; font-family: 'M PLUS Rounded 1c', sans-serif; }
+.kc-tsub { fill: #555; font-size: 11px; font-weight: 800; font-family: 'M PLUS Rounded 1c', sans-serif; }
+
+/* 割り当ての表。プリセットの時は見るだけ */
+.kc-table { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.kc-row { display: flex; align-items: center; gap: 16px; padding: 3px 0; border-bottom: 1px solid #d9cfbd; }
+.kc-act { flex: none; width: 150px; display: flex; align-items: center; gap: 10px; font-weight: 900; font-size: 1.1rem; }
+.kc-act i { width: 14px; height: 14px; border-radius: 4px; flex: none; }
+.kc-bind, .kc-fixed {
+    flex: none; width: 270px; height: 34px; box-sizing: border-box; border-radius: 8px;
+    font-family: inherit; font-weight: 900; font-size: 1.05rem;
+    display: flex; align-items: center; justify-content: center;
+}
+.kc-bind { cursor: pointer; background: #fff; color: #745399; border: 2px solid #745399; }
+.kc-bind:hover { background: #f1ebf8; }
+.kc-bind.wait { background: #745399; color: #fff; animation: kcBlink 0.9s ease-in-out infinite; }
+@keyframes kcBlink { 50% { opacity: 0.55; } }
+.kc-fixed { color: #6b6176; background: #efe9dd; border: 2px solid #ddd3c2; font-size: 1rem; }
+.kc-layout { float: right; font-size: 0.75rem; font-weight: 700; color: #8a7f96; margin-top: 3px; }
+.kc-row-note { font-size: 0.82rem; font-weight: 800; color: #c8312b; }
+
+.kc-foot { display: flex; justify-content: center; }
+.kc-foot .btn { padding: 10px 48px; font-size: 1.25rem; }
+
+/* 取組の画面の操作の説明：マウスのボタンは小さなマウスの絵、長いキーの名前は小さな字（js/ui/ui.js の updateControlsDisplay） */
+.key .key-mouse { width: 1.1em; height: 1.5em; vertical-align: middle; }
+.mini-key .key-mouse { width: 0.85em; height: 1.15em; }
+.key .key-long { font-size: 0.52em; letter-spacing: -0.02em; white-space: nowrap; }
+.mini-key .key-long { font-size: 0.7em; }
+
+/* 設定の窓の「操作」のカード（index.html の #setting-input-summary） */
+.set-input-sum { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+.set-input-row { display: flex; align-items: baseline; gap: 12px; font-size: 1.15rem; }
+.set-input-row small { margin-left: auto; font-size: 0.95rem; font-weight: 800; color: #6b6176; }
+.set-input-p { padding: 1px 10px; border-radius: 5px; color: #fff; font-weight: 900; background: var(--p1-color, #2f6fb3); }
+.set-input-p.p2 { background: var(--p2-color, #c8312b); }

@@ -8,6 +8,69 @@
  *   観戦中（body.net-spectator）は、取組の画面でも出し、中身を「観戦中　〇〇部屋 対 〇〇部屋　退出」にする
  *   （名前は js/online/online.js の paintConnBadge が setSpec で入れる）。
  */
+/**
+ * 上の帯のドスコイン・ちゃんこの素の数字：増えた時は左に「＋」、減った時は「−」を出し、数字をドラムロールのように回す
+ *   NumRoll.set(要素, 新しい値, 字にする関数)。はじめて出す時・∞ の時は、そのまま字を出すだけ
+ */
+const NumRoll = {
+    MS: 900,
+    set(el, v, fmt) {
+        if (!el) return;
+        const prev = el._nrV;
+        el._nrV = v;
+        if (prev === undefined || prev === v || !Number.isFinite(prev) || !Number.isFinite(v) || !el.isConnected || !el.offsetParent) {
+            if (!el._nrRolling) el.textContent = fmt(v);
+            return;
+        }
+        this.delta(el, v - prev);
+        this.roll(el, prev, v, fmt);
+    },
+    /** 数字の左の「＋12」「−10」 */
+    delta(el, d) {
+        const old = el.parentNode.querySelector('.nr-delta');
+        // 続けて同じ向きに増えた（減った）時は足す。向きが変わったら出し直す
+        const od = old ? Number(old.dataset.d) || 0 : 0;
+        const total = d + (od && Math.sign(od) === Math.sign(d) ? od : 0);
+        if (old) old.remove();
+        const s = document.createElement('span');
+        s.className = 'nr-delta ' + (total >= 0 ? 'up' : 'down');
+        s.dataset.d = total;
+        s.textContent = (total >= 0 ? '＋' : '−') + Math.abs(total).toLocaleString('ja-JP');
+        el.before(s);   // 数字のすぐ左（出ている間は、その分だけ札が広がる）
+        clearTimeout(el._nrDeltaT);
+        el._nrDeltaT = setTimeout(() => { s.classList.add('out'); setTimeout(() => s.remove(), 400); }, this.MS + 900);
+    },
+    /** けたごとに 0〜9 の帯を縦に並べ、新しい数のけたまで回す（増える時は上へ、減る時は下へ） */
+    roll(el, from, to, fmt) {
+        const a = fmt(from), b = fmt(to), n = Math.max(a.length, b.length);
+        const A = a.padStart(n, ' '), Bs = b.padStart(n, ' ');
+        const up = to > from;
+        const strip = '<span class="nr-strip">' + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(x => `<span>${x}</span>`).join('') + '</span>';
+        el._nrRolling = true;
+        el.innerHTML = [...Bs].map((c, i) => /\d/.test(c) ? `<span class="nr-col" data-i="${i}">${strip}</span>` : `<span class="nr-sep">${c === ' ' ? '' : c}</span>`).join('');
+        const cols = [...el.querySelectorAll('.nr-col')];
+        cols.forEach(col => {
+            const i = +col.dataset.i, f = /\d/.test(A[i]) ? +A[i] : 0, t = +Bs[i];
+            // 増える時は下の帯から上へ（9→0 でも上へ回る）、減る時は上の帯から下へ
+            const s0 = up ? f : f + 10;
+            const s1 = up ? (t >= f ? t : t + 10) : (t <= f ? t + 10 : t);
+            const st = col.firstChild;
+            st.style.transition = 'none';
+            st.style.transform = `translateY(${-s0 * 1.15}em)`;
+            col._to = s1;
+        });
+        void el.offsetWidth;
+        cols.forEach((col, k) => {
+            const st = col.firstChild;
+            st.style.transition = `transform ${this.MS}ms cubic-bezier(.2,.75,.25,1) ${(cols.length - 1 - k) * 40}ms`;
+            st.style.transform = `translateY(${-col._to * 1.15}em)`;
+        });
+        clearTimeout(el._nrT);
+        el._nrT = setTimeout(() => { el._nrRolling = false; el.textContent = fmt(el._nrV); }, this.MS + cols.length * 40 + 60);
+    }
+};
+window.NumRoll = NumRoll;
+
 const AppHeader = {
     el: null,
 
@@ -59,7 +122,8 @@ const AppHeader = {
         const body = document.body;
         // 観戦中は取組の画面でも出す（観戦中・対戦する2人の部屋名・退出）
         const spec = body.classList.contains('net-spectator');
-        const on = spec || (!inBout && !!document.querySelector('.screen.active'));
+        // 試合のリザルト（js/ui/result_screen.js）の間も出す（もらったドスコインを数字を回して見せる）
+        const on = spec || body.classList.contains('rs-open') || (!inBout && !!document.querySelector('.screen.active'));
         this.el.classList.toggle('ah-spec-on', spec);
         if (body.classList.contains('has-header') !== on) {
             body.classList.toggle('has-header', on);
@@ -117,7 +181,7 @@ const AppHeader = {
         h.querySelector('.ah-rank-team').textContent = name && ranks ? clean(ranks.team) : (name ? '前相撲：1500' : '－');
         if (typeof DosuCoin !== 'undefined') DosuCoin.paint();
         if (typeof Gachanko !== 'undefined') {
-            try { h.querySelector('.gc-moto-val').textContent = Gachanko.motoText(Gachanko.motoCount()); } catch (e) { /* まだ読めない時は 0 のまま */ }
+            try { NumRoll.set(h.querySelector('.gc-moto-val'), Gachanko.motoCount(), n => Gachanko.motoText(n)); } catch (e) { /* まだ読めない時は 0 のまま */ }
         }
     }
 };

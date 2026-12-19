@@ -83,11 +83,10 @@ class GameManager {
                 // 押した瞬間の操作（いなし等）は、ここでは実行せず次の刻みで処理する（sampleInput）。
                 // 取組中以外（中断メニューの操作など）の押下は、取組の入力として数えない
                 if (!e.repeat && this.inBoutInput()) this.tapped.add(e.code);
-                // キーボード・マウス：Space は溜め（マウスで遊ぶ力士の溜めのキーとして押す）
-                if (e.code === 'Space') this.pressAlias('Space', 'd', !e.repeat);
             });
-        window.addEventListener('keyup', e=>{ this.keys.delete(e.code); if (this._real) this._real.delete(e.code); if (this._alias && Object.values(this._alias).includes(e.code)) this.keys.add(e.code); if (e.code === 'Space') this.releaseAlias('Space'); });
-        // キーボード・マウス：左クリック＝組む、右クリック＝いなす
+        window.addEventListener('keyup', e=>{ this.keys.delete(e.code); if (this._real) this._real.delete(e.code); });
+        // キーボード＋マウス：マウスのボタンも、キーと同じく「Mouse0（左）・Mouse1（真ん中）・Mouse2（右）」として押す。
+        //   どのボタンが何の操作かは操作設定の割り当て（settings の binds.kbmouse）で決まる
         //   取組の画面が出ている間は、どこを押しても（画面の外の余白・下の欄も）。ボタンや、押して選ぶ所（下の欄の札・人形で稽古の能力）・小窓の上は除く
         const onField = e => {
             const gw = this.ui.els.wrapper;
@@ -95,10 +94,14 @@ class GameManager {
             return !e.target.closest('button, a, input, select, textarea, label, .ctrl-switch, .kk-stat-pickable .sr-stat, #keiko-pop, #pause-menu, .modal, .popup');
         };
         window.addEventListener('mousedown', e => {
-            if (!onField(e) || (e.button !== 0 && e.button !== 2)) return;
-            this.pressAlias('Mouse' + e.button, e.button === 0 ? 'g' : 'u', true);
+            if (settings.waitingForKey || !onField(e) || e.button > 4) return;
+            if (e.button === 1) e.preventDefault();   // 真ん中のボタンで画面が流れないように
+            const code = 'Mouse' + e.button;
+            this.keys.add(code);
+            (this._real || (this._real = new Set())).add(code);
+            if (this.inBoutInput()) this.tapped.add(code);
         });
-        window.addEventListener('mouseup', e => this.releaseAlias('Mouse' + e.button));
+        window.addEventListener('mouseup', e => { const code = 'Mouse' + e.button; this.keys.delete(code); if (this._real) this._real.delete(code); });
         window.addEventListener('contextmenu', e => { if (onField(e)) e.preventDefault(); });
         window.addEventListener('blur', () => {
                 this.keys.clear(); this.tapped.clear(); this._alias = {}; if (this._real) this._real.clear();
@@ -114,41 +117,6 @@ class GameManager {
         return (this.state.active || this.state.tachiai) && !this.state.paused;
     }
 
-    /**
-     * キーボード・マウスで遊ぶ力士の操作キー（遠征では自分の側。1P・2Pのどちらのキーでも自分を動かせる）。
-     * マウスは1つなので、「キーボード・マウス」の人のうち先の力士（CPU を除く）だけ
-     */
-    mouseControls() {
-        if (typeof NetSim !== 'undefined' && NetSim.online) return settings.current.controls.p1;
-        for (const pid of ['p1', 'p2']) {
-            const p = this[pid];
-            if (p && !p.isCPU && settings.inputModeOf(pid) === 'kbmouse') return p.controls;
-        }
-        return null;
-    }
-
-    /** マウスのボタン・Space を、その力士の操作キー（組む g・いなす u・溜め d）として押す */
-    pressAlias(src, action, fresh) {
-        if (!this._alias) this._alias = {};
-        if (this._alias[src]) { if (!fresh) return; this.keys.delete(this._alias[src]); }
-        const c = this.mouseControls();
-        const code = c && c[action];
-        if (!code) return;
-        this._alias[src] = code;
-        this.keys.add(code);
-        if (fresh && this.inBoutInput()) this.tapped.add(code);
-    }
-
-    releaseAlias(src) {
-        const code = this._alias && this._alias[src];
-        if (!code) return;
-        delete this._alias[src];
-        // 同じキーを本物のキーボードでも押している時は放さない
-        if (!Object.values(this._alias).includes(code) && !this._realHeld(code)) this.keys.delete(code);
-    }
-
-    /** 本物のキーとして押されているか（Space やマウスで足したキーと見分ける） */
-    _realHeld(code) { return !!(this._real && this._real.has(code)); }
 
     /**
      * 「押した瞬間」に発生する操作（いなし・組み合い中の入力）を処理する。
@@ -656,9 +624,16 @@ class GameManager {
         this.p2.setData(p2DataFixed);
         this.p1.isCPU = p1IsCPU;
         this.p2.isCPU = p2IsCPU;
+        // マウスは1つ：1P が CPU の時は、2P がキーボード＋マウスの割り当てを使える
+        settings.syncControls(p1IsCPU);
+        this.p1.controls = settings.current.controls.p1;
+        this.p2.controls = settings.current.controls.p2;
+        this.ui.updateControlsDisplay();
         this.p1.cpuLevel = p1Level;
         this.p2.cpuLevel = p2Level;
         this.state.current=1; this.state.wins={p1:0,p2:0}; this.state.inDecider = false;
+        this.state.history = [];   // 取組ごとの記録（リザルトの星取表。js/ui/result_screen.js）
+        this.state.dcStart = (typeof DosuCoin !== 'undefined') ? DosuCoin.state().balance : 0;   // この試合でもらったドスコイン（リザルトでまとめて出す）
         this.state.deciderRound = 0;
         // 観戦を取組の途中から始める時：勝ち数などを、部屋を作った側の今の値にする（js/online/online.js の specLaunch）
         if (this.seriesOverride) {
@@ -690,10 +665,10 @@ class GameManager {
 
         // 追加：操作説明エリアに選択した顔画像を表示
         const p1FaceEl = document.getElementById('p1-control-face');
-        if (p1FaceEl) { p1FaceEl.style.backgroundImage = `url('${p1DataFixed.img}')`; p1FaceEl.dataset.faceBg = p1FaceEl.style.backgroundImage; }   // faceBg：いつもの顔（boutFace で戻す）
+        if (p1FaceEl) { p1FaceEl.style.backgroundImage = `url('${IconFace.path(p1DataFixed.img)}')`; p1FaceEl.dataset.faceBg = p1FaceEl.style.backgroundImage; }   // faceBg：いつもの顔（boutFace で戻す）
 
         const p2FaceEl = document.getElementById('p2-control-face');
-        if (p2FaceEl) { p2FaceEl.style.backgroundImage = `url('${p2DataFixed.img}')`; p2FaceEl.dataset.faceBg = p2FaceEl.style.backgroundImage; }
+        if (p2FaceEl) { p2FaceEl.style.backgroundImage = `url('${IconFace.path(p2DataFixed.img)}')`; p2FaceEl.dataset.faceBg = p2FaceEl.style.backgroundImage; }
 
         this.ui.showGameScreen();
         // 遠征：下の欄に部屋名、相手の欄には相手の番付とレート
@@ -1119,6 +1094,11 @@ class GameManager {
         const g = this.grapple;
         const freeze = (g.active && g.mutual) ? [this.p1, this.p2].map(p => [p.stamina, p.maxStamina, p.charge]) : null;
         this.simStepInner();
+        // リザルトの成績：取組の長さ・いちばん溜まった量（立ち合いの後だけ）
+        if (this.state.active && !this.state.tachiai) {
+            this.p1.stT = (this.p1.stT || 0) + 1;
+            [this.p1, this.p2].forEach(p => { const c = Math.round(p.charge || 0); if (c > (p.stCharge || 0)) p.stCharge = c; });
+        }
         // （この刻みで目押しの勝負が決まった時は戻さない：負けた方のタメを 0 にするため）
         if (freeze && g.active && g.mutual) [this.p1, this.p2].forEach((p, i) => { [p.stamina, p.maxStamina, p.charge] = freeze[i]; });
     }
@@ -2034,6 +2014,7 @@ class GameManager {
     }
 
     triggerInashiSuccess(p, opp, label = 'いなし！') {
+        p.stInashi = (p.stInashi || 0) + 1;   // リザルトの成績
         SoundFX.updateInashi(p.id, false, true);
         p.inashiTimer = 0;
         p._inashiHold = true;   // 見た目だけ：いなされた相手が動けるようになるまで、いなしの体のままにする（updatePoses）
@@ -2611,6 +2592,7 @@ class GameManager {
     }
 
     startGrapple(master, slave, mutual = false) {
+        master.stGrab = (master.stGrab || 0) + 1;   // リザルトの成績
         this.grapple.active = true; this.grapple.master = master; this.grapple.slave = slave;
         // がっぷり四つ（二人同時に組んだ）：どちらも振りほどける
         this.grapple.mutual = !!mutual;
@@ -3267,6 +3249,11 @@ class GameManager {
         // 勝った力士は、相手が倒れたら座る（updatePoses）
         { const w = (loser === this.p1 ? this.p2 : this.p1); w.sonkyo = true; w._winAt = performance.now(); }
         this.state.wins[wId]++;
+        // 星取表の記録（勝負ありの後なので、遠隔の両方で同じ値になる）
+        {
+            const st = p => ({ inashi: p.stInashi || 0, grab: p.stGrab || 0, charge: p.stCharge || 0, hp: Math.max(0, Math.round(p.stamina || 0)), maxHp: Math.round(p.maxStamina || 0) });
+            (this.state.history || (this.state.history = [])).push({ winner: wId, kimarite, frames: this.p1.stT || 0, p1: st(this.p1), p2: st(this.p2) });
+        }
         // ドスコイン：1取組ごと（対面 1DC・遠隔の友人戦 2DC。公式戦は試合の結果で別に数える）
         if (typeof DosuCoin !== 'undefined') DosuCoin.onBoutEnd(this);
 
@@ -3337,8 +3324,23 @@ class GameManager {
                 ? `<div id="final-btn-container"><button id="auto-top-btn" class="btn" onclick="Online.finishAndReturn()">戻る (5)</button></div>`
                 : `<div id="final-btn-container"><button class="btn" onclick="${rematchCall}">同じ条件で再戦</button><button id="auto-top-btn" class="btn">${backLabel}</button></div>`;
             const winTitle = onlineFinal && winnerObj ? `${Online.sideRoomName(winnerObj.id)}の勝ち！` : `${winner} 優勝！`;
-            html += `<div class="winner-anim" style="position:relative; z-index:10; font-size:4rem; color:gold; font-weight:900; text-shadow:4px 4px 0 #000; font-family: 'Shippori Mincho', serif;">${winTitle}${randomFinal ? '<div id="net-rate-result" class="net-rate-result"></div>' : ''}</div>${btnsHtml}`;
+            // リザルト画面（js/ui/result_screen.js）。遠征は「○○部屋の勝ち」、ほかは「優勝」
+            const wSide = winnerObj ? winnerObj.id : (this.state.wins.p1 >= this.state.wins.p2 ? 'p1' : 'p2');
+            const pObj = { p1: this.p1, p2: this.p2 };
+            const nameOf = id => pObj[id].name || (pObj[id].baseStats || {}).name || id.toUpperCase();
+            html = ResultScreen.html({
+                winnerId: wSide,
+                title: onlineFinal ? '勝ち' : '優勝',
+                names: { p1: nameOf('p1'), p2: nameOf('p2') },
+                datas: { p1: this.p1.baseStats, p2: this.p2.baseStats },
+                history: this.state.history || [],
+                extraHtml: (onlineFinal && winnerObj ? `<div class="rs-room">${Online.sideRoomName(winnerObj.id)}</div>` : '') + (randomFinal ? '<div id="net-rate-result" class="net-rate-result"></div>' : ''),
+                btnsHtml
+            });
             document.getElementById('match-info').innerHTML = html;
+            const lSide = wSide === 'p1' ? 'p2' : 'p1';
+            ResultScreen.mount(document.getElementById('match-info'), wSide, pObj[wSide].baseStats, pObj[wSide].isCPU,
+                { dcStart: this.state.dcStart, lose: { side: lSide, d: pObj[lSide].baseStats, isCPU: pObj[lSide].isCPU } });
             if (randomFinal && winnerObj) Online.onMatchFinished(winnerObj.id);
 
             setTimeout(() => {

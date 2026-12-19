@@ -55,8 +55,8 @@ class UIManager {
             const p2Data = RIKISHI_DATA.find(d => d.id === this.game.state.chars.p2);
 
             if (p1Data && p2Data) {
-                const img1 = this.getImagePath(p1Data.img);
-                const img2 = this.getImagePath(p2Data.img);
+                const img1 = IconFace.path(p1Data.img);
+                const img2 = IconFace.path(p2Data.img);
 
                 // ⑥「○○戦」を上段、その下に「○○ VS ○○」を縦に並べる
                 // ②顔は丸枠で切らず全体を表示（object-fit:contain）。1P→2P の順に出すため初期は非表示。
@@ -218,8 +218,8 @@ class UIManager {
             const p1Data = RIKISHI_DATA.find(d => d.id === lp1[i]);
             const p2Data = RIKISHI_DATA.find(d => d.id === lp2[i]);
             if (!p1Data || !p2Data) continue;
-            const img1 = this.getImagePath(p1Data.img);
-            const img2 = this.getImagePath(p2Data.img);
+            const img1 = IconFace.path(p1Data.img);
+            const img2 = IconFace.path(p2Data.img);
 
             this.els.dayOverlay.innerHTML = `
                 ${skipHintHtml}
@@ -434,13 +434,17 @@ class UIManager {
         if (typeof settings === 'undefined') return;
         const p1 = settings.current.controls.p1;
         const p2 = settings.current.controls.p2;
+        // マウスのボタンは小さなマウスの絵（押す側を塗る）、長い名前（Space・テンキー8 など）は小さな字で、キーの枠に収める
         const fmt = k => {
-            const code = String(k || '').replace('Key', '').replace('ShiftRight', '右Shift').replace('ShiftLeft', '左Shift');
-            if (code === 'ArrowUp' || code === 'Up') return '↑';
-            if (code === 'ArrowDown' || code === 'Down') return '↓';
-            if (code === 'ArrowLeft' || code === 'Left') return '←';
-            if (code === 'ArrowRight' || code === 'Right') return '→';
-            return code;
+            if (KeyNames.isMouse(k)) {
+                const n = +k.slice(5);
+                const fill = n === 0 ? '<path d="M10 2 C5 2 2 6 2 12 L10 12 Z" fill="currentColor"/>'
+                    : n === 2 ? '<path d="M10 2 C15 2 18 6 18 12 L10 12 Z" fill="currentColor"/>'
+                    : '<rect x="8" y="5" width="4" height="6" rx="2" fill="currentColor"/>';
+                return `<svg class="key-mouse" viewBox="0 0 20 28" aria-label="${KeyNames.label(k)}">${fill}<path d="M10 2 C4 2 2 6 2 12 L2 18 C2 23 5 26 10 26 C15 26 18 23 18 18 L18 12 C18 6 16 2 10 2 Z M2 12 L18 12 M10 2 L10 12" fill="none" stroke="currentColor" stroke-width="2"/></svg>`;
+            }
+            const t = KeyNames.label(k);
+            return t.length >= 3 ? `<small class="key-long">${t}</small>` : t;
         };
         const p1Container = document.getElementById('p1-controls');
         const p2Container = document.getElementById('p2-controls');
@@ -653,7 +657,7 @@ class UIManager {
     padControlsHtml(playerId, c) {
         const pad = GamepadInput.padFor(playerId);
         const labels = GamepadInput.faceLabels(pad);
-        const roles = GamepadInput.buttonRoles(pad);
+        const roles = GamepadInput.actionButtons(pad, playerId);   // 操作設定の割り当て（無ければ配置に合わせた標準）
         // 任天堂配置はSFCと同じ色（A赤・B黄・X青・Y緑）で塗る
         const color = i => GamepadInput.isNintendo(pad) ? ` sfc-${labels[i].toLowerCase()}` : '';
         const attrs = i => `data-pad="${playerId}" data-btn="${i}"`;
@@ -1353,19 +1357,33 @@ class UIManager {
         //   まるごとの体は相手より奥の層に出す → 胸は真ん中で合わさり、相手の側へ伸びた腕は相手の体の後ろに回る
         const gm = this.game, opp = gm && gm.p1 && gm.p2 ? (p === gm.p1 ? gm.p2 : gm.p1) : null;
         const mutual = pose === 'yori' && !p.isDefeated && !!(gm && gm.grapple && gm.grapple.active && gm.grapple.mutual) && !!(opp && opp.el);
-        const frontImg = p.el.querySelector('img.body-img[data-pose="yori"]');
+        // 片方だけの寄り（yori_front）：相手の体の手前の端で切り、その先（相手の体に重なる手など）は相手の後ろの層に回す。
+        //   端の位置は相手の体の幅（体重の見た目・ポーズ）で変わる
+        const half = pose === 'yori_front' && !p.isDefeated && !!(opp && opp.el);
+        const frontImg = p.el.querySelector(`img.body-img[data-pose="${half ? 'yori_front' : 'yori'}"]`);
+        const other = p.el.querySelector(`img.body-img[data-pose="${half ? 'yori' : 'yori_front'}"]`);
+        if (other && other.style.clipPath) other.style.clipPath = '';
         if (frontImg) {
             let clip = '';
-            if (mutual && p._backFull) {
+            if ((mutual || half) && p._backFull) {
                 const myL = parseFloat(p.el.style.left) || 0, opL = parseFloat(opp.el.style.left) || 0;
-                const mb = (opL - myL) / 2 + 65;                         // 真ん中の線（自分の箱の中の x）
+                let mb = (opL - myL) / 2 + 65;                           // 真ん中の線（自分の箱の中の x）
+                if (half) {
+                    // 相手の体の手前の端：相手の真ん中から、体の半分の幅（絵の余白の分だけ狭く）だけこちらへ
+                    const os = opp.visualScale ? opp.visualScale() : { x: 1, y: 1 };
+                    const op = opp._pose || 'stand', [ox] = POSE_BODY_SCALE[op] || [1, 1];
+                    const ow = 130 * (POSE_FRAME_W[op] || 478) / 478 * Math.abs(os.x * ox);
+                    const toMe = opL >= myL ? -1 : 1;
+                    mb = (opL - myL) + 65 + toMe * ow * YORI_CLIP_BODY;
+                }
                 const [ix] = POSE_BODY_SCALE.yori;
                 const sxf = s.x * ix * (p._face === -1 ? -1 : 1);
                 const iw = 130 * POSE_FRAME_W.yori / 478;
                 const L = (iw / 2 + (mb - 65) / sxf).toFixed(1);         // その線の、絵の中の x（縮め・左右返しの前）
                 const low = (opL >= myL) === (sxf > 0);
                 // 足は切らない（真ん中で切ると、前に出した足どうしがくっついて見える）。腰（MUTUAL_CLIP_WAIST）より下はまるごと出す
-                const Y = (13.5 + MUTUAL_CLIP_WAIST * 130 / 478).toFixed(1);   // 絵の中の y（絵は箱の中で上下に 13.5 ずつ空く）
+                //   片方だけの寄りは、前の足も相手の後ろに回すので、下まで切る
+                const Y = half ? '999' : (13.5 + MUTUAL_CLIP_WAIST * 130 / 478).toFixed(1);   // 絵の中の y（絵は箱の中で上下に 13.5 ずつ空く）
                 clip = low ? `polygon(-999px -999px, ${L}px -999px, ${L}px ${Y}px, 999px ${Y}px, 999px 999px, -999px 999px)`
                            : `polygon(${L}px -999px, 999px -999px, 999px 999px, -999px 999px, -999px ${Y}px, ${L}px ${Y}px)`;
             }
@@ -1373,7 +1391,7 @@ class UIManager {
         }
         // 相手の後ろに回す所（片方だけの寄り：腕・前の足／がっぷり四つ：体まるごと）：力士と同じ位置・大きさ・向きにそろえる
         if (p._backEl) {
-            const half = pose === 'yori_front', on = half || (mutual && !!p._backFull);
+            const on = half || (mutual && !!p._backFull);
             const d = on ? '' : 'none';
             if (p._backEl.style.display !== d) p._backEl.style.display = d;
             if (on) {
@@ -1381,7 +1399,8 @@ class UIManager {
                 p._backEl.style.bottom = p.el.style.bottom;
                 const [ix, iy] = POSE_BODY_SCALE.yori;
                 const t = `scale(${s.x * ix * (p._face === -1 ? -1 : 1)}, ${s.y * iy})`;
-                const shown = half ? p._backImg : p._backFull, hidden = half ? p._backFull : p._backImg;
+                // 奥の層には体まるごと（手前の絵で切った先が、相手の後ろから見える）
+                const shown = p._backFull, hidden = p._backImg;
                 if (shown.style.transform !== t) shown.style.transform = t;
                 if (shown.style.display !== '') shown.style.display = '';
                 if (hidden && hidden.style.display !== 'none') hidden.style.display = 'none';
@@ -2049,13 +2068,13 @@ class UIManager {
 
                 if (bgCss) {
                     // 顔 → 専用背景 → タイプ別背景 の順に重ねる
-                    const faceImg = this.getImagePath(charData.img);
+                    const faceImg = IconFace.path(charData.img);
                     icon.style.backgroundImage = `url('${faceImg}'), ${bgCss}`;
                     icon.style.backgroundPosition = 'center';
                     icon.style.backgroundSize = 'contain, cover';   // 2つ目以降は cover が繰り返し適用される
                     icon.style.backgroundRepeat = 'no-repeat';
                 } else {
-                    icon.style.backgroundImage = `url('${this.getImagePath(charData.img)}')`;
+                    icon.style.backgroundImage = `url('${IconFace.path(charData.img)}')`;
                 }
 
                 if (charData.category === "レジェンド") {
@@ -2117,7 +2136,7 @@ class UIManager {
                     e.preventDefault(); isDragging = true; dragId = parseInt(icon.dataset.id); dragSource = 'icon';
                     const charData = RIKISHI_DATA.find(d => d.id === dragId);
                     const ghostImg = (dragId === RANDOM_CHAR_ID) ? RANDOM_CHAR_IMG
-                                   : charData ? this.getImagePath(charData.img) : '';
+                                   : charData ? IconFace.path(charData.img) : '';
                     ghost.style.backgroundImage = `url('${ghostImg}')`;
                     ghost.innerHTML = (typeof Dressing !== 'undefined' ? Dressing.iconAccHtml(dragId) : '');   // 身支度の装飾も一緒に
                     ghost.style.display = 'block';
@@ -2130,7 +2149,7 @@ class UIManager {
                     const charId = this.game.state.chars[pId]; if (charId === null) return;
                     e.preventDefault(); isDragging = true; dragId = charId; dragSource = pId;
                     const charData = RIKISHI_DATA.find(d => d.id === charId);
-                    ghost.style.backgroundImage = `url('${charData ? this.getImagePath(charData.img) : ""}')`;
+                    ghost.style.backgroundImage = `url('${charData ? IconFace.path(charData.img) : ""}')`;
                     ghost.innerHTML = (typeof Dressing !== 'undefined' ? Dressing.iconAccHtml(charId) : '');   // 身支度の装飾も一緒に
                     ghost.style.display = 'block';
                     head.classList.add('dragging-source'); this.moveGhost(ghost, e.clientX, e.clientY);
@@ -3061,3 +3080,146 @@ const MatchCountGauge = {
     }
 };
 window.MatchCountGauge = MatchCountGauge;
+
+/**
+ * 団体戦の相撲形式の選ぶ欄（コスト制限・取り組み形式・力士の重複）：取組数の札と同じ見た目の札にする。
+ * 押すと、選べる物が並んだ白い札が下に出る。箱（select）は隠して値の置き場として残す
+ * （遠隔の同期・コストの計算はこれまでどおり箱の値を読み書きする。箱の値が変わったら札も合わせる）。
+ */
+const FmtSelect = {
+    IDS: ['team-cost-limit-select', 'team-rule-select', 'team-dup-select'],
+    list: [],
+
+    init() {
+        this.IDS.forEach(id => {
+            const sel = document.getElementById(id);
+            if (!sel || sel.dataset.fmtSel) return;
+            sel.dataset.fmtSel = '1';
+            sel.classList.add('fmt-count-hidden');
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'fmt-count-btn fmt-sel-btn';
+            const pop = document.createElement('div');
+            pop.className = 'fmt-gauge fmt-sel-list';
+            sel.parentElement.append(btn, pop);
+            const it = { sel, btn, pop };
+            this.list.push(it);
+            btn.addEventListener('click', e => { e.stopPropagation(); this.toggle(it); });
+            btn.addEventListener('pointerdown', e => e.stopPropagation());
+            pop.addEventListener('pointerdown', e => e.stopPropagation());
+            pop.addEventListener('click', e => {
+                const b = e.target.closest('.fmt-sel-opt');
+                if (!b) return;
+                this.set(it, b.dataset.v);
+                this.toggle(it, false);
+            });
+            sel.addEventListener('change', () => this.refresh(it));
+            const desc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+            const self = this;
+            Object.defineProperty(sel, 'value', {
+                configurable: true,
+                get() { return desc.get.call(this); },
+                set(v) { desc.set.call(this, v); self.refresh(it); }
+            });
+            this.refresh(it);
+        });
+        if (!this._doc) { this._doc = true; document.addEventListener('pointerdown', () => this.closeAll()); }
+    },
+
+    /** 札に出す字（「9   ※推奨」は「9」だけ） */
+    label(o) { return o ? o.text.replace(/\s*※.*$/, '').trim() : ''; },
+
+    find(btn) { return this.list.find(it => it.btn === btn); },
+
+    set(it, v) {
+        if (String(v) === it.sel.value) { this.refresh(it); return; }
+        it.sel.value = String(v);
+        it.sel.dispatchEvent(new Event('input', { bubbles: true }));
+        it.sel.dispatchEvent(new Event('change', { bubbles: true }));
+    },
+    /** 左右キー：となりの物へ */
+    step(btn, d) {
+        const it = this.find(btn);
+        if (!it) return;
+        const n = it.sel.options.length;
+        const i = Math.max(0, Math.min(n - 1, it.sel.selectedIndex + d));
+        this.set(it, it.sel.options[i].value);
+    },
+
+    toggle(it, open = !it.pop.classList.contains('open')) {
+        if (open) { this.closeAll(); if (typeof RuleHelp !== 'undefined') RuleHelp.closeAll(); }
+        it.pop.classList.toggle('open', open);
+        it.btn.classList.toggle('open', open);
+    },
+    closeAll() { this.list.forEach(it => { it.pop.classList.remove('open'); it.btn.classList.remove('open'); }); },
+
+    refresh(it) {
+        const opts = [...it.sel.options];
+        it.btn.textContent = this.label(opts[it.sel.selectedIndex]);
+        it.pop.classList.toggle('many', opts.length > 6);
+        it.pop.innerHTML = opts.map(o => `<button type="button" class="fmt-sel-opt${o.selected ? ' on' : ''}" data-v="${o.value}">${this.label(o)}${/※推奨/.test(o.text) ? '<small>推奨</small>' : ''}</button>`).join('');
+    }
+};
+window.FmtSelect = FmtSelect;
+document.addEventListener('DOMContentLoaded', () => FmtSelect.init());
+if (document.readyState !== 'loading') FmtSelect.init();
+
+/**
+ * 相撲形式の欄（個人戦・団体戦）：それぞれのルールの名前の横に虫眼鏡を付け、押すとそのルールの説明を出す。
+ * 説明はルールの欄の入れ物（select・checkbox）の id ごと。もう一度押すか、ほかの所を押すと閉じる
+ */
+const RuleHelp = {
+    TEXT: {
+        'match-count-select': '何番取るかを決めます。勝った数が多い方が優勝です。',
+        'deuce-check': '全部取り終えて勝った数が並んだ時に、優勝決定戦を行います。決定戦は2勝の差がつくまで続きます。切ると、並んだ時は引き分けで終わります。',
+        'adjust-check': '全員の強さを50、コストを2にそろえます。力士ごとの得意・不得意は残ります。',
+        'onehit-check': 'お互いのタイリョクを1にして、初手じゃんけん無しで始めます。',
+        'skill-check': '切ると、力士のギノウが働かなくなります。',
+        'random-stage-check': '土俵を選ばずに、ランダムな土俵で戦います。',
+        'fixed-stage-check': '土俵を選ばずに、文化的土俵で戦います。ランダム土俵と両方入れた時は、こちらになります。',
+        'team-cost-limit-select': '三人のコストの合計の上限です。',
+        'team-rule-select': '二本先取：先鋒・中堅・大将が一番ずつ取り、先に2勝した組の勝ちです。<br>勝ち抜き：勝った力士は残りのタイリョクのまま次の相手と戦います。相手の三人を全員倒した組の勝ちです。',
+        'team-dup-select': '「あり」にすると、同じ組に同じ力士を入れられます。',
+        'team-adjust-check': '全員の強さを50、コストを2にそろえます。力士ごとの得意・不得意は残ります。',
+        'team-onehit-check': 'お互いのタイリョクを1にして、初手じゃんけん無しで始めます。',
+        'team-skill-check': '切ると、力士のギノウが働かなくなります。',
+        'team-random-stage-check': '土俵を選ばずに、ランダムな土俵で戦います。',
+        'team-fixed-stage-check': '土俵を選ばずに、文化的土俵で戦います。ランダム土俵と両方入れた時は、こちらになります。'
+    },
+    LENS: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.2" fill="none" stroke="currentColor" stroke-width="2.6"/><line x1="14.8" y1="14.8" x2="20.5" y2="20.5" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>',
+
+    init() {
+        Object.entries(this.TEXT).forEach(([id, text]) => {
+            const ctl = document.getElementById(id);
+            const row = ctl && ctl.closest('.popover-row');
+            const label = row && row.querySelector(':scope > label');
+            if (!label || row.querySelector('.rule-help')) return;
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'rule-help';
+            btn.setAttribute('aria-label', label.textContent + 'の説明');
+            btn.innerHTML = this.LENS;
+            const pop = document.createElement('div');
+            pop.className = 'rule-help-pop';
+            pop.innerHTML = `<div class="rule-help-name">${label.textContent}</div>${text}`;
+            label.before(btn);   // 虫眼鏡は行の一番左
+            row.append(pop);
+            btn.addEventListener('pointerdown', e => e.stopPropagation());
+            pop.addEventListener('pointerdown', e => e.stopPropagation());
+            btn.addEventListener('click', e => {
+                e.stopPropagation();
+                const open = !row.classList.contains('help-open');
+                this.closeAll();
+                if (typeof FmtSelect !== 'undefined') FmtSelect.closeAll();
+                if (typeof MatchCountGauge !== 'undefined') MatchCountGauge.toggle(false);
+                row.classList.toggle('help-open', open);
+            });
+            pop.addEventListener('click', () => this.closeAll());
+        });
+        if (!this._doc) { this._doc = true; document.addEventListener('pointerdown', () => this.closeAll()); }
+    },
+    closeAll() { document.querySelectorAll('.popover-row.help-open').forEach(r => r.classList.remove('help-open')); }
+};
+window.RuleHelp = RuleHelp;
+document.addEventListener('DOMContentLoaded', () => RuleHelp.init());
+if (document.readyState !== 'loading') RuleHelp.init();

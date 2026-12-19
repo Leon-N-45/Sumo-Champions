@@ -60,12 +60,12 @@ const DosuCoin = {
     balance() { return this.state().infinite ? Infinity : this.state().balance; },
 
     /** 増やす。reason は画面に出す理由（「取組」など） */
-    add(n, reason = '') {
+    add(n, reason = '', quiet = false) {
         n = Math.floor(n);
         if (!(n > 0)) return 0;
         this.state().balance += n;
         this.save();
-        this.popGain(n, reason);
+        if (!quiet) this.popGain(n, reason);   // quiet：取組ごとの分は出さず、試合のリザルトでまとめて出す
         return n;
     },
 
@@ -94,7 +94,7 @@ const DosuCoin = {
         }
         // 対面：CPUどうしの取組は数えない
         if (game.p1 && game.p2 && game.p1.isCPU && game.p2.isCPU) return;
-        this.add(1, '取組');
+        this.add(1, '取組', true);
     },
 
     /** 友人戦・誰でも戦：1日の上限まで */
@@ -106,7 +106,7 @@ const DosuCoin = {
         const got = Math.min(n, room);
         if (got <= 0) return;
         s.daily.friend += got;
-        this.add(got, '遠隔の取組');
+        this.add(got, '遠隔の取組', true);
     },
 
     /** 公式戦の試合の結果（Online.reportResult から1試合1回） */
@@ -223,7 +223,11 @@ const DosuCoin = {
     paint() {
         const b = this.balance();
         const v = b === Infinity ? '∞' : b.toLocaleString('ja-JP');
-        document.querySelectorAll('.dc-balance-val').forEach(el => { el.textContent = v; });
+        // 上の帯の数字は回す（js/ui/header.js の NumRoll）。ほかはそのまま
+        document.querySelectorAll('.dc-balance-val').forEach(el => {
+            if (typeof NumRoll !== 'undefined' && el.closest('.ah-chip')) NumRoll.set(el, b, x => x === Infinity ? '∞' : x.toLocaleString('ja-JP'));
+            else el.textContent = v;
+        });
     },
 
     /** 増えた時に、右上へ「+1 DC」を少し出す */

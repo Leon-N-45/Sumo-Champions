@@ -94,11 +94,14 @@ async function fetchCsv(makeUrl, attempts = 4) {
     console.log(`参照スプシ: ${sheetId.slice(0, 24)}...`);
 
     // MAIL（お手紙）もここで写す。ゲームはスプシを直接読まないので、送信にチェックを付けても公開するまでは誰にも届かない
-    const keys = ['CONFIG', 'CHARS', 'BGM', 'ALBUMS', 'STAGES', 'GOODS', 'MAIL'];
+    // KEIKO（稽古の文）は、config.js の SHEET_GID に gid を入れた時だけ写す（無ければゲームの中の文のまま）
+    const keys = ['CONFIG', 'CHARS', 'BGM', 'ALBUMS', 'STAGES', 'GOODS', 'MAIL', 'KEIKO'];
+    const optional = ['KEIKO'];
     const data = {};
 
     for (const key of keys) {
         const gid = gids[key];
+        if (!gid && optional.includes(key)) { console.log(`  ${key.padEnd(7)} （gid が無いので写さない）`); continue; }
         if (!gid) throw new Error(`SHEET_GID に ${key} がありません。`);
 
         process.stdout.write(`  ${key.padEnd(7)} (gid=${gid}) ... `);

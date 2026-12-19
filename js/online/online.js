@@ -304,6 +304,7 @@ const Online = {
             localStorage.setItem(this.PLAYER_KEY, JSON.stringify(p));
             this.paintProfile();
             if (typeof AppHeader !== 'undefined') AppHeader.refresh();   // 上の帯の部屋名も
+            if (typeof CloudSave !== 'undefined') CloudSave.keepMail();   // 引継ぎコードをお手紙で届ける
             return 'ok';
         } catch (e) { return 'offline'; }
     },
@@ -568,7 +569,7 @@ const Online = {
     //   公式戦は先に二勝した方の勝ち（三番勝負）。終わるとレートと番付が動く。
     // ---------------------------------------------------------------
     BEST_OF: 3,   // 公式戦の取組数（過半数＝2勝で決着）
-    NET_VERSION: 27,   // 遠征のやり取りの版。相手と違う時は対戦しない（古い版どうしだと途中で止まるため）
+    NET_VERSION: 28,   // 遠征のやり取りの版。相手と違う時は対戦しない（古い版どうしだと途中で止まるため）
     START_TIMEOUT_MS: 25000,   // 相手が見つかってから、これだけ待っても取組が始まらなければ取りやめる
     RANDOM_RULES: { matches: 2, deuce: true },   // ランダムマッチ：二番勝負・優勝決定戦あり（固定）
 
@@ -766,7 +767,7 @@ const Online = {
         if (!el) return;
         const faces = (theirIds || []).map(id => {
             const d = RIKISHI_DATA.find(x => x.id === id);
-            return d ? `<div class="nf-face" style="background-image:url('${game.ui.getImagePath(d.img)}')"></div>` : '';
+            return d ? `<div class="nf-face" style="background-image:url('${IconFace.path(d.img)}')"></div>` : '';
         }).join('');
         const o = this.opponent || {};
         const rate = this.official ? this.rateBrief(this.officialTeam ? o.team : o.single) : null;
@@ -812,6 +813,7 @@ const Online = {
         d.custom = false;       // 自分の新弟子の段には並べない
         d.draft = true;         // 力士選択のマスにも並べない
         d.remoteCustom = true;
+        IconFace.make(d.img);
         d.remoteRec = rec;      // 届いた中身（途中から観戦する人へ、そのまま渡すため）
         RIKISHI_DATA.push(d);
         this.remoteCustoms.set(key, d.id);

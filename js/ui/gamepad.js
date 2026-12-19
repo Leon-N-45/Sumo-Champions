@@ -86,12 +86,12 @@ const GamepadInput = {
      * 画面操作中は face ボタンが「決定」を兼ねるため、両方に反応すると
      * 決定を押した瞬間に選択が1つ動いてしまう。
      */
-    readDirections(pad, menuMode = false) {
+    readDirections(pad, menuMode = false, playerId = null) {
         const dz = this.deadzone;
         const ax = pad.axes[0] || 0;
         const ay = pad.axes[1] || 0;
         const hat = this.readHat(pad);
-        const roles = this.buttonRoles(pad);
+        const roles = this.actionButtons(pad, playerId);
 
         // 取組中は、いなし・溜めを face ボタンでも出せるようにする
         const faceU = !menuMode && this._any(pad, roles.up);
@@ -107,8 +107,30 @@ const GamepadInput = {
             u: stickU || faceU,
             d: ay >= dz || this._btn(pad, 13) || hat.d || faceD,
             // 組む：肩のボタン（L・R・ZL・ZR のどれでも）。画面操作中は使わない
-            g: !menuMode && (this._btn(pad, 4) || this._btn(pad, 5) || this._btn(pad, 6) || this._btn(pad, 7))
+            g: !menuMode && this._any(pad, roles.g)
         };
+    },
+
+    /**
+     * 取組の操作に使うボタン（いなし up・溜め down・掴む g。ボタン番号の配列）。
+     * 操作設定で割り当てていればそれ（1つずつ）、無ければ「標準」：パッドの配置に合わせた今までの割り当て
+     */
+    actionButtons(pad, playerId) {
+        const b = playerId && typeof settings !== 'undefined' && settings.current.binds && settings.current.binds.gamepad[playerId];
+        if (b) return { up: [b.u], down: [b.d], g: [b.g] };
+        const r = this.buttonRoles(pad);
+        return { up: r.up, down: r.down, g: [4, 5, 6, 7] };
+    },
+
+    /** ボタン番号の表示名（操作設定・説明の欄で使う） */
+    buttonName(pad, i) {
+        if (i >= 0 && i <= 3) return this.faceLabels(pad)[i];
+        const id = (pad && pad.id) || '';
+        const set = /xbox|xinput|045e/i.test(id) ? ['LB', 'RB', 'LT', 'RT']
+            : /dualshock|dualsense|playstation|054c|wireless controller/i.test(id) ? ['L1', 'R1', 'L2', 'R2']
+            : this.isNintendo(pad) ? ['L', 'R', 'ZL', 'ZR'] : ['L', 'R', 'L2', 'R2'];
+        if (i >= 4 && i <= 7) return set[i - 4];
+        return { 8: 'SELECT', 9: 'START', 10: '左スティック押し', 11: '右スティック押し', 12: '十字キー上', 13: '十字キー下', 14: '十字キー左', 15: '十字キー右' }[i] || ('ボタン' + (i + 1));
     },
 
     /** face ボタンの刻印（ボタン番号 → 表示名）。番号は位置で決まる（0=下、1=右、2=左、3=上） */
@@ -270,7 +292,7 @@ const GamepadInput = {
             if (!controls) return;
 
             // パッドが繋がっていない場合は、押しっぱなしの状態だけ解除する
-            const dirs = pad ? this.readDirections(pad, onMenu || onSecret) : { l: false, r: false, u: false, d: false, g: false };
+            const dirs = pad ? this.readDirections(pad, onMenu || onSecret, playerId) : { l: false, r: false, u: false, d: false, g: false };
             const held = this._held[playerId];
 
             ['l', 'r', 'u', 'd', 'g'].forEach(dir => { if (controls[dir]) this._apply(held, dir, dirs[dir], controls[dir]); });

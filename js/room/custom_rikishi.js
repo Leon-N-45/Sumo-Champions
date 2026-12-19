@@ -111,6 +111,7 @@ const CustomRikishi = {
             const d = this.toCharData(r);
             // 強さの上限を超えるデータ（手で書き換えた等）は並べない
             if (d.total <= this.STRENGTH_LIMIT) RIKISHI_DATA.push(d);
+            IconFace.make(d.img);   // アイコン用の顔を先に作っておく
         });
     }
 };
@@ -424,6 +425,7 @@ const CreateScreen = {
         const center = document.getElementById('create-center');
         center.classList.toggle('parts-mode', this.faceMode === 'parts');
         center.classList.toggle('draw-mode', this.faceMode === 'draw');
+        center.classList.toggle('square-face', !!this.parts);   // パーツの顔は四角い枠（maskPath と同じ形）
         document.getElementById('create-mode-parts').classList.toggle('active', this.faceMode === 'parts');
         document.getElementById('create-mode-draw').classList.toggle('active', this.faceMode === 'draw');
     },
@@ -573,7 +575,7 @@ const CreateScreen = {
         const inset = had ? 2.5 : 0;
         const { s, x, y } = this.view, cx = W / 2, cy = H / 2;
         const toWorld = (g) => g.setTransform(k / s, 0, 0, k / s, k * (-(cx + x) / s + cx + W), k * (-(cy + y) / s + cy + H));
-        const ellipse = (g) => { g.beginPath(); g.ellipse(cx, cy, W / 2 - inset, H / 2 - inset, 0, 0, Math.PI * 2); g.fill(); };
+        const ellipse = (g) => { this.maskPath(g, inset); g.fill(); };
         // 楕円の内側は今のキャンバス、外側は前の絵。ふちのぼかしで二重に薄くならないよう、
         //   前の絵 ×（1 − 楕円）＋ キャンバス × 楕円 を足し合わせて作る
         c.save(); toWorld(c); c.globalCompositeOperation = 'destination-out'; ellipse(c); c.restore();
@@ -700,13 +702,23 @@ const CreateScreen = {
         cv.addEventListener('pointercancel', end);
     },
 
-    /** キャンバスは楕円形。楕円の外にはみ出した部分は消す（見えている絵＝保存される絵にする） */
+    /**
+     * キャンバスの形。ふつうは円（顔の形）。パーツの顔は、大きな髪が円の形に切れないよう四角（角は少し丸く）。
+     * パーツの顔に描き足す時も四角のまま
+     */
+    maskPath(g, inset = 0) {
+        const W = this.CANVAS_W, H = this.CANVAS_H;
+        g.beginPath();
+        if (this.parts) g.roundRect(inset, inset, W - inset * 2, H - inset * 2, 24);
+        else g.ellipse(W / 2, H / 2, W / 2 - inset, H / 2 - inset, 0, 0, Math.PI * 2);
+    },
+
+    /** キャンバスの形の外にはみ出した部分は消す（見えている絵＝保存される絵にする） */
     applyMask() {
         const ctx = this.ctx;
         ctx.save();
         ctx.globalCompositeOperation = 'destination-in';
-        ctx.beginPath();
-        ctx.ellipse(this.CANVAS_W / 2, this.CANVAS_H / 2, this.CANVAS_W / 2, this.CANVAS_H / 2, 0, 0, Math.PI * 2);
+        this.maskPath(ctx);
         ctx.fill();
         ctx.restore();
     },
@@ -1108,6 +1120,7 @@ const CreateScreen = {
         // 新しく作る時は「保存」だけ、作った力士を直す時は「削除」「保存」
         document.getElementById('create-delete').style.display = this.editingId ? '' : 'none';
         document.getElementById('create-pick-delete').disabled = !this.editingId;
+        document.getElementById('create-pick-edit').textContent = this.editingId ? '編集' : '作成';   // まだ作っていない番号を選んだ時は「作成」
         this.updatePreview();
     },
 
@@ -1334,7 +1347,7 @@ const CreateScreen = {
                 const d = CustomRikishi.toCharData(r);
                 b.className = 'create-list-item create-list-char' + (r.id === this.editingId ? ' active' : '');
                 const bgCss = charBgCss(d);
-                b.style.backgroundImage = bgCss ? `url('${r.face}'), ${bgCss}` : `url('${r.face}')`;
+                b.style.backgroundImage = bgCss ? `url('${IconFace.path(r.face)}'), ${bgCss}` : `url('${IconFace.path(r.face)}')`;
                 b.innerHTML = costBadgeHtml(d['コスト'], false) + `<span class="create-list-name">${escapeHtml(r.name || '')}</span>`;
                 b.onclick = () => this.switchTo(r.id);
             } else {

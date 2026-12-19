@@ -178,6 +178,7 @@ class TeamGameManager {
         // 追加：チームの勝星をリセット
         this.state.teamWins = { p1: 0, p2: 0 };
         this.state.boutHistory = [];
+        this._dcStart = (typeof DosuCoin !== 'undefined') ? DosuCoin.state().balance : 0;   // リザルトでまとめて出す、もらったドスコイン
 
         // 勝ち抜き状態のリセット
         this.state.orderPick = { p1: [], p2: [] };
@@ -280,19 +281,13 @@ class TeamGameManager {
 
         const team = this.state.teams[player];
         const used = this.state.usedChars[player];
-        const controls = typeof settings !== 'undefined' ? settings.current.controls[player] : null;
+        const controls = typeof settings !== 'undefined' ? settings.menuKeys(player) : null;
 
         // コントローラで遊ぶプレイヤーには十字キーの←↑→で案内する（パッドの入力は割り当てキーに変換される）
         const usesPad = typeof settings !== 'undefined' && settings.inputModeOf(player) === 'gamepad';
         const keys = usesPad ? ['ArrowLeft', 'ArrowUp', 'ArrowRight']
                    : controls ? [controls.l, controls.u, controls.r] : ['A', 'W', 'D'];
-        const formatKey = (k) => {
-            let name = k.replace('Key', '');
-            if(name === 'ArrowLeft') return '←';
-            if(name === 'ArrowUp') return '↑';
-            if(name === 'ArrowRight') return '→';
-            return name;
-        };
+        const formatKey = (k) => KeyNames.label(k);
 
         team.forEach((charId, index) => {
                 const charData = RIKISHI_DATA.find(d => d.id === charId);
@@ -302,7 +297,7 @@ class TeamGameManager {
                 const row = document.createElement('div');
                 row.className = `secret-char-row ${isUsed ? 'used-char' : ''}`;
 
-                const imgSrc = faceImagePath(charData.img);
+                const imgSrc = IconFace.path(charData.img);
 
                 // 力士を押すと、その力士のカード（能力）を大きく見られる
                 row.classList.add('can-view');
@@ -319,7 +314,7 @@ class TeamGameManager {
 
     handleKeyDown(e) {
         if (!this.state.isSecretPhase) return;
-        const controls = typeof settings !== 'undefined' ? settings.current.controls : null;
+        const controls = typeof settings !== 'undefined' ? { p1: settings.menuKeys('p1'), p2: settings.menuKeys('p2') } : null;
         if (!controls) return;
         // 遠征：自分の側だけを、1P用・2P用どちらのキーでも選べる
         const online = (typeof Online !== 'undefined' && Online.active);
@@ -473,7 +468,7 @@ class TeamGameManager {
     onKachinukiBoutEnd(wId, stamina, maxStamina) {
         // 結果記録（勝利画面のMVP=金星算出に使用）
         if ((wId === 'p1' || wId === 'p2') && typeof game !== 'undefined' && game.state && game.state.chars) {
-            this.state.boutHistory.push({ winner: wId, p1Id: game.state.chars.p1, p2Id: game.state.chars.p2 });
+            this.state.boutHistory.push({ ...(((typeof game !== 'undefined' && game.state && game.state.history) || []).slice(-1)[0] || {}), winner: wId, p1Id: game.state.chars.p1, p2Id: game.state.chars.p2 });   // 決まり手・成績はリザルトの星取表に使う
         }
 
         const k = this.state.kachinuki;
@@ -554,7 +549,7 @@ class TeamGameManager {
     onRoundEnd(winner) {
         // この取組の結果を記録（勝利画面のMVP=金星算出に使用）。game.state.chars は今の取組の力士ID。
         if ((winner === 'p1' || winner === 'p2') && typeof game !== 'undefined' && game.state && game.state.chars) {
-            this.state.boutHistory.push({ winner, p1Id: game.state.chars.p1, p2Id: game.state.chars.p2 });
+            this.state.boutHistory.push({ ...(((typeof game !== 'undefined' && game.state && game.state.history) || []).slice(-1)[0] || {}), winner, p1Id: game.state.chars.p1, p2Id: game.state.chars.p2 });   // 決まり手・成績はリザルトの星取表に使う
         }
 
         // 1. 勝った方に1勝をプラス
@@ -624,7 +619,7 @@ class TeamGameManager {
             const imgOf = (id) => {
                 const c = (typeof RIKISHI_DATA !== 'undefined') ? RIKISHI_DATA.find(d => d.id === id) : null;
                 if (!c || !c.img) return '';
-                return (typeof game !== 'undefined' && game.ui) ? game.ui.getImagePath(c.img) : c.img;
+                return IconFace.path(c.img);
             };
 
             // MVP（金星）：勝利チームが勝った取組のうち「相手コスト − 自分コスト」が最大の力士。
@@ -642,6 +637,7 @@ class TeamGameManager {
             });
             const roster = (this.state.teams[winner] || []).filter(id => id != null);
             if (mvpId == null) mvpId = roster[0];
+            this._rsMvp = mvpId;   // リザルト画面（js/ui/result_screen.js）の金星
 
             // MVP は個人戦の優勝画面と全く同じ仕様で超ズーム
             const mvpImg = imgOf(mvpId);
@@ -677,11 +673,29 @@ class TeamGameManager {
         if (online) Online.onFinalShown();   // 押せるようにする（観戦中なら、待っていた再戦などを進める）
         const rematchCall = online ? "Online.finalAction('team-rematch')" : 'window.teamGame.teamRematch()';
         // 公式戦・団体戦は、終わったら遠征の画面へ戻るだけ（レートの変化も出す）
-        html += officialFinal
+        const btnsHtml = officialFinal
             ? `<div id="final-btn-container"><button id="auto-top-btn" class="btn" onclick="Online.finishAndReturn()">戻る (5)</button></div>`
             : `<div id="final-btn-container"><button class="btn" onclick="${rematchCall}">同じ条件で再戦</button><button id="auto-top-btn" class="btn">力士選択へ${online ? '' : ' (5)'}</button></div>`;
+        html += btnsHtml;
         const matchInfo = document.getElementById('match-info');
+        // 勝ち負けが付いた時は、個人戦と同じリザルト画面（js/ui/result_screen.js）。引き分けは前のまま
+        const rsOn = (winner === 'p1' || winner === 'p2') && typeof ResultScreen !== 'undefined';
+        if (rsOn) {
+            const teams = { p1: (this.state.teams.p1 || []).filter(id => id != null), p2: (this.state.teams.p2 || []).filter(id => id != null) };
+            const nm = id => online ? Online.sideRoomName(id) : (id === 'p1' ? '1P組' : '2P組');
+            html = ResultScreen.html({
+                winnerId: winner, title: online ? '勝ち' : '優勝',
+                names: { p1: nm('p1'), p2: nm('p2') }, datas: { p1: null, p2: null }, team: teams,
+                history: this.state.boutHistory || [],
+                extraHtml: officialFinal ? '<div id="net-rate-result" class="net-rate-result"></div>' : '',
+                btnsHtml
+            });
+        }
         if (matchInfo) matchInfo.innerHTML = html;
+        if (rsOn && matchInfo) {
+            const t = document.getElementById(`cpu-toggle-${winner}`);
+            ResultScreen.mountTeam(matchInfo, winner, (this.state.teams[winner] || []).filter(id => id != null), this._rsMvp, !!(t && t.checked), this._dcStart);
+        }
         if (officialFinal && (winner === 'p1' || winner === 'p2')) Online.onMatchFinished(winner);
 
         // ズーム演出の後半で appare.mp3 → 再生終了でボタン表示＋カウントダウン（個人戦と同一）

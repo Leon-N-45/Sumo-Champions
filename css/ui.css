@@ -1569,7 +1569,7 @@ input:checked + .slider:before {
 #settings-modal.active { display: flex; }
 .settings-box {
     width: 1000px;
-    max-height: 90vh;       /* 画面の高さを超えないように制限 */
+    max-height: calc((100vh - 130px) / var(--box-scale, 1));   /* 画面の高さを超えないように制限（箱は縮めて出すので、その分で割る。130 は下のボタンの分） */
     background: var(--bg-paper);
     border: 16px solid var(--ink-black);
     border-radius: 0;
@@ -1596,13 +1596,36 @@ input:checked + .slider:before {
 .settings-content {
     flex: 1;
     overflow-y: auto;
-    padding: 40px;
+    /* スクロールする所は内側の細い線（外から 8px）の内側だけ。線の間に中身やスクロールバーが見えないように */
+    margin: 8px;
+    padding: 30px 32px;
 }
 .setting-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; font-size: 1.6rem; font-weight: bold; }
 .setting-val-group { display: flex !important; align-items: center !important; gap: 20px !important; margin: 0 !important; }
 .volume-val { display: inline-block; width: 3ch; text-align: right; }
 #setting-screen-size { min-width: 400px; }
 .setting-hr { border: 0; border-top: 2px solid #ccc; margin: 40px 0; }
+/* 設定のカード（操作設定の一覧と同じ作り：白地・二重の枠・左上に見出しの札） */
+.set-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+.set-card {
+    position: relative; display: flex; flex-direction: column; padding: 0 22px 20px; box-sizing: border-box;
+    background: #fff; border: 5px solid #745399; outline: 1.5px solid #745399; outline-offset: -11px;
+    font-family: 'M PLUS Rounded 1c', sans-serif;
+}
+.set-card-head {
+    align-self: flex-start; margin: 8px 0 14px -14px;   /* 二重線の内側の線より内に置く */ padding: 5px 24px 7px; background: #745399; color: #fff;
+    font-family: 'Yuji Syuku', serif; font-weight: 700; font-size: 1.5rem; line-height: 1;
+}
+.set-card .volume-sub-group { margin: 0; padding: 0; }
+.set-card .setting-sub-row { justify-content: space-between !important; padding-right: 0 !important; font-size: 1.15rem; }
+.set-card .setting-sub-row label { text-align: left !important; }
+.set-card .setting-sub-row input[type=range] { width: 230px; }
+.set-card-btn { margin-top: auto; align-self: center; padding: 10px 46px !important; font-size: 1.25rem !important; }
+.set-line { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 14px; font-size: 1.15rem; font-weight: 800; }
+.set-line:last-child { margin-bottom: 0; }
+.set-line .btn { padding: 8px 22px; font-size: 1.1rem; }
+.set-line .custom-select { margin: 0; font-size: 1.1rem; padding: 5px 30px 5px 12px; }
+.settings-content .pause-title { margin-bottom: 22px; }
 .key-config-section { margin-bottom: 40px; }
 .key-config-title { font-size: 2rem; font-weight: 900; margin-bottom: 15px; border-bottom: 3px solid #000; padding-bottom: 5px; }
 .key-grid {
@@ -2402,7 +2425,7 @@ body::before {
 .dc-mark,
 #start-screen .title-dc .dc-mark {
     display: inline-block; flex: none; vertical-align: middle; width: 30px; height: 30px; border: none; border-radius: 50%;
-    background: url('../assets/img/ui/doscoin_s.png') center / contain no-repeat; box-shadow: none;
+    background: url('../assets/img/ui/doscoin_bar.png') center / contain no-repeat; box-shadow: none;
     font-size: 0; color: transparent; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45));
 }
 #start-screen .title-dc .dc-mark { width: 36px; height: 36px; }
@@ -2419,7 +2442,7 @@ body::before {
 .dc-day-v { display: inline-flex; align-items: center; }
 .dc-day-v::after {
     content: ''; width: 16px; height: 16px; margin-left: 3px;
-    background: url('../assets/img/ui/doscoin_s.png') center / contain no-repeat;
+    background: url('../assets/img/ui/doscoin_bar.png') center / contain no-repeat;
 }
 .dc-day.done .dc-day-v::after { opacity: 0.5; }
 
@@ -2792,6 +2815,10 @@ body.debug-hidden .title-debug-btn { display: none !important; }
     font-family: 'M PLUS Rounded 1c', sans-serif;
 }
 .banzuke-panel::after { content: ''; position: absolute; inset: 3px; border: 2px solid #111; pointer-events: none; }
+/* 見出し・中身は内側の細い線（外から 5px）の内側に。線の間に中身が見えないように */
+.banzuke-head, .banzuke-body { margin: 0 5px; }
+.banzuke-head { margin-top: 5px; }
+.banzuke-body { margin-bottom: 5px; }
 .banzuke-head { display: flex; align-items: baseline; gap: 16px; padding: 14px 22px 10px; background: #3a3047; color: #fff; }
 .banzuke-title { font-family: 'Yuji Syuku', serif; font-weight: bold; font-size: 1.9rem; letter-spacing: 0.15em; }
 .banzuke-season { flex: 1; font-family: 'Yuji Syuku', serif; font-weight: bold; font-size: 1rem; color: #d9cde8; }
@@ -2850,6 +2877,7 @@ body.debug-hidden .title-debug-btn { display: none !important; }
 #team-char-title-container { display: flex; flex-direction: column; align-items: center; justify-content: center; }
 :is(#char-select-screen, #team-select-screen) .char-select-title-img,
 :is(#char-select-screen, #team-select-screen) .torikumi-obi-mode img { height: 54px !important; margin-bottom: 4px !important; }
+:is(#char-select-screen, #team-select-screen) .torikumi-obi-mode img { height: min(92px, calc(var(--grid-top) - 52px)) !important; margin-bottom: 2px !important; }   /* 取組開始の字は、黒帯に少しだけ余白が残るくらいまで大きく */
 :is(#char-select-screen, #team-select-screen) .char-select-desc { font-size: 1.05rem; line-height: 1.2; }
 #char-select-screen .torikumi-obi-mode #select-instruction-text, #team-select-screen .torikumi-obi-mode #team-select-instruction-text { font-size: 0.85rem !important; text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.8); }   /* 取組開始の時の説明は小さめに（ふだんの説明より少し小さく） */
 :is(#char-select-screen, #team-select-screen) .torikumi-obi-mode::before { top: 50%; height: 100%; }   /* 帯は真ん中から上下へ（css/base.css）なので、見出しの欄（戻る・選曲の段）いっぱいに */
@@ -2980,6 +3008,12 @@ body.prepick-mode #char-select-screen .prepick-q { font-size: 7.5rem; }
 #cloud-dialog .cs-warn { color: #c8312b; font-size: 0.95rem; }
 #cloud-dialog .cs-id { margin-top: 16px; padding-top: 12px; border-top: 1px dashed #b9a9cc; font-size: 0.95rem; }
 #cloud-dialog .cs-id b { color: #745399; letter-spacing: 0.08em; user-select: all; -webkit-user-select: all; }
+/* 部屋名を登録した人の、ずっと使える引継ぎコード（設定の「データの引継ぎ」） */
+#cloud-dialog .cs-keep { margin: 12px auto 4px; padding: 10px 16px 12px; max-width: 440px; border: 2px solid #b9a9cc; border-radius: 10px; background: #faf7fd; }
+#cloud-dialog .cs-keep-cap { font-weight: 800; color: #745399; }
+#cloud-dialog .cs-keep .cs-code { margin: 4px 0 6px; }
+/* お手紙の本文の引継ぎコード */
+.mail-d-text .mail-code { display: inline-block; margin: 4px 0; padding: 4px 14px; font-size: 1.5em; font-weight: 800; letter-spacing: 0.08em; color: #745399; border: 2px solid #b9a9cc; border-radius: 8px; background: #faf7fd; user-select: all; -webkit-user-select: all; }
 /* 団体戦の相撲形式：選ぶ箱も、取組数の札と同じ丸い札に */
 #team-format-popover .popover-row .pop-ctl select {
     appearance: none; -webkit-appearance: none; width: auto; min-width: 64px; height: 36px; margin: 0; padding: 0 18px !important; cursor: pointer;
@@ -2994,3 +3028,82 @@ body.prepick-mode #char-select-screen .prepick-q { font-size: 7.5rem; }
 #team-format-popover .popover-row:last-child { border-bottom: none; }
 /* 団体戦のルール欄：上の線は1人目の枠の上、下の線は3人目の枠の下とそろえる（48px はコストの段。css/team.css の --slot-top） */
 #team-select-screen #team-format-popover { top: calc(var(--card-top) + 48px); height: calc(var(--card-h) - 48px); }
+
+/* =========================================================
+   上の帯：無地の上に絵を置いただけに見えないように
+   帯は麻の葉の柄をうすく敷き、残高は黒い札に入れて、印（コイン・袋）を札の左から少しはみ出させる
+   印は帯の大きさ専用の絵（doscoin_bar.png・chankonomoto_bar.png。tools/make_header_icons.js で元の絵から作る）
+   ========================================================= */
+.app-header, body:not(.touch-mode) .app-header {
+    background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, 0.22) 100%),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='41.57' height='72' viewBox='0 0 41.57 72'%3E%3Cg fill='none' stroke='%23fff' stroke-opacity='.07' stroke-width='1'%3E%3Cpath d='M0 0V72M20.785 -12V84M41.57 0V72M0 0L41.57 24M0 24L41.57 0M0 48L41.57 24M0 24L41.57 48M0 48L41.57 72M0 72L41.57 48M20.785 12L27.7 24L20.785 36L13.86 24ZM0 12L6.93 24L0 36M41.57 12L34.64 24L41.57 36M0 36L13.86 36M41.57 36L27.7 36'/%3E%3C/g%3E%3C/svg%3E") center top / 34px auto,
+        linear-gradient(180deg, #54456a 0%, #382e48 100%);
+}
+.app-header .ah-right { gap: 26px; padding-left: 20px; }
+.app-header .ah-chip, .app-header .ah-chip:last-child {
+    height: 30px; box-sizing: border-box; padding: 0 12px 0 31px; gap: 0;
+    background: linear-gradient(180deg, #0d0a12, #221a2c); border: 2px solid #0d0a12; border-radius: 5px;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28), 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+.app-header .ah-chip + .ah-chip::before { content: none; }
+.app-header .ah-chip .dc-mark, .app-header .ah-moto-icon {
+    position: absolute; top: 50%; filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.45));
+}
+.app-header .ah-chip .dc-mark { left: -16px; width: 40px; height: 40px; margin-top: -20px; background-image: url('../assets/img/ui/doscoin_bar.png'); }
+.app-header .ah-moto-icon { left: -10px; width: 31px; height: 42px; margin-top: -21px; transform: rotate(-7deg); background-image: url('../assets/img/ui/chankonomoto_bar.png'); }
+.app-header .ah-chip .dc-balance-val, .app-header .ah-chip .gc-moto-val { text-align: right; -webkit-text-stroke: 0; font-size: 1.25rem; line-height: 1; }
+
+/* 団体戦の相撲形式の選ぶ欄：取組数と同じ札。押すと選べる物が並ぶ（js/ui/ui.js の FmtSelect） */
+#team-format-popover select.fmt-count-hidden { display: none !important; }
+.fmt-sel-btn { min-width: 64px; white-space: nowrap; }
+.fmt-sel-list { width: auto; min-width: 150px; padding: 10px; display: none; }
+.fmt-sel-list.open { display: flex; flex-direction: column; gap: 6px; }
+.fmt-sel-list.many.open { display: grid; grid-template-columns: repeat(4, 1fr); width: 260px; }
+.fmt-sel-opt {
+    position: relative; height: 38px; padding: 0 12px; cursor: pointer; white-space: nowrap;
+    border: 2px solid #745399; border-radius: 8px; background: #fff; color: #745399;
+    font-family: 'M PLUS Rounded 1c', sans-serif; font-weight: 900; font-size: 1.05rem; line-height: 1;
+    transition: background-color 0.15s, color 0.15s;
+}
+.fmt-sel-opt:hover, .fmt-sel-opt.on { background: #745399; color: #fff; }
+.fmt-sel-opt small {   /* 推奨の印 */
+    position: absolute; top: -9px; right: -8px; padding: 1px 4px; border-radius: 4px;
+    background: #c8312b; color: #fff; font-size: 0.6rem; font-weight: 800;
+}
+
+/* 相撲形式の欄：ルールの名前の横の虫眼鏡と、押すと出る説明（js/ui/ui.js の RuleHelp） */
+:is(#format-popover, #team-format-popover) .popover-row { position: relative; }
+:is(#format-popover, #team-format-popover) .popover-row > label { margin-right: auto; margin-left: -6px; }
+.rule-help {
+    flex: none; width: 24px; height: 24px; padding: 3px; margin-left: -10px; border: none; border-radius: 50%; cursor: pointer;
+    background: none; color: #745399; pointer-events: auto; transition: background-color 0.15s, color 0.15s;
+}
+.rule-help svg { display: block; width: 100%; height: 100%; }
+.rule-help:hover, .help-open > .rule-help { background: #745399; color: #fff; }
+.rule-help-pop {
+    display: none; position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 60; pointer-events: auto;
+    padding: 10px 14px 11px; box-sizing: border-box; text-align: left; cursor: pointer;
+    background: #fff; border: 2px solid #745399; border-radius: 10px; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22);
+    font-family: 'M PLUS Rounded 1c', sans-serif; font-weight: 700; font-size: 0.85rem; line-height: 1.55; color: #333; white-space: normal;
+}
+.rule-help-name { font-weight: 900; color: #745399; margin-bottom: 3px; }
+.popover-row.help-open { z-index: 61; }
+.popover-row.help-open > .rule-help-pop { display: block; animation: popIn 0.15s ease-out; }
+/* 下の方の行は、説明を上へ出す（欄の下の端で切れないように） */
+:is(#format-popover, #team-format-popover) .popover-row:nth-last-child(-n+4) > .rule-help-pop { top: auto; bottom: calc(100% + 4px); }
+
+/* 上の帯の数字のドラムロール（js/ui/header.js の NumRoll）。回している間だけ、けたごとの帯にする */
+.app-header .nr-col { display: inline-block; height: 1.15em; line-height: 1.15em; overflow: hidden; vertical-align: bottom; }
+.app-header .nr-strip { display: flex; flex-direction: column; }
+.app-header .nr-strip span { height: 1.15em; line-height: 1.15em; }
+.app-header .nr-col, .app-header .nr-sep { color: #f2cf6a; -webkit-text-fill-color: #f2cf6a; }
+/* 増えた・減った分（数字の左） */
+.app-header .nr-delta {
+    font-weight: 900; font-size: 1.05rem; white-space: nowrap; margin-right: -2px;
+    animation: nrDeltaIn 0.25s ease-out; transition: opacity 0.4s;
+}
+.app-header .nr-delta.up { color: #9fe39a; }
+.app-header .nr-delta.down { color: #ff9b8a; }
+.app-header .nr-delta.out { opacity: 0; }
+@keyframes nrDeltaIn { from { opacity: 0; margin-top: 6px; } }

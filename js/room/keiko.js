@@ -290,17 +290,16 @@ const Keiko = {
         const mode = (typeof settings !== 'undefined' && settings.inputModeOf) ? settings.inputModeOf('p1') : 'keyboard';
         if (mode === 'gamepad' && typeof GamepadInput !== 'undefined') {
             const pad = GamepadInput.padFor('p1');
-            const L = GamepadInput.faceLabels(pad), R = GamepadInput.buttonRoles(pad);
-            return { 前: onLeft ? '十字キー右' : '十字キー左', 後: onLeft ? '十字キー左' : '十字キー右', 上: L[R.up[0]] + 'ボタン', 下: L[R.down[0]] + 'ボタン', 組: 'L・Rボタン' };
+            const R = GamepadInput.actionButtons(pad, 'p1'), N = i => GamepadInput.buttonName(pad, i);
+            const bound = !!(settings.current.binds && settings.current.binds.gamepad.p1);
+            return { 前: onLeft ? '十字キー右' : '十字キー左', 後: onLeft ? '十字キー左' : '十字キー右', 上: N(R.up[0]) + 'ボタン', 下: N(R.down[0]) + 'ボタン', 組: bound ? N(R.g[0]) + 'ボタン' : 'L・Rボタン' };
         }
         const c = settings.current.controls.p1;
         const k = code => (typeof MenuNav !== 'undefined' && MenuNav.keyLabel) ? MenuNav.keyLabel(code) : String(code || '');
-        const mouse = mode === 'kbmouse';
+        // キーボード＋マウスの人は、マウスのボタンも割り当てどおりの名前（左クリックなど）で出る
         return {
             前: k(onLeft ? c.r : c.l), 後: k(onLeft ? c.l : c.r),
-            上: k(c.u) + (mouse ? '／右クリック' : ''),
-            下: k(c.d) + (mouse ? '／Space' : ''),
-            組: k(c.g) + (mouse ? '／左クリック' : '')
+            上: k(c.u), 下: k(c.d), 組: k(c.g)
         };
     },
 
@@ -354,7 +353,40 @@ const Keiko = {
     // ---------------------------------------------------------------
     // 一覧の画面
     // ---------------------------------------------------------------
+    /**
+     * スプシの KEIKO シートの文で、LESSONS・CHAPTERS の文を差し替える（tools/build_data.js が js/core/data_local.js に写す）。
+     *   欄：稽古ID・項目・文（ほかの欄は見るだけ）。章は 稽古ID を「章:flow」のようにする。
+     *   項目：title・intro・text・clear（・touch）／やることは goal1.label・goal1.text・goal1.whenMiss（1 から数える）／章は title・sub
+     *   文の中の改行は <br> にする。空の文は差し替えない（ゲームの中の文のまま）。表のひな形は node tools/export_keiko.js で作る
+     */
+    applySheet() {
+        if (this._sheetDone) return;
+        this._sheetDone = true;
+        const text = (typeof LOCAL_CSV !== 'undefined' && LOCAL_CSV.KEIKO) ? LOCAL_CSV.KEIKO : null;
+        if (!text || typeof parseCSV !== 'function') return;
+        const br = v => v.replace(/\r?\n/g, '<br>');
+        parseCSV(text).forEach(r => {
+            const id = (r['稽古ID'] || '').trim(), key = (r['項目'] || '').trim(), v = r['文'] || '';
+            if (!id || !key || !v) return;
+            if (id.startsWith('章:')) {
+                const ch = this.CHAPTERS.find(c => c.id === id.slice(2));
+                if (ch && (key === 'title' || key === 'sub')) ch[key] = v;
+                return;
+            }
+            const l = this.LESSONS.find(x => x.id === id);
+            if (!l) return;
+            const m = key.match(/^goal(\d+)\.(label|text|whenMiss)$/);
+            if (m) {
+                const g = (l.goals || [])[+m[1] - 1];
+                if (g) g[m[2]] = m[2] === 'label' ? v : br(v);
+            } else if (['title', 'intro', 'text', 'clear', 'touch'].includes(key)) {
+                l[key] = key === 'title' ? v : br(v);
+            }
+        });
+    },
+
     open() {
+        this.applySheet();
         if (!this._built) this.build();
         this.paintList();
         Curtain.run(() => {
