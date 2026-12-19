@@ -3143,3 +3143,304 @@ body.prepick-mode #char-select-screen .prepick-q { font-size: 7.5rem; }
 /* 団体戦は土俵設定が一番下の行（個人戦は隠した BGM の行が後ろにある） */
 #team-format-popover .format-body > .popover-row:nth-last-child(2) { border-bottom: 1px solid #d9cfbd; }
 #team-format-popover .format-body > .popover-row:last-child { border-bottom: none; }
+/* 取組開始の黒帯：説明（↑ をクリックして…）を少し下げ、「取組開始」の字との間と帯の下の端との間を同じくらいに（見出しの位置は動かさない） */
+#char-select-screen .torikumi-obi-mode #select-instruction-text, #team-select-screen .torikumi-obi-mode #team-select-instruction-text { transform: translateY(4px); }
+/* 黒帯の上の端だけ 6px 下げ、帯の上の余白（帯〜「取組開始」の字）と下の余白（説明〜帯の下の端）を同じくらいに（字の位置は「力士選択」の時と同じまま） */
+:is(#char-select-screen, #team-select-screen) .torikumi-obi-mode::before { top: calc(50% + 3px); height: calc(100% - 6px); }
+
+/* =========================================
+   タイトル：はじめはロゴ（大きさ・位置はこれまでどおり）と「PRESS START」だけ。
+   押すとメニュー（#main-menu）。行き先をすべて一画面に並べ、押した所へそのまま行く（index.html の TitleMenu.go）
+========================================= */
+#start-screen #start-btn-group { display: none !important; }   /* 準備ができた印にだけ使う（js/game/game.js） */
+.title-press, .main-menu { display: none; }
+#start-screen.title-attract.title-ready .title-press {
+    display: flex; align-items: center; justify-content: center; gap: 22px;
+    position: absolute; left: 0; right: 0; top: 600px; cursor: pointer; color: #2a2420;
+    animation: titlePress 2.6s ease-in-out infinite;
+}
+.title-press .tp-text { font-family: 'Yuji Syuku', serif; font-size: 1.75rem; letter-spacing: 0.55em; padding-left: 0.55em; }
+.title-press .tp-line { width: 110px; height: 1px; background: currentColor; opacity: 0.7; }
+@keyframes titlePress { 0%, 100% { opacity: 0.95; } 50% { opacity: 0.25; } }
+#start-screen.title-attract .title-mail-btn, #start-screen.title-attract .title-debug-btn, #start-screen:not(.title-attract) .quit-btn { display: none !important; }   /* ゲーム終了はタイトルだけ。メニューでは「タイトルへ」 */
+
+/* --- メニュー --- */
+#start-screen:not(.title-attract) .title-logo { visibility: hidden; }
+#start-screen:not(.title-attract) .main-menu { display: block; position: absolute; inset: 0; z-index: 3; }
+.mm-logo { position: absolute; left: 44px; top: 86px; width: 190px; }
+.mm-dohyo { display: none; }
+.mm-btn {
+    position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    margin: 0; padding: 0; border: none; cursor: pointer; font-family: 'Yuji Syuku', serif; color: #fff;
+    transition: transform 0.16s ease, filter 0.16s ease, box-shadow 0.16s ease;
+}
+.mm-btn .mm-label { line-height: 1; }
+.mm-btn .mm-cap { font-family: 'M PLUS Rounded 1c', sans-serif; font-weight: 800; font-size: 0.95rem; opacity: 0.92; }
+.mm-head {
+    position: absolute; font-family: 'tamanegi', serif; font-size: 1.7rem; color: #2a2420;
+    display: flex; align-items: center; gap: 12px;
+}
+.mm-head::after { content: ''; width: 90px; height: 2px; background: #2a2420; opacity: 0.6; }
+
+/* 個人戦：土俵そのもの（俵の輪・仕切り線）。一番大きい */
+.mm-kojin {
+    left: 70px; top: 270px; width: 500px; height: 500px; border-radius: 50%; color: #1d1a17;
+    background: radial-gradient(circle, #e2c79a 0 58%, #d4b27c 70%);
+    box-shadow: 0 0 0 4px #1d1a17, 0 0 0 20px #c9a35a, 0 0 0 24px #1d1a17, 12px 16px 0 24px rgba(0, 0, 0, 0.18);
+}
+.mm-kojin::before, .mm-kojin::after { content: ''; position: absolute; top: 330px; width: 10px; height: 46px; background: #fff; border: 2px solid rgba(0,0,0,0.25); }
+.mm-kojin::before { left: 200px; } .mm-kojin::after { right: 200px; }
+.mm-kojin .mm-label { font-family: 'tamanegi', serif; font-size: 7.2rem; margin-top: -40px; }
+.mm-kojin .mm-cap { font-size: 1.15rem; color: #4a3a28; }
+/* 団体戦：土俵の右下に重なる紫の丸 */
+.mm-dantai {
+    left: 430px; top: 600px; width: 230px; height: 230px; border-radius: 50%; background: #745399;
+    box-shadow: 0 0 0 5px #fff, 0 0 0 9px #1d1a17, 8px 10px 0 9px rgba(0, 0, 0, 0.2);
+}
+.mm-dantai .mm-label { font-family: 'tamanegi', serif; font-size: 3.6rem; }
+.mm-dantai .mm-cap { font-size: 0.8rem; }
+/* 遠隔：斜めの帯（幟のように大中小） */
+.mm-head-enkaku { left: 660px; top: 160px; }
+.mm-free, .mm-official, .mm-banzuke {
+    transform: skewX(-12deg); border: 4px solid #1d1a17; box-shadow: 8px 8px 0 rgba(0, 0, 0, 0.22); align-items: flex-start; padding-left: 46px;
+}
+.mm-free > *, .mm-official > *, .mm-banzuke > * { transform: skewX(12deg); }
+.mm-free { left: 630px; top: 206px; width: 580px; height: 138px; background: #745399; }
+.mm-free .mm-label { font-family: 'tamanegi', serif; font-size: 4.4rem; }
+.mm-official { left: 672px; top: 360px; width: 520px; height: 112px; background: #a8322b; }
+.mm-official .mm-label { font-family: 'tamanegi', serif; font-size: 3.6rem; }
+.mm-banzuke { left: 714px; top: 488px; width: 330px; height: 80px; background: #1d1a17; color: #e8c66a; flex-direction: row; align-items: center; gap: 16px; }
+.mm-banzuke .mm-label { font-family: 'tamanegi', serif; font-size: 2.6rem; }
+.mm-banzuke .mm-cap { font-size: 0.85rem; }
+/* 部屋：白い札が4枚 */
+.mm-head-heya { left: 660px; top: 598px; }
+.mm-heya {
+    top: 640px; width: 132px; height: 118px; background: #fff; color: #745399; border-radius: 6px;
+    box-shadow: 0 0 0 4px #1d1a17, inset 0 0 0 3px #fff, inset 0 0 0 5px #745399, 6px 6px 0 4px rgba(0, 0, 0, 0.18);
+}
+.mm-heya .mm-label { font-size: 2.1rem; }
+.mm-heya .mm-cap { font-size: 0.68rem; color: #555; padding: 0 6px; text-align: center; line-height: 1.25; }
+.mm-keiko { left: 660px; } .mm-nyumon { left: 806px; } .mm-mijitaku { left: 952px; } .mm-gacha { left: 1098px; }
+.mm-gacha .mm-label { font-size: 1.55rem; letter-spacing: -0.04em; }
+/* 他：小さな丸 */
+.mm-hoka {
+    top: 790px; width: 84px; height: 84px; border-radius: 50%; background: #fff; color: #1d1a17;
+    box-shadow: 0 0 0 4px #1d1a17, 4px 5px 0 4px rgba(0, 0, 0, 0.18);
+}
+.mm-hoka .mm-label { font-size: 1.35rem; }
+.mm-zagaku { left: 900px; } .mm-settei { left: 1000px; } .mm-ongaku { left: 1100px; }
+
+/* 選んでいる物（マウス・キー）は持ち上げて光らせる */
+.mm-btn:hover, .mm-btn.nav-focus { filter: drop-shadow(0 0 10px rgba(201, 179, 230, 0.95)) brightness(1.06); }
+.mm-kojin:hover, .mm-kojin.nav-focus, .mm-dantai:hover, .mm-dantai.nav-focus, .mm-hoka:hover, .mm-hoka.nav-focus, .mm-heya:hover, .mm-heya.nav-focus { transform: translateY(-8px); }
+.mm-free:hover, .mm-free.nav-focus, .mm-official:hover, .mm-official.nav-focus, .mm-banzuke:hover, .mm-banzuke.nav-focus { transform: skewX(-12deg) translateX(-14px); }
+.mm-heya:hover, .mm-heya.nav-focus { background: #745399; color: #fff; }
+.mm-heya:hover .mm-cap, .mm-heya.nav-focus .mm-cap { color: #fff; }
+.mm-hoka:hover, .mm-hoka.nav-focus { background: #745399; color: #fff; }
+
+/* 出てくる時：左は下から、右は右から、少しずつ遅れて */
+#start-screen.title-entering .mm-kojin, #start-screen.title-entering .mm-dantai { animation: mmUp 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.15) both; }
+#start-screen.title-entering .mm-dantai { animation-delay: 0.1s; }
+#start-screen.title-entering :is(.mm-free, .mm-official, .mm-banzuke, .mm-heya, .mm-hoka, .mm-head, .mm-logo) { animation: mmIn 0.5s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+#start-screen.title-entering .mm-official { animation-delay: 0.06s; }
+#start-screen.title-entering .mm-banzuke { animation-delay: 0.12s; }
+#start-screen.title-entering .mm-heya { animation-delay: 0.18s; }
+#start-screen.title-entering .mm-hoka { animation-delay: 0.24s; }
+@keyframes mmUp { from { opacity: 0; translate: 0 80px; } to { opacity: 1; translate: 0 0; } }
+@keyframes mmIn { from { opacity: 0; translate: 120px 0; } to { opacity: 1; translate: 0 0; } }
+/* 団体戦の丸と部屋の札がくっつかないように */
+.mm-dantai { left: 410px; }
+.mm-head-heya { left: 694px; }
+.mm-heya { width: 128px; }
+.mm-keiko { left: 694px; } .mm-nyumon { left: 834px; } .mm-mijitaku { left: 974px; } .mm-gacha { left: 1114px; }
+
+/* --- 2026-12-20 直し --- */
+/* タイトルへ：ゲーム終了と同じ所 */
+#main-menu .title-back-btn { position: absolute; }
+/* ロゴは上の真ん中に小さく */
+.mm-logo { left: 535px; top: 26px; width: 190px; }
+/* 対面の見出し（遠隔・部屋と同じ形） */
+.mm-head-taimen { left: 90px; top: 196px; }
+/* メニューの背景の層：右の帯の後ろに、番付表のような細い縦線の紙。左は土俵の影 */
+.mm-bg {
+    position: absolute; left: 600px; top: 150px; width: 700px; height: 760px; z-index: 0; pointer-events: none;
+    transform: skewX(-12deg); transform-origin: top left;
+    background: repeating-linear-gradient(90deg, rgba(42, 36, 32, 0.06) 0 2px, transparent 2px 38px), rgba(255, 252, 244, 0.75);
+    border-left: 6px solid #2a2420; box-shadow: inset 14px 0 0 rgba(116, 83, 153, 0.18);
+}
+.main-menu::before {
+    content: ''; position: absolute; left: 20px; top: 220px; width: 600px; height: 600px; border-radius: 50%; pointer-events: none;
+    background: radial-gradient(circle, rgba(168, 50, 43, 0.12), rgba(168, 50, 43, 0) 70%);
+}
+.main-menu > * { z-index: 1; }
+
+/* 個人戦：字は土俵の真ん中。仕切り線は真ん中で、字の後ろ。説明は字の下 */
+.mm-kojin { justify-content: center; }
+.mm-kojin::before, .mm-kojin::after { content: none; }
+.mm-kojin .mm-label { margin-top: 0; position: relative; z-index: 1; }
+.mm-kojin .mm-shikiri { position: absolute; left: 50%; top: 50%; width: 92px; height: 104px; transform: translate(-50%, -50%); z-index: 0; }
+.mm-kojin .mm-shikiri::before, .mm-kojin .mm-shikiri::after { content: ''; position: absolute; top: 0; width: 12px; height: 100%; background: #fff; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.12); }
+.mm-kojin .mm-shikiri::before { left: 0; } .mm-kojin .mm-shikiri::after { right: 0; }
+.mm-kojin .mm-cap { position: absolute; left: 0; right: 0; top: calc(50% + 70px); text-align: center; }
+
+/* 団体戦：三人の名札（先鋒・中堅・大将）が並ぶ紫の札。土俵の右下に少し傾けて重ねる */
+.mm-dantai {
+    left: 400px; top: 640px; width: 280px; height: 190px; border-radius: 8px; transform: rotate(-4deg);
+    box-shadow: 0 0 0 5px #fff, 0 0 0 9px #1d1a17, 8px 10px 0 9px rgba(0, 0, 0, 0.2); gap: 8px;
+}
+.mm-dantai .mm-label { font-size: 3.4rem; }
+.mm-team { display: flex; gap: 8px; }
+.mm-team i {
+    font-style: normal; font-family: 'Yuji Syuku', serif; font-size: 1rem; color: #1d1a17; background: #fff;
+    padding: 4px 8px; border-radius: 3px; box-shadow: 0 0 0 2px #1d1a17;
+}
+.mm-dantai .mm-cap { font-size: 0.8rem; }
+.mm-dantai:hover, .mm-dantai.nav-focus { transform: rotate(-4deg) translateY(-8px); }
+
+/* 遠隔の帯：名前は左、説明は右下。番付も公式戦と同じ並び */
+.mm-free, .mm-official, .mm-banzuke { justify-content: center; align-items: flex-start; padding-left: 46px; }
+.mm-free .mm-cap, .mm-official .mm-cap, .mm-banzuke .mm-cap { position: absolute; right: 34px; bottom: 10px; }
+.mm-banzuke { flex-direction: column; gap: 0; }
+.mm-kojin .mm-shikiri { width: 124px; height: 170px; }
+.mm-dantai { left: 378px; width: 262px; }
+.mm-bg { height: 690px; }
+.mm-head-taimen { left: 100px; top: 206px; }
+.mm-kojin .mm-cap { top: calc(50% + 98px); }
+.mm-kojin .mm-shikiri { height: 136px; }
+.mm-kojin .mm-cap { top: calc(50% + 78px); }
+/* --- 2026-12-20 直し その2 --- */
+/* 見出しの高さをそろえる（対面・遠隔）。土俵・団体戦も上へ詰める */
+.mm-head-taimen { left: 100px; top: 160px; }
+.mm-kojin { top: 226px; }
+/* 団体戦：三人（頭）が輪になって手をつなぐ紫の印 */
+.mm-dantai {
+    left: 420px; top: 540px; width: 270px; height: 270px; border-radius: 50%; transform: none;
+    background: none; box-shadow: none; gap: 2px; filter: drop-shadow(8px 10px 0 rgba(0, 0, 0, 0.2));
+}
+.mm-dantai:hover, .mm-dantai.nav-focus { transform: translateY(-8px); filter: drop-shadow(8px 10px 0 rgba(0, 0, 0, 0.2)) drop-shadow(0 0 10px rgba(201, 179, 230, 0.95)); }
+.mm-team-svg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; }
+.mm-dantai .mm-label, .mm-dantai .mm-cap { position: relative; z-index: 1; }
+.mm-dantai .mm-label { font-size: 3.5rem; margin-top: -6px; }
+.mm-dantai .mm-cap { font-size: 0.78rem; }
+/* 背景の層：画面いっぱい。左（対面）は土俵の土の色、右（遠隔・部屋）は番付表のような縦線の紙。境は斜めの墨の線 */
+.main-menu::before {
+    content: ''; position: absolute; left: -1600px; right: -1600px; top: -800px; bottom: -800px; width: auto; height: auto; border-radius: 0; z-index: 0;
+    background: radial-gradient(circle at 1920px 1310px, rgba(168, 50, 43, 0.14), rgba(168, 50, 43, 0) 340px), rgba(214, 180, 128, 0.16);
+}
+.mm-bg {
+    left: 640px; top: -800px; width: 3000px; height: 2600px; transform: skewX(-12deg); transform-origin: 0 960px;
+    background: repeating-linear-gradient(90deg, rgba(42, 36, 32, 0.06) 0 2px, transparent 2px 38px), rgba(255, 252, 244, 0.8);
+}
+#start-screen .version-info { z-index: 20; }
+.mm-dantai { left: 396px; top: 516px; width: 300px; height: 300px; }
+.mm-dantai .mm-label { font-size: 3.9rem; }
+.mm-dantai .mm-cap { font-size: 0.85rem; }
+.mm-head small { font-family: 'Yuji Syuku', serif; font-size: 0.95rem; margin-left: -8px; }
+.mm-kojin .mm-shikiri { opacity: 0.35; }
+/* 部屋の区切り：遠隔の紙の下に、墨の線で区切った畳目（細い横線）の薄紫の地 */
+.mm-bg-heya {
+    position: absolute; left: 0; right: 0; top: 1384px; bottom: 0;
+    border-top: 6px solid #2a2420;
+    background: repeating-linear-gradient(0deg, rgba(116, 83, 153, 0.07) 0 2px, transparent 2px 14px), #f1ebf5;
+}
+/* 背景は区切らず一枚に（団体戦のようにはみ出す物もあるので、一体感を）。紙の地に、土俵の後ろだけ少し温かい影 */
+.mm-bg { display: none; }
+.main-menu::before {
+    background: radial-gradient(ellipse 900px 700px at 1920px 1300px, rgba(168, 50, 43, 0.10), rgba(168, 50, 43, 0) 70%),
+                radial-gradient(ellipse 1300px 900px at 2400px 1250px, rgba(116, 83, 153, 0.07), rgba(116, 83, 153, 0) 70%);
+}
+/* 団体戦と部屋の間をあける */
+.mm-dantai { left: 352px; top: 500px; }
+.mm-head-heya { left: 724px; }
+.mm-heya { width: 120px; }
+.mm-keiko { left: 724px; } .mm-nyumon { left: 856px; } .mm-mijitaku { left: 988px; } .mm-gacha { left: 1120px; }
+.mm-gacha .mm-label { font-size: 1.45rem; }
+/* 番付の外枠は白（外側に細い墨の線） */
+.mm-banzuke { border-color: #fff; box-shadow: 0 0 0 3px #1d1a17, 8px 8px 0 3px rgba(0, 0, 0, 0.22); }
+.mm-dantai { left: 356px; top: 566px; }
+.mm-heya .mm-cap { font-size: 0.62rem; white-space: nowrap; letter-spacing: -0.04em; padding: 0 4px; }
+/* 団体戦：字は印のちょうど真ん中（説明はその下）。印も大きく */
+.mm-dantai { left: 318px; top: 528px; width: 348px; height: 348px; }
+.mm-dantai .mm-label { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); margin: 0; text-align: center; font-size: 4.4rem; }
+.mm-dantai .mm-cap { position: absolute; left: 0; right: 0; top: calc(50% + 42px); text-align: center; font-size: 0.92rem; }
+/* 番付の外枠は字の色（金）だけ */
+.mm-banzuke { border-color: #e8c66a; box-shadow: 8px 8px 0 rgba(0, 0, 0, 0.22); }
+/* 他（そのほか）：見出しと、軍配の形のボタン（黒漆に金の字・金のふち・下に柄） */
+.mm-head-hoka { left: 724px; top: 790px; }
+.mm-hoka {
+    top: 768px; width: 92px; height: 84px; background: #1d1a17; color: #e8c66a;
+    border-radius: 50% 50% 44% 44% / 58% 58% 42% 42%;
+    box-shadow: 0 0 0 3px #e8c66a, 0 0 0 5px #1d1a17, 5px 6px 0 5px rgba(0, 0, 0, 0.18);
+}
+.mm-hoka::after {
+    content: ''; position: absolute; left: 50%; bottom: -17px; width: 14px; height: 14px; transform: translateX(-50%);
+    background: #a8322b; border: 2px solid #1d1a17; border-radius: 3px;
+}
+.mm-hoka .mm-label { font-size: 1.3rem; }
+.mm-zagaku { left: 912px; } .mm-settei { left: 1022px; } .mm-ongaku { left: 1132px; }
+.mm-hoka:hover, .mm-hoka.nav-focus { background: #745399; color: #fff; }
+.mm-head-hoka::after { width: 30px; }
+/* 他（そのほか）：見出しの下に、タイトルへ・お手紙と同じ形のボタンを横に並べる */
+.mm-head-hoka { left: 724px; top: 772px; }
+.mm-head-hoka::after { width: 90px; }
+#main-menu .mm-hoka2 { position: absolute; top: 816px; right: auto; z-index: 1; min-width: 116px; }
+#main-menu .mm-hoka2.mm-zagaku { left: 724px; } #main-menu .mm-hoka2.mm-settei { left: 856px; } #main-menu .mm-hoka2.mm-ongaku { left: 988px; }
+#main-menu .mm-hoka2 .mm-label { line-height: 1; }
+/* 部屋の札：太い二重線の外枠（墨・白・墨） */
+.mm-heya { box-shadow: 0 0 0 5px #1d1a17, inset 0 0 0 4px #fff, inset 0 0 0 8px #1d1a17, 6px 6px 0 5px rgba(0, 0, 0, 0.18); }
+/* 部屋の札：角ばらせて、二重線の内側は細く */
+.mm-heya { border-radius: 0; box-shadow: 0 0 0 5px #1d1a17, inset 0 0 0 4px #fff, inset 0 0 0 6px #1d1a17, 6px 6px 0 5px rgba(0, 0, 0, 0.18); }
+/* 個人戦の輪：取組の土俵と同じ色の、ねじれた俵の縄 */
+.mm-kojin { box-shadow: 0 0 0 3px #1d1a17; }
+.mm-kojin::before {
+    content: ''; position: absolute; inset: -24px; border-radius: 50%; z-index: -1; pointer-events: none;
+    background: repeating-conic-gradient(from 0deg, #efe3c2 0deg 2.2deg, #e2d4b0 2.2deg 4.6deg, #b9a47a 4.6deg 6deg);
+    -webkit-mask: radial-gradient(circle, transparent calc(50% - 22px), #000 calc(50% - 21px));
+            mask: radial-gradient(circle, transparent calc(50% - 22px), #000 calc(50% - 21px));
+}
+.mm-kojin::after {
+    content: ''; position: absolute; inset: -27px; border-radius: 50%; z-index: -2; pointer-events: none;
+    border: 3px solid #1d1a17; box-shadow: 12px 16px 0 rgba(0, 0, 0, 0.18);
+}
+.mm-kojin::before, .mm-kojin::after { width: auto; height: auto; left: -24px; right: -24px; top: -24px; bottom: -24px; }
+.mm-kojin::before { border: none; box-shadow: none; }
+.mm-kojin::after { left: -27px; right: -27px; top: -27px; bottom: -27px; background: none; }
+.mm-kojin::before {
+    -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 22px), #000 calc(100% - 21px));
+            mask: radial-gradient(closest-side, transparent calc(100% - 22px), #000 calc(100% - 21px));
+}
+/* 縄の丸み（内と外の端を少し暗く、真ん中を明るく） */
+.mm-kojin::before {
+    background:
+        radial-gradient(closest-side, transparent calc(100% - 22px), rgba(80, 60, 30, 0.32) calc(100% - 21px), rgba(255, 250, 235, 0.25) calc(100% - 11px), rgba(80, 60, 30, 0.32) 100%),
+        repeating-conic-gradient(from 0deg, #efe3c2 0deg 2.2deg, #e2d4b0 2.2deg 4.6deg, #b9a47a 4.6deg 6deg);
+}
+/* 個人戦の輪：わらを束ねて縄で縛った俵（SVG。index.html の .mm-tawara） */
+.mm-kojin::before { display: none; }
+.mm-kojin::after { border: none; left: -30px; right: -30px; top: -30px; bottom: -30px; }
+.mm-tawara { position: absolute; left: -30px; top: -30px; width: 560px; height: 560px; pointer-events: none; z-index: 0; }
+/* ガチャんこ：ほかの札と同じ字の大きさのまま、字を詰めて横に縮める */
+.mm-gacha .mm-label { font-size: 2.1rem; }
+.mm-squeeze { display: inline-block; letter-spacing: -0.1em; transform: scaleX(0.72); white-space: nowrap; }
+/* 他：ボタンを横に広く、間は狭く */
+#main-menu .mm-hoka2 { width: 150px; min-width: 0; padding-left: 0; padding-right: 0; }
+#main-menu .mm-hoka2.mm-zagaku { left: 724px; } #main-menu .mm-hoka2.mm-settei { left: 882px; } #main-menu .mm-hoka2.mm-ongaku { left: 1040px; }
+.mm-banzuke { width: 464px; }   /* 右の端を非公式戦・公式戦とそろえる */
+/* 公式戦を上（大きい帯）、非公式戦をその下に */
+.mm-official { left: 630px; top: 206px; width: 580px; height: 138px; }
+.mm-official .mm-label { font-size: 4.4rem; }
+.mm-free { left: 672px; top: 360px; width: 520px; height: 112px; }
+.mm-free .mm-label { font-size: 3.6rem; }
+.mm-tawara { left: -34px; top: -34px; width: 568px; height: 568px; }
+.mm-dantai { top: 546px; }
+/* 個人戦の俵：いただいた絵から切り出した縄の輪（assets/img/ui/tawara_ring.webp。内側の半径が土俵のふちに合う大きさ） */
+.mm-tawara { left: -32px; top: -32px; width: 564px; height: 564px; }
+.mm-kojin { box-shadow: none; }
+.mm-kojin::after { left: -32px; right: -32px; top: -32px; bottom: -32px; }
+/* 縄を細く（元の絵の約7割の幅。内側のふちは土俵に合わせたまま） */
+.mm-tawara { left: -23.1px; top: -23.1px; width: 546.2px; height: 546.2px; }
+.mm-kojin::after { left: -23px; right: -23px; top: -23px; bottom: -23px; }
+/* 縄をさらに細く（約6割）・色を少し白く */
+.mm-tawara { left: -20.1px; top: -20.1px; width: 540.2px; height: 540.2px; }
+.mm-kojin::after { left: -20.1px; right: -20.1px; top: -20.1px; bottom: -20.1px; }
+#start-screen:not(.title-attract) .version-info { display: none; }   /* 著作権と版の表示はタイトル画面だけ */

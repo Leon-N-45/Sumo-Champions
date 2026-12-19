@@ -177,9 +177,10 @@ const MenuNav = {
     /** 画面上で押せるボタンを順番に並べて返す */
     buttonsOf(screen) {
         if (screen === 'title') {
+            if (typeof TitleMenu !== 'undefined' && TitleMenu.isAttract()) return [];   // PRESS START の間は選ぶ物なし
             // 押せないボタン（座学など）はカーソルで止まらないよう飛ばす
             // 対面・遠隔・部屋・他 を先に（はじめは対面を選んだ状態）、設定は他の中（index.html の TitleMenu）
-            return [...document.querySelectorAll('#start-btn-group button'), ...document.querySelectorAll('#start-screen .title-mail-btn, #start-screen .title-debug-btn')]
+            return [...document.querySelectorAll('#main-menu button'), ...document.querySelectorAll('#start-screen .title-back-btn, #start-screen .title-mail-btn, #start-screen .title-debug-btn')]
                 .filter(b => b.offsetParent !== null && !b.disabled);
         }
         if (screen === 'pause') {
@@ -219,6 +220,8 @@ const MenuNav = {
         // （画面の見張りは毎フレームだが、裏に回った時などは遅れることがあるため）
         if (screen !== this._navScreen && screen !== 'settings') { this._navScreen = screen; this._navChangedAt = performance.now(); this.resetFor(screen); }
         if (action === 'confirm' && performance.now() - (this._navChangedAt || 0) < this.CONFIRM_GUARD_MS) return true;
+        // PRESS START の画面：どのボタンでもメニューへ
+        if (screen === 'title' && typeof TitleMenu !== 'undefined' && TitleMenu.isAttract()) { if (action !== 'cancel') TitleMenu.enterMenu(); return true; }
 
         // 遠隔：この端末で操作するのは自分の側だけ（1P のコントローラ・キーで自分の側を動かす）
         if (this.isGridScreen(screen) && this.onlineSide()) {
@@ -528,6 +531,9 @@ const MenuNav = {
     neighborButton(btns, from, action) {
         const dir = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[action];
         if (!dir) return -1;
+        // 行き先を決めてあるボタン（data-nav-right=".mm-official" など。タイトルのメニュー）
+        const want = btns[from] && btns[from].getAttribute('data-nav-' + action);
+        if (want) { const i = btns.findIndex(b => b.matches(want)); if (i >= 0) return i; }
         const horizontal = dir[0] !== 0;
         const rects = btns.map(b => b.getBoundingClientRect());
         const center = r => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
@@ -932,6 +938,10 @@ const MenuNav = {
                 // コントローラはキーの合図を作って送る（isTrusted が false）ので、そちらはこれまでどおり動かす
                 if (e.isTrusted && this.isTyping()) return;
                 this.forgetScreen();
+                // PRESS START の画面：どのキーでもメニューへ（Esc・F キーなどは除く）
+                if (this.currentScreen() === 'title' && typeof TitleMenu !== 'undefined' && TitleMenu.isAttract()
+                    && !/^(Escape|F\d+|Tab|Alt|Control|Shift|Meta)/.test(e.code)
+                    && !this.cancelKeys.p1.includes(e.code) && !this.cancelKeys.p2.includes(e.code)) { e.preventDefault(); TitleMenu.enterMenu(); return; }
                 // Esc で閉じられるポップアップ（タイトルの選択肢）
                 if (e.code === 'Escape') {
                     const l = this.layerOf(this.currentScreen());
@@ -1071,7 +1081,7 @@ const MenuNav = {
     /** いま表示中の力士選択画面の「戻る」ボタン（タイトルでは「ゲーム終了」ボタン） */
     backButton() {
         const screen = this.currentScreen();
-        if (screen === 'title') return document.querySelector('#start-screen .quit-btn');
+        if (screen === 'title') return document.querySelector(typeof TitleMenu !== 'undefined' && !TitleMenu.isAttract() ? '#start-screen .title-back-btn' : '#start-screen .quit-btn');   // メニューでは「タイトルへ」
         const screenId = (screen === 'teamSelect') ? 'team-select-screen' : 'char-select-screen';
         return document.querySelector(`#${screenId} .back-to-top-btn:not(.format-btn)`);
     },

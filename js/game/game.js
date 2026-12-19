@@ -1306,6 +1306,7 @@ class GameManager {
             if (p.cooldown <= 0) { p.clashBounce = false; p.buchiHold = false; p.lagHit = false; }   // ぶちかまし・投げの後の隙も終わり
             SoundFX.updateCharge(p.id, 0);
             if (Math.abs(p.rebound) < 0.1) p.rebound = 0;
+            if (p.cooldown <= 0) p.knocked = false;
             return; // 物理挙動中なので、ここで入力処理は打ち切り
         }
 
@@ -1603,7 +1604,7 @@ class GameManager {
         if (!Skills.canGrapple(this, p, opp)) { p.grabT = 0; this.pushOpponent(p, opp); return true; }
         // 掴まれた側の構え（いなし）・よろけ・弾かれ中の動きは、ここで止める
         [p, opp].forEach(x => {
-            x.grabT = 0; x.cooldown = 0; x.rebound = 0; x.stun = 0; x.miss = 0; x.inashiStumble = 0;
+            x.grabT = 0; x.cooldown = 0; x.rebound = 0; x.knocked = false; x.stun = 0; x.miss = 0; x.inashiStumble = 0;
             x.inashiTimer = 0; x.inashiFree = false; SoundFX.updateInashi(x.id, false);
         });
         this.startGrapple(p, opp, mutual);
@@ -1798,6 +1799,7 @@ class GameManager {
         const rbVel = 20; // 通常の衝突より強い
         this.p1.rebound = -dir * rbVel; // 相手と反対へ
         this.p2.rebound = dir * rbVel;
+        this.lastHit = 'thrust'; this.p1.knocked = this.p2.knocked = true;   // ぶちかまし同士で弾かれて出ても勇み足にしない
         this.p1.clashBounce = this.p2.clashBounce = 2;   // 弾かれて下がる間も、ぶちかましの体のまま（2。ふつうのぶつかり合いの張り手は true）
         // 相打ちのダウンタイムも各力士のハヤサに応じて変動（基準フレームは通常より長い）
         const clashBase = cfg('ACTION.BUCHI_CLASH_DOWNTIME_BASE', 40);
@@ -1893,6 +1895,8 @@ class GameManager {
                 this.p1.rebound = -dir * ((kp2 + k) / (kp1 + k)) * rbVel;
                 this.p2.rebound =  dir * ((kp1 + k) / (kp2 + k)) * rbVel;
                 this.p1.clashBounce = this.p2.clashBounce = true;   // 弾かれて下がる間は張り手の体（updatePoses）
+                // 弾き合いで押し出されたら、勇み足ではなく突き出し（2026-12-19：前を押し合っていて弱い方が弾かれて出ると勇み足になっていた）
+                this.lastHit = 'thrust'; this.p1.knocked = this.p2.knocked = true;
 
                 // スプシから倍率を取得（設定がない場合はデフォルト0.5）
                 const rate = cfg('DAMAGE.CLASH_POWER_RATE', 0.5);
@@ -3129,7 +3133,7 @@ class GameManager {
             if (reason === 'ringout') {
                 // 修正: 攻撃の影響下（スタン中 or 吹っ飛び中）にあるかチェック
                 // スタンが残っている、または 弾かれ速度(rebound)がまだ残っている場合は「攻撃による決着」とみなす
-                const isUnderInfluence = (loser.stun > 0 || Math.abs(loser.rebound) > 0.5);
+                const isUnderInfluence = (loser.stun > 0 || Math.abs(loser.rebound) > 0.5 || (loser.knocked && loser.cooldown > 0));
 
                 // 接触しておらず、かつ「攻撃の影響」がもう無ければ、過去に被弾していても「勇み足」にする
                 if (!isContact && (!this.lastHit || !isUnderInfluence)) {
@@ -3570,6 +3574,12 @@ window.onload = async () => {
     if(btnGroup) {
         btnGroup.style.display = 'flex';
         btnGroup.classList.add('fade-in-up');
+        // PRESS START を出す（準備ができてから。index.html の TitleMenu.enterMenu）
+        const sc = document.getElementById('start-screen');
+        if (sc) {
+            sc.classList.add('title-ready');
+            sc.addEventListener('click', (e) => { if (TitleMenu.isAttract() && !e.target.closest('button')) TitleMenu.enterMenu(); });
+        }
     }
     // ドスコイン：残高を出し、今日のログインボーナスを確かめる（日付が変わったら、画面に戻った時にもう一度）
     if (typeof DosuCoin !== 'undefined' && !cardOnly) {

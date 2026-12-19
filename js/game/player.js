@@ -26,6 +26,7 @@ class Player {
 
         // --- 3. 物理・移動 ---
         this.rebound = 0;      // はじき飛ばされる速度
+        this.knocked = false;  // 弾き合い・ぶちかまし同士で弾かれている間（出たら勇み足ではなく突き出し）
         this.cooldown = 0;     // 再衝突・操作不能時間
         this.clashBounce = false;   // ぶつかり合って弾かれている（張り手の体。cooldown が切れたら false）
         this.wantsFwd = false; // 前進しようとしている意志（いなし判定に使用）
@@ -255,6 +256,7 @@ class Player {
         this.isPushing = false;
         this.isCharging = false;
         this.rebound = 0;
+        this.knocked = false;
         this.cooldown = 0; this.clashBounce = false;
         this.miss = 0;
         this.stun = 0;

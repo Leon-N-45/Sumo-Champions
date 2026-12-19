@@ -13,6 +13,7 @@ const SoundFX = {
 
     // 各音量を 0.0 〜 1.0 で管理（初期値は最大）
     bgmVolume: 1.0,
+    BGM_GAIN: 0.46,   // 曲の音量の倍率（設定の100%でこの大きさ。2026-12-19：0.66 → その7割）
     seVolume: 1.0,
     voiceVolume: 1.0,
     bgmAudio: null,
@@ -118,7 +119,7 @@ const SoundFX = {
 
         // 再生実行
         this.bgmAudio = new Audio(`assets/bgm/${targetFile}`);
-        this.bgmAudio.volume = this.bgmVolume * 0.66;
+        this.bgmAudio.volume = this.bgmVolume * this.BGM_GAIN;
         this.bgmAudio.loop = true;
         this.bgmAudio.play().catch(e => console.warn("BGM Play Error:", e));
 
@@ -190,7 +191,7 @@ const SoundFX = {
 
     updateBGMVolume() {
         if (this.bgmAudio) {
-            this.bgmAudio.volume = this.bgmVolume * 0.66;
+            this.bgmAudio.volume = this.bgmVolume * this.BGM_GAIN;
         }
     },
 
@@ -370,7 +371,7 @@ const SoundFX = {
         bgm.preservesPitch = true;
         bgm.playbackRate = rate;
         // 曲の音量も下げて、とどめの声を目立たせる（0.3秒かけて下げる）
-        this.fadeBgmTo(this.bgmVolume * 0.66 * bgmRatio, 300);
+        this.fadeBgmTo(this.bgmVolume * this.BGM_GAIN * bgmRatio, 300);
     },
 
     /** 曲の音量を ms かけて target へ動かす */
@@ -393,7 +394,7 @@ const SoundFX = {
         this.voiceSlowRate = 1;
         if (this.bgmAudio) {
             this.bgmAudio.playbackRate = 1;
-            if (wasSlow || this._bgmFade) this.fadeBgmTo(this.bgmVolume * 0.66, 600);   // 音量を元に戻す
+            if (wasSlow || this._bgmFade) this.fadeBgmTo(this.bgmVolume * this.BGM_GAIN, 600);   // 音量を元に戻す
         }
     },
 

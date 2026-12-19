@@ -2627,8 +2627,8 @@ class UIManager {
 
     // メインテーマを徐々にフェードインさせる処理
     fadeInMainTheme() {
-        // 元の再生時と同じく bgmVolume * 0.66 を上限（ターゲット）にする
-        const targetVol = SoundFX.bgmVolume * 0.66;
+        // 元の再生時と同じく bgmVolume * BGM_GAIN を上限（ターゲット）にする
+        const targetVol = SoundFX.bgmVolume * SoundFX.BGM_GAIN;
         const fadeStep = targetVol / 20; // 20段階で音量を上げる
 
         const doFade = (audio) => {
@@ -2857,7 +2857,7 @@ class UIManager {
             audio.src = this.playerBlobUrl;
             audio.play().catch(e => console.warn(e));
         }).catch(() => { audio.src = src; audio.play().catch(() => {}); });
-        audio.volume = (typeof SoundFX !== 'undefined' ? SoundFX.bgmVolume : 1) * 0.66;
+        audio.volume = (typeof SoundFX !== 'undefined' ? SoundFX.bgmVolume : 1) * (typeof SoundFX !== 'undefined' ? SoundFX.BGM_GAIN : 0.46);
         audio.onended = () => { if (this.previewAudio === audio) this.playerStep(1); };
         // 曲の位置のスライダーと時間の表示を、流れに合わせて動かす
         audio.ontimeupdate = () => { if (this.previewAudio === audio) this.paintPlayerTime(); };
@@ -3024,7 +3024,7 @@ class UIManager {
 
                 this.previewFile = this.tempSelectedFile;
                 this.previewAudio = new Audio(`assets/bgm/${this.tempSelectedFile}`);
-                this.previewAudio.volume = SoundFX.bgmVolume * 0.66;
+                this.previewAudio.volume = SoundFX.bgmVolume * SoundFX.BGM_GAIN;
                 this.previewAudio.loop = true;
                 this.previewAudio.play().catch(e => console.warn(e));
             }
@@ -3341,7 +3341,12 @@ const RuleHelp = {
                 e.stopPropagation();
                 const open = !row.classList.contains('help-open');
                 this.closeAll();
-                if (typeof FmtSelect !== 'undefined') FmtSelect.closeAll();
+                // 土俵設定の小さなメニューの中の虫眼鏡なら、そのメニューは閉じない（FmtSelect.closeAll は土俵設定も閉じる）
+                const inStageMenu = !!row.closest('.fmt-stage-menu');
+                if (typeof FmtSelect !== 'undefined') {
+                    if (inStageMenu) (FmtSelect.list || []).forEach(it => { it.pop.classList.remove('open'); it.btn.classList.remove('open'); });
+                    else FmtSelect.closeAll();
+                }
                 if (typeof MatchCountGauge !== 'undefined') MatchCountGauge.toggle(false);
                 row.classList.toggle('help-open', open);
             });

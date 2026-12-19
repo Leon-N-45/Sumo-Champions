@@ -802,3 +802,25 @@ body.touch-mode .gc-room { background-image: url('../assets/img/gachanko/haikei_
    噴き出しの最後の形（上へ 100px・14倍）から続ける */
 .gc-fog.go.hold .gc-cloud { animation: gcCloudHold3 1.2s ease-out forwards; }
 @keyframes gcCloudHold3 { from { opacity: 1; transform: translateY(-100px) scale(14); } to { opacity: 0.12; transform: translateY(-100px) scale(14); } }
+
+/* --- 流れる鍋の真ん中の印：帯の上と下に、真ん中を指す矢印（上は下向き・下は上向き）。止まる鍋がどこか分かるように。
+       白いふちの紫（ボタンと同じ色）で、少しだけ上下に動く --- */
+.gc-reel-mark {
+    display: block !important; left: 50%; top: 0; bottom: 0; width: 0; height: auto; margin-left: 0;
+    border: none !important; filter: none; z-index: 4;
+}
+.gc-reel-mark::before, .gc-reel-mark::after {
+    content: ''; position: absolute; left: -24px; width: 48px; height: 40px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 40'%3E%3Cpath d='M6 5h36L24 35z' fill='%23745399' stroke='%23fff' stroke-width='4' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+    filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.45));
+}
+.gc-reel-mark::before { top: 18px; animation: gcMarkDown 0.9s ease-in-out infinite alternate; }   /* 帯（上の端 55px）のすぐ上 */
+.gc-reel-mark::after { top: 412px; transform: rotate(180deg); animation: gcMarkUp 0.9s ease-in-out infinite alternate; }   /* 帯（下の端 415px）のすぐ下 */
+@keyframes gcMarkDown { from { translate: 0 0; } to { translate: 0 6px; } }
+@keyframes gcMarkUp { from { translate: 0 0; } to { translate: 0 -6px; } }
+.gc-reel.leave .gc-reel-mark { opacity: 0; transition: opacity 0.2s; }
+/* 矢印は大きめにして、鍋のすぐ上・すぐ下へ */
+.gc-reel-mark::before, .gc-reel-mark::after { left: -34px; width: 68px; height: 56px; }
+.gc-reel-mark::before { top: 70px; }
+.gc-reel-mark::after { top: 356px; }
+.gc-reel-mark::before { display: none; }   /* 矢印は鍋の下の上向き1つだけ */

@@ -569,7 +569,7 @@ const Online = {
     //   公式戦は先に二勝した方の勝ち（三番勝負）。終わるとレートと番付が動く。
     // ---------------------------------------------------------------
     BEST_OF: 3,   // 公式戦の取組数（過半数＝2勝で決着）
-    NET_VERSION: 29,   // 遠征のやり取りの版。相手と違う時は対戦しない（古い版どうしだと途中で止まるため）
+    NET_VERSION: 30,   // 遠征のやり取りの版。相手と違う時は対戦しない（古い版どうしだと途中で止まるため）
     START_TIMEOUT_MS: 25000,   // 相手が見つかってから、これだけ待っても取組が始まらなければ取りやめる
     RANDOM_RULES: { matches: 2, deuce: true },   // ランダムマッチ：二番勝負・優勝決定戦あり（固定）
 
@@ -1140,6 +1140,57 @@ const Online = {
         this.onMessage(whole);
     },
 
+    /**
+     * 必ず届けたい知らせ（力士の選択・開始・形式など。取組の入力のように速さ優先の物は除く）を、確かに・順番どおりに届ける。
+     *   送る側：番号を付けて送り、受け取りの返事（ack）が来るまで、間をおいて送り直す（1回おきに、もう一方の道＝仲介サーバー経由で）。
+     *   受ける側：返事をし、番号順に並べ直して、同じ物は1回だけ使う（onMessage の 'rel'）。
+     * 回線が悪くなって片方の道が詰まったり、道が切り替わって順番が入れ替わったりしても、知らせが消えて両者が待ち続ける（固まる）ことがないように。
+     * 入ってきた時の合図（hello・welcome・who）と bye は包まない（版の違う相手とも、版の確かめができるように）
+     */
+    REL_PLAIN: new Set(['in', 'ready', 'sum', 'png', 'pong', 'ack', 'hello', 'welcome', 'who', 'bye', 'part']),
+    makeReliable(link) {
+        const raw = link.send, alt = link.sendAlt || raw;
+        const out = new Map();
+        let seq = 0;
+        link._in = { want: 1, hold: new Map() };
+        link.send = (msg) => {
+            if (!msg || this.REL_PLAIN.has(msg.t)) { raw(msg); return; }
+            const env = { t: 'rel', s: ++seq, m: msg };
+            out.set(env.s, { env, at: performance.now(), n: 0 });
+            raw(env);
+        };
+        link.onAck = (s) => out.delete(s);
+        // 返事。同じ物がまた届いた時（返事が届いていない）は、もう一方の道でも返す
+        link.ackSend = (s, again) => { raw({ t: 'ack', s }); if (again) alt({ t: 'ack', s }); };
+        const timer = setInterval(() => {
+            const now = performance.now();
+            out.forEach(o => {
+                if (now - o.at < Math.min(2000, 700 * (o.n + 1))) return;
+                o.n++; o.at = now;
+                (o.n % 2 ? alt : raw)(o.env);
+            });
+        }, 250);
+        const close = link.close;
+        link.close = () => { clearInterval(timer); out.clear(); close(); };
+        return link;
+    },
+
+    /** 番号付きの知らせ（makeReliable）を受けた時：返事をして、番号順に1回だけ使う */
+    onRel(msg) {
+        const L = this.link;
+        if (!L || !L._in) { this.onMessage(msg.m); return; }
+        const I = L._in, again = msg.s < I.want || I.hold.has(msg.s);
+        L.ackSend(msg.s, again);
+        if (again) return;
+        I.hold.set(msg.s, msg.m);
+        while (I.hold.has(I.want)) {
+            const m = I.hold.get(I.want);
+            I.hold.delete(I.want);
+            I.want++;
+            this.onMessage(m);
+        }
+    },
+
     createLink(room, role) {
         const link = this.isLocalMode() ? this.createLocalLink(room, role) : this.createNetLink(room, role);
         // 部屋を作った側：相手に送る通信のうち、観戦する人にも要るものは、観戦する人へも送る
@@ -1160,7 +1211,7 @@ const Online = {
     createNetLink(room, role) {
         const wsUrl = ONLINE_SIGNAL_URL.replace(/^http/, 'ws') + `/room/${room}?role=${role}`;
         const ws = new WebSocket(wsUrl);
-        const FAST_TYPES = new Set(['in', 'ready', 'sum', 'png', 'pong']);
+        const FAST_TYPES = new Set(['in', 'ready', 'sum', 'png', 'pong', 'ack']);
         let pc = null, fast = null, safe = null, closed = false, pingTimer = null;
         const pendingCands = [];
         const pendingSignals = [];   // 中継の情報を待っている間に届いた、直接通信の受け渡し
@@ -1308,6 +1359,14 @@ const Online = {
         };
         // 長く何も送らないとサーバーとの接続が切れることがあるので、ときどき合図を送る
         pingTimer = setInterval(() => sendWs({ t: 'relay', m: { t: 'ping' } }), 25000);
+        // もう一方の道（仲介サーバー経由）で送る。送り直しの時に、直接の道が詰まっていても届くように
+        link.sendAlt = (msg) => {
+            const str = JSON.stringify(msg);
+            if (str.length <= PART) { sendWs({ t: 'relay', m: msg }); return; }
+            const id = ++partSeq, n = Math.ceil(str.length / PART);
+            for (let i = 0; i < n; i++) sendWs({ t: 'relay', m: { t: 'part', id, i, n, s: str.slice(i * PART, (i + 1) * PART) } });
+        };
+        if (role !== 'spec') this.makeReliable(link);
         return link;
     },
 
@@ -1518,10 +1577,24 @@ const Online = {
         const ch = new BroadcastChannel('sumocham-room-' + room);
         const delayMs = () => parseInt(document.getElementById('net-delay')?.value || '0', 10);
         const lossRate = () => parseFloat(document.getElementById('net-loss')?.value || '0');
-        const FAST = new Set(['in', 'ready', 'sum', 'png', 'pong']);
+        const FAST = new Set(['in', 'ready', 'sum', 'png', 'pong', 'ack']);
         // 観戦する人もいるので、誰から誰への通信かを添えて流す（r：送った人。spec：観戦する人向け。to：その観戦する人だけ）
         const sid = role === 'spec' ? 's' + Math.random().toString(36).slice(2, 8) : null;
+        // 試験用：ときどき数秒まとめて途切れる回線（window.NET_OUTAGE = { period: ミリ秒, len: ミリ秒 } をこの画面に置いた時だけ）。
+        //   途切れている間は、入力など（FAST）は捨て、それ以外は途切れが終わるまで待ってから届ける（行きも帰りも）
+        const outageLeft = () => {
+            const o = window.NET_OUTAGE;
+            if (!o || !o.period || !o.len) return 0;
+            const ph = performance.now() % o.period;
+            return ph < o.len ? o.len - ph : 0;
+        };
         const post = (env) => {
+            const out = outageLeft();
+            if (out > 0) {
+                if (!env.spec && env.m && FAST.has(env.m.t)) return;
+                setTimeout(() => post(env), out + 1);
+                return;
+            }
             // 試験用：取組中の入力など（順番・再送なしで送るもの）は、選んだ割合で届かないことにする
             if (!env.spec && env.m && FAST.has(env.m.t) && Math.random() < lossRate()) return;
             const d = delayMs();
@@ -1537,9 +1610,15 @@ const Online = {
                 ch.close();
             }
         };
-        ch.onmessage = (e) => {
+        const recv = (e) => {
             const env = e.data;
             if (!env || !env.r) return;
+            const out = outageLeft();
+            if (out > 0 && env.r !== role) {   // 途切れている間に届いた物（試験用）
+                if (!env.spec && env.m && FAST.has(env.m.t)) return;
+                setTimeout(() => recv(e), out + 1);
+                return;
+            }
             if (role === 'spec') {
                 if (env.r === 'host' && env.spec && (!env.to || env.to === sid)) this.onSpecMessage(env.m);
                 else if (!env.spec && env.r !== 'spec' && env.m && env.m.t === 'bye') this.onSpecEnd();   // どちらかが帰った
@@ -1554,7 +1633,9 @@ const Online = {
             if (env.r === role) return;
             this.onMessage(env.m);
         };
+        ch.onmessage = recv;
         if (role === 'spec') ch.postMessage({ r: 'spec', ctl: 'in', sid });
+        else this.makeReliable(link);
         return link;
     },
 
@@ -1563,6 +1644,8 @@ const Online = {
     // ---------------------------------------------------------------
     onMessage(msg) {
         if (!msg || !msg.t) return;
+        if (msg.t === 'rel') { this.onRel(msg); return; }
+        if (msg.t === 'ack') { if (this.link && this.link.onAck) this.link.onAck(msg.s); return; }
         // 部屋を作った側：入った側から届いた通信のうち、観戦する人にも要るものは、観戦する人へも送る
         if (this.isHost && this.GUEST_FWD.has(msg.t)) this.specForward(msg, this.side === 'p1' ? 'p2' : 'p1');
         switch (msg.t) {
