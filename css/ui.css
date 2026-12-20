@@ -3246,8 +3246,8 @@ body.prepick-mode #char-select-screen .prepick-q { font-size: 7.5rem; }
 #start-screen.title-entering .mm-banzuke { animation-delay: 0.12s; }
 #start-screen.title-entering .mm-heya { animation-delay: 0.18s; }
 #start-screen.title-entering .mm-hoka { animation-delay: 0.24s; }
-@keyframes mmUp { from { opacity: 0; translate: 0 80px; } to { opacity: 1; translate: 0 0; } }
-@keyframes mmIn { from { opacity: 0; translate: 120px 0; } to { opacity: 1; translate: 0 0; } }
+@keyframes mmUp { from { opacity: 0; translate: 0 calc(var(--mm-y, 0px) + 80px); } to { opacity: 1; translate: 0 var(--mm-y, 0px); } }
+@keyframes mmIn { from { opacity: 0; translate: 120px var(--mm-y, 0px); } to { opacity: 1; translate: 0 var(--mm-y, 0px); } }   /* --mm-y：メニューを少し上げた分（出てきた後に上へずれないように、動きの中でも同じだけ上げておく） */
 /* 団体戦の丸と部屋の札がくっつかないように */
 .mm-dantai { left: 410px; }
 .mm-head-heya { left: 694px; }
@@ -3444,4 +3444,4 @@ body.prepick-mode #char-select-screen .prepick-q { font-size: 7.5rem; }
 .mm-tawara { left: -20.1px; top: -20.1px; width: 540.2px; height: 540.2px; }
 .mm-kojin::after { left: -20.1px; right: -20.1px; top: -20.1px; bottom: -20.1px; }
 #start-screen:not(.title-attract) .version-info { display: none; }   /* 著作権と版の表示はタイトル画面だけ */
-#main-menu > .mm-head, #main-menu > .mm-btn, #main-menu > .mm-hoka2 { translate: 0 -48px; }   /* 全体が下に寄って見えたので、上下の余白がそろうように少し上へ */
+#main-menu > .mm-head, #main-menu > .mm-btn, #main-menu > .mm-hoka2 { --mm-y: -48px; translate: 0 var(--mm-y); }   /* 全体が下に寄って見えたので、上下の余白がそろうように少し上へ */
