@@ -95,7 +95,7 @@ class TeamUIManager {
                 const costValue = this.costOf(charData, adj);
                 icon.innerHTML = this._getCostBadgeHtml(costValue, false)
                     + (typeof Dressing !== 'undefined' ? Dressing.iconAccHtml(charData.id) : '')   // 身支度の装飾
-                    + `<button class="icon-detail-btn" onpointerdown="event.stopPropagation();" onpointerup="event.stopPropagation();" onclick="event.stopPropagation(); window.teamGame.ui.showCharDetail(${charData.id});"><img src="assets/img/ui/gunbai_button.png" alt="詳細"></button>`;
+                    + `<button class="icon-detail-btn" onpointerdown="event.stopPropagation();" onpointerup="event.stopPropagation();" onclick="event.stopPropagation(); window.teamGame.ui.showCharDetail(${charData.id});"><img src="assets/img/ui/gunbai_button.webp" alt="詳細"></button>`;
             } else {
                 classes.push('inactive');
             }
@@ -591,7 +591,7 @@ class TeamUIManager {
 
         if (container) container.classList.toggle('torikumi-obi-mode', isReady);
         if (headerImg) {
-            headerImg.src = isReady ? 'assets/img/ui/heading_start.png' : 'assets/img/ui/heading_select.png';
+            headerImg.src = isReady ? 'assets/img/ui/heading_start.webp' : 'assets/img/ui/heading_select.webp';
             headerImg.classList.toggle('ready-aura', isReady);
             headerImg.style.cursor = isReady ? 'pointer' : 'default';
             // 押した時：相手を探す前なら相手を探す。遠隔は部屋を作った側のルールで両者同時に始める

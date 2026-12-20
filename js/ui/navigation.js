@@ -114,6 +114,9 @@ const MenuNav = {
         // 稽古の一覧（js/room/keiko.js）
         { name: 'keiko', root: '#keiko-screen', items: '.kk-back, .kk-ch-fig, .kk-item', focus: '.kk-item:not(.done), .kk-item',
           cancel: () => Keiko.close() },
+        // 名声（js/room/shogo.js）
+        { name: 'shogo', root: '#shogo-screen', items: '.sg-back, .sg-genre, .sg-item, .sg-wear', focus: '.sg-item.active, .sg-item',
+          cancel: () => Shogo.close() },
         { name: 'create', root: '#create-screen', items: 'button, input[type="range"], input[type="checkbox"]', focus: '.create-list-item',
           cancel: () => CreateScreen.close() },
         { name: 'friendmode', root: '#friendmode-screen', items: 'button', focus: '.net-menu button',
@@ -180,7 +183,7 @@ const MenuNav = {
             if (typeof TitleMenu !== 'undefined' && TitleMenu.isAttract()) return [];   // PRESS START の間は選ぶ物なし
             // 押せないボタン（座学など）はカーソルで止まらないよう飛ばす
             // 対面・遠隔・部屋・他 を先に（はじめは対面を選んだ状態）、設定は他の中（index.html の TitleMenu）
-            return [...document.querySelectorAll('#main-menu button'), ...document.querySelectorAll('#start-screen .title-back-btn, #start-screen .title-mail-btn, #start-screen .title-debug-btn')]
+            return [...document.querySelectorAll('#main-menu button'), ...document.querySelectorAll('#start-screen .title-back-btn, #start-screen .title-debug-btn, #app-header .ah-mail, #app-header .ah-gear')]
                 .filter(b => b.offsetParent !== null && !b.disabled);
         }
         if (screen === 'pause') {
@@ -344,7 +347,10 @@ const MenuNav = {
                 if (!v) return this.moveFocus(btns, action);
                 v = v.slice(0, -1);
             } else if (action === 'confirm') {
-                if (v.length === max && el.id === 'net-join-code' && typeof Online !== 'undefined') Online.joinRoom();
+                if (v.length === max && el.id === 'net-join-code' && typeof Online !== 'undefined') {
+                    // 「観戦する」から開いた時は観戦で入る（数字を打った時の Online.onJoinCodeInput と同じ）
+                    if (document.getElementById('friend-pop')?.classList.contains('watch')) Online.watchRoom(); else Online.joinRoom();
+                }
                 return true;
             }
             el.dataset.pad = '1';   // コントローラで入れている間は、4けたそろっても自動では入室しない（決定で入室）

@@ -2687,7 +2687,7 @@ class UIManager {
         let html = `
             <div class="album-grid">
                 <div class="album-item ${isRandomSelected ? 'selected-album' : ''}" onclick="game.ui.selectRandomAlbum()">
-                    <img src="assets/img/ui/random.png" onerror="this.src='assets/img/card/frame_back.png'">
+                    <img src="assets/img/ui/random.webp" onerror="this.src='assets/img/card/frame_back.png'">
                     <div>ランダム</div>
                 </div>
                 <div class="album-item" onclick="game.ui.renderTracks('all')">

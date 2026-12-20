@@ -185,3 +185,6 @@
 .kk-set-opt.on { background: #745399; color: #fff; }
 .kk-set-row.off { opacity: 0.35; }
 .kk-set-row.off .kk-set-opt { cursor: default; }
+
+/* 遊び方（別のページを開く札）：名前の下に小さく「※別ページが開きます」 */
+.kk-item-note { display: block; margin-top: 6px; font-size: 0.72rem; letter-spacing: 0; font-weight: normal; }

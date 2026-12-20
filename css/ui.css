@@ -1185,7 +1185,7 @@ input:checked + .slider:before {
 
 #transition-curtain {
     position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 99999;
-    background: url('../assets/img/ui/curtain.png') no-repeat center center;
+    background: url('../assets/img/ui/curtain.webp') no-repeat center center;
     background-size: cover;
     transform: translateX(-105%);
     pointer-events: none;
@@ -2421,11 +2421,11 @@ body::before {
     filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.8));
 }
 
-/* --- ドスコインの印は、コインの絵（assets/img/ui/doscoin_s.png。元の大きな絵は doscoin.png） --- */
+/* --- ドスコインの印は、コインの絵（assets/img/ui/doscoin_s.webp。元の大きな絵は doscoin.png） --- */
 .dc-mark,
 #start-screen .title-dc .dc-mark {
     display: inline-block; flex: none; vertical-align: middle; width: 30px; height: 30px; border: none; border-radius: 50%;
-    background: url('../assets/img/ui/doscoin_bar.png') center / contain no-repeat; box-shadow: none;
+    background: url('../assets/img/ui/doscoin_bar.webp') center / contain no-repeat; box-shadow: none;
     font-size: 0; color: transparent; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45));
 }
 #start-screen .title-dc .dc-mark { width: 36px; height: 36px; }
@@ -2442,7 +2442,7 @@ body::before {
 .dc-day-v { display: inline-flex; align-items: center; }
 .dc-day-v::after {
     content: ''; width: 16px; height: 16px; margin-left: 3px;
-    background: url('../assets/img/ui/doscoin_bar.png') center / contain no-repeat;
+    background: url('../assets/img/ui/doscoin_bar.webp') center / contain no-repeat;
 }
 .dc-day.done .dc-day-v::after { opacity: 0.5; }
 
@@ -2554,7 +2554,7 @@ body:not(.touch-mode) .app-header {
 body.has-header .app-header { display: block; }
 .app-header.ah-hidden { visibility: hidden; }
 .app-header .ah-inner {
-    position: absolute; left: 0; top: 0; height: 46px; width: calc(100% / var(--ah-s, 1));   /* 帯の高さの元（index.html の AH_BASE）と同じ */
+    position: absolute; left: 0; top: 0; height: 56px; width: calc(100% / var(--ah-s, 1));   /* 帯の高さの元（index.html の AH_BASE）と同じ */
     transform: scale(var(--ah-s, 1)); transform-origin: 0 0;
     display: flex; align-items: center; justify-content: space-between; padding: 0 24px; box-sizing: border-box;
 }
@@ -2567,13 +2567,13 @@ body.touch-mode.has-header #sumo-frame { top: calc(max(8px, env(safe-area-inset-
 /* ちゃんこの素の絵 */
 .ah-moto-icon {
     display: inline-block; flex: none; width: 30px; height: 40px;
-    background: url('../assets/img/ui/chankonomoto_s.png') center / contain no-repeat;
+    background: url('../assets/img/ui/chankonomoto_s.webp') center / contain no-repeat;
     filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.5));
 }
 /* ちゃんこの素の印は、どこでも新しい絵（chankonomoto_s.png。元の大きな絵は chankonomoto.png） */
 body .gc-moto-icon, body .gc-trade-go .gc-moto-icon {   /* body を付けて css/gachanko.css の茶色い袋より強く */
     display: inline-block; vertical-align: middle; flex: none; width: 18px; height: 25px; border: none; border-radius: 0;
-    background: url('../assets/img/ui/chankonomoto_s.png') center / contain no-repeat;
+    background: url('../assets/img/ui/chankonomoto_s.webp') center / contain no-repeat;
 }
 body .gc-moto-icon::after { display: none; }
 body .gc-trade-go .gc-moto-icon { width: 16px; height: 16px; }   /* 交換所のボタンの中は今までどおり小さく */
@@ -2642,7 +2642,7 @@ body .gc-trade-go .gc-moto-icon { width: 16px; height: 16px; }   /* 交換所の
 #transition-curtain { z-index: 100002 !important; }
 .app-header .ah-room { padding-left: 7.4px; padding-right: 8.6px; }
 /* 帯は低めに（枠の単位で 46）。部屋名の札も行の高さを詰める */
-.app-header .ah-inner { height: 46px; }
+.app-header .ah-inner { height: 56px; }
 .app-header .ah-room { line-height: 1.15; padding-top: 2px; padding-bottom: 4px; }
 .app-header .ah-chip .dc-mark { width: 30px; height: 30px; }
 .app-header .ah-moto-icon { width: 25px; height: 33px; }
@@ -3050,8 +3050,8 @@ body.prepick-mode #char-select-screen .prepick-q { font-size: 7.5rem; }
 .app-header .ah-chip .dc-mark, .app-header .ah-moto-icon {
     position: absolute; top: 50%; filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.45));
 }
-.app-header .ah-chip .dc-mark { left: -16px; width: 40px; height: 40px; margin-top: -20px; background-image: url('../assets/img/ui/doscoin_bar.png'); }
-.app-header .ah-moto-icon { left: -10px; width: 31px; height: 42px; margin-top: -21px; transform: rotate(-7deg); background-image: url('../assets/img/ui/chankonomoto_bar.png'); }
+.app-header .ah-chip .dc-mark { left: -16px; width: 40px; height: 40px; margin-top: -20px; background-image: url('../assets/img/ui/doscoin_bar.webp'); }
+.app-header .ah-moto-icon { left: -10px; width: 31px; height: 42px; margin-top: -21px; transform: rotate(-7deg); background-image: url('../assets/img/ui/chankonomoto_bar.webp'); }
 .app-header .ah-chip .dc-balance-val, .app-header .ah-chip .gc-moto-val { text-align: right; -webkit-text-stroke: 0; font-size: 1.25rem; line-height: 1; }
 
 /* 団体戦の相撲形式の選ぶ欄：取組数と同じ札。押すと選べる物が並ぶ（js/ui/ui.js の FmtSelect） */
@@ -3445,3 +3445,178 @@ body.prepick-mode #char-select-screen .prepick-q { font-size: 7.5rem; }
 .mm-kojin::after { left: -20.1px; right: -20.1px; top: -20.1px; bottom: -20.1px; }
 #start-screen:not(.title-attract) .version-info { display: none; }   /* 著作権と版の表示はタイトル画面だけ */
 #main-menu > .mm-head, #main-menu > .mm-btn, #main-menu > .mm-hoka2 { --mm-y: -48px; translate: 0 var(--mm-y); }   /* 全体が下に寄って見えたので、上下の余白がそろうように少し上へ */
+
+/* --- 部屋（おたのしみ）：札を3つずつ2段に（稽古・入門・身支度／ガチャんこ・音楽）。「他」はなくした
+       （座学は稽古の中、設定・お手紙は上の帯へ）。札は少し横に広く --- */
+.mm-heya { width: 150px; height: 104px; }
+.mm-keiko, .mm-nyumon, .mm-mijitaku { top: 648px; }   /* 見出し「部屋」との間を少しあける */
+.mm-gacha, .mm-ongaku { top: 766px; }
+.mm-keiko, .mm-gacha { left: 724px; }
+.mm-nyumon, .mm-ongaku { left: 890px; }
+.mm-mijitaku { left: 1056px; }
+.mm-heya .mm-cap { font-size: 0.7rem; }
+
+/* --- 上の帯の右端：お手紙（封筒）・設定（歯車）の印。ちゃんこの素の右に。
+       ドスコイン・ちゃんこの素と同じ黒い札に、金の印（数字と同じ色） --- */
+.app-header .ah-icon {
+    position: relative; flex: none; width: 40px; height: 30px; box-sizing: border-box; margin-left: 10px; padding: 0; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(180deg, #0d0a12, #221a2c); border: 2px solid #0d0a12; border-radius: 5px;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28), 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+.app-header .ah-mail { margin-left: 26px; }
+.app-header .ah-icon svg { width: 21px; height: 21px; display: block; }
+.app-header .ah-icon .ah-ico-fill { fill: #ece4f3; }   /* 左の番付の人の印と同じく白っぽく（金はドスコイン・ちゃんこの素の数字だけ） */
+.app-header .ah-icon .ah-ico-line { fill: none; stroke: #221a2c; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
+.app-header .ah-icon:hover, .app-header .ah-icon.nav-focus { box-shadow: inset 0 0 0 1px #f2cf6a, 0 0 6px rgba(242, 207, 106, 0.5); }
+.app-header .ah-icon:hover .ah-ico-fill, .app-header .ah-icon.nav-focus .ah-ico-fill { fill: #fff; }
+.app-header .ah-icon .mail-badge { top: -9px; right: -10px; min-width: 19px; height: 19px; padding: 0 4px; font-size: 0.7rem; border-width: 1.5px; }
+.app-header.ah-spec-on .ah-icon { display: none; }   /* 観戦中は出さない */
+
+/* 部屋の6つ目（まだ中身なし）：押せない札。字は薄く、乗せても動かない */
+.mm-meisei { left: 1056px; top: 766px; }
+/* 部屋の札の右端を、番付（斜めの帯）の下の右端にそろえる。左端は見出し「部屋」のまま */
+.mm-heya { width: 138px; }
+.mm-keiko, .mm-gacha { left: 724px; }
+.mm-nyumon, .mm-ongaku { left: 878px; }
+.mm-mijitaku, .mm-meisei { left: 1032px; }
+
+/* --- 称号（名声。js/room/shogo.js） --- */
+/* 名札（帯の部屋名の左・名声の下の欄）：木の札。並は白木に墨、上は白木に朱、特上は黒塗りに金 */
+.sg-plate {
+    display: inline-flex; align-items: center; height: 1.7em; padding: 0 0.8em; vertical-align: middle;
+    white-space: nowrap; font-family: 'Yuji Syuku', serif; font-weight: bold; font-size: 0.8em; letter-spacing: 0.08em; line-height: 1;
+    background: #efe2c0; color: #111; border: 2px solid #111; border-radius: 2px;
+    -webkit-text-stroke: 0; text-shadow: none;
+}
+.sg-plate { background: #a8322b; color: #fff; }
+.sg-plate.sg-jo { background: #745399; color: #fff; }
+.sg-plate.sg-toku { background: #16100c; color: #f2cf6a; border-color: #c9a24a; box-shadow: inset 0 0 0 1px #16100c, inset 0 0 0 2px #c9a24a; }
+/* 帯：称号は部屋名の上に小さく（二段の札。力士カードの二つ名と同じ形）。字の色は格（並は紫・上は朱・特上は金） */
+.app-header .ah-room.has-shogo {
+    display: grid; grid-template-columns: 1fr auto auto; grid-template-rows: auto auto; align-items: end;
+    column-gap: 2px; row-gap: 1px; padding: 2px 14px 3px 10px; justify-content: stretch;
+}
+/* 称号の段：格の色の帯（並は赤・上は紫・特上は黒に金）。札の上の端から端まで */
+.app-header .ah-shogo {
+    grid-column: 1 / -1; margin: -2px -14px 2px -10px; padding: 0 10px; height: 17px; display: flex; align-items: center;   /* 字は帯の上下まん中 */
+    font-family: 'Yuji Syuku', serif; font-weight: bold; font-size: 0.68rem; line-height: 1;
+    letter-spacing: 0.08em; white-space: nowrap; background: #a8322b; color: #fff;
+}
+.app-header .ah-shogo.sg-jo { background: #745399; }
+.app-header .ah-shogo.sg-toku { background: #16100c; color: #f2cf6a; }
+.app-header .ah-room.has-shogo { overflow: hidden; }
+.app-header .ah-room.has-shogo .ah-room-name { grid-column: 2; font-size: 1.2rem; line-height: 1; }   /* 称号は左揃え、部屋名は右揃え */
+.app-header .ah-room.has-shogo .ah-room-suf { grid-column: 3; font-size: 1.2rem; line-height: 1; }
+.app-header.ah-spec-on .ah-shogo { display: none !important; }
+
+
+/* 名声の画面（入門・メニューと同じ作り）：左にジャンルの色帯（メニューの遠隔の帯と同じ斜め）、右に二重枠の箱 */
+.sg-wrap { font-family: 'M PLUS Rounded 1c', sans-serif; color: #222; }
+.sg-title {
+    position: absolute; top: 26px; width: 100%; text-align: center;
+    font-family: 'tamanegi', sans-serif; font-size: 4.2rem; color: #111; line-height: 1.2;
+    text-shadow: 3px 3px 0 #d8cdb0;
+}
+.sg-total { position: absolute; top: 150px; left: 76px; width: 400px; line-height: 30px; font-family: 'Yuji Syuku', serif; font-weight: bold; font-size: 1.1rem; color: #555; }
+.sg-total b { color: #111; font-size: 1.4rem; }
+/* 帯の列：右の箱と上下を揃える（上に合計の行 30px）。斜めの分（約15px）だけ内側に寄せて、左右の端を列に収める */
+.sg-genres { position: absolute; top: 196px; bottom: 40px; left: 76px; width: 380px; display: flex; flex-direction: column; gap: 20px; }
+.sg-genre {
+    position: relative; flex: 1; min-height: 0; margin: 0; padding: 0 34px 0 40px; display: flex; align-items: center; gap: 14px;
+    transform: skewX(-12deg); border: 4px solid #1d1a17; box-shadow: 8px 8px 0 rgba(0, 0, 0, 0.22); cursor: pointer;
+    font-family: 'Yuji Syuku', serif; color: #fff; transition: transform 0.16s ease, filter 0.16s ease;
+}
+.sg-genre > * { transform: skewX(12deg); }
+.sg-genre-name { font-family: 'tamanegi', serif; font-size: 2.9rem; line-height: 1; white-space: nowrap; }
+.sg-genre-pct { margin-left: auto; font-family: 'tamanegi', serif; font-size: 3.4rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.sg-genre-pct small { font-size: 1.5rem; margin-left: 2px; }
+.sg-genre-cap { position: absolute; right: 30px; bottom: 8px; font-family: 'M PLUS Rounded 1c', sans-serif; font-weight: 800; font-size: 0.85rem; opacity: 0.9; }
+.sg-g-red { background: #a8322b; }
+.sg-g-purple { background: #745399; }
+.sg-g-black { background: #1d1a17; color: #e8c66a; }
+.sg-g-white { background: #fdfbf5; color: #111; }
+.sg-genre:not(.active) { filter: saturate(0.55) brightness(0.9); }
+.sg-genre:not(.active) .sg-genre-name, .sg-genre:not(.active) .sg-genre-pct { opacity: 0.75; }
+/* 選んでいる帯は色そのまま・右へ出す。ほかは薄く */
+.sg-genre.active { transform: skewX(-12deg) translateX(24px); }
+.sg-genre:hover, .sg-genre.nav-focus { filter: drop-shadow(0 0 10px rgba(201, 179, 230, 0.95)) brightness(1.06); }
+
+/* 右の箱：入門の「新弟子一覧」と同じ */
+.sg-panel {
+    position: absolute; top: 150px; left: 540px; right: 50px; bottom: 40px; display: flex; flex-direction: column; gap: 12px;
+    background: #fdfbf5; border: 8px solid #111; padding: 4px;
+}
+/* 内側の細い線（入門の新弟子一覧と同じ：太い枠の 3px 内側に 2px） */
+.sg-panel::before { content: ''; position: absolute; inset: 3px; border: 2px solid #111; pointer-events: none; }
+.sg-heading {
+    margin: 14px 20px 0; display: flex; align-items: baseline; justify-content: space-between;
+    font-family: 'Yuji Syuku', serif; font-size: 1.3rem; font-weight: bold; border-bottom: 2px solid #111; padding-bottom: 4px;
+}
+.sg-heading-count { font-size: 1rem; color: #555; font-family: 'M PLUS Rounded 1c', sans-serif; font-weight: 800; }
+.sg-list { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 24px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; align-content: start; }
+/* 称号の札：帯の称号の段と同じ色。並は赤に白、上は紫に白、特上は黒に金。
+   まだの札は同じ見た目のまま色を抜いて薄く（枠の太さ・位置は変わらない） */
+.sg-item {
+    position: relative; height: 92px; padding: 0 8px; display: flex; align-items: center; justify-content: center;
+    background: #a8322b; border: 2px solid #111; border-radius: 2px; box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.2); cursor: pointer;
+    font-family: 'Yuji Syuku', serif; color: #fff; transition: transform 0.12s;
+}
+.sg-item-tier { position: absolute; top: 5px; left: 8px; font-family: 'M PLUS Rounded 1c', sans-serif; font-weight: 900; font-size: 0.75rem; }
+.sg-item-name { font-weight: bold; font-size: 1.5rem; letter-spacing: 0.08em; white-space: nowrap; }
+.sg-item-name.long { font-size: 1.2rem; letter-spacing: 0.02em; }
+.sg-item.sg-jo { background: #745399; }
+.sg-item.sg-toku { background: #16100c; color: #f2cf6a; border-color: #c9a24a; box-shadow: inset 0 0 0 1px #16100c, inset 0 0 0 2px #c9a24a, 2px 2px 0 rgba(0, 0, 0, 0.2); }
+.sg-item.locked { box-shadow: none; }
+.sg-item.locked.sg-toku { box-shadow: inset 0 0 0 1px #16100c, inset 0 0 0 2px #c9a24a; }
+/* 札の上に、色を抜いて白っぽくする膜（選んだ時の紫の線は膜の外なので色のまま） */
+.sg-item.locked::after {
+    content: ''; position: absolute; inset: -2px; pointer-events: none;
+    background: rgba(253, 251, 245, 0.62); -webkit-backdrop-filter: grayscale(1); backdrop-filter: grayscale(1);
+}
+.sg-item:hover { transform: scale(1.04); }
+/* 選んでいる札：枠に重ねて内側に太い線（外の囲い・浮かせ・影の変化は付けない） */
+.sg-item.active { outline: none; }
+/* 内側に黒の太線と白い線（色の札が並んでも、選んでいる1枚がすぐ分かるように） */
+/* 線は色を抜く膜（::after）の上に描く。まだの札でも黒の太線がはっきり見えるように */
+.sg-item.active::before {
+    content: ''; position: absolute; inset: -2px; z-index: 2; pointer-events: none; border-radius: 2px;   /* 札の枠（2px）の外の端から重ねる */
+    box-shadow: inset 0 0 0 5px #111, inset 0 0 0 7px #fff;
+}
+.sg-item-seal { z-index: 3; }
+/* 部屋名の左に飾っている称号：朱の丸印「飾」 */
+.sg-item-seal {
+    display: none; position: absolute; top: -12px; right: -12px; width: 28px; height: 28px; border-radius: 50%;
+    align-items: center; justify-content: center; background: #a8322b; color: #fff; border: 2px solid #fff;
+    font-size: 0.85rem; font-weight: bold;
+}
+.sg-item.worn .sg-item-seal { display: flex; }
+/* 下：選んだ称号 */
+.sg-detail {
+    margin: 0 20px 16px; padding-top: 14px; border-top: 2px solid #111; height: 170px; box-sizing: border-box; flex: none;   /* 高さを決めて、仕切りの線が動かないように */
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center;
+}
+.sg-d-desc { font-weight: 800; font-size: 1.1rem; color: #111; }
+.sg-d-state { display: flex; align-items: center; gap: 10px; font-size: 0.9rem; color: #666; }
+.sg-d-state b { color: #111; font-variant-numeric: tabular-nums; }
+.sg-bar { width: 240px; height: 10px; background: #e3dccb; border: 2px solid #111; }
+.sg-bar i { display: block; height: 100%; background: #745399; }
+.sg-d-foot { display: flex; align-items: center; gap: 24px; }
+.sg-d-dc { display: flex; align-items: center; gap: 6px; font-weight: 900; font-size: 1.2rem; }
+.sg-d-dc small { font-size: 0.8rem; color: #888; margin-left: 4px; }
+.sg-d-dc .dc-mark { width: 30px; height: 30px; }
+.sg-wear { font-size: 1.2rem; padding: 10px 40px; }
+.sg-empty { grid-column: 1 / -1; color: #888; padding: 40px; text-align: center; }
+
+/* 名声の下の欄：ゲージ・コインと数字を真ん中に置く。
+   「〇 / 〇」と「飾る」ボタンはその右にはみ出して付ける（桁数やボタンの有無で、真ん中の物が動かない） */
+.sg-d-state { position: relative; width: 250px; justify-content: center; }
+.sg-d-state .sg-bar { flex: none; width: 250px; }
+.sg-d-state .sg-count { position: absolute; left: calc(100% + 12px); top: 50%; transform: translateY(-50%); white-space: nowrap; }
+.sg-d-foot { position: relative; display: flex; width: 250px; align-items: center; justify-content: center; }   /* コインと数字は真ん中 */
+.sg-d-dc { position: relative; white-space: nowrap; }
+.sg-d-dc small { position: absolute; left: calc(100% + 4px); top: 50%; transform: translateY(-50%); }   /* 受け取り済みは右にはみ出す */
+.sg-d-dc .sg-dc-num { font-variant-numeric: tabular-nums; display: inline-block; width: 3.4ch; text-align: left; }   /* 数字の欄は3桁ぶんの決まった幅（50でも300でもコインが動かない） */
+.sg-wear-slot { position: absolute; left: calc(100% + 30px); top: 50%; transform: translateY(-50%); }
+.sg-wear-slot .sg-wear { white-space: nowrap; }
+.sg-item:focus, .sg-item:focus-visible { outline: none; }

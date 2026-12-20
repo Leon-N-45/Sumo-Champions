@@ -71,7 +71,7 @@ const Stages = {
     CARD_ORDER: ['normal', 'ice', 'zabuton', 'trampoline', 'seesaw', 'random'],
     CARD_IMAGES: {
         normal: 'stagefutsu.png', ice: 'stagekori.png', zabuton: 'stagezabuton.png',
-        trampoline: 'stagetramp.png', seesaw: 'stageseesaw.png', random: '../ui/random.png'
+        trampoline: 'stagetramp.png', seesaw: 'stageseesaw.png', random: '../ui/random.webp'
     },
     // スプシが読めない時のカードの中身
     CARD_DEFAULTS: {

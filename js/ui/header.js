@@ -81,7 +81,7 @@ const AppHeader = {
         h.innerHTML = `
             <div class="ah-inner">
               <div class="ah-left">
-                <div class="ah-room"><span class="ah-room-name">-</span><span class="ah-room-suf">部屋</span></div>
+                <div class="ah-room"><span class="ah-shogo" title="称号（名声で飾る）" style="display:none"></span><span class="ah-room-name">-</span><span class="ah-room-suf">部屋</span></div>
                 <div class="ah-rank" title="公式戦・個人戦の番付"><svg class="ah-rank-ico" viewBox="0 0 24 24" aria-label="個人戦"><circle cx="12" cy="7.5" r="4"/><path d="M4 21c0-4.6 3.6-8 8-8s8 3.4 8 8z"/></svg><span class="ah-rank-single">－</span></div>
                 <div class="ah-rank" title="公式戦・団体戦の番付"><svg class="ah-rank-ico ah-rank-ico3" viewBox="0 0 36 24" aria-label="団体戦"><circle cx="7" cy="9" r="3.2"/><path d="M1 21c0-3.6 2.7-6.4 6-6.4s6 2.8 6 6.4z"/><circle cx="29" cy="9" r="3.2"/><path d="M23 21c0-3.6 2.7-6.4 6-6.4s6 2.8 6 6.4z"/><circle cx="18" cy="7" r="3.8"/><path d="M10.5 21.5c0-4.3 3.3-7.6 7.5-7.6s7.5 3.3 7.5 7.6z"/></svg><span class="ah-rank-team">－</span></div>
               </div>
@@ -95,11 +95,17 @@ const AppHeader = {
               <div class="ah-right">
                 <div class="ah-chip ah-dc" title="ドスコイン"><span class="dc-mark" aria-label="DC"></span><span class="dc-balance-val">0</span></div>
                 <div class="ah-chip ah-moto" title="ちゃんこの素"><span class="ah-moto-icon" aria-label="ちゃんこの素"></span><b class="gc-moto-val">0</b></div>
+                <!-- お手紙（右上の紫の丸は読んでいない数。js/room/mail.js）・設定 -->
+                <button class="ah-icon ah-mail" type="button" title="お手紙" aria-label="お手紙"><svg viewBox="0 0 24 24" aria-hidden="true"><rect class="ah-ico-fill" x="2.5" y="5.5" width="19" height="13" rx="1.8"/><path class="ah-ico-line" d="M3.6 7.2l8.4 6.2 8.4-6.2"/></svg><span class="mail-badge" style="display:none">0</span></button>
+                <button class="ah-icon ah-gear" type="button" title="設定" aria-label="設定"><svg viewBox="0 0 24 24" aria-hidden="true"><defs><mask id="ah-gear-hole"><rect width="24" height="24" fill="#fff"/><circle cx="12" cy="12" r="3.3" fill="#000"/></mask></defs><g class="ah-ico-fill" mask="url(#ah-gear-hole)"><circle cx="12" cy="12" r="7.6"/><rect x="10.1" y="1.2" width="3.8" height="5" rx="0.9" transform="rotate(0 12 12)"/><rect x="10.1" y="1.2" width="3.8" height="5" rx="0.9" transform="rotate(45 12 12)"/><rect x="10.1" y="1.2" width="3.8" height="5" rx="0.9" transform="rotate(90 12 12)"/><rect x="10.1" y="1.2" width="3.8" height="5" rx="0.9" transform="rotate(135 12 12)"/><rect x="10.1" y="1.2" width="3.8" height="5" rx="0.9" transform="rotate(180 12 12)"/><rect x="10.1" y="1.2" width="3.8" height="5" rx="0.9" transform="rotate(225 12 12)"/><rect x="10.1" y="1.2" width="3.8" height="5" rx="0.9" transform="rotate(270 12 12)"/><rect x="10.1" y="1.2" width="3.8" height="5" rx="0.9" transform="rotate(315 12 12)"/></g></svg></button>
               </div>
             </div>`;
         document.body.appendChild(h);
         this.el = h;
         h.querySelector('.ah-spec-exit').onclick = () => { if (typeof Online !== 'undefined') Online.specExit(); };
+        h.querySelector('.ah-mail').onclick = () => { if (typeof Mail !== 'undefined') Mail.open(); };
+        h.querySelector('.ah-gear').onclick = () => { if (typeof settings !== 'undefined') settings.openMenu(); };
+        if (typeof Mail !== 'undefined' && Mail.paintBadge) try { Mail.paintBadge(); } catch (e) {}
         // 部屋名を登録済みなら、名簿から最新の番付をもらっておく（遠隔を開かなくても帯に出せるように）
         try {
             const p = typeof Online !== 'undefined' ? Online.loadPlayer() : null;
@@ -153,6 +159,7 @@ const AppHeader = {
         const fmt = r => `${(r && r.rank) || '前相撲'}：${r && Number.isFinite(+r.rating) ? Math.round(+r.rating) : 1500}`;
         const single = fmt(profile.single || profile), team = fmt(profile.team);
         try { localStorage.setItem(this.RANK_KEY, JSON.stringify({ single, team })); } catch (e) { /* 覚えられなくても出せる */ }
+        if (typeof Shogo !== 'undefined') try { Shogo.onProfile(profile); } catch (e) { /* 称号は次の機会に */ }
         this.refresh();
     },
 
@@ -170,6 +177,15 @@ const AppHeader = {
         h.querySelector('.ah-room-name').textContent = name || '-';
         h.querySelector('.ah-room').classList.toggle('none', !name);
         h.querySelector('.ah-room-suf').style.display = name ? '' : 'none';   // 未登録の時は「-」だけ
+        // 称号（名声で飾った物。部屋名の上に小さく乗せる二段の札。力士カードの二つ名と同じ形。js/room/shogo.js）
+        {
+            const sg = h.querySelector('.ah-shogo');
+            const w = typeof Shogo !== 'undefined' ? Shogo.wire() : null;
+            sg.textContent = w ? w.n + 'の' : '';   // 「天下無双の」＋下の段に部屋名
+            sg.className = 'ah-shogo' + (w ? ' ' + Shogo.tierClass(w.g) : '');
+            sg.style.display = w ? '' : 'none';
+            h.querySelector('.ah-room').classList.toggle('has-shogo', !!w);
+        }
         // 番付（部屋名を登録していなければ「－」）
         let ranks = null;
         try { ranks = JSON.parse(localStorage.getItem(this.RANK_KEY) || 'null'); } catch (e) { ranks = null; }

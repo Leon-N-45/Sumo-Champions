@@ -36,7 +36,56 @@ const SoundFX = {
     },
 
     // 遠隔の中など、選ぶ画面でも流し続ける決まった曲（null なら、ふだんどおり選ぶ画面の曲）
-    menuTrack: null,
+    //   ふだんはメニューの曲。個人戦・団体戦の選ぶ画面もしばらくはメニューと同じ曲のまま（2026-12-20）。遠隔の中では遠隔の曲（js/online/online.js）
+    menuTrack: 'opening.mp3',
+    MENU_BGM: 'opening.mp3',   // メニュー（PRESS START の後）の曲
+
+    /**
+     * メニューの曲を流す（PRESS START を押した時・メニューへ戻った時。index.html の TitleMenu）。
+     * 流れていればそのまま。読み込み直してメニューへ戻った時は、前に流れていた所から続ける。
+     * ブラウザが勝手に鳴らすのを止めた時は、次にどこかを押した時に流す
+     */
+    playMenuBgm() {
+        this.menuTrack = this.MENU_BGM;
+        if (this.playingMenuTrack() && !this.bgmAudio.paused) return;
+        this.stopBGM();
+        const a = new Audio('assets/bgm/' + this.MENU_BGM);
+        a.loop = true; a.dataset.file = this.MENU_BGM;
+        // 読み込み直しで止まっていた間も流れていたことにして、その分だけ先から（曲の長さが分かってから合わせる）
+        try {
+            const s = JSON.parse(sessionStorage.getItem('menuBgmAt') || 'null');
+            if (s && s.t > 0) {
+                const seek = () => {
+                    const d = a.duration;
+                    const t = s.t + Math.max(0, Math.min(30, (Date.now() - s.at) / 1000));
+                    a.currentTime = Number.isFinite(d) && d > 0 ? t % d : t;
+                };
+                if (a.readyState >= 1) seek(); else a.addEventListener('loadedmetadata', seek, { once: true });
+            }
+        } catch (e) {}
+        // 流れている所を1秒ごとに覚えておく（メニューへ戻る時は読み込み直すので、その後に続きから流すため）
+        let saved = 0;
+        a.addEventListener('timeupdate', () => {
+            const now = Date.now();
+            if (now - saved < 1000 || this.bgmAudio !== a) return;
+            saved = now;
+            try { sessionStorage.setItem('menuBgmAt', JSON.stringify({ t: a.currentTime, at: now })); } catch (e) {}
+        });
+        this.bgmAudio = a;
+        this.updateBGMVolume();
+        a.play().catch(() => {
+            const retry = () => {
+                window.removeEventListener('pointerdown', retry, true); window.removeEventListener('keydown', retry, true);
+                if (this.bgmAudio === a && a.paused) a.play().catch(() => {});
+            };
+            window.addEventListener('pointerdown', retry, true); window.addEventListener('keydown', retry, true);
+        });
+    },
+    /** メニューの曲が流れていたら止める（PRESS START の画面へ戻った時） */
+    stopMenuBgm() {
+        try { sessionStorage.removeItem('menuBgmAt'); } catch (e) {}
+        if (this.playingMenuTrack()) this.stopBGM();
+    },
 
     /** 今その決まった曲が流れているか */
     playingMenuTrack() {

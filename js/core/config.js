@@ -19,6 +19,7 @@ const SHEET_GID = {
     STAGES: '612947285',
     GOODS:  '672717964',   // ガチャんこの景品（装飾・まわし・特殊スキン）
     MAIL:   '1000001',     // お手紙（お知らせ・プレゼント。js/room/mail.js。tools/build_data.js が写す）
+    SHOGO:  '1587044283',  // 称号（名声の画面。tools/build_data.js が写す）
     KEIKO:  '81993549'           // 稽古の文（js/room/keiko.js の applySheet）。シートを作ったら、その gid の数字を入れる（空の間は写さない）
 };
 
@@ -807,7 +808,7 @@ function touchFit() {
 
 // スプシの力士の段の一番右下のマスは「ランダム」。選ぶと、スプシの力士から1人を抽選する。
 const RANDOM_CHAR_ID = -1;
-const RANDOM_CHAR_IMG = 'assets/img/ui/random.png';   // 選曲画面の「ランダム」と同じ画像
+const RANDOM_CHAR_IMG = 'assets/img/ui/random.webp';   // 選曲画面の「ランダム」と同じ画像
 const RANDOM_SLOT = { id: RANDOM_CHAR_ID, random: true };
 const RANDOM_SLOT_INDEX = CHAR_GRID.SIZE - 1;   // ランダムはいつも最後のマス（一番右下）
 

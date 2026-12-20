@@ -26,7 +26,7 @@ const Keiko = {
     st: null,           // 稽古の中の覚え書き（歩いた距離・相手の待ち時間など）
 
     CHAPTERS: [
-        { id: 'flow', title: '序', sub: '取組の流れ' },
+        { id: 'flow', title: '序', sub: '総論' },
         { id: 'tachiai', title: '一', sub: '立ち合い' },
         { id: 'oshi', title: '二', sub: '押し相撲' },
         { id: 'yotsu', title: '三', sub: '四つ相撲' },
@@ -42,10 +42,13 @@ const Keiko = {
      *   ordered：やることを上から順に（前のができるまで次は数えない）
      */
     LESSONS: [
-        // ---- 序 取組の流れ ----
-        // 総論・概要（view）：押すと図（assets/img/keiko/。いくつでも）と、図を補う説明を出し、「わかった」で済
-        { id: 'flow', ch: 'flow', title: '総論', view: ['flow_chart.png'],
+        // ---- 序 総論 ----
+        // 取組の流れ・概要（view）：押すと図（assets/img/keiko/。いくつでも）と、図を補う説明を出し、「わかった」で済
+        { id: 'flow', ch: 'flow', title: '取組の流れ', view: ['flow_chart.png'],
           intro: 'スモチャンの取組は初手じゃんけんに始まり、その後は離れて戦う「押し相撲」とまわしを掴んで戦う「四つ相撲」を行き来します。<br>どの状態においても土俵の外に出るかタイリョクが0になると負けとなります。<br>ちょっと複雑ですよね。でも大丈夫。稽古をこなしてゆっくり覚えていきましょう。' },
+
+        // 遊び方（manual.html）を別のページで開く（メニューの「座学」をここへ移した）。済の印は付けない
+        { id: 'manual', ch: 'flow', title: '遊び方', link: 'manual.html', note: '※別ページが開きます' },
 
         // ---- 一 立ち合い ----
         { id: 'soron_tachiai', ch: 'tachiai', title: '概要', view: ['janken_triangle.png'],
@@ -456,8 +459,8 @@ const Keiko = {
             html += `<div class="kk-ch kk-ch-${ch.id}"><div class="kk-ch-head"><span class="kk-ch-num">${ch.title}</span>${ch.sub}</div>`;
             items.forEach(L => {
                 const i = this.LESSONS.indexOf(L);
-                html += `<button class="kk-item${this.isDone(L.id) ? ' done' : ''}" data-i="${i}">`
-                    + `<span class="kk-item-name">${L.title.replace('（', '<br>（')}</span>`
+                html += `<button class="kk-item${this.isDone(L.id) ? ' done' : ''}${L.link ? ' kk-link' : ''}" data-i="${i}">`
+                    + `<span class="kk-item-name">${L.title.replace('（', '<br>（')}${L.note ? `<small class="kk-item-note">${L.note}</small>` : ''}</span>`
                     + `<span class="kk-item-seal">${this.isDone(L.id) ? '済' : ''}</span></button>`;
             });
             html += '</div>';
@@ -489,6 +492,7 @@ const Keiko = {
     enter(i) {
         const L = this.LESSONS[i];
         if (!L) return;
+        if (L.link) { window.open(L.link, '_blank'); return; }   // 遊び方：別のページ
         // 総論：図と、図を補う説明を見るだけ。「わかった」で済
         if (L.view) {
             const ch = this.CHAPTERS.find(c => c.id === L.ch);
@@ -906,7 +910,7 @@ const Keiko = {
             game.state.paused = true;
             this.quietSounds();
             // 次の稽古は同じ章の中だけ（章の最後の稽古では「次の稽古へ進む」を出さない）
-            const next = this.LESSONS.slice(this.index + 1).find(x => !x.view && x.ch === L.ch);
+            const next = this.LESSONS.slice(this.index + 1).find(x => !x.view && !x.link && x.ch === L.ch);
             // 説明の窓と同じ形：章・あっぱれ！・文。ボタンは もう一度・次の稽古へ進む・一覧に戻る を同じ間隔で
             const btns = [];
             btns.push({ label: 'もう一度', main: !next, run: () => { this.closePop(); this.again(); } });

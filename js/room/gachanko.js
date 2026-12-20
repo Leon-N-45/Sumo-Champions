@@ -265,6 +265,8 @@ const Gachanko = {
             if (typeof initFastScale === 'function') initFastScale();
             this.placeTitle();
         });
+        // メニューの曲は止める（流れていた所は覚えたまま。メニューへ戻ると続きから。js/core/audio.js の playMenuBgm）
+        if (typeof SoundFX !== 'undefined' && SoundFX.playingMenuTrack && SoundFX.playingMenuTrack()) SoundFX.stopBGM();
         this.startAmbient();
     },
 

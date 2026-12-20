@@ -778,7 +778,7 @@
 .gc-mini.won .gm { animation: gcWon 0.5s ease-in-out infinite alternate; }
 .gc-mini.popping .gm { animation: none; }
 /* 引くボタンのコインも、上の帯と同じ絵に */
-.gc-pull-cost .dc-mark { width: 24px; height: 24px; background-image: url('../assets/img/ui/doscoin_bar.png'); }
+.gc-pull-cost .dc-mark { width: 24px; height: 24px; background-image: url('../assets/img/ui/doscoin_bar.webp'); }
 .gc-fire path { filter: blur(2px); }   /* 炎のふちをやわらかく */
 .gc-reel { overflow: visible; }   /* 飛んだふたが帯の端で切れないように（横は画面の端で切れる） */
 /* ふたが開いた瞬間に、鍋の口から湯気がぶわっと噴き上がり（上へふくらむ）、そのまま画面をおおう */

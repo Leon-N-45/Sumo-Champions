@@ -189,6 +189,9 @@ const Online = {
     joinRoom() {
         const code = (document.getElementById('net-join-code').value || '').replace(/\D/g, '');
         if (code.length !== 4) { this.setStatus('4けたの部屋番号を入れてください'); return; }
+        // 同じ部屋に入っている途中・つながった後に、もう一度入ろうとした時（決定の二度押しなど）は何もしない。
+        //   入り直すと、前のつなぎを閉じる時の「抜けます」が相手に届き、つながった直後に切れてしまう
+        if (this.link && !this.isHost && !this.spectator && this.room === code && (this.connected || this.knocking)) return;
         this.leave();
         this.rulesReceived = false;
         this.pendingStartMsg = null;
@@ -204,9 +207,10 @@ const Online = {
     knock() {
         let tries = 0;
         const link = this.link;
+        this.knocking = true;
         const step = () => {
-            if (this.connected || !this.link || this.link !== link) return;
-            if (tries++ > 20) { this.setStatus('部屋が見つかりません。番号を確かめてください'); return; }
+            if (this.connected || !this.link || this.link !== link) { if (this.link === link) this.knocking = false; return; }
+            if (tries++ > 20) { this.knocking = false; this.setStatus('部屋が見つかりません。番号を確かめてください'); return; }
             this.link.send({ t: 'hello' });
             setTimeout(step, 500);
         };
@@ -1127,6 +1131,7 @@ const Online = {
         }
         this.link = null;
         this.connected = false;
+        this.knocking = false;
         this.parts = {};
         // 観戦（観戦する側・部屋を作った側の観戦する人の一覧）も終える
         clearTimeout(this.specFindTimer);
@@ -1491,6 +1496,8 @@ const Online = {
     sendWho() {
         if (!this.link) return;
         const msg = { t: 'who', v: this.NET_VERSION, name: this.myName(), delayPref: this.myDelayPref() };
+        // 称号（名声で選んだ物。js/room/shogo.js）。前の版の相手は読まない
+        if (typeof Shogo !== 'undefined') { const w = Shogo.wire(); if (w) msg.shogo = w; }
         // 取組の画面の相手の欄に出す、個人戦・団体戦の番付とレート（名簿に登録していれば）
         if (this.profile && this.player && this.player.registered) {
             msg.single = this.rateBrief(this.profile.single || this.profile);
@@ -1511,7 +1518,8 @@ const Online = {
         this.theirDelayPref = msg.delayPref === 'smooth' ? 'smooth' : 'reaction';
         const name = this.cleanName(msg.name) || '名無し';
         this.opponent = { name, rating: Number.isFinite(msg.rating) ? Math.round(msg.rating) : null, rank: this.cleanName(msg.rank) || null,
-            single: this.rateBrief(msg.single), team: this.rateBrief(msg.team) };
+            single: this.rateBrief(msg.single), team: this.rateBrief(msg.team),
+            shogo: typeof Shogo !== 'undefined' ? Shogo.cleanWire(msg.shogo) : null };
         this.paintMatchPanels();
         const text = this.opponentText();
         // 相手が見つかった／入ってきた画面にも出す
@@ -1530,8 +1538,9 @@ const Online = {
     opponentText() {
         const o = this.opponent;
         if (!o) return '';
-        if (this.official && o.rating !== null) return `相手：${this.roomName(o.name)}（レート ${o.rating}${o.rank ? '・' + o.rank : ''}）`;
-        return `相手：${this.roomName(o.name)}`;
+        const sg = o.shogo ? `「${o.shogo.n}」` : '';
+        if (this.official && o.rating !== null) return `相手：${sg}${this.roomName(o.name)}（レート ${o.rating}${o.rank ? '・' + o.rank : ''}）`;
+        return `相手：${sg}${this.roomName(o.name)}`;
     },
 
     /**
@@ -1547,13 +1556,18 @@ const Online = {
         } else {
             const other = this.side === 'p1' ? 'p2' : 'p1';
             const o = this.opponent;
-            info[this.side] = { name: this.myName(), mine: true };
-            info[other] = o ? { name: o.name, single: o.single, team: o.team } : {};
+            info[this.side] = { name: this.myName(), mine: true, shogo: typeof Shogo !== 'undefined' ? Shogo.wire() : null };
+            info[other] = o ? { name: o.name, single: o.single, team: o.team, shogo: o.shogo } : {};
         }
         ['p1', 'p2'].forEach(side => {
             const w = info[side];
             const nameEl = document.getElementById(`${side}-control-name`);
-            if (nameEl) nameEl.textContent = w.name ? this.roomName(w.name) : '相手';
+            if (nameEl) {
+                nameEl.textContent = w.name ? this.roomName(w.name) : '相手';
+                // 部屋名の横に称号の名札（js/room/shogo.js）
+                const sg = typeof Shogo !== 'undefined' ? Shogo.cleanWire(w.shogo) : null;
+                if (sg) nameEl.insertAdjacentHTML('beforeend', Shogo.plateHtml(sg));
+            }
             const label = nameEl?.parentElement?.querySelector('.control-label');
             if (label) label.style.display = w.mine ? '' : 'none';
             // 相手の欄：操作の説明の代わりに「セイセキ｜パラメータ」（はじめはパラメータ。js/ui/ui.js の setRecordView）
@@ -1619,8 +1633,10 @@ const Online = {
             if (!env.spec && env.m && FAST.has(env.m.t) && Math.random() < lossRate()) return;
             const d = delayMs();
             const jitter = d > 0 ? Math.random() * d * 0.2 : 0;   // 届く時間のばらつき
-            if (d > 0) setTimeout(() => ch.postMessage(env), d + jitter);
-            else ch.postMessage(env);
+            // 遅らせて届ける間に閉じていたら捨てる
+            const put = () => { try { ch.postMessage(env); } catch (e) {} };
+            if (d > 0) setTimeout(put, d + jitter);
+            else put();
         };
         const link = {
             send: (msg) => post({ r: role, m: msg }),
@@ -2629,12 +2645,13 @@ const Online = {
     /** 部屋名と番付・レート（左＝部屋を作った側、右＝入った側） */
     specNames() {
         const me = { name: this.myName() };
+        if (typeof Shogo !== 'undefined') { const w = Shogo.wire(); if (w) me.shogo = w; }
         if (this.profile && this.player && this.player.registered) {
             me.single = this.rateBrief(this.profile.single || this.profile);
             me.team = this.rateBrief(this.profile.team);
         }
         const o = this.opponent;
-        const them = o ? { name: o.name, single: o.single, team: o.team } : null;
+        const them = o ? { name: o.name, single: o.single, team: o.team, shogo: o.shogo || undefined } : null;
         return this.side === 'p1' ? { p1: me, p2: them } : { p1: them, p2: me };
     },
 

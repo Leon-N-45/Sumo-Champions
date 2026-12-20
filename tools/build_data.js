@@ -95,8 +95,8 @@ async function fetchCsv(makeUrl, attempts = 4) {
 
     // MAIL（お手紙）もここで写す。ゲームはスプシを直接読まないので、送信にチェックを付けても公開するまでは誰にも届かない
     // KEIKO（稽古の文）は、config.js の SHEET_GID に gid を入れた時だけ写す（無ければゲームの中の文のまま）
-    const keys = ['CONFIG', 'CHARS', 'BGM', 'ALBUMS', 'STAGES', 'GOODS', 'MAIL', 'KEIKO'];
-    const optional = ['KEIKO'];
+    const keys = ['CONFIG', 'CHARS', 'BGM', 'ALBUMS', 'STAGES', 'GOODS', 'MAIL', 'KEIKO', 'SHOGO'];
+    const optional = ['KEIKO', 'SHOGO'];
     const data = {};
 
     for (const key of keys) {

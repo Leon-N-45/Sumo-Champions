@@ -1,7 +1,7 @@
 /* --- base.css : 基本レイアウト・共通パーツ --- */
 @font-face {
     font-family: 'tamanegi'; /* ここで決めた名前を後で使います */
-    src: url('../assets/fonts/tamanegi.ttf') format('truetype');
+    src: url('../assets/fonts/tamanegi.woff2') format('woff2'), url('../assets/fonts/tamanegi.ttf') format('truetype');   /* woff2 は ttf を圧縮した物（中の文字は同じ。半分の大きさ）。読めない古いブラウザだけ ttf */
     font-weight: normal;
     font-style: normal;
     font-display: swap; /* 読み込み時のチラつき防止 */

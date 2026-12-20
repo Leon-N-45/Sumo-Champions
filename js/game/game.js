@@ -264,10 +264,10 @@ class GameManager {
         if(this.state.isTransitioning) return Promise.resolve();
         this.state.isTransitioning = true;
 
-        // トップ画面以外からの遷移ならアニメをオフにするフラグ
-        const skipAnim = (seType !== 'random');
+        // トップ画面以外からの遷移ならアニメをオフにするフラグ（'silent' はメニューから・掛け声なし）
+        const skipAnim = (seType !== 'random' && seType !== 'silent');
 
-        if (seType !== 'none') {
+        if (seType !== 'none' && seType !== 'silent') {
             let soundFile = 'dosukoi';
             if (seType === 'random') {
                 soundFile = SoundFX.pickTitleVoice();
@@ -357,7 +357,7 @@ class GameManager {
 
             // 2. 画像変更 & エフェクトクラス付与 & クリックイベント
             if (headerImg) {
-                headerImg.src = "assets/img/ui/heading_start.png";
+                headerImg.src = "assets/img/ui/heading_start.webp";
                 headerImg.classList.add('ready-aura'); // CSSで定義したオーラアニメーション
 
                 // クリックイベント（遠征では、部屋を作った側の設定で両者同時に始める）
@@ -384,7 +384,7 @@ class GameManager {
 
             // 2. 画像リセット
             if (headerImg) {
-                headerImg.src = "assets/img/ui/heading_select.png";
+                headerImg.src = "assets/img/ui/heading_select.webp";
                 headerImg.classList.remove('ready-aura');
                 headerImg.onclick = null;
             }
@@ -3294,6 +3294,8 @@ class GameManager {
         }
         // ドスコイン：1取組ごと（対面 1DC・遠隔の友人戦 2DC。公式戦は試合の結果で別に数える）
         if (typeof DosuCoin !== 'undefined') DosuCoin.onBoutEnd(this);
+        // 称号：自分の取組の記録（js/room/shogo.js。勝負ありの後なので遠隔の両方で同じ）
+        if (typeof Shogo !== 'undefined') try { Shogo.onBoutEnd(this, wId, kimarite); } catch (e) { console.warn('称号の数え', e); }   // 称号で失敗しても取組は止めない
 
         // 修正：決着時も団体戦の勝星を参照する
         if (this.state.isTeamMode && typeof window.teamGame !== 'undefined') {
