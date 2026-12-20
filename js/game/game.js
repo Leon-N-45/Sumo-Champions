@@ -3208,7 +3208,7 @@ class GameManager {
             // 負けて倒れる：倒れの絵があれば、1枚目 → 横に倒れ始める時（ui.js の triggerSlowMotion）から FALL_FIRST_MS 後に2枚目
             if (p.isDefeated && p._fallKind && p.el && p.el.querySelector('img.body-img[data-pose="fall1"]')) {
                 const fp = FALL_POSES[p._fallKind];
-                pose = (p._fallDirAt && performance.now() - p._fallDirAt >= FALL_FIRST_MS) ? fp[1] : fp[0];
+                pose = (p.isThrown || (p._fallDirAt && performance.now() - p._fallDirAt >= FALL_FIRST_MS)) ? fp[1] : fp[0];   // 投げられた時は始めから2枚目
             }
             this.ui.setPose(p, pose);
             // 片方だけの寄りは、寄っている側を手前（上の重なり）に出す。がっぷり四つ・寄りでない時はいつもの重なり
@@ -3242,9 +3242,11 @@ class GameManager {
 
     /** 倒れの絵の向き（前に落ちる／後ろへ倒れる）を決める。本番と稽古の両方から */
     setFallKind(loser, winner, kimarite) {
-        loser._fallKind = null; loser._fallDirAt = 0;
-        if (loser.isThrown || kimarite.includes('不戦勝')) return;
+        loser._fallKind = null; loser._fallDirAt = 0; loser._fallRollAt = 0;
+        if (kimarite.includes('不戦勝')) return;
         const away = loser.x >= winner.x ? 1 : -1;
+        // 掴み投げ：宙で回りながら崩れ落ちる絵（後ろへ倒れる時の2枚目）になり、着地してから背中が着くまで転がる（ui.js の triggerSlowMotion）
+        if (loser.isThrown) { loser._fallKind = 'back'; loser._face = -away; return; }
         // 勇み足でも、後ずさり（後ろへ歩くキー）で出た時は、相手の方を向いたまま後ろへ倒れる
         if (kimarite === '突き落とし' || (kimarite === '勇み足' && loser._walkDir !== -1)) {
             loser._fallKind = 'fwd';

@@ -834,3 +834,12 @@ body.touch-mode .gc-room { background-image: url('../assets/img/gachanko/haikei_
 /* --- 湯気が出ている間（景品を閉じるまで）、外枠の二本の線の間を一色で埋める。
        線の間から後ろの雲の動きが見えて、枠が点滅して見えたため --- */
 body:has(#gacha-screen.gc-focus) #sumo-frame::after { box-shadow: 0 0 0 4px #efe7da; }
+
+/* --- 画面の端まで出す物（湯気・雷・景品・窓・流れる鍋）の大きさを、要るだけに小さくする ---
+   基準の枠（1260×900）の外へ 上下 400px・左右 900px（横長 2.6:1 の画面まで覆える）。
+   大きすぎると、景品が出る瞬間に絵の作り直しが重くなり、画面全体（ヘッダー・外枠も）が一瞬消えることがあったため */
+.gc-fog, .gc-thunder, .gc-result, .gc-panel, .gc-confirm { inset: -400px -900px; }
+.gc-fog-svg { left: 900px; top: 400px; }
+.gc-thunder svg { left: 900px; top: 400px; }
+.gc-reel { left: -900px; right: -900px; }
+.gc-reel-track { left: 900px; }

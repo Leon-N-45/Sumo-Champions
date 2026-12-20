@@ -351,17 +351,17 @@ const Skills = {
     },
 
     /**
-     * 御社第一志望（セールス・トーク）：取組の間、1秒（60刻み）ごとに相手の能力を一つ選んで−1（1より下には下げない）。
+     * 御社第一志望（セールス・トーク）：取組の間、2秒（120刻み）ごとに相手の能力を一つ選んで−1（1より下には下げない。タイリョクは下げない）。
      * 下げた分は相手の sk_〇〇 に足す（数値の項目なので遠隔の巻き戻しでも保存される）。取組の計算の中で毎刻み呼ぶ（tick）
      */
-    SALES_FRAMES: 60,
+    SALES_FRAMES: 120,
     salesTalk(game, p) {
         if (!this.has(p, '御社第一志望') || p.stamina <= 0) return;
         const o = p === game.p1 ? game.p2 : game.p1;
         if (this.has(o, '明鏡止水')) return;   // 相手の技能による上下は、明鏡止水が打ち消す
         p.skSales = (p.skSales || 0) + 1;
         if (p.skSales % this.SALES_FRAMES) return;
-        const can = this.STATS.map(s => s[0]).filter(k => (o.baseStats[k] || 5) + (o['sk_' + k] || 0) > 1);
+        const can = this.STATS.map(s => s[0]).filter(k => k !== 'stamina' && (o.baseStats[k] || 5) + (o['sk_' + k] || 0) > 1);
         if (!can.length) return;
         const k = can[Math.min(can.length - 1, Math.floor(this.rand((p.id === 'p1' ? 111 : 112) + p.skSales) * can.length))];
         o['sk_' + k] = (o['sk_' + k] || 0) - 1;

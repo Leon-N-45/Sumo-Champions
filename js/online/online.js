@@ -570,7 +570,7 @@ const Online = {
     //   公式戦は先に二勝した方の勝ち（三番勝負）。終わるとレートと番付が動く。
     // ---------------------------------------------------------------
     BEST_OF: 3,   // 公式戦の取組数（過半数＝2勝で決着）
-    NET_VERSION: 33,   // 遠征のやり取りの版。相手と違う時は対戦しない（古い版どうしだと途中で止まるため）
+    NET_VERSION: 34,   // 遠征のやり取りの版。相手と違う時は対戦しない（古い版どうしだと途中で止まるため）
     START_TIMEOUT_MS: 25000,   // 相手が見つかってから、これだけ待っても取組が始まらなければ取りやめる
     RANDOM_RULES: { matches: 2, deuce: true },   // ランダムマッチ：二番勝負・優勝決定戦あり（固定）
 
@@ -1731,6 +1731,9 @@ const Online = {
             case 'png':             // 通信の速さを測る：届いたらすぐ返す
                 this.link.send({ t: 'pong', at: msg.at });
                 return;
+            case 'where':           // 見張り：相手が今いる所
+                this.onWhere(String(msg.w || ''));
+                return;
             case 'pong':
                 this.recordRtt(performance.now() - msg.at);
                 return;
@@ -2000,12 +2003,39 @@ const Online = {
     /** 部屋を作った側：1秒ごとに通信の往復時間を測る */
     startPing() {
         this.stopPing();
-        const ping = () => { if (this.link && this.connected) this.link.send({ t: 'png', at: performance.now() }); };
+        let n = 0;
+        const ping = () => {
+            if (!this.link || !this.connected) return;
+            this.link.send({ t: 'png', at: performance.now() });
+            if (++n % 2 === 0 && !this.spectator) this.link.send({ t: 'where', w: this.whereNow() });   // 見張り：2秒ごとに今いる所を知らせる
+        };
         ping();
         this.pingTimer = setInterval(ping, 1000);
     },
 
+    // ---------------------------------------------------------------
+    // 見張り：二人の画面が食い違ったまま止まっていないか
+    //   2秒ごとに「今どの画面・何番目の取組か」を送り合い、続けて食い違ったら遠隔の記録に残す（直すのはまだ）。
+    //   画面の切り替わりの途中は少しずれるのが普通なので、同じ食い違いが 4 回（約8秒）続いた時だけ
+    // ---------------------------------------------------------------
+    whereNow() {
+        const sc = [...document.querySelectorAll('.screen.active')].map(e => e.id).filter(Boolean).join('+') || 'game';
+        const st = (typeof game !== 'undefined' && game.state) || {};
+        const ph = st.active ? 'act' : st.tachiai ? 'tachi' : st.processingEnd ? 'end' : '-';
+        return sc + '|' + ((typeof NetSim !== 'undefined' && NetSim.bout) || 0) + '|' + ph;
+    },
+    onWhere(theirs) {
+        const mine = this.whereNow();
+        if (mine === theirs) { this._whereBad = 0; this._whereKey = ''; return; }
+        const key = mine + ' / ' + theirs;
+        this._whereBad = key === this._whereKey ? (this._whereBad || 0) + 1 : 1;
+        this._whereKey = key;
+        if (this._whereBad > (this.whereWorst || 0)) { this.whereWorst = this._whereBad; this.whereWorstKey = key; }   // 試しで見る用：一番長く続いた食い違い
+        if (this._whereBad === 4 && typeof NetLog !== 'undefined') NetLog.report('mismatch', { mine, theirs, host: !!this.isHost });
+    },
+
     stopPing() {
+        this._whereBad = 0; this._whereKey = '';
         if (this.pingTimer) { clearInterval(this.pingTimer); this.pingTimer = null; }
     },
 

@@ -17,7 +17,7 @@ const NetLog = {
     sent: 0,
     lastSent: {},
     // 数が多いので覚えない通信（取組の入力・状態の要約・速さ測り）
-    QUIET: new Set(['in', 'sum', 'png', 'pong', 'ack', 'part', 'sin', 'ssnap', 'fwd']),
+    QUIET: new Set(['in', 'sum', 'png', 'pong', 'where', 'ack', 'part', 'sin', 'ssnap', 'fwd']),
 
     /** 出来事を一つ覚える（k：種類、d：短い中身） */
     note(k, d) {
@@ -57,7 +57,7 @@ const NetLog = {
             if (this.sent >= this.REPORT_MAX) return;
             if (this.lastSent[reason] && now - this.lastSent[reason] < this.SAME_GAP_MS) return;
             if (typeof ONLINE_SIGNAL_URL === 'undefined') return;
-            if (/^(localhost|127\.)/.test(location.hostname) && !window.NETLOG_LOCAL) return;   // 手元の試しでは送らない
+            if (/^(localhost|127\.)/.test(location.hostname) && !window.NETLOG_LOCAL) { console.warn('[netlog] ' + reason + ' ' + JSON.stringify(extra || {})); return; }   // 手元の試しでは送らず、コンソールに出す
             this.sent++; this.lastSent[reason] = now;
             const ver = (document.title.match(/Ver\.\d+/) || [''])[0];
             const body = {

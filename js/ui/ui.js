@@ -691,7 +691,7 @@ class UIManager {
         document.querySelectorAll('.damage-popup').forEach(e => e.remove());
 
         [p1, p2].forEach(p => {
-                p.el.className = 'rikishi'; p.fallDir = null; p._fallKind = null; p._fallDirAt = 0;
+                p.el.className = 'rikishi'; p.fallDir = null; p._fallKind = null; p._fallDirAt = 0; p._fallRollAt = 0;
                 p.el.style.left = `${p.initialX}px`; p.el.style.transform = '';
                 p.el.classList.remove('reversal-glow', 'stunned', 'stunned-plain');
                 // 本体の回転（転倒ポーズ等）はトランジション無しで即リセットし、起き上がりアニメを起こさない
@@ -1184,7 +1184,7 @@ class UIManager {
                 const fp = FALL_POSES[p._fallKind];
                 const dir = (p._fallKind === 'fwd' ? 1 : -1) * (p._face === -1 ? -1 : 1);   // 右へ倒れるなら +
                 if (fp && p._pose === fp[0] && p._fallDirAt) classStr += dir > 0 ? ' fall-tip-r' : ' fall-tip-l';
-                else if (fp && p._pose === fp[1] && p._fallKind === 'back') classStr += dir > 0 ? ' fall-roll-r' : ' fall-roll-l';
+                else if (fp && p._pose === fp[1] && p._fallKind === 'back' && !(p._fallRollAt > performance.now())) classStr += dir > 0 ? ' fall-roll-r' : ' fall-roll-l';
             }
             else if (p.fallDir === 'left') classStr += ' fall-left';
             else if (p.fallDir === 'right') classStr += ' fall-right';
@@ -1535,7 +1535,10 @@ class UIManager {
             // （一度足から着地してから倒れると、ぎこちなく見えるため）
             const body = loser.el.querySelector('.rikishi-body');
             const landMs = Math.max(200, dur * 0.85 - elapsed);
-            if (body) {
+            // 倒れの絵がある時：宙では崩れ落ちる絵のまま回り、着地の少し前から背中が着くまで転がす（css/battle.css の fall-roll）
+            const art = loser._fallKind && loser.el.querySelector('img.body-img[data-pose="fall1"]');
+            if (art) loser._fallRollAt = performance.now() + Math.max(0, landMs - 120);
+            else if (body) {
                 body.style.setProperty('transition', `transform ${landMs}ms linear`, 'important');
                 setTimeout(() => body.style.removeProperty('transition'), landMs + 100);
             }
