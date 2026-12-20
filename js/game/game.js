@@ -2403,7 +2403,8 @@ class GameManager {
         const rateDist = cfg('STATUS.SP_PUSH_RATE', 20);
         const backRate = cfg('STATUS.SP_SELF_BACK_RATE', 0.2);
         const dist = baseDist + (Skills.knockPower(this, atk, aStats.power) * rateDist);   // 技能：鋼の弾丸は飛ばす距離だけチカラ＋2（ダメージは変えない）
-        const defDist = dist;
+        const majin = Skills.buchiMul(this, atk);   // 技能：魔人の手はぶちかましのダメージと飛ばす量が2倍
+        const defDist = dist * majin;
         Skills.takeFirst(this);
 
         const defFromX = def.x;
@@ -2426,7 +2427,7 @@ class GameManager {
 
         const baseDmg = cfg('DAMAGE.BASE_THRUST', 5);
         const pwrRate = cfg('DAMAGE.THRUST_PWR_RATE', 1.0);
-        const damage = (baseDmg + (aStats.power * pwrRate)) * dmgMul;   // 立ち合いのぶつかりで勝った王の先制（カチ・アゲ）は2倍
+        const damage = (baseDmg + (aStats.power * pwrRate)) * dmgMul * majin;   // 立ち合いのぶつかりで勝った王の先制（カチ・アゲ）は2倍・魔人の手も2倍
 
         def.maxStamina -= damage;
         // 追加: 現在HPもしっかり減らす

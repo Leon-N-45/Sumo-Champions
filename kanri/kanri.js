@@ -11,7 +11,7 @@
  */
 // 遠隔（オンライン対戦）の仲介サーバー（server/signaling。js/core/config.js の ONLINE_SIGNAL_URL と同じ）。参加者の画面で使う
 const SIGNAL_URL = 'https://sumocham-signal.leon-noguchi.workers.dev';
-const API_URL = 'https://script.google.com/macros/s/AKfycbxa6j1hZC4MS6TDBZPjEV2NsM-Z2oiYecwRRGHzKL32gM6hSiBdL1y8iNQr6KFam50/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbxoiHRwHwpfkqD1GA3ScxKP3FKi8sBigrAuA4oVRN7dDhOVhhifw_w4jbpGlesjvMnf/exec';
 
 // ---------------------------------------------------------------
 // 表ごとの見せ方
@@ -508,6 +508,21 @@ const Demo = {
         switch (b.action) {
             case 'whoami': return { ok: true, role };
             case 'requests': return { ok: true, requests: s.requests.slice().reverse() };
+            case 'tasks': return { ok: true, tasks: (s.tasks || []).slice().reverse() };
+            case 'task':
+                if (role !== 'admin') return { ok: false, error: '作業を頼めるのは野口さんだけです' };
+                (s.tasks = s.tasks || []).push({ id: 'demo-t' + Date.now(), at: stamp, name: b.name || '野口', status: '依頼中', title: b.title || '', text: b.text || '', who: b.who || '' });
+                this.put(s); return { ok: true };
+            case 'taskdone': {
+                const t = (s.tasks || []).find(x => x.id === b.id);
+                if (!t) return { ok: false, error: '作業依頼が見つかりません' };
+                if (t.status !== '依頼中') return { ok: false, error: 'この作業はもう「' + t.status + '」です' };
+                t.status = '完了'; t.doneBy = b.name || '名無し'; t.doneAt = stamp; t.doneNote = b.note || ''; this.put(s);
+                return { ok: true };
+            }
+            case 'taskdel':
+                if (role !== 'admin') return { ok: false, error: '作業依頼を消すのは野口さんだけです' };
+                s.tasks = (s.tasks || []).filter(x => x.id !== b.id); this.put(s); return { ok: true };
             case 'submit':
                 s.requests.push({ id: 'demo-' + Date.now(), at: stamp, name: b.name || '名無し', status: '申請中', title: b.title || '', changes: b.changes, memo: b.memo || '' });
                 this.put(s);
@@ -1045,8 +1060,15 @@ const App = {
         const seq = this._reqSeq = (this._reqSeq || 0) + 1;
         if (this.requests) this.paintReqList(this.requests, openId, true);
         else $('#k-main').innerHTML = (Data.demo ? this.demoNote() : '') + '<div class="k-loading">申請を読んでいます…</div>';
-        const r = await Data.post({ action: 'requests' }).catch(e => ({ ok: false, error: e.message }));
+        if (!this.tasks) { try { this.tasks = JSON.parse(localStorage.getItem('sumocham-kanri-task') || 'null'); } catch (e) { this.tasks = null; } }
+        const [r, t] = await Promise.all([
+            Data.post({ action: 'requests' }).catch(e => ({ ok: false, error: e.message })),
+            Data.post({ action: 'tasks' }).catch(e => ({ ok: false, error: e.message }))
+        ]);
         if (this.view.tab !== 'REQ' || this.view.row || seq !== this._reqSeq) return;   // 読んでいる間にほかの画面へ移った・もう一度読み始めた
+        // 作業依頼（Apps Script が古くて「知らない操作」の時は、作業依頼の欄の代わりに入れ直しのお知らせ）
+        this.tasksOld = !t.ok && t.error === '知らない操作です';
+        if (t.ok) { this.tasks = t.tasks; try { localStorage.setItem('sumocham-kanri-task', JSON.stringify(t.tasks)); } catch (e) { /* 覚えられなくても読める */ } }
         if (!r.ok) {
             if (!this.requests) $('#k-main').innerHTML = `<div class="k-empty">${esc(r.error || '読めませんでした')}</div>`;
             else toast(r.error || '申請を読み直せませんでした', true);
@@ -1070,6 +1092,8 @@ const App = {
         const myName = Me.get().name || '';
         const gone = admin ? r.requests.filter(q => q.status === '取り消し') : [];
         $('#k-main').innerHTML = (Data.demo ? this.demoNote() : '')
+            + this.taskBlock(stale)
+            + '<h3 class="k-sec">データの変更申請</h3>'
             + (gone.length ? `<button class="k-btn k-danger k-req-purgeall">取り消した申請を全部消す（${gone.length}件）</button>` : '')
             + (r.requests.length ? r.requests.map(q => `
             <div class="k-req st-${st[q.status] || 'wait'}${q.id === openId || opened.includes(q.id) ? ' open' : ''}" data-id="${esc(q.id)}">
@@ -1094,14 +1118,78 @@ const App = {
             const pg = $('.k-req-purge', el);
             if (pg) pg.onclick = () => this.purge([el.dataset.id]);
         });
+        this.bindTasks();
         const pa = $('#k-main .k-req-purgeall');
         if (pa) pa.onclick = () => this.purge(gone.map(q => q.id));
         const open = $('#k-main .k-req.open');
         if (open) open.scrollIntoView({ block: 'center' });
     },
 
+    // ---------- 作業依頼（申請の画面の上。野口さんが頼む → LINE のグループに知らせる → 済んだら「作業完了」でまた知らせる） ----------
+    taskBlock(stale) {
+        if (this.tasksOld) return Me.isAdmin ? '<div class="k-empty">作業依頼を使うには、kanri.gs を Apps Script に貼り直して、新しい版で入れ直してください</div>' : '';
+        const list = this.tasks || [];
+        const st = { '依頼中': 'wait', '完了': 'ok' };
+        const dis = stale ? ' disabled' : '';
+        return '<h3 class="k-sec">作業依頼</h3>'
+            + (Me.isAdmin ? '<button class="k-btn k-btn-main k-task-new">作業を頼む</button>' : '')
+            + (list.length ? list.map(q => '<div class="k-req k-task st-' + (st[q.status] || 'wait') + '" data-id="' + esc(q.id) + '">'
+                + '<button class="k-req-head"' + dis + '><span class="k-req-st">' + esc(q.status) + '</span>'
+                + '<span class="k-req-title">' + esc(q.title) + '</span>'
+                + '<span class="k-req-meta">' + esc(q.who ? '担当：' + q.who + '・' : '') + esc(q.name) + '・' + esc(q.at) + '</span></button>'
+                + '<div class="k-req-body">'
+                + (q.text ? '<div class="k-req-memo">' + esc(q.text).replace(/\n/g, '<br>') + '</div>' : '')
+                + (q.status === '完了' ? '<div class="k-req-memo">完了：' + esc(q.doneBy) + '・' + esc(q.doneAt) + (q.doneNote ? '<br>ひとこと：' + esc(q.doneNote) : '') + '</div>' : '')
+                + (q.status === '依頼中' ? '<button class="k-btn k-btn-main k-task-done"' + dis + '>作業完了</button>' : '')
+                + (Me.isAdmin ? '<button class="k-btn k-danger k-task-del"' + dis + '>この作業依頼を消す</button>' : '')
+                + '</div></div>').join('') : '<div class="k-empty">作業依頼はありません</div>');
+    },
+    bindTasks() {
+        const nw = $('#k-main .k-task-new');
+        if (nw) nw.onclick = () => this.openTask();
+        $$('#k-main .k-task').forEach(el => {
+            $('.k-req-head', el).onclick = () => el.classList.toggle('open');
+            const dn = $('.k-task-done', el), dl = $('.k-task-del', el);
+            if (dn) dn.onclick = () => this.doneTask(el.dataset.id);
+            if (dl) dl.onclick = () => this.delTask(el.dataset.id);
+        });
+    },
+    openTask() {
+        this.openSheet('<h2 class="k-sheet-title">作業を頼む</h2>'
+            + '<label class="k-lbl">作業の題</label><input class="k-in k-tk-title" maxlength="60">'
+            + '<label class="k-lbl">担当（任意）</label><input class="k-in k-tk-who" maxlength="40">'
+            + '<label class="k-lbl">内容（任意）</label><textarea class="k-in k-tk-text" rows="5" maxlength="1000"></textarea>'
+            + '<div class="k-row"><button class="k-btn k-tk-no">やめる</button><button class="k-btn k-btn-main k-tk-go">頼む</button></div>');
+        $('.k-tk-no').onclick = () => this.closeSheet();
+        $('.k-tk-go').onclick = async () => {
+            const title = $('.k-tk-title').value.trim();
+            if (!title) { toast('作業の題を入れてください', true); return; }
+            const btn = $('.k-tk-go'); btn.disabled = true;
+            const r = await Data.post({ action: 'task', title, who: $('.k-tk-who').value.trim(), text: $('.k-tk-text').value.trim() }).catch(e => ({ ok: false, error: e.message }));
+            if (!r.ok) { toast(r.error || '頼めませんでした', true); btn.disabled = false; return; }
+            this.closeSheet();
+            toast('作業を頼みました。LINE のグループに知らせが行きます');
+            this.paintRequests();
+        };
+    },
+    async doneTask(id) {
+        const note = await this.ask('この作業を完了にしますか？', '作業完了', 'ひとこと（なくても良い）');
+        if (note === null) return;
+        const r = await Data.post({ action: 'taskdone', id, note }).catch(e => ({ ok: false, error: e.message }));
+        if (!r.ok) { toast(r.error || '完了にできませんでした', true); return; }
+        toast('作業完了を知らせました');
+        this.paintRequests();
+    },
+    async delTask(id) {
+        if (!await this.ask('この作業依頼を消しますか？\n作業依頼のシートからも消え、元には戻せません。', '消す')) return;
+        const r = await Data.post({ action: 'taskdel', id }).catch(e => ({ ok: false, error: e.message }));
+        if (!r.ok) { toast(r.error || '消せませんでした', true); return; }
+        toast('作業依頼を消しました');
+        this.paintRequests();
+    },
+
     paintReqBadge() {
-        const n = (this.requests || []).filter(q => q.status === '申請中').length;
+        const n = (this.requests || []).filter(q => q.status === '申請中').length + (this.tasks || []).filter(q => q.status === '依頼中').length;
         const b = $('#k-tabs [data-tab="REQ"] .k-badge');
         if (b) { b.hidden = !n; b.textContent = n; }
     },

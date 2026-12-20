@@ -19,6 +19,10 @@
  *     POST {action:'approve', key, id, force} / {action:'reject', key, id, reason}
  *     POST {action:'withdraw', key, name, id} … 出した人が申請を取り消す（申請中の間だけ）
  *     POST {action:'calc', key, sheet, row, values} … 直している途中の行の数式の結果（隠しシートで計算してみる）
+ *     POST {action:'tasks', key}                         … 作業依頼の一覧
+ *     POST {action:'task', key, name, title, text, who} … 野口さんが作業を頼む（LINE のグループに知らせる）
+ *     POST {action:'taskdone', key, name, id, note}     … 頼まれた作業が済んだ（LINE のグループに知らせる）
+ *     POST {action:'taskdel', key, id}                  … 作業依頼を消す（野口さんだけ）
  *
  *   changes の1つ：
  *     { op:'set', sheet:'CHARS', row:5, col:'チカラ', before:'6', after:'7', label:'悟りの王' }
@@ -38,6 +42,8 @@ const SHEETS = {
 const REQ_SHEET = '管理部屋_申請';
 const CALC_SHEET = '管理部屋_計算';   // 数式の結果を試しに出す隠しシート（中身は毎回消す）
 const REQ_HEAD = ['ID', '日時', '申請者', '状態', '題', '内容', 'メモ', '処理日時', '処理メモ'];
+const TASK_SHEET = '管理部屋_作業依頼';
+const TASK_HEAD = ['ID', '日時', '依頼者', '状態', '題', '内容', '担当', '完了者', '完了日時', '完了メモ'];
 
 function prop(k) { return PropertiesService.getScriptProperties().getProperty(k) || ''; }
 
@@ -198,7 +204,7 @@ function readAll() {
 // ------------------------------------------------------------------
 // 書き込み（POST は text/plain の JSON で受ける：ブラウザの事前確認を出さないため）
 // ------------------------------------------------------------------
-const WRITE_ACTIONS = ['submit', 'apply', 'approve', 'reject', 'withdraw', 'purge'];
+const WRITE_ACTIONS = ['submit', 'apply', 'approve', 'reject', 'withdraw', 'purge', 'task', 'taskdone', 'taskdel'];
 
 function doPost(e) {
     // 書き込む操作だけ順番待ちの鍵をかける（読むだけ・数式の計算は待たせない。前は全部が1つの鍵を待っていて、混むと止まった）
@@ -233,6 +239,14 @@ function doPost(e) {
             case 'purge':
                 if (role !== 'admin') return json({ ok: false, error: '申請を消すのは野口さんだけです' });
                 return json(purge(body.ids));
+            case 'tasks': return json({ ok: true, tasks: listTasks() });
+            case 'task':
+                if (role !== 'admin') return json({ ok: false, error: '作業を頼めるのは野口さんだけです' });
+                return json(addTask(body));
+            case 'taskdone': return json(doneTask(body));
+            case 'taskdel':
+                if (role !== 'admin') return json({ ok: false, error: '作業依頼を消すのは野口さんだけです' });
+                return json(delTask(body.id));
             default: return json({ ok: false, error: '知らない操作です' });
         }
     } catch (err) {
@@ -444,6 +458,69 @@ function calcOn(sh, head, lastCol, src, vals) {
 }
 
 // ------------------------------------------------------------------
+// 作業依頼（野口さんが頼む → LINE のグループに知らせる → 済んだ人が「作業完了」→ また知らせる）
+// ------------------------------------------------------------------
+function taskSheet() {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    let sh = ss.getSheetByName(TASK_SHEET);
+    if (!sh) {
+        sh = ss.insertSheet(TASK_SHEET);
+        sh.getRange(1, 1, 1, TASK_HEAD.length).setValues([TASK_HEAD]).setFontWeight('bold');
+        sh.setFrozenRows(1);
+    }
+    return sh;
+}
+
+function listTasks() {
+    const v = taskSheet().getDataRange().getDisplayValues();
+    return v.slice(1).map(r => ({ id: r[0], at: r[1], name: r[2], status: r[3], title: r[4], text: r[5], who: r[6], doneBy: r[7], doneAt: r[8], doneNote: r[9] })).reverse();
+}
+
+function findTaskRow(id) {
+    const sh = taskSheet();
+    const ids = sh.getRange(1, 1, sh.getLastRow(), 1).getDisplayValues();
+    for (let i = 1; i < ids.length; i++) if (ids[i][0] === String(id)) return i + 1;
+    return 0;
+}
+
+/** 文字としてセルに入れる（= から始まる文字が数式にならないように） */
+function plain(v, n) { const t = String(v || '').slice(0, n); return /^\s*=/.test(t) ? "'" + t : t; }
+
+function addTask(body) {
+    const title = String(body.title || '').trim();
+    if (!title) return { ok: false, error: '作業の題を入れてください' };
+    const name = String(body.name || '野口').slice(0, 20);
+    const id = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyMMdd-HHmmss') + '-' + Math.floor(Math.random() * 1000);
+    const at = Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy/MM/dd HH:mm');
+    const text = String(body.text || '').trim(), who = String(body.who || '').trim();
+    taskSheet().appendRow([id, at, plain(name, 20), '依頼中', plain(title, 60), plain(text, 1000), plain(who, 40), '', '', '']);
+    lineText(name + 'さんから作業依頼が届きました。\n＜作業＞\n' + title.slice(0, 60)
+        + (who ? '\n＜担当＞\n' + who.slice(0, 40) : '') + (text ? '\n＜内容＞\n' + text.slice(0, 1000) : ''));
+    return { ok: true, id: id };
+}
+
+function doneTask(body) {
+    const row = findTaskRow(body.id);
+    if (!row) return { ok: false, error: '作業依頼が見つかりません' };
+    const sh = taskSheet();
+    const r = sh.getRange(row, 1, 1, TASK_HEAD.length).getDisplayValues()[0];
+    if (r[3] !== '依頼中') return { ok: false, error: 'この作業はもう「' + r[3] + '」です' };
+    const name = String(body.name || '名無し').slice(0, 20);
+    const note = String(body.note || '').trim();
+    sh.getRange(row, 4).setValue('完了');
+    sh.getRange(row, 8, 1, 3).setValues([[plain(name, 20), Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy/MM/dd HH:mm'), plain(note, 500)]]);
+    lineText(name + 'さんが作業を完了しました。\n＜作業＞\n' + r[4] + (note ? '\n＜ひとこと＞\n' + note.slice(0, 500) : ''));
+    return { ok: true };
+}
+
+function delTask(id) {
+    const row = findTaskRow(id);
+    if (!row) return { ok: false, error: '作業依頼が見つかりません' };
+    taskSheet().deleteRow(row);
+    return { ok: true };
+}
+
+// ------------------------------------------------------------------
 // LINE への知らせ（Messaging API。無料プランは月200通まで。グループへ送ると、グループの人数分を数える）
 // ------------------------------------------------------------------
 const LINE_API = 'https://api.line.me/v2/bot/message/';
@@ -495,6 +572,14 @@ function notify(name, title, changes, memo, id) {
         + (memo ? '\n＜ひとこと＞\n' + memo : '');
     try { linePost('push', { to: to, messages: [{ type: 'text', text: text.slice(0, 4900) }] }); }
     catch (x) { /* 知らせられなくても申請は残る */ }
+}
+
+/** LINE のグループに文を送る（知らせる先・トークンが無ければ何もしない。送れなくても記録は残る） */
+function lineText(text) {
+    const to = prop('LINE_TO');
+    if (!to || !prop('LINE_TOKEN')) return;
+    try { linePost('push', { to: to, messages: [{ type: 'text', text: String(text).slice(0, 4900) }] }); }
+    catch (x) { /* 知らせられなくても記録は残る */ }
 }
 
 /** 入れた後に一度だけ実行：LINE のグループに試しの知らせを送る（エディタの▶で実行） */

@@ -155,7 +155,7 @@ const Online = {
     backToTitle() {
         this.closeLobby();
         this.leave();
-        location.reload();
+        Curtain.reloadToMenu();   // 幕を閉じている間に読み込み、終わったらメニューを見せる
     },
 
     setStatus(text) {
@@ -569,7 +569,7 @@ const Online = {
     //   公式戦は先に二勝した方の勝ち（三番勝負）。終わるとレートと番付が動く。
     // ---------------------------------------------------------------
     BEST_OF: 3,   // 公式戦の取組数（過半数＝2勝で決着）
-    NET_VERSION: 30,   // 遠征のやり取りの版。相手と違う時は対戦しない（古い版どうしだと途中で止まるため）
+    NET_VERSION: 31,   // 遠征のやり取りの版。相手と違う時は対戦しない（古い版どうしだと途中で止まるため）
     START_TIMEOUT_MS: 25000,   // 相手が見つかってから、これだけ待っても取組が始まらなければ取りやめる
     RANDOM_RULES: { matches: 2, deuce: true },   // ランダムマッチ：二番勝負・優勝決定戦あり（固定）
 
@@ -728,7 +728,7 @@ const Online = {
         if (this.active && this.mode === 'friend' && this.connected && !this.started) { this.returnToFriendMode(); return; }
         // 誰かと・公式戦：遠隔の画面へ（同じ力士で次を探す、は取組を終えた時だけ）
         if (this.active) { this.returnToExpeditionScreen(); return; }
-        location.reload();
+        Curtain.reloadToMenu();
     },
 
     /** 読み込み直さずに、遠隔の画面へ戻る（幕で切り替える。タイトルの読み込み中の画面を出さない） */
@@ -946,6 +946,16 @@ const Online = {
     resumeAfterReload() {
         let target = null;
         try { target = sessionStorage.getItem('sumocham-open'); sessionStorage.removeItem('sumocham-open'); } catch (e) {}
+        // メニューへ戻る（Curtain.reloadToMenu）：準備（ネットワーク巡業中…）が終わってから幕を開ける
+        if (target === 'menu') {
+            const ready = () => {
+                const sc = document.getElementById('start-screen');
+                if (!(sc && sc.classList.contains('title-ready'))) { setTimeout(ready, 100); return; }
+                Curtain.reveal();
+            };
+            ready();
+            return;
+        }
         if (target !== 'expedition') return;
         let again = null;
         try { again = JSON.parse(sessionStorage.getItem('sumocham-again') || 'null'); sessionStorage.removeItem('sumocham-again'); } catch (e) {}

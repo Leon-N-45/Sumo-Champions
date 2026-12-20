@@ -248,7 +248,7 @@ const CloudSave = {
         this.dialog(`<div class="cs-title">データの引継ぎ</div>
             <p>この端末のデータは、ほかの端末へ引き継がれました。<br>この端末は初めからになります。</p>
             <div class="cs-row"><button class="btn cs-close">わかった</button></div>`);
-        this._dlg.querySelector('.cs-close').onclick = () => location.reload();
+        this._dlg.querySelector('.cs-close').onclick = () => (window.Curtain && Curtain.reloadToMenu ? Curtain.reloadToMenu() : location.reload());   // 幕を閉じたまま読み込んでメニューへ
     },
 
     /** 引継ぎの窓（設定から開く） */
@@ -333,7 +333,7 @@ const CloudSave = {
                 localStorage.setItem('sumochamp_player', JSON.stringify({ id: r.id, secret: r.secret, name: r.name || pv.name || '', registered: !!(r.name || pv.registered) }));
                 this.freeze();
                 this.dialog('<div class="cs-title">受け取りました</div><p>前の端末のデータを受け取りました。<br>ゲームを開き直します。</p><div class="cs-row"><button class="btn cs-close">わかった</button></div>');
-                this._dlg.querySelector('.cs-close').onclick = () => location.reload();
+                this._dlg.querySelector('.cs-close').onclick = () => (window.Curtain && Curtain.reloadToMenu ? Curtain.reloadToMenu() : location.reload());   // 幕を閉じたまま読み込んでメニューへ
             } catch (e) {
                 btn.disabled = false;
                 let w = d.querySelector('.cs-err');

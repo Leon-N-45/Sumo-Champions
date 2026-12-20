@@ -155,7 +155,7 @@ class SettingsManager {
         if(!confirm("設定を初期化しますか？\n※ページが再読み込みされます")) return;
         this.current = JSON.parse(JSON.stringify(this.defaultSettings));
         this.save();
-        location.reload();
+        if (window.Curtain && Curtain.reloadToMenu) Curtain.reloadToMenu(); else location.reload();   // 幕を閉じたまま読み込んでメニューへ
     }
 
     // 現在の設定値を実環境（SoundFXの音量等）へ反映する

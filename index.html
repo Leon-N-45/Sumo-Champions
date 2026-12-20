@@ -13,17 +13,21 @@
   <link rel="icon" type="image/png" sizes="192x192" href="assets/img/ui/icon_192.png">
   <meta name="apple-mobile-web-app-title" content="スモチャン">
   <meta name="theme-color" content="#111111">
-  <title>スモチャン -Sumo Champions- Ver.202612200102</title>
+  <title>スモチャン -Sumo Champions- Ver.202612201223</title>
   <script>
     // 遠隔から読み込み直した時は、幕を閉じたまま始める（読み込み中のタイトル画面を見せない）
-    try { if (sessionStorage.getItem('sumocham-open') === 'expedition') document.documentElement.classList.add('net-resume'); } catch (e) {}
+    try { if (['expedition', 'menu'].includes(sessionStorage.getItem('sumocham-open'))) document.documentElement.classList.add('net-resume'); } catch (e) {}
   </script>
+  <style>
+    /* 読み込み直した直後、幕の絵（curtain.png）が出るまでの一瞬に背景が見えないよう、小さな同じ絵を先に敷く */
+    html.net-resume #transition-curtain { background: url('assets/img/ui/curtain.png') no-repeat center / cover, url('data:image/webp;base64,UklGRkoEAABXRUJQVlA4ID4EAABwNACdASqAAQABPsFSoEs/pKMhsBwoq/AYCU3b9dPpzHSBQ0PmN3UBel7QB///T/tT28Aer1/APUA8/++q6gJdNP5huotBv2dSK6vOZaOAAmMJjWZgz+rzlPlF9G/V/D4jtjAbbiCle4bNdRPQ/wAEp94atwmXrkNcz3Kdvat562IvE/shtDaTiZQ1axqqb1pcZQ540iFfqNtXtqVRPoUGcixO49qY8+uCr5t1/rwxEZr+Fp8I+xOVlEnPR3Nj7qtmJcNG+2CSmBmq7HvtcBpx2RO5U0sxLho5YvPs3uOU+qkRGqS3kuzS1cU/3wMu7VqzUFVEU1uEP0j2pjz+/+UssDavyVVwBF+udAFXvhkUj/+ts5VE936HdRNf9ZJp8I/FIVidyLMVHhIirHaotchI51Y7tMElxSafF5Vh/WtvzE13Cy42XcSxzfYueCmc5B5K5DiKL1ShgOac1t+B3e4r4C5vLOo85aSGYcXL8DdBVRFNbhPm9ioPmyLrlPx1o/T+yHD6mcmxG+Ffs4e3cALnMEsxVtNe1XNbfgew6eTAptKYqPCRFiFpzLAUwAD+8Uif195Zd2+z4revqQ8sVvBv9DhET+Dfkmjjq/Bouju6wqKu77IP5MJEkJ212C3Qy5Z4TItmcqddVfyVP175Rah38SWf2nn2XP75AnmbrHT1HGe508Kv/Rlkf/hltcM18shEfxxF2XsIbYJER/iMH3wYdCiQr7qF6Y8LKzPQYv8MqX0OOlz9s73XnqIRUAUlEkOl34aTS78NrRsVELYdtqXH4Tgg3aoXbKG6NKzj614B9icSf+H6dvLObn6iIf6i3ZTfSchjC/h15N95yb/Drybzy7+eJSfdf9IZ/SNPQPnHzbZ8rmRBa2YQVljSd91rr9Oz+9Fj9vEpToaw8LIPdt5tpSQMAvQuY34PtoFuEbq8aLCMYLPDAc5L58nQ1ESjQZlzkev8pNTCu6e9DzsIEdqt6EjaUA0wIasq6q6TFfsv+0IXYSpja+umy2tf/v70Ew7WBJSX+lyi2iyR4dk7tYnM7/0lBn0gf8IiWmFtlIdUPzZisQLO+Fc4LI14545b1h20dE1TulsTNyi9EvveI10YK8khYBT+hSAdLhjGmZ4ZsqZ4zPZoxc84VMaZ74ROZhAw8vu2asH53dYsmr4z/A8jDRoL9mGInDNWiBhw6ty77jHK3/fOTN3WL42H0SonheYYMQnlPEkh6IDinRQ8iasZE5GqRkc3itbgU71nfcN9bc8y/JFOWEKGBWSNdj4uRq2Vk5yGwQw6Qf1lJoM/w0Y/Y1Td10gO38MfzHLtGSs9BmN5xbqz9Ef/fsEZKEda4WUfOQiSA2T056kwGSh+Rqnjd4GAqzOnGuTEyVdK73GOiuDckrHumt4Hckq6pycUB4LdMw6O914mWJpiOFkuYIyAncgadyuqX8KPn3AAAAA=') no-repeat center / cover, #1c1a18; }
+  </style>
   <!-- Webフォントはローカル同梱（オフラインでも本来の書体で表示される）
        更新する場合: node tools/build_fonts.js -->
   <link rel="stylesheet" href="css/webfonts.css?v=5cfbe90b">
 
   <link rel="stylesheet" href="css/base.css?v=b256efa6">
-  <link rel="stylesheet" href="css/ui.css?v=f16da17b">
+  <link rel="stylesheet" href="css/ui.css?v=61d30172">
   <link rel="stylesheet" href="css/battle.css?v=cef30ce9">
   <link rel="stylesheet" href="css/team.css?v=ad7e18ab">
   <link rel="stylesheet" href="css/create.css?v=29c59f2f">
@@ -230,7 +234,7 @@
             </div>
         </div>
     </div>
-    <div class="version-info">© 2026 Okami-chan All Rights Reserved. Ver.202612200102</div>
+    <div class="version-info">© 2026 Okami-chan All Rights Reserved. Ver.202612201223</div>
   </div>
 
   <!-- 遠隔（オンライン対戦）の入口。中身の動きは js/online/online.js -->
@@ -1062,7 +1066,7 @@
   <div id="transition-curtain"></div>
 
   <script src="js/core/config.js?v=6d47c3f2"></script>
-  <script src="js/core/data_local.js?v=970b79c4"></script>
+  <script src="js/core/data_local.js?v=434adf72"></script>
   <script src="js/core/data.js?v=f6bb673a"></script>
   <!-- 入門の輪郭・髪・目・眉・鼻・口の絵。ここでは読まず、入門を開いた時に face_parts.js の loadArt が読む -->
   <link data-face-art href="js/room/hair_data.js?v=75efe87e">
@@ -1072,12 +1076,12 @@
   <link data-face-art href="js/room/mouth_data.js?v=145d53dc">
   <link data-face-art href="js/room/face_data.js?v=bf5cea3d">
   <script src="js/room/face_parts.js?v=8c15d08f"></script>
-  <script src="js/room/custom_rikishi.js?v=139c0486"></script>
+  <script src="js/room/custom_rikishi.js?v=7d819eab"></script>
   <script src="js/room/kesho_paint.js?v=c0b99cb6"></script>
   <script src="js/room/dressing.js?v=e8cf88de"></script>
   <script src="js/room/gachanko.js?v=b25557be"></script>
   <script src="js/room/keiko.js?v=7224cef4"></script>
-  <script src="js/core/settings.js?v=9bac3f13"></script>
+  <script src="js/core/settings.js?v=4c0cb032"></script>
   <script src="js/core/coin.js?v=03608775"></script>
   <script src="js/ui/idle.js?v=da5a5146"></script>
   <script src="js/ui/navigation.js?v=81c04092"></script>
@@ -1085,24 +1089,24 @@
   <script src="js/ui/gamepad.js?v=ef92edb1"></script>
   <script src="js/core/audio.js?v=6f5bd79a"></script>
   <script src="js/room/yomi_voice.js?v=ed8cbbd0"></script>
-  <script src="js/game/skills.js?v=a7027008"></script>
+  <script src="js/game/skills.js?v=8e0ec0a6"></script>
   <script src="js/game/player.js?v=d32c6903"></script>
   <script src="js/game/ai.js?v=7a561d71"></script>
   <script src="js/online/netplay.js?v=fbe30db4"></script>
-  <script src="js/online/online.js?v=1336382a"></script>
+  <script src="js/online/online.js?v=16d9d71b"></script>
   <script src="js/ui/card_dock.js?v=9aee3708"></script>
   <script src="js/ui/result_screen.js?v=a5716313"></script>
-  <script src="js/ui/ui.js?v=0cef43d5"></script>
+  <script src="js/ui/ui.js?v=0dfcc5a4"></script>
   <script src="js/game/stages.js?v=32490432"></script>
   <script src="js/ui/terms.js?v=f740e6e4"></script>
-  <script src="js/game/game.js?v=5660fd1e"></script>
+  <script src="js/game/game.js?v=90030161"></script>
   <script src="js/ui/team_ui.js?v=6aa7e868"></script>
   <script src="js/game/team_game.js?v=68bd4c6d"></script>
   <script src="js/ui/touch.js?v=1ea75aff"></script>
   <script src="js/online/banzuke_list.js?v=71d2cbc3"></script>
   <script src="js/room/mail.js?v=8290dd80"></script>
   <script src="js/ui/header.js?v=a930a2cb"></script>
-  <script src="js/core/cloud_save.js?v=c939c79e"></script>
+  <script src="js/core/cloud_save.js?v=edfc7ff8"></script>
   <script src="js/ui/card_view.js?v=cba0402b"></script>
   <script src="js/dev/debug.js?v=0673c71c"></script>
   
@@ -1299,7 +1303,8 @@
     };
     window.TitleMenu = TitleMenu;
     // 同じタブで一度 PRESS START を押した・遠隔の続きで読み込み直した時は、はじめからメニュー
-    try { if (sessionStorage.getItem('titlePassed') || document.documentElement.classList.contains('net-resume')) document.getElementById('start-screen').classList.remove('title-attract'); } catch (e) {}
+    // 画面の更新（F5）ではタイトルから。ゲームの中から戻る時（net-resume の印）だけメニューから始める
+    try { if (document.documentElement.classList.contains('net-resume')) document.getElementById('start-screen').classList.remove('title-attract'); } catch (e) {}
 
     function startTeamMode() {
         // window.teamGame に統一してガードを入れる

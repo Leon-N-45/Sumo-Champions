@@ -3444,3 +3444,4 @@ body.prepick-mode #char-select-screen .prepick-q { font-size: 7.5rem; }
 .mm-tawara { left: -20.1px; top: -20.1px; width: 540.2px; height: 540.2px; }
 .mm-kojin::after { left: -20.1px; right: -20.1px; top: -20.1px; bottom: -20.1px; }
 #start-screen:not(.title-attract) .version-info { display: none; }   /* 著作権と版の表示はタイトル画面だけ */
+#main-menu > .mm-head, #main-menu > .mm-btn, #main-menu > .mm-hoka2 { translate: 0 -48px; }   /* 全体が下に寄って見えたので、上下の余白がそろうように少し上へ */

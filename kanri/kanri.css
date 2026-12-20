@@ -296,3 +296,9 @@ body { position: relative; }
 .k-bigface { position: relative; padding: 4px; border-radius: 0; border-color: #111; background-repeat: no-repeat; background-position: center; background-size: cover; background-origin: content-box; }
 .k-bigface img { object-position: center bottom; }
 .k-bigface::after { content: ''; position: absolute; inset: 2px; border: 1px solid #111; pointer-events: none; }
+
+/* 作業依頼（申請の画面の上） */
+.k-sec { margin: 4px 0 10px; font-family: 'Yuji Syuku', serif; font-size: 1.05rem; }
+.k-sec + .k-empty { margin-bottom: 14px; }
+.k-task-new { display: block; width: 100%; margin: 0 0 12px; }
+.k-task-done, .k-task-del { display: block; margin-top: 8px; }

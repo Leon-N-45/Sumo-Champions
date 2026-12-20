@@ -3097,6 +3097,14 @@ Curtain.reveal = function () {
     }
     document.documentElement.classList.remove('net-resume');
 };
+/**
+ * 幕を閉じて読み込み直し、読み込みが終わってからメニュー画面（PRESS START の後）を見せる。
+ * 個人戦・遠隔・入門などからタイトルへ戻る時に使う（読み込み中の画面を見せない。js/online/online.js の resumeAfterReload で開ける）
+ */
+Curtain.reloadToMenu = function () {
+    try { sessionStorage.setItem('sumocham-open', 'menu'); } catch (e) {}
+    Curtain.cover().then(() => location.reload());
+};
 window.Curtain = Curtain;
 
 /**

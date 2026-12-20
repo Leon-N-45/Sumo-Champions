@@ -58,6 +58,13 @@ const CustomRikishi = {
     },
 
     /** 保存データ1件を、ゲームで使う力士データ（RIKISHI_DATA の1件と同じ形）にする */
+    /** パーツで作った顔の肌の色（輪郭の色）から、体の肌の色（#rrggbb）。顔の絵から取る時（js/room/dressing.js の faceSkin）と同じ直し方 */
+    skinOfColor(hex) {
+        if (!/^#[0-9a-f]{6}$/i.test(hex || '') || typeof Dressing === 'undefined') return '';
+        const m = Dressing.MEAN_TO_MID || [1, 1, 1];
+        return '#' + [1, 3, 5].map((i, j) => Math.max(0, Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * m[j]))).toString(16).padStart(2, '0')).join('');
+    },
+
     toCharData(r) {
         const stats = {};
         STAT_KEYS.forEach(k => { stats[k] = clampInt(r[k], 1, 10, 3); });
@@ -82,6 +89,8 @@ const CustomRikishi = {
             category: '新弟子',
             costume: r.sex === '女性' ? FEMALE_COSTUME : '',
             bgImage: '',
+            // パーツで作った顔（描き足していない）は、体の肌を輪郭の色にそろえる
+            ...((r.parts && !r.drawnOver && r.parts.face && this.skinOfColor(r.parts.face.color)) ? { skinColor: this.skinOfColor(r.parts.face.color) } : {}),
             bgColor: CustomRikishi.BG_COLORS.includes(r.bgColor) ? r.bgColor : '',   // カード背景の単色（空ならタイプ別の模様）
             'コスト': costFromStrength(total),
             ...this.inheritedSkill(r.skillFrom)
@@ -177,8 +186,8 @@ const CreateScreen = {
 
     async close() {
         if (this.dirty && !await this.ask('編集内容を破棄してタイトルに戻ります。\nよろしいですか？', 'はい', { cancelLabel: 'いいえ' })) return;
-        // 他の画面と同じく、読み込み直してタイトルへ戻る（作った力士も選択画面に反映される）
-        location.reload();
+        // 他の画面と同じく、読み込み直してタイトルへ戻る（作った力士も選択画面に反映される）。幕を閉じている間に読み込んでメニューへ
+        Curtain.reloadToMenu();
     },
 
     /** 保存していない変更があれば、捨ててよいか聞く。進んでよければ true */
@@ -1180,12 +1189,30 @@ const CreateScreen = {
             // 登場の動きは画面を開いた最初の1回だけ（数値を変えるたびに飛び込んでくると見づらい。描く前に付ける：js/ui/card_dock.js）
             // 選ぶ画面で、まだ誰も選んでいない（新しく作る枠）時は、顔の無い体を出さず、動かさない
             const empty = this.mode === 'pick' && !this.editingId;
+            // 新しく作り始めたばかりで、顔がまだ何も無い時は、顔の無い体に登場の動きをさせない（この後も新弟子では動かさない）
+            const blankNew = !this.editingId && !this.drawnOver && !this.parts;
+            if (blankNew && !empty) this._cardShown = true;
             box.classList.toggle('create-empty', empty);
             box.classList.toggle('no-dock', !!this._cardShown || empty);
             this.renderCard('create', box);
             if (empty) return;   // 次に誰かを選んだ時に一度だけ登場の動きを見せる
             this._cardShown = true;
         });
+    },
+
+    /** 作っている顔の肌の色（#rrggbb）。取組の体と同じ求め方（js/room/dressing.js の faceSkin）。取れなければ null */
+    previewSkin() {
+        // パーツで作っている間は輪郭の色から（目や口を変えても体の色は変わらない）
+        if (this.faceMode === 'parts' && this.parts && this.parts.face && !this.drawnOver) return CustomRikishi.skinOfColor(this.parts.face.color) || null;
+        if (!this.canvas || typeof Dressing === 'undefined' || !Dressing.midSkin) return null;
+        try {
+            const src = this.canvas, W = 100, H = Math.max(1, Math.round(100 * src.height / src.width));
+            const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+            const ctx = cv.getContext('2d'); ctx.drawImage(src, 0, 0, W, H);
+            const c = Dressing.midSkin(ctx.getImageData(0, 0, W, H).data, W, 20, Math.round(H * 0.5), 80, Math.round(H * 0.85));
+            if (!c) return null;
+            return '#' + c.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+        } catch (e) { return null; }
     },
 
     /** 作りかけの力士のカードを、指定した枠（preview-<playerId>）に描く */
@@ -1198,6 +1225,10 @@ const CreateScreen = {
             name: (f.name || '').trim() || ' ',
             face: this.canvas ? this.exportFace() : ''
         });
+        // 体の肌の色は、顔の絵から今ここで決めて渡す（顔の絵は変えるたびに別物になるので、そのままだと
+        // 体を塗り直す間だけ元の色の体が出て、パーツを変えるたびに体の色がちらついていた。色が同じなら塗り直さない）
+        const skin = this.previewSkin();
+        if (skin) d.skinColor = skin;
         RIKISHI_DATA.push(d);
         try { game.ui.updatePreview(playerId, PREVIEW_ID); }
         finally {

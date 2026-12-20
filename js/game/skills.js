@@ -89,7 +89,7 @@ const Skills = {
         }
         const fx = [];
         const add = (src, tgt, stat, d) => fx.push({ src, tgt, stat, d });
-        ps.forEach(p => { p.skFirst = false; p.jumpReq = false; p.airJumped = false; p.skTick = 0; });
+        ps.forEach(p => { p.skFirst = false; p.jumpReq = false; p.airJumped = false; p.skTick = 0; p.skSales = 0; });
 
         // 1. 自分と相手だけで決まるもの
         ps.forEach((p, i) => {
@@ -136,6 +136,20 @@ const Skills = {
                     const ties = this.STATS.map(s => s[0]).filter(k => (o.baseStats[k] || 5) === top);
                     const best = ties[Math.min(ties.length - 1, Math.floor(this.rand(61 + i) * ties.length))];
                     add(p, o, best, -5); add(p, p, best, 5);
+                    break;
+                }
+                case '臨床検査': { // エラー・チェック：相手の一番低い能力を−2（同じ低さが複数なら抽選）
+                    const low = Math.min(...this.STATS.map(([k]) => o.baseStats[k] || 5));
+                    const ties = this.STATS.map(s => s[0]).filter(k => (o.baseStats[k] || 5) === low);
+                    add(p, o, ties[Math.min(ties.length - 1, Math.floor(this.rand(91 + i) * ties.length))], -2);
+                    break;
+                }
+                case '賭け狂い': { // クレイジー・ベット：全ての能力が 1（30%）・5（40%）・10（30%）のどれかになる
+                    this.STATS.forEach(([k], j) => {
+                        const r = this.rand(101 + i * 6 + j);
+                        const v = r < 0.3 ? 1 : r < 0.7 ? 5 : 10;
+                        fx.push({ src: p, tgt: p, stat: k, d: v - (p.baseStats[k] || 5) });
+                    });
                     break;
                 }
                 case '心の会話': { // 取組毎に抽選：自分と相手、それぞれの能力のどれか一つが＋5
@@ -318,6 +332,7 @@ const Skills = {
     BLISS_FRAMES: 300,
     tick(game) {
         if (!this.on) return;
+        [game.p1, game.p2].forEach(p => this.salesTalk(game, p));   // 御社第一志望
         [game.p1, game.p2].forEach(p => {
             if (!this.has(p, '至福の時間') || p.stamina <= 0) return;
             p.skTick = (p.skTick || 0) + 1;
@@ -327,6 +342,34 @@ const Skills = {
             p.stamina = Math.min(p.maxStamina, p.stamina + heal);
             this.show(game, p, '至福の時間');
         });
+    },
+
+    /**
+     * 御社第一志望（セールス・トーク）：取組の間、1秒（60刻み）ごとに相手の能力を一つ選んで−1（1より下には下げない）。
+     * 下げた分は相手の sk_〇〇 に足す（数値の項目なので遠隔の巻き戻しでも保存される）。取組の計算の中で毎刻み呼ぶ（tick）
+     */
+    SALES_FRAMES: 60,
+    salesTalk(game, p) {
+        if (!this.has(p, '御社第一志望') || p.stamina <= 0) return;
+        const o = p === game.p1 ? game.p2 : game.p1;
+        if (this.has(o, '明鏡止水')) return;   // 相手の技能による上下は、明鏡止水が打ち消す
+        p.skSales = (p.skSales || 0) + 1;
+        if (p.skSales % this.SALES_FRAMES) return;
+        const can = this.STATS.map(s => s[0]).filter(k => (o.baseStats[k] || 5) + (o['sk_' + k] || 0) > 1);
+        if (!can.length) return;
+        const k = can[Math.min(can.length - 1, Math.floor(this.rand((p.id === 'p1' ? 111 : 112) + p.skSales) * can.length))];
+        o['sk_' + k] = (o['sk_' + k] || 0) - 1;
+        this.show(game, p, '御社第一志望');
+        if (game.sandbox) return;
+        const face = document.getElementById(o.id + '-control-face');
+        if (face) { face.classList.remove('sk-up'); face.classList.add('sk-down'); }
+    },
+
+    /** 魔人の手（マジン・ザ・ハンド）：ぶちかましのダメージと飛ばす量の倍率（2倍） */
+    buchiMul(game, p) {
+        if (!this.has(p, '魔人の手')) return 1;
+        this.show(game, p, '魔人の手');
+        return 2;
     },
 
     /** この取組で最初のダメージか（王の先制）。呼ぶと「最初のダメージは出た」になる */
