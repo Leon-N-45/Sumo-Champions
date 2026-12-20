@@ -18,6 +18,8 @@
 // どのサイトからでも呼べるようにする（ゲームは GitHub Pages・アプリ・手元のどれからでも開かれるため）
 // 公式戦の名簿の名前。変えると、まっさらな名簿（レート・番付）から始め直せる
 const RANKING_TABLE = 'season1';
+// 遠隔の記録（/rank/netlog）：残す件数・1件の大きさの上限・1分に受け取る件数
+const NETLOG_KEEP = 3000, NETLOG_MAX = 40000, NETLOG_PER_MIN = 60;
 
 const CORS = {
     'access-control-allow-origin': '*',
@@ -337,6 +339,11 @@ export class Ranking {
         // 引継ぎのコードの種類：'move'（本人が出した引継ぎ）・'restore'（管理部屋が出した復旧）
         //   ・'keep'（部屋名を登録した人の、ずっと使える引継ぎコード。お手紙と設定に出す。期限なし・受け取る時にサーバーにある最後のセーブを渡す）
         addCol('transfers', "kind TEXT NOT NULL DEFAULT 'move'");
+        // 遠隔の記録：固まった・始まらなかった・ずれた時に、ゲームが直前のやり取りを送ってくる（名前など人の分かる物は入れない）
+        //   直すために読む物なので、新しい方から NETLOG_KEEP 件だけ残す
+        this.sql.exec(`CREATE TABLE IF NOT EXISTS netlog (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, reason TEXT NOT NULL, ver TEXT, body TEXT NOT NULL)`);
+        this.netlogRate = { min: 0, n: 0 };
     }
 
     /**
@@ -413,6 +420,24 @@ export class Ranking {
         if (url.pathname.startsWith('/rank/admin/')) return this.admin(url.pathname, body);
 
         switch (url.pathname) {
+            // 遠隔の記録を受け取る（ゲームから。1分に NETLOG_PER_MIN 件まで・1件 NETLOG_MAX 文字まで）
+            case '/rank/netlog': {
+                const min = Math.floor(Date.now() / 60000);
+                if (this.netlogRate.min !== min) this.netlogRate = { min, n: 0 };
+                if (++this.netlogRate.n > NETLOG_PER_MIN) return this.json({ ok: false, error: 'busy' }, 429);
+                const text = JSON.stringify(body);
+                if (text.length > NETLOG_MAX) return this.json({ ok: false, error: 'too big' }, 413);
+                const reason = String(body.reason || '?').slice(0, 40), ver = String(body.ver || '').slice(0, 40);
+                this.sql.exec('INSERT INTO netlog (at, reason, ver, body) VALUES (?, ?, ?, ?)', Date.now(), reason, ver, text);
+                this.sql.exec('DELETE FROM netlog WHERE id <= (SELECT MAX(id) FROM netlog) - ?', NETLOG_KEEP);
+                return this.json({ ok: true });
+            }
+            // 遠隔の記録を読む（新しい順。since より後の物だけ）。人の分かる物は入っていないので、合言葉は要らない
+            case '/rank/netlogs': {
+                const since = +(url.searchParams.get('since') || 0), limit = Math.min(200, +(url.searchParams.get('limit') || 50));
+                const rows = this.sql.exec('SELECT id, at, reason, ver, body FROM netlog WHERE id > ? ORDER BY id DESC LIMIT ?', since, limit).toArray();
+                return this.json({ ok: true, logs: rows.map(r => ({ id: r.id, at: r.at, reason: r.reason, ver: r.ver, body: JSON.parse(r.body) })) });
+            }
             // 名簿に登録する（初めての人）・名前を変える
             case '/rank/player': {
                 const id = String(body.id || ''), secret = String(body.secret || '');

@@ -159,6 +159,7 @@ const Online = {
     },
 
     setStatus(text) {
+        if (typeof NetLog !== 'undefined' && text) NetLog.note('status', String(text).slice(0, 60));
         const el = document.getElementById('net-status');
         if (el) el.textContent = text;
     },
@@ -569,7 +570,7 @@ const Online = {
     //   公式戦は先に二勝した方の勝ち（三番勝負）。終わるとレートと番付が動く。
     // ---------------------------------------------------------------
     BEST_OF: 3,   // 公式戦の取組数（過半数＝2勝で決着）
-    NET_VERSION: 32,   // 遠征のやり取りの版。相手と違う時は対戦しない（古い版どうしだと途中で止まるため）
+    NET_VERSION: 33,   // 遠征のやり取りの版。相手と違う時は対戦しない（古い版どうしだと途中で止まるため）
     START_TIMEOUT_MS: 25000,   // 相手が見つかってから、これだけ待っても取組が始まらなければ取りやめる
     RANDOM_RULES: { matches: 2, deuce: true },   // ランダムマッチ：二番勝負・優勝決定戦あり（固定）
 
@@ -931,6 +932,7 @@ const Online = {
 
     /** 対戦を取りやめて遠征の画面へ */
     abortMatch(message) {
+        if (typeof NetLog !== 'undefined') NetLog.report('abort', message);
         settings.showToast(message);
         this.leave();
         setTimeout(() => this.reloadTo('expedition'), 1500);
@@ -1241,6 +1243,7 @@ const Online = {
         const link = {
             direct: false,
             send: (msg) => {
+                if (typeof NetLog !== 'undefined') NetLog.msg('tx', msg);
                 if (FAST_TYPES.has(msg.t)) { sendOne(msg); return; }
                 const str = JSON.stringify(msg);
                 if (str.length <= PART) { sendOne(msg, str); return; }
@@ -1388,6 +1391,11 @@ const Online = {
     STALL_SHOW_MS: 2000,
     STALL_GIVEUP_MS: 15000,
     onStall(ms) {
+        // 遠隔の記録：5秒以上止まったら、その時の様子を送る（止まるたびに1回）
+        if (typeof NetLog !== 'undefined') {
+            if (ms === 0) this._stallRep = false;
+            else if (ms >= 5000 && !this._stallRep) { this._stallRep = true; NetLog.report('stall', Math.round(ms)); }
+        }
         const el = document.getElementById('net-wait-overlay');
         if (el) {
             const show = ms >= this.STALL_SHOW_MS;
@@ -1398,6 +1406,7 @@ const Online = {
             }
         }
         if (ms >= this.STALL_GIVEUP_MS && this.connected) {
+            if (typeof NetLog !== 'undefined') NetLog.report('stall-giveup', Math.round(ms));
             if (el) el.classList.remove('active');
             this.onPeerLeft();
         }
@@ -1405,6 +1414,7 @@ const Online = {
 
     /** 相手がいなくなった時 */
     onPeerLeft() {
+        if (typeof NetLog !== 'undefined') { if (this.connected && !this.matchOver) NetLog.report('peer-left', { started: !!this.started }); else NetLog.note('peer-left'); }
         // 三番勝負が終わった後に相手が帰っただけなら、何もしない（結果の画面に残る）
         if (this.matchOver) { this.connected = false; return; }
         // 公式戦の途中で相手が抜けたら、こちらの勝ちとして名簿に報告する
@@ -1654,6 +1664,7 @@ const Online = {
     // ---------------------------------------------------------------
     onMessage(msg) {
         if (!msg || !msg.t) return;
+        if (typeof NetLog !== 'undefined') NetLog.msg('rx', msg);
         if (msg.t === 'rel') { this.onRel(msg); return; }
         if (msg.t === 'ack') { if (this.link && this.link.onAck) this.link.onAck(msg.s); return; }
         // 部屋を作った側：入った側から届いた通信のうち、観戦する人にも要るものは、観戦する人へも送る

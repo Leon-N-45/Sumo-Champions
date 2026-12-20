@@ -85,7 +85,7 @@ const ResultScreen = {
                     <div class="rs-card-top">
                         <span class="rs-rank">${rank}</span>
                         ${faces}
-                        <span class="rs-cname">${this.esc(o.names[id])}<small>${this.COLORS[id].name}</small></span>
+                        <span class="rs-cname">${this.esc(o.names[id])}${o.team ? '' : `<small>${this.COLORS[id].name}</small>`}</span>
                         <span class="rs-rec">${s.w}勝${s.l}敗</span>
                     </div>
                     <div class="rs-stats">

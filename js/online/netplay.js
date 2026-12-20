@@ -409,7 +409,11 @@ const NetSim = {
             if (!game.state.active) return 0;
             const ai = this.side === 'p1' ? game.aiP1 : game.aiP2;
             let keys = null;
+            // CPU が考える時に能力を見ると、キモチ・ギャクテンの印（spiritActive・reversalActive）が書き換わる。
+            // 考えるのはこの端末だけなので、計算の外で状態を変えないよう元に戻す（相手の端末とずれないように）
+            const ps = [game.p1, game.p2], keep = ps.map(p => [p.spiritActive, p.reversalActive]);
             try { keys = ai.think(me, game[this.otherSide()], game.grapple); } catch (e) { keys = null; }
+            finally { ps.forEach((p, i) => { p.spiritActive = keep[i][0]; p.reversalActive = keep[i][1]; }); }
             let cb = 0;
             if (keys) for (const [name, bit] of Object.entries(this.BTN)) if (keys.has(me.controls[name])) cb |= bit;
             return cb;
@@ -476,6 +480,7 @@ const NetSim = {
             if (mine && mine !== msg.sum && !this.desync) {
                 this.desync = true;
                 console.warn(`オンライン対戦：刻み${msg.f}で両者の計算がずれました`, mine, msg.sum);
+                if (typeof NetLog !== 'undefined') NetLog.report('desync', { f: msg.f, bout: this.bout });
                 if (this.onDesync) this.onDesync(msg.f);
                 // 部屋を作った側の状態を正しいものとして、相手に送って合わせてもらう
                 if (this.isHost) this.sendResync();

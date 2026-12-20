@@ -392,10 +392,11 @@ const Skills = {
         this.paintFaceIcons(game);
     },
 
-    /** 魔人の手（マジン・ザ・ハンド）：ぶちかましのダメージと飛ばす量の倍率（2倍） */
+    /** 神の手（ゴッド・ハンド。前の名前は魔人の手）：ぶちかましのダメージと飛ばす量の倍率（2倍） */
     buchiMul(game, p) {
-        if (!this.has(p, '魔人の手')) return 1;
-        this.show(game, p, '魔人の手');
+        const n = this.has(p, '神の手') ? '神の手' : this.has(p, '魔人の手') ? '魔人の手' : '';
+        if (!n) return 1;
+        this.show(game, p, n);
         return 2;
     },
 

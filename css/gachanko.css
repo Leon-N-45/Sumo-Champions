@@ -824,3 +824,13 @@ body.touch-mode .gc-room { background-image: url('../assets/img/gachanko/haikei_
 .gc-reel-mark::before { top: 70px; }
 .gc-reel-mark::after { top: 356px; }
 .gc-reel-mark::before { display: none; }   /* 矢印は鍋の下の上向き1つだけ */
+
+/* --- 真ん中の印をすっきり：白い小さな三角1つだけ（ふち・影・上下の動きなし） --- */
+.gc-reel-mark::after {
+    left: -14px; width: 28px; height: 18px; top: 362px; transform: none; animation: none; filter: none;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 18'%3E%3Cpath d='M14 0L28 18H0z' fill='%23fff'/%3E%3C/svg%3E") center / contain no-repeat;
+    opacity: 0.9;
+}
+/* --- 湯気が出ている間（景品を閉じるまで）、外枠の二本の線の間を一色で埋める。
+       線の間から後ろの雲の動きが見えて、枠が点滅して見えたため --- */
+body:has(#gacha-screen.gc-focus) #sumo-frame::after { box-shadow: 0 0 0 4px #efe7da; }

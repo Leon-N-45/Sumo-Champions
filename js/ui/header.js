@@ -130,8 +130,6 @@ const AppHeader = {
             // 外枠の位置が変わるので、画面の大きさを測り直す
             if (typeof window.initFastScale === 'function') window.initFastScale();
         }
-        // ガチャんこで引いている間は帯を隠す（外枠の位置はそのまま）
-        this.el.classList.toggle('ah-hidden', !!document.getElementById('gacha-screen')?.classList.contains('gc-focus'));
         if (on) this.refresh();
     },
 
