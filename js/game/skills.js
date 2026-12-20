@@ -70,7 +70,7 @@ const Skills = {
     /** 当たっても外れてもバッジは紫・顔も変えない（相手に分からないように） */
     HIDDEN: ['暴走列車'],
     /** 能力を上下させる技能（働かなかった時はバッジを出さない）。明鏡止水は打ち消した時だけ出す */
-    STAT_SKILLS: ['弱肉強食', '大物喰い', '硝子の心', '巨漢の圧', '鬼の形相', '写し身の術', '今日の顔色', '明鏡止水', '懐の支配者'],
+    STAT_SKILLS: ['弱肉強食', '大物喰い', '硝子の心', '巨漢の圧', '鬼の形相', '写し身の術', '今日の顔色', '明鏡止水', '懐の支配者', '刹那の星'],
 
     /**
      * 取組の始め（仕切りの前）に、その取組で決まる能力の上下・抽選をする。
@@ -89,7 +89,7 @@ const Skills = {
         }
         const fx = [];
         const add = (src, tgt, stat, d) => fx.push({ src, tgt, stat, d });
-        ps.forEach(p => { p.skFirst = false; p.jumpReq = false; p.airJumped = false; p.skTick = 0; p.skSales = 0; });
+        ps.forEach(p => { p.skFirst = false; p.jumpReq = false; p.airJumped = false; p.skTick = 0; p.skSales = 0; p.skStar = 0; p.skStarT = 0; });
 
         // 1. 自分と相手だけで決まるもの
         ps.forEach((p, i) => {
@@ -152,6 +152,9 @@ const Skills = {
                     });
                     break;
                 }
+                case '刹那の星':   // スピード・スター：じゃんけんの間と、じゃんけんが終わってから5秒は全能力＋1（終わったら tick で戻す）
+                    add(p, p, 'all', 1);
+                    break;
                 case '心の会話': { // 取組毎に抽選：自分と相手、それぞれの能力のどれか一つが＋5
                     const pick = n => this.STATS[Math.min(5, Math.floor(this.rand(n) * 6))][0];
                     add(p, p, pick(51 + i * 2), 5); add(p, o, pick(52 + i * 2), 5);
@@ -178,6 +181,8 @@ const Skills = {
             p['sk_' + k] = list.filter(e => e.tgt === p && (e.stat === k || e.stat === 'all')).reduce((t, e) => t + e.d, 0);
         }));
         this._bout = { fx: list, cancelled, sealed, ps };
+        // 刹那の星：＋1 が働いている（明鏡止水に打ち消されていない）時だけ、後で戻す
+        ps.forEach(p => { if (list.some(e => e.src === p && this.name(p) === '刹那の星')) p.skStar = 1; });
     },
 
     /** この力士の能力が技能で上下しているか（全部の合計の向き。隠す技能の分は数えない） */
@@ -333,6 +338,7 @@ const Skills = {
     tick(game) {
         if (!this.on) return;
         [game.p1, game.p2].forEach(p => this.salesTalk(game, p));   // 御社第一志望
+        [game.p1, game.p2].forEach(p => this.starEnd(game, p));     // 刹那の星
         [game.p1, game.p2].forEach(p => {
             if (!this.has(p, '至福の時間') || p.stamina <= 0) return;
             p.skTick = (p.skTick || 0) + 1;
@@ -363,6 +369,27 @@ const Skills = {
         if (game.sandbox) return;
         const face = document.getElementById(o.id + '-control-face');
         if (face) { face.classList.remove('sk-up'); face.classList.add('sk-down'); }
+    },
+
+    /**
+     * 刹那の星（スピード・スター）：じゃんけんが終わって（立ち合いでぶつかって）から5秒（300刻み）たったら、全能力の＋1を戻す。
+     * 数えるのは p.skStarT（数値の項目なので遠隔の巻き戻しでも保存される）。じゃんけん無しの時は、取組が始まってから5秒
+     */
+    STAR_FRAMES: 300,
+    starEnd(game, p) {
+        if (p.skStar !== 1) return;
+        if (game.p1.tachiaiRun || game.p2.tachiaiRun) return;   // まだ立ち合いで走っている（じゃんけんの手が出ていない）
+        p.skStarT = (p.skStarT || 0) + 1;
+        if (p.skStarT < this.STAR_FRAMES) return;
+        p.skStar = 2;
+        this.STATS.forEach(([k]) => { p['sk_' + k] = (p['sk_' + k] || 0) - 1; });
+        // ここから下は見た目だけ：バッジを消し、顔の色を戻す
+        if (this._bout) this._bout.fx = this._bout.fx.filter(e => !(e.src === p && this.name(p) === '刹那の星'));
+        if (game.sandbox || (typeof NetSim !== 'undefined' && NetSim.online && NetSim.resim)) return;
+        const box = document.getElementById(p.id + '-skill-badges');
+        const b = box && [...box.children].find(el => el.dataset.name === '刹那の星');
+        if (b) b.remove();
+        this.paintFaceIcons(game);
     },
 
     /** 魔人の手（マジン・ザ・ハンド）：ぶちかましのダメージと飛ばす量の倍率（2倍） */
