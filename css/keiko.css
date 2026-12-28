@@ -112,7 +112,6 @@
 .kk-hud-ch { display: none; }   /* やることの欄は稽古の名前だけ（章の番号・名前は出さない） */
 .kk-hud-title { font-family: 'Yuji Syuku', serif; font-size: 1.6rem; font-weight: 700; }
 .kk-hud-text { font-weight: 800; font-size: 1.05rem; line-height: 1.6; margin: 8px 0 0; }
-#keiko-hud .kk-key { font-size: 0.85em; line-height: 1.35; padding: 0 6px; border-width: 1.5px; vertical-align: 1px; }
 /* チェックは、文の下から欄の下までの真ん中に、縦に並べる */
 .kk-hud-goals { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 6px; }
 .kk-goal { display: flex; align-items: center; gap: 6px; font-weight: 800; font-size: 1rem; color: #999; }
@@ -189,7 +188,7 @@
 /* 遊び方（別のページを開く札）：名前の下に小さく「※別ページが開きます」 */
 .kk-item-note { display: block; margin-top: 6px; font-size: 0.72rem; letter-spacing: 0; font-weight: normal; }
 
-/* --- 暗転して一言（guide の稽古。keiko.js の say） --- */
+/* --- 暗転の中の説明（keiko.js の say） --- */
 #keiko-say {
     position: fixed; inset: 0; z-index: 100001; display: none; align-items: center; justify-content: center;
     background: rgba(0, 0, 0, 0.97); opacity: 0; transition: opacity 0.3s ease; cursor: pointer;

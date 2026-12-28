@@ -445,7 +445,7 @@ const Keiko = {
             <div class="kk-hud-text"></div>
             <div class="kk-hud-goals"></div>
             <div class="kk-hud-msg"></div>`;
-        hud.querySelector('.kk-hud-howto').onclick = () => this.showIntro(true);
+        hud.querySelector('.kk-hud-howto').onclick = () => this.showIntro();
         hud.querySelector('.kk-hud-set').onclick = () => { if (!this.popOpen()) this.openFreeSettings(); };
         hud.querySelector('.kk-hud-retry').onclick = () => { if (!this.popOpen()) this.restart(); };
         hud.querySelector('.kk-hud-quit').onclick = () => this.quit();
@@ -725,7 +725,8 @@ const Keiko = {
 
     /** 稽古の説明：暗転の中で読ませる（取組は止めておく） */
     async showIntro() {
-        if (!this.lesson || this.popOpen()) return;
+        // 仕切り直し・段の切り替えを待っている間は出さない（暗転の裏で取組が動き出すため）
+        if (!this.lesson || this.popOpen() || this.cleared || this.stagePending || this.endPending) return;
         if (await this.darken()) await this.say(this.introPages());
     },
 
@@ -734,7 +735,8 @@ const Keiko = {
     // ---------------------------------------------------------------
     SAY_FADE_MS: 300,      // 暗くなる・明るくなる速さ（css の #keiko-say と同じ）
     SAY_HOLD_MS: 1300,     // 文が出ている長さ
-    saying: null,          // 暗転している間（{ held：その間に押したキー }）
+    saying: null,          // 暗転している間（{ skip：押した時に呼ぶ物 }）
+    sayHeld: new Set(),    // 暗転している間に押して、まだ放していないキー
 
     sayEl() {
         let el = document.getElementById('keiko-say');
@@ -749,8 +751,8 @@ const Keiko = {
             if (!this.saying) return;
             if (!this.sayHeld.has(e.code)) { this.sayHeld.add(e.code); this.saySkip(); }
         }, true);
-        window.addEventListener('keyup', e => { if (this.sayHeld) this.sayHeld.delete(e.code); }, true);
-        window.addEventListener('blur', () => { if (this.sayHeld) this.sayHeld.clear(); });
+        window.addEventListener('keyup', e => this.sayHeld.delete(e.code), true);
+        window.addEventListener('blur', () => this.sayHeld.clear());
         return el;
     },
     saySkip() { const s = this.saying; if (s && s.skip) s.skip(); },
@@ -775,7 +777,6 @@ const Keiko = {
     /** 画面を暗くする（取組は止める） */
     async darken() {
         const el = this.sayEl(), me = this.saying = this.saying || {};
-        this.sayHeld = this.sayHeld || new Set();
         game.state.paused = true;
         this.quietSounds();
         el.querySelector('.kk-say-line').classList.remove('show');
@@ -808,23 +809,25 @@ const Keiko = {
     /** 暗い中で、文を1枚ずつ出して、明るく戻す。1枚の中は1行ずつ浮かび上がる。押すと、残りの行が出る → 次の1枚へ */
     async say(pages) {
         const me = this.saying, el = this.sayEl(), line = el.querySelector('.kk-say-line'), here = () => this.saying === me;
+        const readMs = e => e.textContent.length * 85;   // 読む時間：1字ごとに少しずつ長く
         const wait = ms => new Promise(r => setTimeout(r, ms));
         while (here() && Curtain.moving()) await wait(50);   // 幕が開ききるまで待つ
         for (const page of pages) {
             if (!here()) return;
             const rows = page.split(/<br>\s*/);
             line.innerHTML = rows.map(x => `<div class="kk-say-row">${x}</div>`).join('');
-            line.classList.toggle('long', line.textContent.length > 16);
+            const long = line.textContent.length > 16;
+            line.classList.toggle('long', long);
             line.classList.add('show');
             const els = [...line.children];
             for (let i = 0; i < els.length && here(); i++) {
                 void els[i].offsetWidth;
                 els[i].classList.add('show');
-                // 読む時間：1字ごとに少しずつ長く。押したら残りの行をまとめて出す
-                const pressed = await this.sayWait(this.SAY_FADE_MS + this.SAY_HOLD_MS * (line.classList.contains('long') ? 0.6 : 1) + (line.classList.contains('long') ? els[i].textContent.length * 85 : 0));
+                const pressed = await this.sayWait(this.SAY_FADE_MS + (long ? this.SAY_HOLD_MS * 0.6 + readMs(els[i]) : this.SAY_HOLD_MS));
+                // 押したら、残りの行をまとめて出す
                 if (pressed && i < els.length - 1) {
                     els.forEach(e => e.classList.add('show'));
-                    await this.sayWait(this.SAY_FADE_MS + els.slice(i).reduce((n, e) => n + e.textContent.length, 0) * 85);
+                    await this.sayWait(this.SAY_FADE_MS + els.slice(i).reduce((n, e) => n + readMs(e), 0));
                     break;
                 }
             }
@@ -847,10 +850,11 @@ const Keiko = {
         const me = this.saying;
         return new Promise(r => {
             let pad = this.padDown();
-            const done = pressed => { clearTimeout(t); clearInterval(iv); if (me) me.skip = null; r(!!pressed); };
+            const done = pressed => { clearTimeout(t); clearTimeout(arm); clearInterval(iv); if (me) me.skip = null; r(!!pressed); };
             const t = setTimeout(done, ms);
             const iv = setInterval(() => { const d = this.padDown(); if (d && !pad) done(true); pad = d; if (this.saying !== me) done(); }, 30);
-            setTimeout(() => { if (me && this.saying === me && !me.skip) me.skip = () => done(true); }, 150);
+            // 続けて押した分で一気に進まないように、少し待ってから受け付ける
+            const arm = setTimeout(() => { if (me && this.saying === me) me.skip = () => done(true); }, 150);
         });
     },
 

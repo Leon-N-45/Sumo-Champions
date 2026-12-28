@@ -72,10 +72,10 @@ const MenuNav = {
         { name: 'cloudDialog', root: '#cloud-dialog', items: 'input, button', cancel: () => document.querySelector('#cloud-dialog .cs-close')?.click() },
         // デバッグルーム：取消・Esc で閉じる
         { name: 'debugRoom', root: '#debug-room', items: 'button', esc: true, cancel: () => DebugRoom.close() },
-        // 稽古の説明・図・できた！の窓（js/room/keiko.js）。取消は一番後ろのボタン（一覧へ・閉じる）
+        // 稽古の図・あっぱれ！の窓（js/room/keiko.js）。取消は一番後ろのボタン（一覧へ・閉じる）
         { name: 'keikoPop', root: '#keiko-pop', items: 'button', esc: true, focus: '.kk-pop-btn.main', handle: a => MenuNav.scrollBox('#keiko-pop .kk-pop-box', a),
           cancel: () => { const b = [...document.querySelectorAll('#keiko-pop .kk-pop-btn')].pop(); if (b) b.click(); } },
-        // 稽古の暗転して一言：押すと進むのは keiko.js が見る。ほかの操作は下の画面へ通さない
+        // 稽古の説明の暗転：押すと進むのは keiko.js が見る。ほかの操作は下の画面へ通さない
         { name: 'keikoSay', root: '#keiko-say', items: 'button', handle: () => true },
         { name: 'banzukeBox', root: '#banzuke-box', items: 'button', esc: true, handle: a => MenuNav.scrollBox('#banzuke-box .banzuke-body', a), cancel: () => BanzukeList.close() },
         { name: 'mailBox', root: '#mail-box', items: 'button:not(:disabled), .mail-detail.long', focus: '.mail-item.active', esc: true, handle: a => Mail.navHandle(a), cancel: () => Mail.close() },

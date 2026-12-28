@@ -173,9 +173,10 @@ const Mail = {
         const btns = MenuNav.buttonsOf('mailBox'), cur = btns[MenuNav.focus], detail = document.querySelector('#mail-box .mail-detail');
         if (!cur || !detail) return false;
         const go = el => { const i = MenuNav.buttonsOf('mailBox').indexOf(el); if (i < 0) return false; MenuNav.focus = i; MenuNav.paintButtons(MenuNav.buttonsOf('mailBox')); return true; };
+        const list = () => go(document.querySelector('#mail-box .mail-item.active'));
         const long = () => detail.classList.contains('long'), claim = () => detail.querySelector('.mail-claim:not(:disabled)');
         if (cur === detail) {
-            if (action === 'left' || action === 'cancel') return go(document.querySelector('#mail-box .mail-item.active'));
+            if (action === 'left' || action === 'cancel') return list();
             if (MenuNav.scrollBox('#mail-box .mail-detail', action)) return true;
             if (action === 'down' && claim()) return go(claim());
             if (action === 'up') return go(document.querySelector('#mail-box .mail-close'));
@@ -184,13 +185,13 @@ const Mail = {
         if (!MenuNav.showsButtonFocus()) return MenuNav.scrollBox('#mail-box .mail-detail', action);
         if (cur.classList.contains('mail-item')) {
             if (action === 'right' && long()) return go(detail);
-            if (action === 'confirm') { cur.click(); if (!(long() && go(detail))) go(document.querySelector('#mail-box .mail-item.active')); return true; }
         }
         if (cur.classList.contains('mail-claim')) {
             if (action === 'up' && long()) return go(detail);
-            if (action === 'left') return go(document.querySelector('#mail-box .mail-item.active'));
-            if (action === 'confirm') { cur.click(); if (!(long() && go(detail))) go(document.querySelector('#mail-box .mail-item.active')); return true; }
+            if (action === 'left') return list();
         }
+        // 手紙を開いた・受け取った後は、長ければ本文へ、短ければ一覧へ（描き直して、押した物が無くなるため）
+        if (action === 'confirm' && cur.matches('.mail-item, .mail-claim')) { cur.click(); if (!(long() && go(detail))) list(); return true; }
         return false;
     },
 
