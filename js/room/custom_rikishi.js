@@ -177,10 +177,10 @@ const CreateScreen = {
     // ---------------------------------------------------------------
     async open() {
         if (this._opening) return;
-        this._opening = true;
+        this._opening = Curtain.hold = true;
         // パーツの髪と目の絵を先に読んでおく（読めなかった時も画面は開く）
         try { await FaceParts.loadArt(); } catch (e) { console.warn('入門の絵を読めませんでした', e); }
-        this._opening = false;
+        this._opening = Curtain.hold = false;
         if (!this._built) this.build();
         if (typeof YomiVoice !== 'undefined') YomiVoice.load().catch(() => {});   // 呼び上げの声を先に読んでおく
         // まずは選ぶ画面から。作った力士がいれば1人目、いなければ空きの枠を選んでおく

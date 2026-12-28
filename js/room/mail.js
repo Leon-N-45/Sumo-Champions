@@ -140,6 +140,13 @@ const Mail = {
         if (this.current) this.markRead(this.current);
         this.render();
         el.classList.add('active');
+        this.markLong();
+    },
+
+    /** 本文が欄に収まらない手紙か（コントローラで本文を選べるように） */
+    markLong() {
+        const d = document.querySelector('#mail-box .mail-detail');
+        if (d) d.classList.toggle('long', d.scrollHeight > d.clientHeight + 4);
     },
 
     close() { document.getElementById('mail-box')?.classList.remove('active'); },
@@ -156,6 +163,35 @@ const Mail = {
         el.querySelector('.mail-close').onclick = () => this.close();
         document.body.appendChild(el);
         return el;
+    },
+
+    /**
+     * コントローラ・キー：長い手紙は、本文を選んで上下で読む。
+     *   一覧で右（または決定で開いた時）→ 本文へ。上下で送り、下まで読んだら「受け取る」へ。左・取消で一覧へ戻る
+     */
+    navHandle(action) {
+        const btns = MenuNav.buttonsOf('mailBox'), cur = btns[MenuNav.focus], detail = document.querySelector('#mail-box .mail-detail');
+        if (!cur || !detail) return false;
+        const go = el => { const i = MenuNav.buttonsOf('mailBox').indexOf(el); if (i < 0) return false; MenuNav.focus = i; MenuNav.paintButtons(MenuNav.buttonsOf('mailBox')); return true; };
+        const long = () => detail.classList.contains('long'), claim = () => detail.querySelector('.mail-claim:not(:disabled)');
+        if (cur === detail) {
+            if (action === 'left' || action === 'cancel') return go(document.querySelector('#mail-box .mail-item.active'));
+            if (MenuNav.scrollBox('#mail-box .mail-detail', action)) return true;
+            if (action === 'down' && claim()) return go(claim());
+            if (action === 'up') return go(document.querySelector('#mail-box .mail-close'));
+            return true;
+        }
+        if (!MenuNav.showsButtonFocus()) return MenuNav.scrollBox('#mail-box .mail-detail', action);
+        if (cur.classList.contains('mail-item')) {
+            if (action === 'right' && long()) return go(detail);
+            if (action === 'confirm') { cur.click(); if (!(long() && go(detail))) go(document.querySelector('#mail-box .mail-item.active')); return true; }
+        }
+        if (cur.classList.contains('mail-claim')) {
+            if (action === 'up' && long()) return go(detail);
+            if (action === 'left') return go(document.querySelector('#mail-box .mail-item.active'));
+            if (action === 'confirm') { cur.click(); if (!(long() && go(detail))) go(document.querySelector('#mail-box .mail-item.active')); return true; }
+        }
+        return false;
     },
 
     markRead(id) {
@@ -180,7 +216,7 @@ const Mail = {
                     ${gift}<span class="mail-item-title">${this.esc(m.title)}</span><span class="mail-item-date">${fmt(m.date)}</span></button>`;
             }).join('');
             list.querySelectorAll('.mail-item').forEach(b => {
-                b.onclick = () => { this.current = b.dataset.id; this.markRead(this.current); this.render(); };
+                b.onclick = () => { this.current = b.dataset.id; this.markRead(this.current); this.render(); detail.scrollTop = 0; };
             });
             const m = this.list.find(x => x.id === this.current) || this.list[0];
             const gifts = [];
@@ -199,6 +235,7 @@ const Mail = {
             const claimBtn = detail.querySelector('.mail-claim');
             if (claimBtn && !claimed) claimBtn.onclick = () => { this.claim(m); this.render(); };
         }
+        this.markLong();
     },
 
     /** プレゼントを受け取る（1通ごとに1回だけ） */

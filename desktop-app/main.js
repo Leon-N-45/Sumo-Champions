@@ -71,6 +71,8 @@ if (!app.requestSingleInstanceLock()) {
 
         // 外部のリンクはいつものブラウザで開く
         win.webContents.setWindowOpenHandler(({ url }) => {
+            // ゲームの中のページ（稽古の「遊び方」manual.html）は、アプリの別の窓で開く
+            if (url.startsWith('app://game/')) return { action: 'allow', overrideBrowserWindowOptions: { fullscreen: false, width: 1200, height: 800, title: 'スモチャン', icon: path.join(__dirname, 'icon.png') } };
             if (/^https?:/.test(url)) shell.openExternal(url);
             return { action: 'deny' };
         });

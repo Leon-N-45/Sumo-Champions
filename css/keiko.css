@@ -188,3 +188,85 @@
 
 /* 遊び方（別のページを開く札）：名前の下に小さく「※別ページが開きます」 */
 .kk-item-note { display: block; margin-top: 6px; font-size: 0.72rem; letter-spacing: 0; font-weight: normal; }
+
+/* --- 暗転して一言（guide の稽古。keiko.js の say） --- */
+#keiko-say {
+    position: fixed; inset: 0; z-index: 100001; display: none; align-items: center; justify-content: center;
+    background: rgba(0, 0, 0, 0.97); opacity: 0; transition: opacity 0.3s ease; cursor: pointer;
+}
+#keiko-say.active { display: flex; }
+#keiko-say.dark { opacity: 1; }
+.kk-say-line {
+    color: #fff; font-family: 'M PLUS Rounded 1c', sans-serif; font-weight: 800; font-size: min(5.6vw, 12vh);
+    letter-spacing: 0.06em; line-height: 1.4; text-align: center; white-space: nowrap;
+    opacity: 0; transition: opacity 0.3s ease;
+}
+.kk-say-line.show { opacity: 1; }
+/* 説明の文：1行ずつ浮かび上がる */
+.kk-say-line.long { width: 90vw; font-size: min(2.7vw, 6vh); letter-spacing: 0.03em; line-height: 1.75; white-space: normal; text-wrap: balance; word-break: auto-phrase; }
+.kk-say-line.long .kk-say-row + .kk-say-row { margin-top: 0.4em; }
+.kk-say-row { opacity: 0; transform: translateY(10px); transition: opacity 0.3s ease, transform 0.3s ease; }
+.kk-say-row.show { opacity: 1; transform: none; }
+/* 文の中のボタンの絵 */
+.kk-say-line .kk-mark { min-width: 1.75em; height: 1.5em; padding: 0 0.3em; margin: 0 0.15em; font-size: 1.05em; line-height: 1; letter-spacing: 0; vertical-align: baseline; border-width: 2px; border-radius: 0.25em; box-shadow: 0 0.1em 0 #8a8a8a; }
+.kk-say-line .kk-mark.round { min-width: 0; width: 1.5em; padding: 0; border-radius: 50%; }
+.kk-say-line .kk-mark.tap { min-width: 1.7em; height: 1.7em; border-radius: 1em; }
+.kk-say-line .kk-mark.mouse { min-width: 0; height: 1.7em; padding: 0; border-radius: 0; box-shadow: none; vertical-align: -0.45em; }
+
+/* --- 土俵の上の印 --- */
+#kk-cue { position: absolute; inset: 0; z-index: 210; pointer-events: none; font-family: 'M PLUS Rounded 1c', sans-serif; font-weight: 800; }
+.kk-cue-foe, .kk-cue-hands, .kk-cue-res { position: absolute; display: none; white-space: nowrap; line-height: 1; }
+#kk-cue.foe .kk-cue-foe, .kk-cue-res.show { display: block; }
+#kk-cue.marks .kk-cue-hands, #kk-cue.keys .kk-cue-hands { display: flex; }
+/* 大きな字が印に重ならないように：掛け声は上へ、結果の間は出さない */
+#stage:has(> #kk-cue.foe) #call-display { top: 17%; }
+#stage:has(> #kk-cue.res) :is(#call-display, #grapple-indicator) { visibility: hidden; }
+/* 相手の出す手：頭の上のふきだし */
+.kk-cue-foe {
+    bottom: 262px; transform: translateX(-50%); padding: 12px 22px; font-size: 2.4rem; color: #222;
+    background: #fff; border: 4px solid #111; border-radius: 14px;
+}
+.kk-cue-foe::before, .kk-cue-foe::after { content: ''; position: absolute; left: 50%; transform: translateX(-50%); border: solid transparent; border-bottom: 0; }
+.kk-cue-foe::before { top: 100%; margin-top: 4px; border-width: 16px 14px 0; border-top-color: #111; }
+.kk-cue-foe::after { top: 100%; margin-top: -1px; border-width: 14px 10px 0; border-top-color: #fff; }
+/* 選べる三つの手：自分の左に縦に並べる */
+.kk-cue-hands { left: 40px; bottom: 84px; flex-direction: column; align-items: flex-start; gap: 18px; }
+/* 今のやることで押すボタン：動き回る力士に重ならないように、左上へ */
+#kk-cue.keys:not(.marks) .kk-cue-hands { top: 14%; bottom: auto; }
+body.touch-mode #kk-cue.keys:not(.marks) .kk-cue-hands { top: 51%; left: calc(30px - var(--stage-side, 0px)); transform: scale(0.9); transform-origin: left top; }
+.kk-combo { display: flex; align-items: center; gap: 10px; }
+.kk-combo i { font-style: normal; font-size: 2rem; color: #fff; -webkit-text-stroke: 6px #111; paint-order: stroke fill; }
+.kk-hand { display: flex; align-items: center; gap: 16px; transform-origin: left center; transition: transform 0.15s, opacity 0.15s; }
+.kk-hand > span:last-child { font-size: 2.3rem; color: #fff; -webkit-text-stroke: 7px #111; paint-order: stroke fill; }
+.kk-hand.on { transform: scale(1.2); }
+.kk-hand.off { opacity: 0.35; }
+.kk-mark {
+    display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 72px; height: 72px; padding: 0 14px;
+    font-size: 2.3rem; color: #222; background: linear-gradient(#fff, #e4e4e4); border: 4px solid #111; border-radius: 14px; box-shadow: 0 7px 0 #8a8a8a;
+}
+.kk-mark.round { width: 72px; padding: 0; border-radius: 50%; color: #fff; }
+/* スマホの画面のボタン */
+.kk-mark.tap { color: #111; background: #b9aea4; border-color: #4a3b32; border-radius: 40px; }
+.kk-mark.mouse { background: none; border: 0; box-shadow: none; padding: 0; }
+.kk-mark.mouse svg { height: 100%; width: auto; display: block; }
+.kk-mark.r { background: #d8312c; } .kk-mark.b { background: #2f5fc4; } .kk-mark.g { background: #2a9a4a; }
+.kk-mark.y { background: #e8b400; } .kk-mark.p { background: #c2629c; } .kk-mark.n { background: #555; }
+/* 2回負けたら、勝てる手のボタンが押すように動く */
+.kk-hand.hint .kk-mark { animation: kkPress 0.9s ease-in-out infinite; }
+@keyframes kkPress { 0%, 50%, 100% { transform: none; box-shadow: 0 7px 0 #8a8a8a; } 25% { transform: translateY(-12px); box-shadow: 0 19px 0 #8a8a8a; } 75% { transform: translateY(6px); box-shadow: 0 1px 0 #8a8a8a; } }
+.kk-cue-res {
+    left: 50%; top: 20%; z-index: 210; pointer-events: none; transform: translateX(-50%); font-family: 'tamanegi', sans-serif; font-size: 7rem;
+    -webkit-text-stroke: 10px #fff; paint-order: stroke fill; animation: kkRes 0.4s cubic-bezier(0.3, 1.6, 0.6, 1);
+}
+.kk-cue-res:is(.win, .ok) { color: #c8312b; } .kk-cue-res.lose { color: #2f4f9c; } .kk-cue-res.draw { color: #555; }
+@keyframes kkRes { from { transform: translateX(-50%) scale(0.3); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
+/* スマホは下の欄が土俵の上に重なるので、チェックは出さない */
+#keiko-hud.kk-hud-guide.kk-hud-top .kk-hud-goals { display: none; }
+/* スマホは上の欄に掛け声が重なるので、手を選ぶ間は出さず、結果は少し下に */
+body.touch-mode #stage:has(> #kk-cue.foe) #call-display { visibility: hidden; }
+body.touch-mode .kk-cue-res { top: 37%; }
+/* 欄の文の中のボタンの絵 */
+.kk-hud-text .kk-mark { min-width: 1.7em; height: 1.45em; padding: 0 0.3em; margin: 0 0.1em; font-size: 1em; line-height: 1; border-width: 1.5px; border-radius: 0.3em; box-shadow: 0 1.5px 0 #8a8a8a; }
+.kk-hud-text .kk-mark.round { min-width: 0; width: 1.45em; padding: 0; border-radius: 50%; }
+.kk-hud-text .kk-mark.tap { border-radius: 1em; }
+.kk-hud-text .kk-mark.mouse { min-width: 0; height: 1.6em; padding: 0; border: 0; box-shadow: none; vertical-align: -0.4em; }

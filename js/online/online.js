@@ -387,6 +387,8 @@ const Online = {
                 skip = null;
                 await new Promise(r => setTimeout(r, this.INTRO_FADE_MS * 0.6));
                 form.classList.add('show');
+                this.introFormAt = performance.now();
+                if (typeof MenuNav !== 'undefined' && MenuNav.currentScreen() === 'netIntro') MenuNav.resetFor('netIntro');   // 入力欄を選んだ状態にする
                 setTimeout(() => input.focus(), 200);
                 // 登録が済むまで待つ（文はそのまま残す）
                 const ok = await new Promise(resolve => {

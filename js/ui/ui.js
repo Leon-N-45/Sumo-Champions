@@ -3101,9 +3101,10 @@ const Curtain = {
         el.classList.remove('active');
         void el.offsetWidth;
         el.classList.add('active');
+        const n = this._n = (this._n || 0) + 1;
         return new Promise(resolve => {
             setTimeout(() => { if (swap) swap(); }, this.SWAP_MS);
-            setTimeout(() => { el.classList.remove('active'); resolve(); }, this.OPEN_MS);
+            setTimeout(() => { if (n === this._n) el.classList.remove('active'); resolve(); }, this.OPEN_MS);   // 後から動かし直した幕は、前の分では外さない
         });
     }
 };
@@ -3132,6 +3133,18 @@ Curtain.reloadToMenu = function () {
     try { sessionStorage.setItem('sumocham-open', 'menu'); } catch (e) {}
     Curtain.cover().then(() => location.reload());
 };
+/** 幕が動いている間か（閉じ始めてから開ききるまで）。hold：幕を閉じる前の読み込みの間も、true にして受け付けない */
+Curtain.moving = function () {
+    const el = document.getElementById('transition-curtain');
+    return !!Curtain.hold || !!el && (el.classList.contains('active') || el.classList.contains('cover'));
+};
+// 幕が動いている間は、画面のボタンを受け付けない（連打すると、幕がやり直しになり、画面の切り替えも重なるため）
+//   コントローラ・キーの決定も click で届くので、ここで一緒に止まる。取消は MenuNav.handle で止める
+window.addEventListener('click', e => {
+    if (!Curtain.moving() || !e.target.closest || !e.target.closest('.screen, .app-header')) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+}, true);
 window.Curtain = Curtain;
 
 /**

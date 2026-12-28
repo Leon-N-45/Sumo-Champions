@@ -39,6 +39,7 @@ const Keiko = {
      *   touch：スマホの時だけ使う文（無ければ text）
      *   dummy：稽古相手の動き（DUMMY の名前）
      *   goals：やること。ev＝その出来事が自分に起きた回数（need 回）／tick＝毎刻み確かめる条件
+     *         keys＝土俵の左上に出す、押すボタンの絵と名前（[操作, 名前]。操作は「下＋前」のように並べられる。名前が「連打」なら絵が押すように動く）
      *   ordered：やることを上から順に（前のができるまで次は数えない）
      */
     LESSONS: [
@@ -54,8 +55,9 @@ const Keiko = {
         { id: 'soron_tachiai', ch: 'tachiai', title: '概要', view: ['janken_triangle.png'],
           intro: '取組のはじめは「初手じゃんけん」。「手を着いて！」の後に、ぶつかり・掴み・いなしの手を1つ選びます。<br>勝った方が有利な形で取組が始まります。' },
         // shuffle：相手が出す手の順番を、稽古のたびに変える
+        // guide：相手の手と、選べる三つの手（ボタンの印）を出す。答えは見せず、2回負けたら教える
         // clear：あっぱれ！の窓の文（無ければ「○○」の稽古ができました。）
-        { id: 'janken', ch: 'tachiai', title: '初手じゃんけん', tachiai: true, ordered: true, shuffle: true, dummy: 'idle',
+        { id: 'janken', ch: 'tachiai', title: '初手じゃんけん', tachiai: true, ordered: true, shuffle: true, guide: true, dummy: 'idle',
           clear: 'じゃんけんと言いつつ、連勝を重ねる力士ってすごいですよね。',
           intro: '取組のはじめは三択の行動から一つを選択します。<br>行司の掛け声の後に、勝てる一手を考えましょう。<br><br>'
               + 'ぶつかり（{前}）は掴みの相手を突き飛ばす。<br>掴み（{組}）はいなしの相手のまわしを掴む。<br>いなし（{上}）はぶつかりに来た相手をかわす。<br><br>'
@@ -82,8 +84,8 @@ const Keiko = {
           text: '{前}で前に移動して、相手に「張り手」しよう',
           clear: '肌と肌のぶつかる音が相撲の魅力なんですよね。',
           goals: [
-              { label: '相手が土俵を割るまで「張り手」をする', ev: 'ringout', need: 1 },
-              { label: '相手と三回「張り合い」をする', ev: 'clash', need: 3, stage: 1, dummy: 'walker',
+              { label: '相手が土俵を割るまで「張り手」をする', keys: [['前', '張り手']], ev: 'ringout', need: 1 },
+              { label: '相手と三回「張り合い」をする', keys: [['前', '張り合い']], ev: 'clash', need: 3, stage: 1, dummy: 'walker',
                 text: '相手がこっちに向かってきたぞ。こちらも前に向かって応戦だ！' }
           ] },
         // pos：その段を始める時の二人の位置 [自分, 相手]（一発で土俵の外に出る所に相手を置く）
@@ -91,22 +93,22 @@ const Keiko = {
           intro: '{下}を押している間、タメゲージ（タイリョクの下の線）を溜めることができます。<br>タメゲージの縦線は50%と75%の目安となっています。<br><br>タメが50%以上あるとき、{下}を押したまま相手に体を当てると「ぶちかまし」。相手に大ダメージを与え、大きく突き飛ばします。<br><br>タメが75%以上あるとき、相手の目の前で{下}を押したまま{上}を押すと「掴み投げ」。相手を自分の反対側に投げ飛ばし、これまた大ダメージを与えます。<br><br>タメは放っておくと徐々に減っていくのでちゃんと管理しましょうね。',
           clear: '掴み投げを50%のタメで使える省エネ力士もいるらしいですよ！',
           goals: [
-              { label: 'タメを100%にする', tick: g => g.p1.charge >= 100, pos: [560, 830],
+              { label: 'タメを100%にする', keys: [['下', '溜める']], tick: g => g.p1.charge >= 100, pos: [560, 830],
                 text: '{下}を押し続けてタメを100%にしよう。その後{下}を押したまま{前}でぶつけて「ぶちかまし」だ！' },
-              { label: '「ぶちかまし」を決める', ev: 'buchi', need: 1,
+              { label: '「ぶちかまし」を決める', keys: [['下＋前', 'ぶちかまし']], ev: 'buchi', need: 1,
                 text: '{下}を押し続けてタメを100%にしよう。その後{下}を押したまま{前}でぶつけて「ぶちかまし」だ！' },
-              { label: 'タメを100%にする', tick: g => g.p1.charge >= 100, stage: 1, pos: [270, 380],
+              { label: 'タメを100%にする', keys: [['下', '溜める']], tick: g => g.p1.charge >= 100, stage: 1, pos: [270, 380],
                 text: '{下}を押し続けてタメを100%にしよう。相手が近いときは{下}を押しながら{上}で「掴み投げ」だ！' },
-              { label: '「掴み投げ」を決める', ev: 'throw', need: 1, stage: 1,
+              { label: '「掴み投げ」を決める', keys: [['下＋上', '掴み投げ']], ev: 'throw', need: 1, stage: 1,
                 text: '{下}を押し続けてタメを100%にしよう。相手が近いときは{下}を押しながら{上}で「掴み投げ」だ！' }
           ] },
         { id: 'inashi', ch: 'oshi', title: 'いなし', dummy: 'approach', ordered: true,
           intro: '前に出るばかりが相撲ではありません。<br>時には不意打ちの一手を決めてやりましょう。<br><br>突っ込んできた相手に{上}を合わせると「いなし」。<br>成功すると相手にダメージを与え、進行方向によろけさせることができます。<br>空振りすると自分がダメージを受けて隙を晒すので要注意ですよ。',
           clear: 'いなされて負けると悲しいです。実際の力士もそうなのかな。',
           goals: [
-              { label: 'いなしを決める', ev: 'inashi', need: 1, pos: [300, 900],
+              { label: 'いなしを決める', keys: [['上', 'いなし']], ev: 'inashi', need: 1, pos: [300, 900],
                 text: '相手が遠くから突っ込んでくるぞ！<br>ぶつかる瞬間に{上}で「いなし」を決めろ！' },
-              { label: 'いなしでとどめを刺す', ev: 'inashiFinish', need: 1, stage: 1, pos: [112, 430],
+              { label: 'いなしでとどめを刺す', keys: [['上', 'いなし']], ev: 'inashiFinish', need: 1, stage: 1, pos: [112, 430],
                 text: '土俵際に追い詰められた！突っ込んでくる相手を{上}でいなして、土俵の外へ送り出そう' }
           ] },
 
@@ -125,11 +127,11 @@ const Keiko = {
           clear: 'つかみどころがないって相撲が語源っぽいけど違うみたいですね（笑）',
           intro: '四つ相撲とはまわしを取り合う戦いのことです。<br>まわしを取った側は「寄り」状態となり有利に立ち回ることができます。<br>四つ相撲を始めるためには相手を掴む必要があるので、まずは掴み方を覚えましょう！<br><br>①初手じゃんけんで掴む。<br>初手じゃんけんで{組}を選択し、無事勝利すると相手を掴んで「寄り」状態になることができます。<br><br>②押し相撲で掴む。<br>向かってきた相手に{組}を合わせると、ぶつかりを止めて「寄り」状態になります。<br>移動中に{組}を押すと動きながら掴むこともできますが、その分隙も大きいので注意しましょう。<br><br>※お互いの力士が掴みを決めると「がっぷり四つ」となりますが、それはまた後の章で！',
           goals: [
-              { label: '初手じゃんけんで掴みを決める', ev: 'tachiaiWin', how: 'grab', tachiai: true, pick: 'inashi',
+              { label: '初手じゃんけんで掴みを決める', keys: [['組', '掴み']], ev: 'tachiaiWin', how: 'grab', tachiai: true, pick: 'inashi',
                 text: '相手はいなしを入力したという噂。初手から掴みを決めるチャンスだ！' },
-              { label: '向かってくる相手に掴みを決める', ev: 'grab', stage: 1, dummy: 'walker', pos: [300, 760],
+              { label: '向かってくる相手に掴みを決める', keys: [['組', '掴む']], ev: 'grab', stage: 1, dummy: 'walker', pos: [300, 760],
                 text: '相手がこっちに向かってきたぞ。まわしを掴んで受け止めろ！' },
-              { label: '直立の相手に移動しながら掴みを決める', ev: 'grab', stage: 2, pos: [300, 760],
+              { label: '直立の相手に移動しながら掴みを決める', keys: [['前＋組', '掴む']], ev: 'grab', stage: 2, pos: [300, 760],
                 when: g => !!g.p1.grabMove, whenMiss: '止まったまま掴んだ… 歩きながら掴もう',   // 歩きながら出した掴みか（ゲームの見分け方と同じ）
                 text: '相手が余裕をかましているぞ！こっちから掴んでやれ！' }
           ] },
@@ -138,11 +140,11 @@ const Keiko = {
           intro: '掴んだら相手を倒すチャンスです。<br>土俵の外まで{前}を押し続けて「寄り切り」を決めましょう。<br>寄り中はタメることができて、タメ技に繋げるアレンジもできますよ。<br>重くてなかなか押せない相手には「ぶちかまし」がおススメです。',
           clear: '四つ相撲の時に能力が下がっちゃう、笑顔の素敵な力士がいるとのこと…',
           goals: [
-              { label: '相手を掴む', ev: 'grab', need: 1, text: '{組}で掴んで、{前}で土俵の外まで運ぼう' },
-              { label: '「寄り切り」を決める', ev: 'yorikiri', need: 1, text: '{組}で掴んで、{前}で土俵の外まで運ぼう' },
-              { label: '相手を掴む', ev: 'grab', need: 1, stage: 1, heavy: true,
+              { label: '相手を掴む', keys: [['組', '掴む']], ev: 'grab', need: 1, text: '{組}で掴んで、{前}で土俵の外まで運ぼう' },
+              { label: '「寄り切り」を決める', keys: [['前', '寄る']], ev: 'yorikiri', need: 1, text: '{組}で掴んで、{前}で土俵の外まで運ぼう' },
+              { label: '相手を掴む', keys: [['組', '掴む']], ev: 'grab', need: 1, stage: 1, heavy: true,
                 text: '相手が強くて押せない時はタメてから「ぶちかまし」だ。' },
-              { label: '寄り状態で「ぶちかまし」を決める', ev: 'buchi', need: 1, stage: 1, heavy: true,
+              { label: '寄り状態で「ぶちかまし」を決める', keys: [['下＋前', 'ぶちかまし']], ev: 'buchi', need: 1, stage: 1, heavy: true,
                 when: (g, s) => s.t - (s.yoriAt || -999) <= 2,
                 text: '相手が強くて押せない時はタメてから「ぶちかまし」だ。' }
           ] },
@@ -151,11 +153,11 @@ const Keiko = {
           clear: '連打は無理せずに！スモチャンのためだけの指じゃないですよ。',
           intro: '寄られてしまっても大丈夫。まずは落ち着きましょう。<br>ここでは寄られた時の基本的な対処を覚えましょう。<br>何なら逆転の一手に繋げることもできますよ。<br><br>①振りほどき<br>{前}{後}を連打すると相手の寄りを遅め、さらに連打すると寄りを解除することができるぞ。タイリョクが減ると振りほどくのが難しくなるから注意だ。<br><br>②タメからのタメ技<br>余裕がありそうならタメ技を使って掴みを解除してやりましょう。<br>ギリギリまで溜めて土俵際で掴み投げを決めちゃった日には特大ちゃんこをキメてやりましょう。<br><br>※50%溜めてから掴みを押すとがっぷり四つに移行することもできますが、これは次の章で詳しく話します。',
           goals: [
-              { label: '振りほどく', ev: 'escape', need: 1, text: '寄られたら{前}{後}を連打して振りほどこう' },
+              { label: '振りほどく', keys: [['前・後', '連打']], ev: 'escape', need: 1, text: '寄られたら{前}{後}を連打して振りほどこう' },
               // 二段階目：ゆっくり寄ってくる相手を、溜めながら土俵際まで引き付けて掴み投げ
-              { label: '75%まで溜める', tick: g => g.p1.charge >= 75, stage: 1, dummy: 'slowGrabber', pos: [470, 730],
+              { label: '75%まで溜める', keys: [['下', '溜める']], tick: g => g.p1.charge >= 75, stage: 1, dummy: 'slowGrabber', pos: [470, 730],
                 text: '土俵際まで{下}でタメながら引き付けて掴み投げ（{下}＋{上}）で逆転勝ちだ！' },
-              { label: '掴み投げで土俵外に投げる', ev: 'throwOut', need: 1, stage: 1, dummy: 'slowGrabber',
+              { label: '掴み投げで土俵外に投げる', keys: [['下＋上', '掴み投げ']], ev: 'throwOut', need: 1, stage: 1, dummy: 'slowGrabber',
                 text: '土俵際まで{下}でタメながら引き付けて掴み投げ（{下}＋{上}）で逆転勝ちだ！' }
           ] },
         // mutualOnly：その段では、片方だけの掴みは失敗として仕切り直す
@@ -163,11 +165,11 @@ const Keiko = {
           intro: '「がっぷり四つ」は四つ相撲で両者が互いに組み合っている状況です。<br>少し難しい内容になるので、（上）ではがっぷり四つに移行する方法を覚えましょう。<br><br>①初手じゃんけんで掴みであいこ<br>初手じゃんけんでお互いに掴みを選択すると「がっぷり四つ」に移行します。<br><br>②押し相撲で互いに掴む<br>押し相撲中に互いに同じタイミングで{組}を当てると、「がっぷり四つ」に移行します。<br><br>③寄られている時にタメて掴む<br>寄られている時、50%たまっている状況で{組}を押すと、寄られ→がっぷり四つに移行します。<br><br>がっぷり四つ突入後の戦いは（下）でお話しします！',
           clear: '「がっぷり四つ」という言葉は小学生の時に某筋肉漫画で知りました。',
           goals: [
-              { label: '初手じゃんけんで「がっぷり四つ」になる', ev: 'tachiaiMutual', tachiai: true, pick: 'grab',
+              { label: '初手じゃんけんで「がっぷり四つ」になる', keys: [['組', '掴み']], ev: 'tachiaiMutual', tachiai: true, pick: 'grab',
                 text: '相手は掴みを出すらしい。こちらも掴みを選んで「がっぷり四つ」だ！' },
-              { label: '押し相撲で互いに掴む', ev: 'mutualGrab', stage: 1, dummy: 'holder', mutualOnly: true, pos: [300, 760],
+              { label: '押し相撲で互いに掴む', keys: [['組', '掴む']], ev: 'mutualGrab', stage: 1, dummy: 'holder', mutualOnly: true, pos: [300, 760],
                 text: '相手が掴みに来るぞ。同じタイミングで{組}を合わせよう！' },
-              { label: '寄られから「がっぷり四つ」に持ち込む', ev: 'gripMutual', stage: 2, dummy: 'slowGrabber', holdFirst: true, pos: [560, 820],
+              { label: '寄られから「がっぷり四つ」に持ち込む', keys: [['下', '溜める'], ['組', 'がっぷり四つ']], ev: 'gripMutual', stage: 2, dummy: 'slowGrabber', holdFirst: true, pos: [560, 820],
                 text: '寄られたら{下}で50%溜めて、{組}で「がっぷり四つ」に持ち込もう！' }
           ] },
 
@@ -178,11 +180,11 @@ const Keiko = {
           intro: '（下）では「がっぷり四つ」の戦いを覚えましょう。<br>がっぷり組み合うと電脳世界に移ってミニゲームが始まります（？）<br><br>ミニゲームは「メオシ」「レンダ」「ハンノウ」の三種類からランダムに選出されますが、どれも{組}だけで遊べるのでご安心を。<br><br>①メオシ<br>3秒の間、力士の横のゲージが上下しているので、一番上（100%）を狙って{組}を押しましょう。パーセント値が高かった方の勝ちです。先に100%で止めたら、その場で大勝ちだ！ギジュツが高い力士ほどゲージがゆっくり動くので狙いやすいぞ。<br><br>②レンダ<br>{組}を連打して、先に決まった回数を押した方の勝ちです。回数はふつう10回で、チカラが高い力士ほど少なくて済むぞ！<br><br>③ハンノウ<br>「マテ」の間は押さずに待ち、「オセ」が出たら{組}を押しましょう。先に押した方の勝ちです。合図の前に押すと「お手つき」で負けになります。ハヤサが高い力士ほど、少し早く押したことになるぞ！<br><br>上記のミニゲームで勝った方が「寄り」状態になります！<br>負けたほうはタメの値が0になり、一定時間タメができなくなってしまいます。<br>さらにヒドイ負け方をするほど溜められない時間が伸びるのでご注意を。',
           clear: '連打したり、目押ししたり、電脳世界行ったり…相撲って忙しいですね！',
           goals: [
-              { label: '「メオシ」に勝って「寄り」になる', ev: 'gappuriWin', need: 1, startGappuri: true, gpKind: 0, pos: [460],
+              { label: '「メオシ」に勝って「寄り」になる', keys: [['組', '止める']], ev: 'gappuriWin', need: 1, startGappuri: true, gpKind: 0, pos: [460],
                 text: '{組}でゲージを止めて、一番上を目指そう！' },
-              { label: '「レンダ」に勝って「寄り」になる', ev: 'gappuriWin', need: 1, stage: 1, startGappuri: true, gpKind: 1, pos: [460],
+              { label: '「レンダ」に勝って「寄り」になる', keys: [['組', '連打']], ev: 'gappuriWin', need: 1, stage: 1, startGappuri: true, gpKind: 1, pos: [460],
                 text: '{組}を連打して、数字が0になるまで押そう！' },
-              { label: '「ハンノウ」に勝って「寄り」になる', ev: 'gappuriWin', need: 1, stage: 2, startGappuri: true, gpKind: 2, pos: [460],
+              { label: '「ハンノウ」に勝って「寄り」になる', keys: [['組', '押す']], ev: 'gappuriWin', need: 1, stage: 2, startGappuri: true, gpKind: 2, pos: [460],
                 text: '「オセ」が出たらすぐに{組}だ。合図の前に押すとお手つきだぞ！' }
           ] },
 
@@ -473,7 +475,7 @@ const Keiko = {
     // ---------------------------------------------------------------
     // 窓（説明・図・できた！）
     // ---------------------------------------------------------------
-    popOpen() { const p = document.getElementById('keiko-pop'); return !!(p && p.classList.contains('active')); },
+    popOpen() { const p = document.getElementById('keiko-pop'); return !!(p && p.classList.contains('active')) || !!this.saying; },
 
     openPop(html, buttons, wide = false) {
         const pop = document.getElementById('keiko-pop');
@@ -494,6 +496,12 @@ const Keiko = {
         if (!L) return;
         if (L.link) { window.open(L.link, '_blank'); return; }   // 遊び方：別のページ
         // 総論：図と、図を補う説明を見るだけ。「わかった」で済
+        if (L.view && !L.view.length) {
+            // ノウリョク・シコウ：文だけなので、暗転の中で読ませる
+            if (this.saying) return;
+            this.darken().then(ok => ok && this.say(this.introPages(L))).then(() => { this.markDone(L.id); this.paintList(); });
+            return;
+        }
         if (L.view) {
             const ch = this.CHAPTERS.find(c => c.id === L.ch);
             this.openPop(`<div class="kk-pop-ch">${ch ? ch.title + '　' + ch.sub : ''}</div><div class="kk-pop-title">${L.title}</div>${[].concat(L.view).map(v => this.figHtml(L, v)).join('')}<div class="kk-pop-text">${this.fmt(this.lessonText(L, 'intro'))}</div>`,
@@ -673,6 +681,7 @@ const Keiko = {
         // 相手が動き出すまでの間。段が変わった時は、位置を見てから動けるように長めに
         this.st.wait = this.quietStart ? 120 : 30;
         if (!this.bgmOn && typeof SoundFX !== 'undefined' && SoundFX.playRandomBGM) { SoundFX.playRandomBGM(); this.bgmOn = true; }
+        g.ui.els.dayOverlay.textContent = '';   // 稽古に「初日」は要らない（幕が開く間に見えて、暗転の文と重なるため）
         g.ui.els.dayOverlay.classList.remove('visible', 'instant');
         g.ui.els.call.style.display = 'block';
         g.ui.revealStatRoll();   // 下の欄の能力を出す（ふだんは「手を着いて」の時）
@@ -711,22 +720,246 @@ const Keiko = {
         g.updatePoses();
         g.ui.draw(g.p1, g.p2);
         this.showHud();
-        if (this.introPending) { this.introPending = false; this.showIntro(false); }
+        this.guideReady(g);
     },
 
-    /** 稽古の説明の窓（取組は止めておく） */
-    showIntro(fromHud) {
-        const L = this.lesson;
-        if (!L || this.popOpen()) return;
-        const g = game;
-        if (g.state.paused && !fromHud) { /* 中断メニューの間は出さない */ }
-        g.state.paused = true;
+    /** 稽古の説明：暗転の中で読ませる（取組は止めておく） */
+    async showIntro() {
+        if (!this.lesson || this.popOpen()) return;
+        if (await this.darken()) await this.say(this.introPages());
+    },
+
+    // ---------------------------------------------------------------
+    // 暗転の中で説明を読ませる
+    // ---------------------------------------------------------------
+    SAY_FADE_MS: 300,      // 暗くなる・明るくなる速さ（css の #keiko-say と同じ）
+    SAY_HOLD_MS: 1300,     // 文が出ている長さ
+    saying: null,          // 暗転している間（{ held：その間に押したキー }）
+
+    sayEl() {
+        let el = document.getElementById('keiko-say');
+        if (el) return el;
+        el = document.createElement('div');
+        el.id = 'keiko-say';
+        el.innerHTML = '<div class="kk-say-line"></div>';
+        document.body.appendChild(el);
+        el.addEventListener('pointerdown', () => this.saySkip());
+        // 押していたキーは、放すまで取組の操作にしない（文を飛ばしたキーで、そのまま手が決まらないように）
+        window.addEventListener('keydown', e => {
+            if (!this.saying) return;
+            if (!this.sayHeld.has(e.code)) { this.sayHeld.add(e.code); this.saySkip(); }
+        }, true);
+        window.addEventListener('keyup', e => { if (this.sayHeld) this.sayHeld.delete(e.code); }, true);
+        window.addEventListener('blur', () => { if (this.sayHeld) this.sayHeld.clear(); });
+        return el;
+    },
+    saySkip() { const s = this.saying; if (s && s.skip) s.skip(); },
+
+    /** 1P のコントローラのボタンが、どれか押されているか */
+    padDown() {
+        if (typeof GamepadInput === 'undefined' || settings.inputModeOf('p1') !== 'gamepad') return false;
+        const pad = GamepadInput.padFor('p1');
+        return !!pad && pad.buttons.some((b, i) => GamepadInput._btn(pad, i));
+    },
+
+    /** 暗転の間と、その間に押した物を放すまでは、操作を受け付けない */
+    sayLocked() {
+        if (this.saying) return true;
+        if (!this.sayWaitRelease) return false;
+        if (this.sayHeld.size || this.padDown()) return true;
+        this.sayWaitRelease = false;
+        if (game.tapped) game.tapped.clear();
+        return false;
+    },
+
+    /** 画面を暗くする（取組は止める） */
+    async darken() {
+        const el = this.sayEl(), me = this.saying = this.saying || {};
+        this.sayHeld = this.sayHeld || new Set();
+        game.state.paused = true;
         this.quietSounds();
-        const ch = this.CHAPTERS.find(c => c.id === L.ch);
-        this.openPop(`<div class="kk-pop-ch">${ch ? ch.title + '　' + ch.sub : ''}</div><div class="kk-pop-title">${L.title}</div>`
-            + `<div class="kk-pop-text">${this.fmt(this.lessonText(L, 'intro'))}</div>`,
-            [{ label: fromHud ? '稽古に戻る' : 'はじめる', main: true, run: () => { this.closePop(); g.state.paused = false; } },
-             { label: '一覧へ', side: 'right', run: () => { this.closePop(); this.quit(); } }]);
+        el.querySelector('.kk-say-line').classList.remove('show');
+        el.classList.add('active'); void el.offsetWidth; el.classList.add('dark');
+        await new Promise(r => setTimeout(r, this.SAY_FADE_MS));
+        return this.saying === me;
+    },
+
+    /** 文の中の {前} などを、ボタンの絵（markHtml）にする */
+    fmtPic(str, extra) { return this.fmt(String(str || '').replace(/\{(前|後|上|下|組)\}/g, (m, n) => this.markHtml(n)), extra); },
+
+    PAGE_LINES: 4, LINE_CHARS: 32,   // 1枚に出す行の数・1行に入る字の数の目安
+
+    /** 説明（intro）を、空の行の所で分けて、暗転の中で1枚ずつ読ませる。長い物は、1枚に入る所でさらに分ける */
+    introPages(L = this.lesson) {
+        const len = x => { const d = document.createElement('div'); d.innerHTML = x; return d.textContent.length; };
+        const pages = [];
+        this.fmtPic(this.lessonText(L, 'intro')).split(/(?:<br>\s*){2,}/).filter(p => p.trim()).forEach(p => {
+            let page = [], n = 0;
+            p.split(/<br>\s*/).filter(x => x.trim()).forEach(x => {
+                const k = Math.ceil(len(x) / this.LINE_CHARS);
+                if (page.length && n + k > this.PAGE_LINES) { pages.push(page.join('<br>')); page = []; n = 0; }
+                page.push(x); n += k;
+            });
+            if (page.length) pages.push(page.join('<br>'));
+        });
+        return pages;
+    },
+
+    /** 暗い中で、文を1枚ずつ出して、明るく戻す。1枚の中は1行ずつ浮かび上がる。押すと、残りの行が出る → 次の1枚へ */
+    async say(pages) {
+        const me = this.saying, el = this.sayEl(), line = el.querySelector('.kk-say-line'), here = () => this.saying === me;
+        const wait = ms => new Promise(r => setTimeout(r, ms));
+        while (here() && Curtain.moving()) await wait(50);   // 幕が開ききるまで待つ
+        for (const page of pages) {
+            if (!here()) return;
+            const rows = page.split(/<br>\s*/);
+            line.innerHTML = rows.map(x => `<div class="kk-say-row">${x}</div>`).join('');
+            line.classList.toggle('long', line.textContent.length > 16);
+            line.classList.add('show');
+            const els = [...line.children];
+            for (let i = 0; i < els.length && here(); i++) {
+                void els[i].offsetWidth;
+                els[i].classList.add('show');
+                // 読む時間：1字ごとに少しずつ長く。押したら残りの行をまとめて出す
+                const pressed = await this.sayWait(this.SAY_FADE_MS + this.SAY_HOLD_MS * (line.classList.contains('long') ? 0.6 : 1) + (line.classList.contains('long') ? els[i].textContent.length * 85 : 0));
+                if (pressed && i < els.length - 1) {
+                    els.forEach(e => e.classList.add('show'));
+                    await this.sayWait(this.SAY_FADE_MS + els.slice(i).reduce((n, e) => n + e.textContent.length, 0) * 85);
+                    break;
+                }
+            }
+            if (!here()) return;
+            line.classList.remove('show');
+            await wait(this.SAY_FADE_MS);
+        }
+        if (!here()) return;
+        el.classList.remove('dark');
+        await wait(this.SAY_FADE_MS);
+        if (!here()) return;
+        el.classList.remove('active');
+        this.saying = null;
+        this.sayWaitRelease = true;
+        game.state.paused = false;
+    },
+
+    /** ms だけ待つ。その間に押したら true（キー・画面・コントローラのどのボタンでも） */
+    sayWait(ms) {
+        const me = this.saying;
+        return new Promise(r => {
+            let pad = this.padDown();
+            const done = pressed => { clearTimeout(t); clearInterval(iv); if (me) me.skip = null; r(!!pressed); };
+            const t = setTimeout(done, ms);
+            const iv = setInterval(() => { const d = this.padDown(); if (d && !pad) done(true); pad = d; if (this.saying !== me) done(); }, 30);
+            setTimeout(() => { if (me && this.saying === me && !me.skip) me.skip = () => done(true); }, 150);
+        });
+    },
+
+    stopSay() {
+        const s = this.saying;
+        this.saying = null;
+        if (s && s.skip) s.skip();
+        document.getElementById('keiko-say')?.classList.remove('active', 'dark');
+        this.hideCue();
+    },
+
+    /** 仕切り直した：土俵の上の印を出す。始めた時だけ、先に暗転の中で説明を読ませる */
+    guideReady(g) {
+        const L = this.lesson, i = this.currentGoal(), G = L.goals[i];
+        this.hideCue();
+        if (L.guide && G) {
+            if (i !== this.missFor) { this.missFor = i; this.misses = 0; }
+            this.showMarks(g, G);
+        } else this.paintKeys();
+        if (!this.introPending) return;
+        this.introPending = false;
+        this.showIntro();
+    },
+
+    // ---- 土俵の上の印（相手の頭の上に出す手・自分の横に選べる三つの手・勝ち！など） ----
+    misses: 0,             // 今のやることで負けた・あいこの回数
+    missFor: -1,           // misses を数えている、やることの番号
+    HANDS: [['buchi', '前'], ['grab', '組'], ['inashi', '上']],
+    cueEl() {
+        let el = document.getElementById('kk-cue');
+        if (!el) {
+            el = document.createElement('div');
+            el.id = 'kk-cue';
+            el.innerHTML = '<div class="kk-cue-foe"></div><div class="kk-cue-hands"></div>';
+            document.getElementById('stage').appendChild(el);
+            // 結果の字は、カメラが寄っても切れないように、寄らない外側の枠に置く
+            const r = document.createElement('div');
+            r.id = 'kk-res';
+            document.getElementById('stage-container').appendChild(r);
+        }
+        return el;
+    },
+    showMarks(g, G) {
+        const el = this.cueEl(), box = el.querySelector('.kk-cue-hands');
+        this.putFoe(el, g.p2, G);
+        el.classList.remove('keys');
+        box._html = '';
+        box.innerHTML = this.HANDS.map(([id, n]) =>
+            `<div class="kk-hand${this.misses >= 2 && id === G.how ? ' hint' : ''}" data-hand="${id}">${this.markHtml(n)}<span>${this.PICK_NAME[id]}</span></div>`).join('');
+        el.classList.add('marks', 'foe');
+    },
+    hideMarks() { document.getElementById('kk-cue')?.classList.remove('marks', 'foe'); },
+    /** 今のやることで押すボタン（goals の keys）を、土俵の左上に出す。じゃんけんで相手の手が決まっている時は、それも */
+    paintKeys() {
+        const L = this.lesson, G = L && L.goals[this.currentGoal()];
+        if (!L || L.guide) return;
+        const on = !!(G && G.keys && !this.stagePending && !this.cleared);
+        if (!on && !document.getElementById('kk-cue')) return;
+        const el = this.cueEl(), g = game, foeOn = !!(on && G.pick && g.state.tachiai);
+        el.classList.toggle('keys', on);
+        el.classList.toggle('foe', foeOn);
+        if (!on) return;
+        if (foeOn) this.putFoe(el, g.p2, G);
+        const html = G.keys.map(([ops, name]) => `<div class="kk-hand${name === '連打' ? ' hint' : ''}">`
+            + `<span class="kk-combo">${ops.replace(/[前後上下組]/g, n => this.markHtml(n)).replace(/＋/g, '<i>＋</i>').replace(/・/g, '')}</span><span>${name}</span></div>`).join('');
+        const box = el.querySelector('.kk-cue-hands');
+        if (box._html !== html) { box._html = html; box.innerHTML = html; }
+    },
+    putFoe(el, p, G) {
+        const foe = el.querySelector('.kk-cue-foe');
+        foe.textContent = this.PICK_NAME[G.pick];
+        foe.style.left = p.x + (p.el.offsetWidth || 0) / 2 + 'px';
+    },
+    /** 選んだ手を大きく、ほかを薄く */
+    paintHand(pick) { document.querySelectorAll('#kk-cue .kk-hand').forEach(h => { h.classList.toggle('on', h.dataset.hand === pick); h.classList.toggle('off', h.dataset.hand !== pick); }); },
+    /** 結果：win 勝ち！・lose 負け…・draw あいこ・ok できた！ */
+    showResult(kind) {
+        this.hideMarks();
+        const el = this.cueEl(), r = document.getElementById('kk-res');
+        r.textContent = { win: '勝ち！', lose: '負け…', draw: 'あいこ', ok: 'できた！' }[kind];
+        r.className = 'kk-cue-res show ' + kind;
+        el.classList.add('res');
+        if (kind === 'lose' || kind === 'draw') this.misses++;
+    },
+    hideCue() { document.getElementById('kk-cue')?.classList.remove('marks', 'foe', 'keys', 'res'); document.getElementById('kk-res')?.classList.remove('show'); },
+
+    /** 押すボタンの絵（前・後・上・下・組）。形と色は遊び方の紙（design/asobikata）に合わせる。キーボードはキー、マウスは押す側を塗ったマウス、スマホは画面の丸いボタン */
+    markHtml(n) {
+        const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+        const cap = (s, cls = '') => `<span class="kk-mark${cls}">${esc(s)}</span>`;
+        if (!this.isTouch() && settings.inputModeOf('p1') === 'gamepad' && typeof GamepadInput !== 'undefined') {
+            if (n === '前' || n === '後') return cap((n === '前') === this.onLeft() ? '→' : '←');
+            const pad = GamepadInput.padFor('p1'), R = GamepadInput.actionButtons(pad, 'p1');
+            // 標準の掴むは肩のボタンのどれでも：R を見せる
+            const i = n === '上' ? R.up[0] : n === '下' ? R.down[0] : R.g.length > 1 ? 5 : R.g[0];
+            const name = GamepadInput.buttonName(pad, i);
+            if (i > 3) return cap(name);
+            const col = GamepadInput.isNintendo(pad) ? { A: 'r', B: 'y', X: 'b', Y: 'g' }[name] : { A: 'g', B: 'r', X: 'b', Y: 'y', '×': 'b', '○': 'r', '□': 'p', '△': 'g' }[name];
+            return cap(name, ' round ' + (col || 'n'));
+        }
+        const name = this.keyNames()[n];
+        if (this.isTouch()) return cap(name, ' tap');
+        // マウス：押す側を塗る（左・右・真ん中）
+        const side = /^(左|右)クリック|^ホイール押し/.exec(name);
+        if (side) {
+            const part = { 左: 'M20 3 A17 17 0 0 0 3 20 V24 H20 Z', 右: 'M20 3 A17 17 0 0 1 37 20 V24 H20 Z' }[side[1]] || 'M16 9 H24 V21 H16 Z';
+            return `<span class="kk-mark mouse"><svg viewBox="0 0 40 56"><rect x="3" y="3" width="34" height="50" rx="17" fill="#fff"/><path d="${part}" fill="#d8312c"/><path d="M3 24 H37 M20 3 V24" fill="none" stroke="#222" stroke-width="2.5"/><rect x="3" y="3" width="34" height="50" rx="17" fill="none" stroke="#222" stroke-width="3.5"/></svg></span>`;
+        }
+        return cap(name);
     },
 
     quietSounds() {
@@ -748,6 +981,7 @@ const Keiko = {
         if (!this.active) { this.closePop(); return; }
         const g = game;
         this.active = false;
+        this.stopSay();
         this.unhook(g);
         this.closePop();
         if (typeof SoundFX !== 'undefined') { SoundFX.stopBGM(); if (SoundFX.stopVoices) SoundFX.stopVoices(); }
@@ -783,6 +1017,7 @@ const Keiko = {
         if (parent && hud.parentElement !== parent) parent.appendChild(hud);
         hud.classList.toggle('kk-hud-top', this.isTouch());
         hud.classList.toggle('kk-hud-free', !!this.lesson.free);
+        hud.classList.toggle('kk-hud-guide', !!this.lesson.guide);
         const L = this.lesson;
         const ch = this.CHAPTERS.find(c => c.id === L.ch);
         hud.querySelector('.kk-hud-ch').textContent = ch ? `${ch.title}　${ch.sub}` : '';
@@ -809,7 +1044,8 @@ const Keiko = {
         let shownI = cur >= 0 ? cur : L.goals.length - 1;
         if (this.stagePending) shownI = L.goals.reduce((k, G, i) => this.stageOf(i) === this.prevStage ? i : k, shownI);
         const shown = L.goals[shownI];
-        hud.querySelector('.kk-hud-text').innerHTML = this.fmt((shown && shown.text) || this.lessonText(L, 'text'), extra);
+        hud.querySelector('.kk-hud-text').innerHTML = this.fmtPic((shown && shown.text) || this.lessonText(L, 'text'), extra);
+        this.paintKeys();
         const stage = this.stageOf(shownI);
         hud.querySelector('.kk-hud-goals').innerHTML = L.goals.map((G, i) => {
             if (this.stageOf(i) !== stage) return '';
@@ -850,7 +1086,7 @@ const Keiko = {
             this.counts[i]++;
             hit = true;
         });
-        if (hit) { SoundFX.playTone && SoundFX.playTone('parry'); this.afterCount(); }
+        if (hit) { SoundFX.playTone && SoundFX.playTone('parry'); if (L.guide) this.showResult('win'); this.afterCount(); }
     },
 
     /** 失敗：知らせて、少し見せてから仕切り直す（組んだまま動けなくならないように） */
@@ -888,7 +1124,8 @@ const Keiko = {
             this.paintHud();
             const L = this.lesson;
             // 済んだチェックを2秒見せてから、次の段へ（「のこった！」は出さない）
-            const wait = Math.max(2000, this.finishWait(game));
+            const fin = this.finishWait(game), wait = Math.max(2000, fin + 1000);
+            setTimeout(() => { if (this.active && this.lesson === L && this.stagePending) this.showResult('ok'); }, fin + 200);
             setTimeout(() => {
                 this.stagePending = false;
                 if (this.active && this.lesson === L && !this.cleared) { this.quietStart = true; this.restart(); this.paintHud(); }
@@ -909,8 +1146,8 @@ const Keiko = {
             this.endFinisher(game);
             game.state.paused = true;
             this.quietSounds();
-            // 次の稽古は同じ章の中だけ（章の最後の稽古では「次の稽古へ進む」を出さない）
-            const next = this.LESSONS.slice(this.index + 1).find(x => !x.view && !x.link && x.ch === L.ch);
+            // 次の稽古：図だけの物は飛ばし、章の最後なら次の章へ
+            const next = this.LESSONS.slice(this.index + 1).find(x => !x.view && !x.link);
             // 説明の窓と同じ形：章・あっぱれ！・文。ボタンは もう一度・次の稽古へ進む・一覧に戻る を同じ間隔で
             const btns = [];
             btns.push({ label: 'もう一度', main: !next, run: () => { this.closePop(); this.again(); } });
@@ -921,7 +1158,7 @@ const Keiko = {
             this.openPop(`<div class="kk-pop-ch">${ch ? ch.title + '　' + ch.sub : ''}</div><div class="kk-pop-clear">あっぱれ！</div>`
                 + `<div class="kk-pop-text center">${L.clear || `「${L.title}」の稽古ができました。`}`
                 + (L.id === 'final' ? '<br>これでスモチャンの稽古はおしまい。本場所（対面・遠隔）で腕を試そう！' : '') + '</div>', btns);
-        }, Math.max(700, this.finishWait(game)));
+        }, Math.max(L.guide ? 1600 : 700, this.finishWait(game)));
     },
 
     /** 必殺のとどめのゆっくりの動き（presentSpecialMove）を見終えるまでの時間（ms） */
@@ -945,6 +1182,7 @@ const Keiko = {
         this.stageNow = 0; this.stagePending = false;
         this.cleared = false;
         this.st.fwdDist = this.st.backDist = 0;
+        this.missFor = -1;
         this.restart();
     },
 
@@ -959,6 +1197,7 @@ const Keiko = {
         this.cleared = false;
         this.st = { fwdDist: 0, backDist: 0, wait: 30, tap: false, t: 0 };
         this.introPending = true;
+        this.hideCue();
         this.bgmOn = false;
         game.state.paused = false;
         game.startGame();
@@ -992,7 +1231,7 @@ const Keiko = {
         else if (winner === me) msg = (L && L.real) ? '' : '勝負あり！ 仕切り直し';
         else if (reason === 'ringout') msg = '土俵を割った… 仕切り直し';
         else msg = '負け… もう一度';
-        if (msg && !this.stagePending && !L.free) this.flash(msg);   // 人形で稽古は出さない   // 段が変わる時は「仕切り直し」を出さない
+        if (msg && !this.stagePending && !L.free && !L.guide) this.flash(msg);   // 人形で稽古は出さない   // 段が変わる時は「仕切り直し」を出さない
         this.endPending = true;
         const lesson = L;
         setTimeout(() => {
@@ -1023,6 +1262,10 @@ const Keiko = {
             else if (dx * toward < 0 && !me.wantsFwd) s.backDist += Math.abs(dx);
         }
         s.prevX = me.x;
+        const TG = L.goals[this.currentGoal()], pickNow = !!(TG && TG.pick);   // 相手の手を教えるじゃんけん
+        if (pickNow && g.state.tachiai) { if (!me.tachiaiPick) me.tachiaiT = 0; else this.paintHand(me.tachiaiPick); }   // 時間切れにせず、押すまで待つ
+        else if (L.guide) this.hideMarks();
+        else if (!g.state.tachiai) document.getElementById('kk-cue')?.classList.remove('foe');
         if (me.wantsFwd) s.fwdAt = s.t;   // 前へ進もうとしていた最後の刻み（移動しながら掴んだか）
         // 自分が寄っていた最後の刻み（寄り状態からのぶちかましか）
         const yoriNow = g.grapple.active && !g.grapple.mutual && g.grapple.master === me;
@@ -1057,6 +1300,7 @@ const Keiko = {
             if (me.tachiaiRun || opp.tachiaiRun) this.tachiaiSeen = true;
             else if (this.tachiaiSeen && !this.endPending && !this.cleared) {
                 this.tachiaiAfter++;
+                if (pickNow && this.tachiaiAfter === 1 && !document.querySelector('#kk-cue.res')) this.showResult(me.tachiaiPick === opp.tachiaiPick ? 'draw' : 'lose');
                 if (this.tachiaiAfter === 110) this.restart();
             }
         }
@@ -1134,6 +1378,7 @@ const Keiko = {
 
     /** 寄られるまで動けない稽古（holdFirst）で、まだ寄られていない */
     inputLocked() {
+        if (this.sayLocked()) return true;
         const L = this.lesson, g = typeof game !== 'undefined' ? game : null;
         const G = L && L.goals[this.currentGoal()];
         const hold = L && (L.holdFirst || (G && G.holdFirst));

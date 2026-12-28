@@ -27,6 +27,9 @@
 .skill-zoom.nav-focus, .icon-detail-btn.nav-focus { animation-name: navBreathX; opacity: 1; visibility: visible; }
 @keyframes navBreathX { from { scale: 1.25; } to { scale: 1.45; } }
 
+/* お手紙の本文を読んでいる間：左の一覧を少し暗く（本文は動かさない） */
+.mail-detail.nav-focus { animation: none; }
+.mail-body:has(> .mail-detail.nav-focus) .mail-list { filter: brightness(0.85); }
 /* --- メニュー：選んだ札だけが動き出す。ほかの札は少しだけ暗く --- */
 #main-menu .mm-btn { transition: transform 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.4), filter 0.16s, box-shadow 0.16s, background-color 0.12s; }
 #main-menu:has(.mm-btn.nav-focus) .mm-btn:not(.nav-focus) { filter: brightness(0.8); }

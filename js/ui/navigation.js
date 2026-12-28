@@ -73,19 +73,23 @@ const MenuNav = {
         // デバッグルーム：取消・Esc で閉じる
         { name: 'debugRoom', root: '#debug-room', items: 'button', esc: true, cancel: () => DebugRoom.close() },
         // 稽古の説明・図・できた！の窓（js/room/keiko.js）。取消は一番後ろのボタン（一覧へ・閉じる）
-        { name: 'keikoPop', root: '#keiko-pop', items: 'button', esc: true, focus: '.kk-pop-btn.main',
+        { name: 'keikoPop', root: '#keiko-pop', items: 'button', esc: true, focus: '.kk-pop-btn.main', handle: a => MenuNav.scrollBox('#keiko-pop .kk-pop-box', a),
           cancel: () => { const b = [...document.querySelectorAll('#keiko-pop .kk-pop-btn')].pop(); if (b) b.click(); } },
-        { name: 'banzukeBox', root: '#banzuke-box', items: 'button', esc: true, cancel: () => BanzukeList.close() },
-        { name: 'mailBox', root: '#mail-box', items: 'button:not(:disabled)', esc: true, cancel: () => Mail.close() },
-        // 遠隔のはじめての案内：決定・取消で次の文へ。ほかの操作は下の画面へ通さない
+        // 稽古の暗転して一言：押すと進むのは keiko.js が見る。ほかの操作は下の画面へ通さない
+        { name: 'keikoSay', root: '#keiko-say', items: 'button', handle: () => true },
+        { name: 'banzukeBox', root: '#banzuke-box', items: 'button', esc: true, handle: a => MenuNav.scrollBox('#banzuke-box .banzuke-body', a), cancel: () => BanzukeList.close() },
+        { name: 'mailBox', root: '#mail-box', items: 'button:not(:disabled), .mail-detail.long', focus: '.mail-item.active', esc: true, handle: a => Mail.navHandle(a), cancel: () => Mail.close() },
+        // 遠隔のはじめての案内：決定・取消で次の文へ。ほかの操作は下の画面へ通さない。部屋名を入れる所では、取消か「戻る」（窓の外にある）でメニューへ
         { name: 'netIntro', root: '#net-intro', items: '.net-intro-form.show input, .net-intro-form.show button',
+          more: () => document.querySelector('#net-intro .net-intro-form.show') ? '#expedition-screen .net-back' : null,
           handle: (action) => {
               // 入力の間はふつうの操作（入力欄・登録ボタン）。文の間は決定・取消で次の文へ、ほかは下の画面へ通さない
               if (document.querySelector('#net-intro .net-intro-form.show')) return false;
               if ((action === 'confirm' || action === 'cancel') && Online.introSkip) Online.introSkip();
               return true;
           },
-          cancel: () => {} },
+          // 文を送っていた取消の連打で、そのまま戻ってしまわないように、少しだけ待つ
+          cancel: () => { if (performance.now() - (Online.introFormAt || 0) > 800) Online.backToTitle(); } },
         // 土俵選択：前に選んだ土俵を選んだ状態で開く
         { name: 'stagePick', root: '#stage-pick', items: '.stage-card.is-center, .stage-pick-back', esc: true,
           focus: '.stage-card.is-center',
@@ -243,7 +247,9 @@ const MenuNav = {
             if (!root) return [];
             // scope：窓が重なっている時は、その中の物だけを選べる
             const area = (layer.scope && root.querySelector(layer.scope)) || root;
-            return [...area.querySelectorAll(layer.items)]
+            // more：窓の外にある物も選べるようにする
+            const more = layer.more && layer.more();
+            return [...area.querySelectorAll(layer.items), ...(more ? document.querySelectorAll(more) : [])]
                 .filter(b => b.getClientRects().length > 0 && !b.disabled && getComputedStyle(b).visibility !== 'hidden');
         }
         return [];
@@ -259,6 +265,7 @@ const MenuNav = {
     handle(playerId, action) {
         const screen = this.currentScreen();
         if (!screen || screen === 'modal') return false;
+        if ((action === 'confirm' || action === 'cancel') && Curtain.moving()) return true;   // 幕が開ききるまで受け付けない
         // 画面が変わった直後の操作でも、選択位置を先に新しい画面の始めに合わせる
         // （画面の見張りは毎フレームだが、裏に回った時などは遅れることがあるため）
         if (screen !== this._navScreen && screen !== 'settings') { this._navScreen = screen; this._navChangedAt = performance.now(); this.resetFor(screen); }
