@@ -13,7 +13,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="assets/img/ui/icon_192.png">
   <meta name="apple-mobile-web-app-title" content="スモチャン">
   <meta name="theme-color" content="#111111">
-  <title>スモチャン -Sumo Champions- Ver.202612210010</title>
+  <title>スモチャン -Sumo Champions- Ver.202612290047</title>
   <script>
     // 遠隔から読み込み直した時は、幕を閉じたまま始める（読み込み中のタイトル画面を見せない）
     try { if (['expedition', 'menu'].includes(sessionStorage.getItem('sumocham-open'))) document.documentElement.classList.add('net-resume'); } catch (e) {}
@@ -28,16 +28,18 @@
 
   <link rel="stylesheet" href="css/base.css?v=eb936010">
   <link rel="stylesheet" href="css/ui.css?v=074e5f99">
+  <link rel="stylesheet" href="css/shusse.css?v=3cf60326">
   <link rel="stylesheet" href="css/battle.css?v=19f7b30e">
   <link rel="stylesheet" href="css/team.css?v=7be93c33">
   <link rel="stylesheet" href="css/create.css?v=29c59f2f">
   <link rel="stylesheet" href="css/online.css?v=cd403068">
   <link rel="stylesheet" href="css/dressing.css?v=5d76a23b">
   <link rel="stylesheet" href="css/touch.css?v=92a76604">
-  <link rel="stylesheet" href="css/gachanko.css?v=f768335e">
+  <link rel="stylesheet" href="css/gachanko.css?v=e8d0b218">
   <link rel="stylesheet" href="css/keiko.css?v=ab6e2816">
-  <link rel="stylesheet" href="css/keyconfig.css?v=a6e9a65c">
+  <link rel="stylesheet" href="css/keyconfig.css?v=acf9ffec">
   <link rel="stylesheet" href="css/result.css?v=0a5c8399">
+  <link rel="stylesheet" href="css/nav_focus.css?v=92c563a3">
   <link rel="stylesheet" href="css/card_view.css?v=c72060f9">
 </head>
 <body>
@@ -206,8 +208,10 @@
           <button class="back-to-top-btn title-back-btn" onclick="TitleMenu.toAttract()">タイトルへ</button>
           <div class="mm-bg"><div class="mm-bg-heya"></div></div>
           <div class="mm-head mm-head-taimen">対面<small>（おふらいん）</small></div>
-          <button class="mm-btn mm-kojin" data-nav-right=".mm-official" data-nav-down=".mm-dantai" onclick="TitleMenu.go('kojin')"><img class="mm-tawara" src="assets/img/ui/tawara_ring.webp" alt="" aria-hidden="true"><span class="mm-shikiri"></span><span class="mm-label">個人戦</span><span class="mm-cap">一対一の真剣勝負</span></button>
+          <button data-nav-up=".title-back-btn" class="mm-btn mm-kojin" data-nav-right=".mm-official" data-nav-down=".mm-dantai" onclick="TitleMenu.go('kojin')"><img class="mm-tawara" src="assets/img/ui/tawara_ring.webp" alt="" aria-hidden="true"><span class="mm-shikiri"></span><span class="mm-label">個人戦</span><span class="mm-cap">一対一の真剣勝負</span></button>
           <button class="mm-btn mm-dantai" data-nav-up=".mm-kojin" data-nav-right=".mm-keiko" onclick="TitleMenu.go('dantai')"><svg class="mm-team-svg" viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="88" fill="#fff" stroke="#55466a" stroke-width="1.8"/><circle cx="100" cy="100" r="88" fill="none" stroke="#55466a" stroke-width="1.8"/><circle cx="100" cy="100" r="79" fill="none" stroke="#fff" stroke-width="16"/><circle cx="100" cy="100" r="88" fill="none" stroke="#55466a" stroke-width="1.8"/><circle cx="100" cy="100" r="72" fill="#745399" stroke="#55466a" stroke-width="1.8"/><g transform="rotate(0 100 100)"><path d="M87 21 L89 39 L111 39 L113 21" fill="#fff" stroke="#55466a" stroke-width="1.8" stroke-linejoin="round"/><rect x="88.6" y="15" width="22.8" height="8" fill="#fff"/></g><g transform="rotate(120 100 100)"><path d="M87 21 L89 39 L111 39 L113 21" fill="#fff" stroke="#55466a" stroke-width="1.8" stroke-linejoin="round"/><rect x="88.6" y="15" width="22.8" height="8" fill="#fff"/></g><g transform="rotate(240 100 100)"><path d="M87 21 L89 39 L111 39 L113 21" fill="#fff" stroke="#55466a" stroke-width="1.8" stroke-linejoin="round"/><rect x="88.6" y="15" width="22.8" height="8" fill="#fff"/></g><circle cx="100" cy="12" r="11" fill="#fff" stroke="#55466a" stroke-width="1.8"/><circle cx="176.2" cy="144" r="11" fill="#fff" stroke="#55466a" stroke-width="1.8"/><circle cx="23.8" cy="144" r="11" fill="#fff" stroke="#55466a" stroke-width="1.8"/><g transform="translate(26.4 57.5) rotate(-60)"><rect x="-11" y="-7" width="22" height="13" rx="6" fill="#fff" stroke="#55466a" stroke-width="1.5"/><path d="M-5 -6v6M0 -6v6M5 -6v6" stroke="#55466a" stroke-width="1.2" stroke-linecap="round"/></g><g transform="translate(173.6 57.5) rotate(60)"><rect x="-11" y="-7" width="22" height="13" rx="6" fill="#fff" stroke="#55466a" stroke-width="1.5"/><path d="M-5 -6v6M0 -6v6M5 -6v6" stroke="#55466a" stroke-width="1.2" stroke-linecap="round"/></g><g transform="translate(100 185) rotate(180)"><rect x="-11" y="-7" width="22" height="13" rx="6" fill="#fff" stroke="#55466a" stroke-width="1.5"/><path d="M-5 -6v6M0 -6v6M5 -6v6" stroke="#55466a" stroke-width="1.2" stroke-linecap="round"/></g></svg><span class="mm-label">団体戦</span><span class="mm-cap">三人組を編成して戦う</span></button>
+          <!-- 出世街道（一人用。js/room/shusse.js）。置き場所は仮（団体戦の左下） -->
+          <button class="mm-btn mm-shusse" data-nav-right=".mm-dantai" data-nav-up=".mm-kojin" onclick="TitleMenu.go('shusse')"><span class="mm-label">出世街道</span><span class="mm-cap">新弟子を横綱へ</span></button>
           <div class="mm-head mm-head-enkaku">遠隔<small>（おんらいん）</small></div>
           <button class="mm-btn mm-free" data-nav-left=".mm-kojin" onclick="TitleMenu.go('free')"><span class="mm-label">非公式戦</span><span class="mm-cap">離れた知人や見知らぬ人と</span></button>
           <button class="mm-btn mm-official" data-nav-left=".mm-kojin" onclick="TitleMenu.go('official')"><span class="mm-label">公式戦</span><span class="mm-cap">レートをかけて戦う</span></button>
@@ -232,7 +236,7 @@
             </div>
         </div>
     </div>
-    <div class="version-info">© 2026 Okami-chan All Rights Reserved. Ver.202612210010</div>
+    <div class="version-info">© 2026 Okami-chan All Rights Reserved. Ver.202612290047</div>
   </div>
 
   <!-- 遠隔（オンライン対戦）の入口。中身の動きは js/online/online.js -->
@@ -1063,8 +1067,8 @@
 
   <div id="transition-curtain"></div>
 
-  <script src="js/core/config.js?v=df168410"></script>
-  <script src="js/core/data_local.js?v=849eeda4"></script>
+  <script src="js/core/config.js?v=4bf64f17"></script>
+  <script src="js/core/data_local.js?v=032f5790"></script>
   <script src="js/core/data.js?v=f6bb673a"></script>
   <!-- 入門の輪郭・髪・目・眉・鼻・口の絵。ここでは読まず、入門を開いた時に face_parts.js の loadArt が読む -->
   <link data-face-art href="js/room/hair_data.js?v=75efe87e">
@@ -1074,39 +1078,49 @@
   <link data-face-art href="js/room/mouth_data.js?v=145d53dc">
   <link data-face-art href="js/room/face_data.js?v=bf5cea3d">
   <script src="js/room/face_parts.js?v=8c15d08f"></script>
-  <script src="js/room/custom_rikishi.js?v=7d819eab"></script>
+  <script src="js/room/custom_rikishi.js?v=274e88fc"></script>
   <script src="js/room/kesho_paint.js?v=c0b99cb6"></script>
-  <script src="js/room/dressing.js?v=e8cf88de"></script>
-  <script src="js/room/gachanko.js?v=21c0e007"></script>
-  <script src="js/room/keiko.js?v=5817c82f"></script>
+  <script src="js/room/dressing.js?v=ef3a1472"></script>
+  <script src="js/room/gachanko.js?v=f67b9787"></script>
+  <script src="js/room/keiko.js?v=bcac1aa4"></script>
   <script src="js/room/shogo.js?v=e280abc3"></script>
-  <script src="js/core/settings.js?v=4c0cb032"></script>
+  <script src="js/room/shusse.js?v=dad0add0"></script>
+  <script src="js/room/shusse_basho.js?v=6fcae03a"></script>
+  <script src="js/room/shusse_action.js?v=d64c6cc8"></script>
+  <script src="js/room/shusse_stage.js?v=17f5ef52"></script>
+  <script src="js/room/shusse_scene.js?v=edb7ecb0"></script>
+  <script src="js/room/shusse_menu.js?v=43fea98e"></script>
+  <script src="js/room/shusse_nav.js?v=8b304543"></script>
+  <script src="js/room/shusse_meikan.js?v=ca22932b"></script>
+  <script src="js/core/settings.js?v=7117ba90"></script>
   <script src="js/core/coin.js?v=03608775"></script>
   <script src="js/ui/idle.js?v=da5a5146"></script>
-  <script src="js/ui/navigation.js?v=cdcfba0f"></script>
-  <script src="js/ui/keyconfig.js?v=38b6719c"></script>
-  <script src="js/ui/gamepad.js?v=ef92edb1"></script>
+  <script src="js/ui/navigation.js?v=25e7864a"></script>
+  <script src="js/ui/keyconfig.js?v=daf24855"></script>
+  <script src="js/ui/gamepad.js?v=911cc94e"></script>
   <script src="js/core/audio.js?v=5b6d4c22"></script>
   <script src="js/room/yomi_voice.js?v=ed8cbbd0"></script>
   <script src="js/game/skills.js?v=fee5bd1a"></script>
   <script src="js/game/player.js?v=ed9c4d09"></script>
   <script src="js/game/ai.js?v=7a561d71"></script>
-  <script src="js/online/netplay.js?v=0b90f888"></script>
+  <script src="js/online/netplay.js?v=6ea3d433"></script>
   <script src="js/online/netlog.js?v=3e9810b6"></script>
   <script src="js/online/online.js?v=a7ea907c"></script>
   <script src="js/ui/card_dock.js?v=9aee3708"></script>
-  <script src="js/ui/result_screen.js?v=a215f921"></script>
-  <script src="js/ui/ui.js?v=a7218170"></script>
+  <script src="js/ui/result_screen.js?v=5cddafcb"></script>
+  <script src="js/ui/ui.js?v=11a731de"></script>
   <script src="js/game/stages.js?v=d692054a"></script>
-  <script src="js/ui/terms.js?v=f740e6e4"></script>
-  <script src="js/game/game.js?v=71cc44db"></script>
+  <script src="js/ui/terms.js?v=71a17a9e"></script>
+  <script src="js/game/game.js?v=c3e7df67"></script>
   <script src="js/ui/team_ui.js?v=19c78294"></script>
   <script src="js/game/team_game.js?v=68bd4c6d"></script>
+  <script src="js/game/action_keys.js?v=373d2581"></script>
+  <script src="js/ui/free_cursor.js?v=13b9b432"></script>
   <script src="js/ui/touch.js?v=1ea75aff"></script>
   <script src="js/online/banzuke_list.js?v=71d2cbc3"></script>
   <script src="js/room/mail.js?v=8290dd80"></script>
   <script src="js/ui/header.js?v=3068a8a8"></script>
-  <script src="js/core/cloud_save.js?v=66724ef0"></script>
+  <script src="js/core/cloud_save.js?v=9f1e18c7"></script>
   <script src="js/ui/card_view.js?v=cba0402b"></script>
   <script src="js/dev/debug.js?v=0673c71c"></script>
   
@@ -1169,7 +1183,8 @@
             zagaku: () => window.open('manual.html', '_blank'),
             settei: () => settings.openMenu(),
             ongaku: () => game.ui.openMusicPlayer(),
-            meisei: () => Shogo.open()
+            meisei: () => Shogo.open(),
+            shusse: () => Shusse.open()
         },
         go(key) { const f = this.GO[key]; if (f) f(); },
         /** メニューから PRESS START の画面へ戻る */

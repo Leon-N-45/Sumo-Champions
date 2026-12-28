@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>スモチャン 遊び方（印刷用）</title>
+<!-- 会場に置く遊び方の紙（コントローラ・A4横1枚）。前の版は sumocham-wedding/controls_print.html。PDF の書き出し：
+     msedge --headless --print-to-pdf=asobikata.pdf --no-pdf-header-footer asobikata.html -->
+<link rel="stylesheet" href="../../css/webfonts.css">
+<style>
+    @font-face { font-family: 'tamanegi'; src: url('../../assets/fonts/tamanegi.ttf') format('truetype'); }
+    @page { size: 297mm 210mm; margin: 0; }
+    :root { --ink: #222; --paper: #fffdf7; --purple: #745399; --gap: 3.5mm; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; color: var(--ink); font-family: 'M PLUS Rounded 1c', sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .sheet { width: 297mm; height: 209.8mm; background: var(--paper); position: relative; padding: calc(7.7mm + var(--gap)); display: flex; flex-direction: column; overflow: hidden; }
+    .sheet::before, .sheet::after { content: ""; position: absolute; pointer-events: none; }
+    .sheet::before { inset: 4mm; border: 2.2mm solid #111; }
+    .sheet::after { inset: 7.2mm; border: 0.5mm solid #111; }
+
+    .head { display: flex; align-items: center; justify-content: space-between; padding: 0 4mm; margin-bottom: 2.5mm; }
+    .head img { height: 20mm; }
+    h1, h2, .tag { font-family: 'tamanegi', serif; font-weight: normal; line-height: 1; margin: 0; }
+    h1 { font-size: 12mm; letter-spacing: 2mm; }
+
+    .panel { flex: 1; min-height: 0; border: 0.8mm solid #333; border-radius: 4mm; background: #fff; overflow: hidden; display: flex; flex-direction: column; }
+    .tag { background: #333; color: #fff; font-size: 8mm; padding: 1.4mm 5mm 1.9mm; }
+    .body { flex: 1; display: grid; grid-template-columns: 1fr 1fr; column-gap: 13mm; align-items: center; padding: 1mm 6mm; }
+    .row { display: flex; align-items: center; justify-content: space-between; font-size: 8.4mm; font-weight: 800; line-height: 1.15; }
+    .row small { display: block; font-size: 4.8mm; font-weight: 500; color: #444; line-height: 1.35; margin-top: 0.6mm; white-space: nowrap; }
+    .keys { display: flex; gap: 1.6mm; align-items: center; flex: none; }
+    .btn, .key { display: inline-flex; align-items: center; justify-content: center; font-family: 'Shippori Mincho', serif; font-weight: 800; line-height: 1; }
+    .btn { width: 16mm; height: 16mm; border-radius: 50%; border: 0.45mm solid rgba(0,0,0,.45); box-shadow: 0 0.8mm 0 #a6a6a6; color: #fff; font-size: 9mm; }
+    .a { background: #d8312c; } .x { background: #2f5fc4; }
+    .key { height: 13mm; min-width: 18mm; padding: 0 3mm; border: 0.45mm solid #555; border-radius: 1.8mm; background: linear-gradient(#fff, #e9e9e9); box-shadow: 0 0.8mm 0 #777; font-size: 7.4mm; }
+
+    .foot { margin-top: var(--gap); display: grid; grid-template-columns: 0.94fr 1.06fr; gap: var(--gap); }
+    .box { border: 0.5mm solid #333; border-radius: 3mm; background: #fff; padding: 3mm 5mm 2.6mm; font-size: 5.1mm; line-height: 1.55; white-space: nowrap; }
+    .box.wide { grid-column: 1 / -1; }
+    /* 文の中のボタン */
+    .box .btn, .box .key { height: 1.36em; font-size: 1em; margin: 0 0.8mm; vertical-align: -0.17em; box-shadow: 0 0.4mm 0 #8a8a8a; }
+    .box .btn { width: 1.36em; font-size: 0.98em; }
+    .box .key { min-width: 1.75em; padding: 0 1.2mm; }
+    h2 { font-size: 7.4mm; color: var(--purple); margin-bottom: 1.2mm; }
+    b, dt { font-weight: 800; }
+    dl { display: grid; grid-template-columns: max-content 1fr; column-gap: 3mm; margin: 0; }
+    dd { margin: 0; }
+</style>
+</head>
+<body>
+<section class="sheet">
+    <div class="head"><img src="../../assets/img/ui/title_logo.png" alt="スモチャン"><h1>遊び方</h1></div>
+
+    <div class="panel">
+        <div class="tag">戦い方</div>
+        <div class="body">
+            <div class="row"><div>移動・張り手<small>土俵上を動き回ります。<br>相手に触れると張り手をします。</small></div><div class="keys"><span class="key">←・→</span></div></div>
+            <div class="row"><div>溜める<small>押したままでチャージをします。<br>一定数溜めると必殺技が使えます。</small></div><div class="keys"><span class="btn a">A</span></div></div>
+            <div class="row"><div>いなし<small>相手の張り手をかわします。<br>失敗すると隙を晒してしまいます。</small></div><div class="keys"><span class="btn x">X</span></div></div>
+            <div class="row"><div>掴む<small>近くの相手のまわしを掴みます。<br>失敗すると隙を晒してしまいます。</small></div><div class="keys"><span class="key">R</span></div></div>
+        </div>
+    </div>
+
+    <div class="foot">
+        <div class="box">
+            <h2>初手じゃんけん</h2>
+            取組の始めに、3つの手から1つを選びます。
+            <dl>
+                <dt>ぶつかり</dt><dd><span class="key">←・→</span>を押す。<b>掴み</b>に勝ちます。</dd>
+                <dt>掴み</dt><dd><span class="key">R</span>を押す。<b>いなし</b>に勝ちます。</dd>
+                <dt>いなし</dt><dd><span class="btn x">X</span>を押す。<b>ぶつかり</b>に勝ちます。</dd>
+            </dl>
+        </div>
+        <div class="box">
+            <h2>必殺技</h2>
+            <dl>
+                <dt>ぶちかまし</dt><dd><b>50%以上</b>溜めて、<span class="btn a">A</span>＋<span class="key">←・→</span>。<br>触れた相手を<b>前方に</b>突き飛ばします。</dd>
+                <dt>掴み投げ</dt><dd><b>75%以上</b>溜めて、<span class="btn a">A</span>＋<span class="btn x">X</span>。<br>近くにいる相手を<b>後方に</b>投げ飛ばします。</dd>
+            </dl>
+        </div>
+        <div class="box wide">
+            <h2>四つ相撲</h2>
+            <dl>
+                <dt>掴んだら</dt><dd><span class="key">←・→</span>を押して土俵の外へ運びましょう。</dd>
+                <dt>掴まれたら</dt><dd>① <b>任意のボタンを連打</b>して振りほどきます。　② <b>50%以上</b>溜めて<span class="key">R</span>を押すと掴み返します。</dd>
+                <dt>がっぷり四つ</dt><dd>互いに掴むとミニゲーム開始。<b>勝った方が有利に</b>。</dd>
+            </dl>
+        </div>
+    </div>
+</section>
+</body>
+</html>

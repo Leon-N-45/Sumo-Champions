@@ -1,0 +1,71 @@
+/* =========================================================
+   コントローラ・キーで選んでいる物（.nav-focus）と、力士選択の軍配のカーソル（js/ui/free_cursor.js）
+   枠や光は足さない。物そのものが持ち上がって大きくなり、ゆっくり息をするように動く（色は各画面の css で紫に）
+   ========================================================= */
+.nav-focus { outline: none !important; animation: navBreath 1.3s ease-in-out infinite alternate; z-index: 3; }
+@keyframes navBreath { from { scale: 1.02; } to { scale: 1.07; } }
+/* 横に長い一覧の行・大きな欄は、広げるとはみ出すので控えめに */
+:is(.create-list-item, .track-item, .st-item, .st-sysbtn, .kk-item, .ss-slot, .sg-item, .dr-fcard, .stage-card, #preview-dress, input).nav-focus { animation-name: navBreathS; }
+@keyframes navBreathS { from { scale: 1; } to { scale: 1.02; } }
+/* 白い札は紫に、字は白に */
+:is(.kc-bind, .gc-sub, .gc-cbtn, .ss-slot-empty, .ss-dcard, .ss-inj-c, .ss-skill-btn, .ss-reg-slot, .ss-del:not(.armed)).nav-focus { background: #745399 !important; color: #fff !important; }
+:is(.gc-sub, .gc-cbtn, .ss-slot-empty, .ss-dcard, .ss-inj-c, .ss-reg-slot).nav-focus * { color: #fff !important; }
+/* 操作設定：紫は「いまの設定」の色なので、選んでいる所は朱色 */
+:is(.kc-mode, .kc-preset).nav-focus { background: #b8322b !important; border-color: #7d1f1a !important; color: #fff !important; }
+.kc-preset.nav-focus * { color: #fff !important; }
+/* 元から色の付いた札：大きく持ち上げて、下に濃い影 */
+:is(.gc-pull, .st-menu, .ss-dcard, .ss-level, .ss-slot, .ss-meet-card, .ss-cmd, .ss-mk, .st-mates-btn, .st-next).nav-focus { translate: 0 -8px; box-shadow: 6px 16px 0 rgba(0, 0, 0, 0.28) !important; }
+.gc-pull { transition: translate 0.14s; }
+.gc-pull.nav-focus { animation-name: navBreathL; }
+/* 相撲形式の欄 */
+:is(#format-popover, #team-format-popover) :is(input[type="checkbox"], .fmt-count-btn).nav-focus { outline: none; animation-name: navBreathL; }
+@keyframes navBreathL { from { scale: 1.12; } to { scale: 1.22; } }
+#team-format-popover .popover-row .pop-ctl select.nav-focus { outline: none; }
+.fmt-sel-opt.nav-focus, .rule-help.nav-focus { background: #745399; color: #fff; }
+.switch:has(> input.nav-focus) .slider { box-shadow: none !important; }
+.switch:has(> input.nav-focus) { animation: navBreathL 1.3s ease-in-out infinite alternate; }
+.skill-zoom.nav-focus, .icon-detail-btn.nav-focus { animation-name: navBreathX; opacity: 1; visibility: visible; }
+@keyframes navBreathX { from { scale: 1.25; } to { scale: 1.45; } }
+
+/* --- メニュー：選んだ札だけが動き出す。ほかの札は少しだけ暗く --- */
+#main-menu .mm-btn { transition: transform 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.4), filter 0.16s, box-shadow 0.16s, background-color 0.12s; }
+#main-menu:has(.mm-btn.nav-focus) .mm-btn:not(.nav-focus) { filter: brightness(0.8); }
+#main-menu:has(.mm-btn.nav-focus) .mm-dantai:not(.nav-focus) { filter: brightness(0.8) drop-shadow(8px 10px 0 rgba(0, 0, 0, 0.2)); }
+#main-menu .mm-btn.nav-focus { z-index: 6; filter: none; }
+/* 個人戦：俵の縄が回る */
+#main-menu .mm-kojin.nav-focus { z-index: 1; animation-name: navBreathS; }   /* 団体戦の字に重ならないよう、手前には出さない */
+.mm-kojin.nav-focus .mm-tawara, .mm-dantai.nav-focus .mm-team-svg { animation: mmTurn 16s linear infinite; }
+@keyframes mmTurn { to { rotate: 360deg; } }
+/* 団体戦：輪になった三人が回る */
+#main-menu .mm-dantai.nav-focus { filter: drop-shadow(12px 16px 0 rgba(0, 0, 0, 0.22)); }
+/* 遠隔の帯：左へ大きく飛び出し、光の筋が走る */
+#main-menu :is(.mm-official, .mm-free, .mm-banzuke).nav-focus { transform: skewX(-12deg) translateX(-38px); box-shadow: 18px 16px 0 rgba(0, 0, 0, 0.24); }
+:is(.mm-official, .mm-free, .mm-banzuke)::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0; transform: none; background: linear-gradient(90deg, transparent 40%, rgba(255, 255, 255, 0.32) 50%, transparent 60%) no-repeat 0 0 / 300% 100%; }
+:is(.mm-official, .mm-free, .mm-banzuke).nav-focus::before { opacity: 1; animation: mmSweep 1.9s ease-in-out infinite; }
+@keyframes mmSweep { from { background-position: 100% 0; } 70%, to { background-position: 0 0; } }
+/* 出世街道・部屋の札：持ち上がる */
+#main-menu .mm-shusse.nav-focus { transform: rotate(-4deg) translate(-6px, -16px); box-shadow: 16px 20px 0 rgba(0, 0, 0, 0.24); }
+#main-menu .mm-heya.nav-focus { transform: translateY(-7px); box-shadow: 0 0 0 5px #1d1a17, inset 0 0 0 4px #745399, inset 0 0 0 6px #fff, 10px 14px 0 5px rgba(0, 0, 0, 0.24); }
+
+/* --- 力士選択：1P・2P の軍配。細い棒の先が指す所。マスの鉤は css/ui.css の .nav-cursor --- */
+.nav-cursor.pointed .nav-cursor-tag { display: none; }
+.free-cursor { position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 100002; pointer-events: none; display: none; }
+.free-cursor.on { display: block; }
+.free-cursor.p1 { --c: var(--p1-color, #1f5fd0); } .free-cursor.p2 { --c: var(--p2-color, #d02020); }   /* マスの枠と同じ色 */
+.nc-ptr {
+    --w: calc(26px * var(--s, 1)); position: absolute; left: calc(var(--w) * -0.5); top: 0; width: var(--w); height: calc(var(--w) * 670 / 430); overflow: visible;
+    transform-origin: 50% 0; rotate: -40deg; filter: drop-shadow(1px 3px 2px rgba(0, 0, 0, 0.45));
+}
+.gb-out { fill: #0c0b0a; stroke: #0c0b0a; stroke-width: 42; stroke-linejoin: round; }
+.gb-out path:not(:first-child) { stroke-width: 34; }
+.gb-fan { stroke: #e3b13a; stroke-width: 20; stroke-linejoin: round; }
+.gb-cord { fill: none; stroke: var(--c); stroke-width: 20; }
+.free-cursor { --c1: color-mix(in srgb, var(--c) 88%, #fff); --c2: color-mix(in srgb, var(--c) 80%, #000); }
+.nc-ptr text { fill: #fff; stroke: #0c0b0a; stroke-width: 44; stroke-linejoin: round; paint-order: stroke; text-anchor: middle; rotate: 40deg; transform-box: fill-box; transform-origin: 50% 50%; font: 900 225px 'M PLUS Rounded 1c', sans-serif; letter-spacing: -8px; }
+.free-cursor.press .nc-ptr { animation: fcPress 0.18s ease-out; }
+@keyframes fcPress { 40% { rotate: -22deg; } }
+
+/* 取組の下の欄：操作の説明の高さは、キーボードとコントローラで違う。左右をいつも同じ高さに */
+#p1-controls, #p2-controls { height: 164px; grid-template-rows: 100%; }
+/* 肩のボタンなど、名前が2文字以上のボタンは丸にしない */
+.pad-layout .key.mini-key.pad-wide { width: auto; min-width: 26px; padding: 0 6px; border-radius: 6px; }

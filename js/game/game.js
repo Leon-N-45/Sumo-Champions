@@ -148,9 +148,9 @@ class GameManager {
     sampleInput() {
         // スマホの指のボタンを、この刻みのキーにする（js/ui/touch.js）
         if (typeof TouchPad !== 'undefined') TouchPad.beforeSample(this);
-        const codes = new Set([...Object.values(this.p1.controls), ...Object.values(this.p2.controls)]);
-        const now = new Set();
-        codes.forEach(c => { if (this.keys.has(c) || this.tapped.has(c)) now.add(c); });
+        const now = new Set(), has = c => this.keys.has(c) || this.tapped.has(c);
+        // 組まれている間は、どのボタンも振りほどきの連打に数える（js/game/action_keys.js）
+        [[this.p1, this.p2], [this.p2, this.p1]].forEach(([p, o]) => ActionKeys.names(this, p.id, p, o, has).forEach(n => now.add(p.controls[n])));
         this.tapped.clear();
         this.setFrameInput(now);
     }
@@ -409,7 +409,7 @@ class GameManager {
     // ---------------------------------------------------------------
     /** 能力調整を使うか（個人戦の「相撲形式」で選ぶ。団体戦では使わない） */
     statAdjustOn() {
-        if (this.keikoOn()) return false;
+        if (this.keikoOn() || this.shusseOn()) return false;
         // 団体戦は団体戦の相撲形式の設定、個人戦は個人戦の設定
         if (this.state.isTeamMode) return !!document.getElementById('team-adjust-check')?.checked;
         return !!document.getElementById('adjust-check')?.checked;
@@ -417,21 +417,28 @@ class GameManager {
 
     /** 稽古（js/room/keiko.js）の取組の間か */
     keikoOn() { return typeof Keiko !== 'undefined' && Keiko.active; }
+    /** 出世街道（js/room/shusse_basho.js）の取組の間か */
+    shusseOn() { return typeof Shusse !== 'undefined' && Shusse.active; }
+
+    /** 個人戦の勝星の字（出世街道は、その場所の○勝○敗） */
+    winText(side) { return this.shusseOn() ? Shusse.boutRecord(side, this.state.wins) : this.state.wins[side] + '勝'; }
 
     /** 相撲形式の「ゲキセンモード」（お互いの体力を1にする） */
     oneHitOn() {
         if (this.keikoOn()) return !!(Keiko.lesson && Keiko.lesson.oneHit);   // 稽古は「ゲキセン」の時だけ
+        if (this.shusseOn()) return false;
         return !!document.getElementById(this.state.isTeamMode ? 'team-onehit-check' : 'onehit-check')?.checked;
     }
     /** 相撲形式の「初手じゃんけん」（切ると立ち合いのじゃんけん無し。稽古はゲキセンの時だけ無し） */
     jankenOn() {
-        if (this.keikoOn()) return true;
+        if (this.keikoOn() || this.shusseOn()) return true;
         const el = document.getElementById(this.state.isTeamMode ? 'team-janken-check' : 'janken-check');
         return el ? el.checked : true;
     }
     /** 相撲形式の「ギノウ」（切ると技能が働かない） */
     skillsOn() {
         if (this.keikoOn()) return false;
+        if (this.shusseOn()) return true;
         const el = document.getElementById(this.state.isTeamMode ? 'team-skill-check' : 'skill-check');
         return el ? el.checked : true;
     }
@@ -461,6 +468,7 @@ class GameManager {
 
     kyujo() {
         if (this.keikoOn()) { Keiko.quit(); return; }   // 稽古は一覧へ戻る
+        if (this.shusseOn()) { Shusse.onKyujo(); return; }   // 出世街道：その一番は不戦敗で、出世街道へ戻る
         if (typeof SoundFX !== 'undefined') { SoundFX.stopBGM(); if (SoundFX.stopVoices) SoundFX.stopVoices(); }
         if(this.autoAdvanceTimer) clearInterval(this.autoAdvanceTimer);
         if(this.finalAdvanceTimer) clearInterval(this.finalAdvanceTimer);
@@ -611,6 +619,11 @@ class GameManager {
             p1IsCPU = false; p2IsCPU = true; p2Level = Keiko.cpuLevel();
             this.state.matches = 99; this.state.deuce = false; this.state.stageChoice = 'normal';
         }
+        // 出世街道：自分は人、相手は CPU（強さは難易度と相手の段）。15日のうちの1番。土俵はふつう
+        if (this.shusseOn()) {
+            p1IsCPU = false; p2IsCPU = true; p2Level = Shusse.applyBoutSettings(this).p2Level;
+            this.state.matches = 15; this.state.deuce = false; this.state.stageChoice = 'normal';
+        }
         // 団体戦：出場中の力士のスロット設定（人間/CPU・段位）で上書き
         if (this.state.isTeamMode && this.state.teamCPUOverride) {
             p1IsCPU = this.state.teamCPUOverride.p1.isCPU;
@@ -638,6 +651,7 @@ class GameManager {
         this.p1.cpuLevel = p1Level;
         this.p2.cpuLevel = p2Level;
         this.state.current=1; this.state.wins={p1:0,p2:0}; this.state.inDecider = false;
+        if (this.shusseOn() && Shusse.bout) this.state.current = Shusse.bout.day + 1;   // 出世街道：○日目の名前（初日・中日・千秋楽）
         this.state.history = [];   // 取組ごとの記録（リザルトの星取表。js/ui/result_screen.js）
         this.state.dcStart = (typeof DosuCoin !== 'undefined') ? DosuCoin.state().balance : 0;   // この試合でもらったドスコイン（リザルトでまとめて出す）
         this.state.deciderRound = 0;
@@ -780,8 +794,8 @@ class GameManager {
             this.ui.els.p1Wins.textContent = window.teamGame.state.teamWins.p1 + '勝';
             this.ui.els.p2Wins.textContent = window.teamGame.state.teamWins.p2 + '勝';
         } else {
-            this.ui.els.p1Wins.textContent = this.state.wins.p1 + '勝';
-            this.ui.els.p2Wins.textContent = this.state.wins.p2 + '勝';
+            this.ui.els.p1Wins.textContent = this.winText('p1');
+            this.ui.els.p2Wins.textContent = this.winText('p2');
         }
 
         const resOverlay = document.getElementById('result-overlay');
@@ -3304,8 +3318,8 @@ class GameManager {
             this.ui.els.p1Wins.textContent = p1TempWin + '勝';
             this.ui.els.p2Wins.textContent = p2TempWin + '勝';
         } else {
-            this.ui.els.p1Wins.textContent = this.state.wins.p1 + '勝';
-            this.ui.els.p2Wins.textContent = this.state.wins.p2 + '勝';
+            this.ui.els.p1Wins.textContent = this.winText('p1');
+            this.ui.els.p2Wins.textContent = this.winText('p2');
         }
         this.ui.draw(this.p1, this.p2);
         this.ui.setGyojiImage('syoubuari');
@@ -3328,6 +3342,8 @@ class GameManager {
         if (this.state.aborted) return;
         this.ui.els.res.classList.add('visible');
         document.getElementById('kimarite-display').textContent=`決まり手：${kimarite}`; document.getElementById('win-message').textContent=`${wName}の勝ち！`;
+        // 出世街道：続けて次の一番へ（千秋楽の後に出世街道の画面へ。ボタン・優勝の画面は出さない）
+        if (this.shusseOn()) { document.getElementById('next-btn').style.display = 'none'; Shusse.onBoutEnd(this, wId, kimarite); return; }
 
         const btn = document.getElementById('next-btn');
 

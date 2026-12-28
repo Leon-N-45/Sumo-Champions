@@ -390,6 +390,7 @@ const Gachanko = {
 
     async start(n) {
         if (this.busy) return;
+        this._last = n;   // コントローラ：次も同じボタンを選んだ状態にする
         const cost = this.COST * n, bal = DosuCoin.balance();
         if (bal < cost) { this.say(`ドスコインが足りません（${n}回：${cost}DC／持っている数：${bal}DC）`); return; }
         const results = this.pull(n);

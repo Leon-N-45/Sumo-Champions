@@ -278,27 +278,26 @@ class UIManager {
             <span style="font-size:1.8rem; color:#fff; margin-top:14px;">コスト：${charData['コスト'] || 0}</span>`;
     }
 
+    /** 立ち姿の体の縦横の倍率と、顔の高さ・大きさ（戦闘と同じ）。出世街道の場面でも使う（js/room/shusse_stage.js） */
+    standLook(c) {
+        const h = c.height || 3, s = bodyScale(c.weight || 3, h);   // 体重→横幅・身長→縦幅
+        const top = { 1: -8, 2: -25, 3: -38, 4: -60, 5: -75 }[h] ?? -35;
+        // headTop：縦に大きく見せた分だけ上げる
+        return { scaleX: s.x, scaleY: s.y, headTop: Math.round(top - bodyHeadLift(h, 146.5)), headScale: (BATTLE_HEAD_SCALE * headSizeMul(h)).toFixed(3) };
+    }
+
     // 戦闘画面と同じ見た目（顔＋体・同サイズ）の力士スプライトHTMLを生成（結果画面コーナー用）
     buildBattleSprite(charId, side, isCPU = false) {
         const c = (typeof RIKISHI_DATA !== 'undefined') ? RIKISHI_DATA.find(d => d.id === charId) : null;
         if (!c) return '';
         const bodyImg = Dressing.bodySrc(bodyImageFile(side === 'p1' ? 'p1' : 'p2', isCPU, c), c.id, side === 'p1' ? 'p1' : 'p2');
         const faceSrc = this.getImagePath(c.img);
-        const w = c.weight || 3;
-        const h = c.height || 3;
-        const { x: scaleX, y: scaleY } = bodyScale(w, h);   // 体重→横幅・身長→縦幅（戦闘と同じ）
-        let headTop = -35;               // 顔の位置（戦闘と同じ）
-        if (h === 1) headTop = -8;
-        else if (h === 2) headTop = -25;
-        else if (h === 3) headTop = -38;
-        else if (h === 4) headTop = -60;
-        else if (h === 5) headTop = -75;
-        headTop = Math.round(headTop - bodyHeadLift(h, 146.5));   // 縦に大きく見せた分だけ上げる
+        const { scaleX, scaleY, headTop, headScale } = this.standLook(c);
         const breathDur = (typeof speedAnimDuration === 'function') ? speedAnimDuration(c.speed) : 1.2;
         return `<div class="rikishi" style="position:relative; bottom:auto; left:auto; width:130px; height:160px;">
             <div class="rikishi-body" style="animation: idleBreath ${breathDur}s infinite ease-in-out;">
                 <img src="${bodyImg}" class="body-img" style="transform: scale(${scaleX}, ${scaleY}); transform-origin: bottom center;">
-                <div class="head" style="background-image:url('${faceSrc}'); top:${headTop}px; transform:translateX(-50%) scale(${(BATTLE_HEAD_SCALE * headSizeMul(h)).toFixed(3)}); transform-origin:center bottom;">${typeof Dressing !== 'undefined' ? Dressing.headInner(c.id, faceSrc, side === 'p1' ? 'p1' : 'p2') : ''}</div>
+                <div class="head" style="background-image:url('${faceSrc}'); top:${headTop}px; transform:translateX(-50%) scale(${headScale}); transform-origin:center bottom;">${typeof Dressing !== 'undefined' ? Dressing.headInner(c.id, faceSrc, side === 'p1' ? 'p1' : 'p2') : ''}</div>
             </div>
         </div>`;
     }
@@ -659,11 +658,11 @@ class UIManager {
         const labels = GamepadInput.faceLabels(pad);
         const roles = GamepadInput.actionButtons(pad, playerId);   // 操作設定の割り当て（無ければ配置に合わせた標準）
         // 任天堂配置はSFCと同じ色（A赤・B黄・X青・Y緑）で塗る
-        const color = i => GamepadInput.isNintendo(pad) ? ` sfc-${labels[i].toLowerCase()}` : '';
+        const color = i => i <= 3 && GamepadInput.isNintendo(pad) ? ` sfc-${labels[i].toLowerCase()}` : '';
         const attrs = i => `data-pad="${playerId}" data-btn="${i}"`;
         // ボタン番号は位置で決まる（0=下、1=右、2=左、3=上）
         const face = (i, pos) => `<span class="key block-key pad-face pad-${pos}${color(i)}" ${attrs(i)}>${labels[i]}</span>`;
-        const mini = i => `<span class="key mini-key pad-mini${color(i)}" ${attrs(i)}>${labels[i]}</span>`;
+        const mini = i => `<span class="key mini-key pad-mini${color(i)}${i > 3 ? ' pad-wide' : ''}" ${attrs(i)}>${GamepadInput.buttonName(pad, i)}</span>`;
 
         const visual = `
             <div class="pad-visual">
@@ -678,6 +677,7 @@ class UIManager {
             <div class="key-desc-list">
                 <div><span class="key-area">${mini(roles.down[0])}</span> 溜め</div>
                 <div><span class="key-area">${mini(roles.up[0])}</span> いなし</div>
+                <div><span class="key-area">${roles.g.slice(0, 2).map(mini).join('')}</span> 掴む</div>
                 <div><span class="key-area"><span class="key mini-key" data-code="${c.l}">←</span><span class="key mini-key" data-code="${c.r}">→</span></span> 移動</div>
             </div>`;
 
@@ -2212,7 +2212,31 @@ class UIManager {
         });
     }
 
+    /** 技能の説明を開く・閉じる（説明の無いカードなら何もしない） */
+    toggleSkill(box, open) {
+        if (!box || !box.querySelector('.skill-detail')) return false;
+        box.classList.toggle('show-skill', open);
+        return true;
+    }
+
+    /** その場所にあるカード（力士選択のカードと、団体戦の詳細カード）。カードは押しても素通りする作り（pointer-events: none）なので、場所で調べる。el はその場所の一番手前の物 */
+    cardAt(el, x, y) {
+        return [...document.querySelectorAll('#preview-p1, #preview-p2, #preview-detailview')].find(box => {
+            const r = box.getBoundingClientRect(), root = box.closest('.screen, .char-detail-overlay');
+            return r.width && this.isHit(x, y, r) && root && root.contains(el);
+        }) || null;
+    }
+    /** その場所がカードの絵の窓の中なら、そのカード。窓は 400×600 のカードの 56,137 から 288×299（css/ui.css の .skill-detail と同じ） */
+    cardArtBox(el, x, y) {
+        const box = el && !el.closest('button, a, input, select, .switch-wrapper') && this.cardAt(el, x, y);
+        if (!box) return null;
+        const r = box.getBoundingClientRect(), k = r.width / box.offsetWidth, u = (x - r.left) / k, v = (y - r.top) / k;
+        return u >= 56 && u <= 344 && v >= 137 && v <= 436 ? box : null;
+    }
+
     initDraggableIcons() {
+        // カードの力士を押すと、技能の説明を出す（虫眼鏡と同じ）
+        document.addEventListener('click', e => { const box = this.cardArtBox(e.target, e.clientX, e.clientY); if (box) this.toggleSkill(box); });
         const ghost = document.getElementById('drag-ghost');
         let isDragging = false; let dragId = null; let dragSource = null;
 
@@ -2315,7 +2339,7 @@ class UIManager {
 
         let switchHtml = `
             <div class="cpu-switch-container ${playerId}-switch">
-                <div class="switch-wrapper">
+                <div class="switch-wrapper" onclick="if (!event.target.closest('.switch')) this.querySelector('input').click()">
                     <span class="player-label-text">${(typeof Online !== 'undefined' && Online.active && Online.connected && Online.mode === 'friend') ? (playerId === Online.side ? (playerId === 'p1' ? 'Player1' : 'Player2') : 'Friend') : (playerId === 'p1' ? 'Player1' : 'Player2')}</span>
                     <label class="switch">
                         <input type="checkbox" id="cpu-toggle-${playerId}" onchange="game.toggleCPU('${playerId}', this.checked)" ${checked}>
@@ -3312,7 +3336,7 @@ const RuleHelp = {
         'deuce-check': '全部取り終えて勝った数が並んだ時に、優勝決定戦を行います。決定戦は2勝の差がつくまで続きます。切ると、並んだ時は引き分けで終わります。',
         'adjust-check': '全員の強さを50、コストを2にそろえます。力士ごとの得意・不得意は残ります。',
         'onehit-check': 'お互いのタイリョクを1にして、初手じゃんけん無しで始めます。',
-        'janken-check': '立ち合いで、つかみ・かわし・ぶつかりのじゃんけんをします。切ると、じゃんけん無しで始めます（ゲキセン形式の時はいつも無し）。',
+        'janken-check': '立ち合いで、ぶつかり・掴み・いなしのじゃんけんをします。切ると、じゃんけん無しで始めます（ゲキセン形式の時はいつも無し）。',
         'skill-check': '切ると、力士のギノウが働かなくなります。',
         'stage-menu-btn': '土俵の決め方を変えます。→ を押すと、選べる物が出ます。',
         'random-stage-check': '土俵を選ばずに、ランダムな土俵で戦います。',
@@ -3322,7 +3346,7 @@ const RuleHelp = {
         'team-dup-select': '「あり」にすると、同じ組に同じ力士を入れられます。',
         'team-adjust-check': '全員の強さを50、コストを2にそろえます。力士ごとの得意・不得意は残ります。',
         'team-onehit-check': 'お互いのタイリョクを1にして、初手じゃんけん無しで始めます。',
-        'team-janken-check': '立ち合いで、つかみ・かわし・ぶつかりのじゃんけんをします。切ると、じゃんけん無しで始めます（ゲキセン形式の時はいつも無し）。',
+        'team-janken-check': '立ち合いで、ぶつかり・掴み・いなしのじゃんけんをします。切ると、じゃんけん無しで始めます（ゲキセン形式の時はいつも無し）。',
         'team-skill-check': '切ると、力士のギノウが働かなくなります。',
         'team-stage-menu-btn': '土俵の決め方を変えます。→ を押すと、選べる物が出ます。',
         'team-random-stage-check': '土俵を選ばずに、ランダムな土俵で戦います。',

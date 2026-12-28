@@ -97,15 +97,16 @@ const GamepadInput = {
         const faceU = !menuMode && this._any(pad, roles.up);
         const faceD = !menuMode && this._any(pad, roles.down);
 
-        // 十字キー・スティックの上は、画面操作のカーソル移動にだけ使う。
-        // 取組中に上でいなしが暴発しないよう、いなしは face ボタンだけで出す。
+        // 十字キー・スティックの上下は、画面操作のカーソル移動にだけ使う。
+        // 取組中にいなし・溜めが暴発しないよう、どちらもボタンだけで出す。
         const stickU = menuMode && (ay <= -dz || this._btn(pad, 12) || hat.u);
+        const stickD = menuMode && (ay >= dz || this._btn(pad, 13) || hat.d);
 
         return {
             l: ax <= -dz || this._btn(pad, 14) || hat.l,
             r: ax >= dz || this._btn(pad, 15) || hat.r,
             u: stickU || faceU,
-            d: ay >= dz || this._btn(pad, 13) || hat.d || faceD,
+            d: stickD || faceD,
             // 組む：肩のボタン（L・R・ZL・ZR のどれでも）。画面操作中は使わない
             g: !menuMode && this._any(pad, roles.g)
         };
@@ -155,6 +156,21 @@ const GamepadInput = {
             document.querySelectorAll(`[data-pad="${playerId}"][data-btn="${i}"]`)
                 .forEach(el => el.classList.toggle('key-pressed', on));
         }
+    },
+
+    // 前に見た時に押していた物（振りほどきの連打を数えるため）
+    _was: { p1: new Set(), p2: new Set() },
+    /** 取組中：どれかのボタン・十字キー・スティックを新しく押したら知らせる（START・SELECT は除く。js/game/action_keys.js） */
+    _countPresses(playerId, pad) {
+        const now = new Set(), was = this._was[playerId];
+        if (pad) {
+            pad.buttons.forEach((b, i) => { if (i !== 8 && i !== 9 && this._btn(pad, i)) now.add(i); });
+            const h = this.readHat(pad), ax = pad.axes[0] || 0, ay = pad.axes[1] || 0, dz = this.deadzone;
+            Object.entries({ l: h.l || ax <= -dz, r: h.r || ax >= dz, u: h.u || ay <= -dz, d: h.d || ay >= dz }).forEach(([k, v]) => { if (v) now.add(k); });
+            const fresh = [...now].filter(k => !was.has(k)), roles = this.actionButtons(pad, playerId), grip = [...roles.down, ...roles.g];
+            if (fresh.length) ActionKeys.padPress(playerId, fresh.filter(k => grip.includes(k)).length);
+        }
+        this._was[playerId] = now;
     },
 
     _any(pad, indexes) {
@@ -251,7 +267,7 @@ const GamepadInput = {
     _send(code, type, playerId) {
         if (!code) return;
         const ev = new KeyboardEvent(type, { code, bubbles: true, cancelable: true });
-        // どのプレイヤーのパッドか（スタートで詳細カードを開く時に、その人のカーソルを使うため）
+        // どのプレイヤーのパッドか（セレクトで詳細カードを開く時などに、その人のカーソルを使うため）
         if (playerId) ev.padPlayer = playerId;
         document.dispatchEvent(ev);
     },
@@ -266,9 +282,14 @@ const GamepadInput = {
     poll() {
         if (typeof game === 'undefined' || !game) return;
         // キーコンフィグの入力待ち中は、パッドで誤って上書きしない
-        if (typeof settings !== 'undefined' && settings.waitingForKey) return;
+        if (typeof settings !== 'undefined' && settings.waitingForKey) { this._waitRelease = true; return; }
 
         const pads = this.getPads();
+        // 割り当てに使ったボタンが、そのまま決定・取消にならないよう、全部放すまで待つ
+        if (this._waitRelease) {
+            if (pads.some(p => p.buttons.some((b, i) => this._btn(p, i)))) return;
+            this._waitRelease = false;
+        }
         // コントローラが1台もつながっていなければ何もしない（外れた直後は、押しっぱなしを解除する）
         if (!pads.length) {
             if (this._hadPads) { this._releaseAll(); this._hadPads = false; }
@@ -296,12 +317,13 @@ const GamepadInput = {
             const held = this._held[playerId];
 
             ['l', 'r', 'u', 'd', 'g'].forEach(dir => { if (controls[dir]) this._apply(held, dir, dirs[dir], controls[dir]); });
+            this._countPresses(playerId, onMenu ? null : pad);
             this._highlightFace(playerId, pad);
 
-            // スタートボタンは Esc と同じ（取組中の中断メニュー、団体戦の力士選択では詳細カードを開閉する）
+            // スタートボタンは Esc と同じ（取組中の中断メニュー）。力士選択では取組開始（MenuNav.handleStart）
             this._apply(held, 'start', !!(pad && this._btn(pad, 9)), 'Escape', playerId);
-            // セレクトボタンは専用のコードで流す（勝ち抜きの選出発表のスキップに使う）
-            this._apply(held, 'select', !!(pad && this._btn(pad, 8)), this.SELECT_CODE);
+            // セレクトボタンは専用のコードで流す（勝ち抜きの選出発表のスキップ、力士選択の技能の説明・詳細カード）
+            this._apply(held, 'select', !!(pad && this._btn(pad, 8)), this.SELECT_CODE, playerId);
 
             // 決定・取消は画面操作中のみ。取組中は face ボタンをいなし・溜めに使う
             const confirmOn = onMenu && pad ? this.isConfirm(pad) : false;

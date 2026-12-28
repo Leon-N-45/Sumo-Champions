@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>出世街道のモブ力士の顔を作る</title>
+<!--
+  tools/make_mobs.js が、見えない Edge で開いて使う画面。
+  /job から { mobs: [{ id, name, recipe | null, seed }] } を受け取り、
+  レシピの無いモブは seed から顔のレシピを作る（入門の「おまかせ」js/room/face_parts.js の randomRecipe を力士向けに絞った物）。
+  顔は入門の「パーツで作る」と同じく 640×640（320 の座標を 2 倍の細かさ）で描き、WebP にして
+  { faces: { id: { recipe, webp } }, sheet: 一覧の PNG } を /result へ送る。
+-->
+<link data-face-art href="../js/room/hair_data.js">
+<link data-face-art href="../js/room/eye_data.js">
+<link data-face-art href="../js/room/brow_data.js">
+<link data-face-art href="../js/room/nose_data.js">
+<link data-face-art href="../js/room/mouth_data.js">
+<link data-face-art href="../js/room/face_data.js">
+<script src="../js/room/face_parts.js"></script>
+</head>
+<body>
+<pre id="out"></pre>
+<script>
+// 決まった種から毎回同じ数を出す乱数（mulberry32）
+function seeded(seed) {
+    let a = seed >>> 0;
+    return () => {
+        a = (a + 0x6D2B79F5) >>> 0;
+        let t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}
+
+/** 力士らしい顔のレシピ（randomRecipe と同じ作りで、髪はまげ中心・目を閉じた顔は出さない） */
+function mobRecipe(seed) {
+    const rnd = seeded(seed);
+    const F = FaceParts;
+    const pick = a => a[Math.floor(rnd() * a.length)];
+    const between = (a, b) => a + rnd() * (b - a);
+    return {
+        face: { type: pick(F.TYPES.face)[0], color: pick(F.COLORS.face.slice(0, 6)), w: +between(0.94, 1.08).toFixed(2), h: +between(0.96, 1.05).toFixed(2) },
+        hair: { type: pick(['chonmage', 'chonmage', 'chonmage', 'chonmage', 'chonmage', 'chonmage', 'oicho', 'oicho', 'zanbara', 'bozu']), color: pick(F.COLORS.hair.slice(0, 3)) },
+        brow: { type: pick(['thick', 'thick', 'thick', 'thin', 'arch', 'peak', 'fude', 'short', 'bushy', 'agari']), color: '#2e2a26', y: Math.round(between(-3, 3)), angle: Math.round(between(-8, 8)) },
+        eye: { type: pick(['normal', 'normal', 'normal', 'round', 'big', 'narrow', 'tsuri', 'tare', 'sanpaku', 'sleepy', 'futae', 'futae']), color: pick(F.COLORS.eye.slice(0, 3)), y: Math.round(between(-3, 3)), gap: Math.round(between(-3, 3)), size: +between(0.95, 1.1).toFixed(2) },
+        nose: { type: pick(['standard', 'standard', 'standard', 'big', 'big', 'round', 'hook', 'hirata', 'up', 'nagai', 'el', 'ku', 'tiny']), y: Math.round(between(-3, 3)), size: +between(0.95, 1.12).toFixed(2) },
+        mouth: { type: pick(['neutral', 'neutral', 'neutral', 'smile', 'teeth', 'frown', 'thick', 'smirk', 'pout', 'ichi', 'heno', 'kuishibari']), color: pick(F.COLORS.mouth.slice(0, 3)), y: Math.round(between(-3, 3)), size: +between(0.95, 1.1).toFixed(2) },
+        cheek: { type: pick(['none', 'none', 'none', 'blush', 'blush', 'lines', 'puffy', 'dimple', 'mole']) },
+        beard: { type: 'none' }
+    };
+}
+
+/** 入門と同じ大きさ・細かさで1人分の顔を描く（640×640、座標は 320） */
+function drawFace(recipe) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 640;
+    const g = c.getContext('2d');
+    g.setTransform(2, 0, 0, 2, 0, 0);
+    FaceParts.render(g, recipe, 320);
+    return trimFace(c);
+}
+
+/** 名簿の力士の顔と同じように、まわりの余白を切り落とす（余白があると、取組やアイコンで顔が小さく見える）。左右は顔の中心のまま */
+function trimFace(c) {
+    const W = c.width, H = c.height, d = c.getContext('2d').getImageData(0, 0, W, H).data;
+    let half = 0, t = H, b = -1;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (d[(y * W + x) * 4 + 3] > 40) {
+        half = Math.max(half, Math.abs(x + 0.5 - W / 2)); if (y < t) t = y; if (y > b) b = y;
+    }
+    if (b < 0) return c;
+    const w = Math.min(W, Math.ceil(half) * 2 + 4), h = b - t + 1;
+    const o = document.createElement('canvas'); o.width = w; o.height = h;
+    o.getContext('2d').drawImage(c, -(W - w) / 2, -t);
+    return o;
+}
+
+/** 確かめる用の一覧（10人ずつ並べ、ID と名前を下に書く） */
+function makeSheet(list) {
+    const COLS = 10, CELL = 150, FACE = 130, ROW = CELL + 34;
+    const rows = Math.ceil(list.length / COLS);
+    const c = document.createElement('canvas');
+    c.width = COLS * CELL; c.height = rows * ROW;
+    const g = c.getContext('2d');
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height);
+    g.textAlign = 'center';
+    list.forEach((m, i) => {
+        const x = (i % COLS) * CELL, y = Math.floor(i / COLS) * ROW;
+        g.fillStyle = '#eef0f2'; g.fillRect(x + 4, y + 4, CELL - 8, CELL - 8);
+        { const k = FACE / Math.max(m.canvas.width, m.canvas.height), w = m.canvas.width * k, h = m.canvas.height * k; g.drawImage(m.canvas, x + (CELL - w) / 2, y + (CELL - h) / 2, w, h); }
+        g.fillStyle = '#222222'; g.font = 'bold 15px "Yu Gothic", "Meiryo", sans-serif';
+        g.fillText(m.name, x + CELL / 2, y + CELL + 12);
+        g.fillStyle = '#777777'; g.font = '12px "Yu Gothic", "Meiryo", sans-serif';
+        g.fillText(m.id, x + CELL / 2, y + CELL + 28);
+    });
+    return c;
+}
+
+(async () => {
+    const out = document.getElementById('out');
+    try {
+        const job = await (await fetch('/job')).json();
+        await FaceParts.loadArt();
+        const faces = {}, list = [];
+        for (const m of job.mobs) {
+            const recipe = m.recipe || mobRecipe(m.seed);
+            const canvas = drawFace(recipe);
+            faces[m.id] = { recipe, webp: canvas.toDataURL('image/webp', 0.9).split(',')[1] };
+            list.push({ id: m.id, name: m.name, canvas });
+        }
+        const sheet = makeSheet(list).toDataURL('image/png').split(',')[1];
+        await fetch('/result', { method: 'POST', body: JSON.stringify({ faces, sheet }) });
+        out.textContent = 'done';
+    } catch (e) {
+        await fetch('/result', { method: 'POST', body: JSON.stringify({ error: String(e && e.stack || e) }) });
+    }
+})();
+</script>
+</body>
+</html>

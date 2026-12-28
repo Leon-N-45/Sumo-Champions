@@ -52,20 +52,20 @@ const Keiko = {
 
         // ---- 一 立ち合い ----
         { id: 'soron_tachiai', ch: 'tachiai', title: '概要', view: ['janken_triangle.png'],
-          intro: '取組のはじめは「初手じゃんけん」。「手を着いて！」の後に、ぶつかり・掴み・変化の手を1つ選びます。<br>勝った方が有利な形で取組が始まります。' },
+          intro: '取組のはじめは「初手じゃんけん」。「手を着いて！」の後に、ぶつかり・掴み・いなしの手を1つ選びます。<br>勝った方が有利な形で取組が始まります。' },
         // shuffle：相手が出す手の順番を、稽古のたびに変える
         // clear：あっぱれ！の窓の文（無ければ「○○」の稽古ができました。）
         { id: 'janken', ch: 'tachiai', title: '初手じゃんけん', tachiai: true, ordered: true, shuffle: true, dummy: 'idle',
           clear: 'じゃんけんと言いつつ、連勝を重ねる力士ってすごいですよね。',
           intro: '取組のはじめは三択の行動から一つを選択します。<br>行司の掛け声の後に、勝てる一手を考えましょう。<br><br>'
-              + 'ぶつかり（{前}）は掴みの相手を突き飛ばす。<br>掴み（{組}）は変化の相手のまわしを掴む。<br>変化（{上}）はぶつかりに来た相手をかわす。<br><br>'
+              + 'ぶつかり（{前}）は掴みの相手を突き飛ばす。<br>掴み（{組}）はいなしの相手のまわしを掴む。<br>いなし（{上}）はぶつかりに来た相手をかわす。<br><br>'
               + '互いに同じ行動を選ぶとなんだかうれしい。<br>入力せずにボケっとしていると、どの手にも負けるので注意だ。<br><br>'
               + 'この稽古ではあらかじめ相手の手を教えるので勝てる手を選びましょう！',
           text: '相手は「{pick}」を出すぞ！勝てる手を選択しよう。',
           goals: [
               { label: '「掴み」に勝つ', ev: 'tachiaiWin', pick: 'grab', how: 'buchi' },
               { label: '「ぶつかり」に勝つ', ev: 'tachiaiWin', pick: 'buchi', how: 'inashi' },
-              { label: '「変化」に勝つ', ev: 'tachiaiWin', pick: 'inashi', how: 'grab' }
+              { label: '「いなし」に勝つ', ev: 'tachiaiWin', pick: 'inashi', how: 'grab' }
           ] },
 
         // ---- 二 押し相撲 ----
@@ -230,7 +230,7 @@ const Keiko = {
         for (let i = g.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [g[i], g[j]] = [g[j], g[i]]; }
     },
 
-    PICK_NAME: { grab: '掴み', buchi: 'ぶつかり', inashi: '変化' },
+    PICK_NAME: { grab: '掴み', buchi: 'ぶつかり', inashi: 'いなし' },
 
     // ---------------------------------------------------------------
     // 稽古相手の動き。x：{ me, opp, grapple, c（操作キー）, fwd, back, dist, reach, t }、s：覚え書き。押すキーの配列を返す

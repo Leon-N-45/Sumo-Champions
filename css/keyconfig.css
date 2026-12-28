@@ -199,3 +199,35 @@
 .set-input-row small { margin-left: auto; font-size: 0.95rem; font-weight: 800; color: #6b6176; }
 .set-input-p { padding: 1px 10px; border-radius: 5px; color: #fff; font-weight: 900; background: var(--p1-color, #2f6fb3); }
 .set-input-p.p2 { background: var(--p2-color, #c8312b); }
+
+/* 割り当ての表：左はふだんの操作、右は行動ごとのボタン（決めていない時は、今の出し方を薄く） */
+.kc-row { gap: 10px; }
+.kc-row .kc-act { width: 128px; font-size: 1.02rem; gap: 8px; white-space: nowrap; }
+.kc-row .kc-bind, .kc-row .kc-fixed { flex: 1; width: auto; min-width: 0; font-size: 1rem; }
+.kc-row .kc-row-note { flex: none; max-width: 90px; font-size: 0.7rem; line-height: 1.1; }
+.kc-row .kc-row-note:empty { display: none; }
+body:has(#settings-modal.active) .net-ask-pop { z-index: 100004 !important; }
+
+/* コントローラの図（KeyConfig.padHtml）：ボタンだけを、持った時の並びで */
+.kp { position: relative; width: 100%; height: 100%; display: grid; grid-template-columns: 1fr 90px 1.25fr; column-gap: 14px; }
+.kp-side { display: flex; flex-direction: column; justify-content: space-between; min-width: 0; }
+.kp-shoulders { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.kp-cell { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.kp-btn { flex: none; display: flex; align-items: center; justify-content: center; box-sizing: border-box; background: #fff; color: #8d857a; border: 3px solid #b9b1a4; font-weight: 900; line-height: 1; }
+.kp-btn.on { background: var(--c); color: #fff; border-color: #111; }
+.kp-btn.bar { width: 62px; height: 40px; border-radius: 10px; font-size: 1.15rem; }
+.kp-btn.round { width: 50px; height: 50px; border-radius: 50%; font-size: 1.45rem; }
+.kp-names { min-width: 0; display: flex; flex-direction: column; font-weight: 900; font-size: 1rem; line-height: 1.2; white-space: nowrap; color: #555; }
+.kp-names:has(span:nth-child(3)) { font-size: 0.86rem; }
+.kp-names small { font-size: 0.74rem; font-weight: 800; color: #6b6176; }
+.kp-move { display: flex; align-items: center; gap: 8px; height: 150px; }
+.kp-move .kp-btn { border-radius: 12px; }
+.kp-mid { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding-top: 50px; }
+.kp-mid .kp-btn { width: 84px; height: 34px; border-radius: 17px; font-size: 0.95rem; }
+/* 4つのボタンはひし形。名前は外側 */
+.kp-faces { position: relative; height: 162px; }
+.kp-faces .kp-cell { position: absolute; }
+.kp-faces .t { left: 150px; top: 0; } .kp-faces .b { left: 150px; bottom: 0; }
+.kp-faces .r { left: 206px; top: 56px; }
+.kp-faces .l { right: calc(100% - 144px); top: 56px; flex-direction: row-reverse; text-align: right; }
+.kp-warn { position: absolute; left: 0; right: 0; bottom: -6px; text-align: center; color: #c8312b; font-weight: 900; font-size: 0.85rem; }

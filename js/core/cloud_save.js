@@ -23,7 +23,7 @@ const CloudSave = {
     DELAY_MS: 30000,                   // セーブが変わってから送るまで（続けて変わっても1回にまとめる）
     // 引継ぎで運ぶ物（この端末の遊んだ記録。音量・キーの設定など端末ごとの物は運ばない）
     TRANSFER_KEYS: ['sumocham-dosucoin', 'sumocham-gachanko', 'sumocham_dressing_v2', 'sumochamp_custom_rikishi',
-        'sumocham-keiko', 'sumocham-mail', 'sumocham-header-ranks', 'sumocham-terms', 'sumocham-shogo'],
+        'sumocham-keiko', 'sumocham-mail', 'sumocham-header-ranks', 'sumocham-terms', 'sumocham-shogo', 'sumocham-shusse', 'sumocham-shusse-meikan'],
 
     // 引継ぎコードのお知らせ（js/room/mail.js の addLocal で届ける。{引継ぎコード} は出す時に今のコードに置き換わる）
     KEEP_MAIL: {
@@ -367,8 +367,10 @@ const CloudSave = {
         }
         this._dlg.innerHTML = html;
         this._dlgWrap.style.display = 'flex';
+        this._dlgWrap.classList.add('active');
+        if (typeof MenuNav !== 'undefined' && MenuNav._navScreen === 'cloudDialog') MenuNav.resetFor('cloudDialog');
     },
-    closeDialog() { if (this._dlgWrap) this._dlgWrap.style.display = 'none'; }
+    closeDialog() { if (this._dlgWrap) { this._dlgWrap.style.display = 'none'; this._dlgWrap.classList.remove('active'); } }
 };
 window.CloudSave = CloudSave;
 window.addEventListener('load', () => CloudSave.start());

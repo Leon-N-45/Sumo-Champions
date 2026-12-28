@@ -48,7 +48,28 @@ const MenuNav = {
     //   選ぶ箱（select）は左右で値を変え、スライダーは左右で動かし、チェックは決定で入れ切りする。
     //   上にあるもの（ポップアップ）ほど前に並べる
     // ---------------------------------------------------------------
+    // 設定の窓より手前に出る物（先にここを見る）
+    OVER_LAYERS: ['netAsk', 'terms', 'dcLogin', 'cloudDialog', 'keyconfig'],
+    /** 長い文の欄を上下で送る。まだ動く間は true */
+    scrollBox(sel, action) {
+        const el = document.querySelector(sel);
+        if (!el || (action !== 'up' && action !== 'down')) return false;
+        const y = el.scrollTop;
+        el.scrollTop += (action === 'down' ? 1 : -1) * el.clientHeight * 0.6;
+        return Math.abs(el.scrollTop - y) > 1;
+    },
     LAYERS: [
+        // 操作設定（js/ui/keyconfig.js）
+        { name: 'keyconfig', root: '#keyconfig-modal', items: '.kc-mode, .kc-edit, .kc-preset, button.kc-bind, .kc-close', focus: '.kc-mode.on, .kc-preset.on',
+          handle: a => KeyConfig.navHandle(a),
+          painted: el => { if (el) KeyConfig._navKey = KeyConfig.navKey(el); },
+          cancel: () => KeyConfig.back() },
+        // 利用規約：上下で読み進め、下まで読むと「同意する」を選べる
+        { name: 'terms', root: '#terms-box', items: '.terms-btns button', handle: a => MenuNav.scrollBox('#terms-box .terms-body', a), cancel: null },
+        // ログインボーナス
+        { name: 'dcLogin', root: '#dc-login', items: '.dc-login-ok', cancel: null },
+        // データの引継ぎ
+        { name: 'cloudDialog', root: '#cloud-dialog', items: 'input, button', cancel: () => document.querySelector('#cloud-dialog .cs-close')?.click() },
         // デバッグルーム：取消・Esc で閉じる
         { name: 'debugRoom', root: '#debug-room', items: 'button', esc: true, cancel: () => DebugRoom.close() },
         // 稽古の説明・図・できた！の窓（js/room/keiko.js）。取消は一番後ろのボタン（一覧へ・閉じる）
@@ -106,6 +127,15 @@ const MenuNav = {
     ],
     // 画面そのもの（力士選択・タイトルより後に判定する）
     SCREEN_LAYERS: [
+        // ガチャんこ（js/room/gachanko.js）：確かめる窓・出た物・交換所・確率、の順に手前
+        { name: 'gachaConfirm', root: '#gc-confirm', items: '.gc-cbtn', focus: '.gc-confirm-no', cancel: () => document.querySelector('#gc-confirm .gc-confirm-no')?.click() },
+        { name: 'gachaResult', root: '#gc-result', items: '.gc-none', handle: a => { if (a === 'confirm') Gachanko.closeResult(); return a !== 'cancel'; }, cancel: () => Gachanko.closeResult() },
+        { name: 'gachaTrade', root: '#gc-trade', items: '.gc-trade-go, .gc-panel-close', cancel: () => Gachanko.closePanels() },
+        { name: 'gachaRates', root: '#gc-rates', items: '.gc-panel-close', handle: a => MenuNav.scrollBox('#gc-rate-list', a), cancel: () => Gachanko.closePanels() },
+        { name: 'gacha', root: '#gacha-screen', items: '.gc-back, .gc-controls button', get focus() { return Gachanko._last > 1 ? '.gc-pull-10' : '.gc-pull-1'; },
+          // 鍋が流れている間は、決定で止める
+          handle: a => { if (!Gachanko.busy) return false; if (a === 'confirm' && Gachanko._reelStop) Gachanko._reelStop(); return true; },
+          cancel: () => Gachanko.close() },
         // 身支度：ドラッグの代わりに決定で選ぶ（顔＝カードへ・装飾＝つける・カード＝装飾を方向キーで動かす）
         // 選ぶ段（カードの扇）は真ん中のカード、直す段はカード・所持品
         { name: 'dressing', root: '#dressing-screen', items: '.dr-back, .dr-fcard.is-center, #preview-dress, .dr-tabs .parts-cat, .dr-part, .dr-reset', focus: '.dr-fcard.is-center, #preview-dress',
@@ -117,6 +147,12 @@ const MenuNav = {
         // 名声（js/room/shogo.js）
         { name: 'shogo', root: '#shogo-screen', items: '.sg-back, .sg-genre, .sg-item, .sg-wear', focus: '.sg-item.active, .sg-item',
           cancel: () => Shogo.close() },
+        // 出世街道（js/room/shusse.js）
+        { name: 'shusse', root: '#shusse-screen', items: '.ss-back, .ss-slot, .ss-del, .ss-dcard, .ss-level, .ss-wrap .ss-foot .btn, .ss-to-nyumon, .ss-go, .ss-act, .ss-cmd, .ss-meet-card, .ss-free-btn, .ss-skill-btn, .ss-inj-c, .ss-yoko-kyujo, .ss-reg, .ss-to-meikan, .ss-meikan-btn, .st-next, .st-choice, .st-mates-btn, .st-mates-close, .ss-meet-no, .st-menu, .st-item, .st-sysbtn, .st-sys, .ss-mk',
+          scope: '.st-over',
+          focus: '.st-item, .st-sysbtn, .ss-skill-btn, .ss-mk, .ss-reg-slot, .ss-dcard.active, .ss-level.active, .ss-slot, .ss-go, .st-next, .st-menu, .st-choice, .ss-meet-card, .st-mates-close, .ss-cmd, .ss-inj-c, .ss-act, .ss-next-year, .ss-to-nyumon',
+          start: () => Shusse.navStart(), painted: (el, btns) => Shusse.navPainted(el, btns),
+          cancel: () => Shusse.back() },
         { name: 'create', root: '#create-screen', items: 'button, input[type="range"], input[type="checkbox"]', focus: '.create-list-item',
           cancel: () => CreateScreen.close() },
         { name: 'friendmode', root: '#friendmode-screen', items: 'button', focus: '.net-menu button',
@@ -134,7 +170,7 @@ const MenuNav = {
     /** ポップアップが出ているか（出ていればその名前） */
     openLayer(list) {
         for (const l of list) {
-            const el = l._el || (l._el = document.querySelector(l.root));
+            const el = l._el && l._el.isConnected ? l._el : (l._el = document.querySelector(l.root));
             if (!el) continue;
             const shown = el.classList.contains('active') && el.getClientRects().length > 0;
             if (shown) return l.name;
@@ -154,6 +190,8 @@ const MenuNav = {
     forgetScreen() { this._screenAt = 0; },
 
     computeScreen() {
+        const over = this.openLayer(this.LAYERS.filter(l => this.OVER_LAYERS.includes(l.name)).sort((a, b) => this.OVER_LAYERS.indexOf(a.name) - this.OVER_LAYERS.indexOf(b.name)));
+        if (over) return over;
         if (this.isActive('settings-modal')) return 'settings';
         if (document.getElementById('char-detail-overlay')) return 'modal';
         if (this.isActive('pause-menu')) return 'pause';
@@ -183,7 +221,7 @@ const MenuNav = {
             if (typeof TitleMenu !== 'undefined' && TitleMenu.isAttract()) return [];   // PRESS START の間は選ぶ物なし
             // 押せないボタン（座学など）はカーソルで止まらないよう飛ばす
             // 対面・遠隔・部屋・他 を先に（はじめは対面を選んだ状態）、設定は他の中（index.html の TitleMenu）
-            return [...document.querySelectorAll('#main-menu button'), ...document.querySelectorAll('#start-screen .title-back-btn, #start-screen .title-debug-btn, #app-header .ah-mail, #app-header .ah-gear')]
+            return [...document.querySelectorAll('#main-menu button:not(.title-back-btn)'), ...document.querySelectorAll('#start-screen .title-back-btn, #start-screen .title-debug-btn, #app-header .ah-mail, #app-header .ah-gear')]
                 .filter(b => b.offsetParent !== null && !b.disabled);
         }
         if (screen === 'pause') {
@@ -192,7 +230,7 @@ const MenuNav = {
         }
         if (screen === 'settings') {
             // 設定画面はカードのボタン（操作設定・引継ぎ・初期化）と、下の「保存して戻る」「キャンセル」
-            return [...document.querySelectorAll('#settings-modal .set-card button, #settings-modal .settings-actions button')]
+            return [...document.querySelectorAll('#settings-modal .set-card :is(input, select, button), #settings-modal .settings-actions button')]
                 .filter(b => b.offsetParent !== null && !b.disabled);
         }
         if (screen === 'result') {
@@ -203,7 +241,9 @@ const MenuNav = {
         if (layer) {
             const root = document.querySelector(layer.root);
             if (!root) return [];
-            return [...root.querySelectorAll(layer.items)]
+            // scope：窓が重なっている時は、その中の物だけを選べる
+            const area = (layer.scope && root.querySelector(layer.scope)) || root;
+            return [...area.querySelectorAll(layer.items)]
                 .filter(b => b.getClientRects().length > 0 && !b.disabled && getComputedStyle(b).visibility !== 'hidden');
         }
         return [];
@@ -231,8 +271,11 @@ const MenuNav = {
             if (playerId !== 'p1') return false;
             playerId = this.onlineSide();
         }
-        // 力士選択の上のボタンの列にいる時
-        if (this.isGridScreen(screen) && this.headerMode) return this.handleHeader(screen, playerId, action);
+        // 力士選択：動かすのは js/ui/free_cursor.js（押している間、滑らかに動く）。決定は軍配の先の物、取消はまず開いている小さな窓を閉じる
+        if (this.isGridScreen(screen)) {
+            if (['up', 'down', 'left', 'right'].includes(action)) return this.showsCursorOf(playerId);
+            if (action === 'confirm' ? FreeCursor.confirm(playerId) : FreeCursor.closePops()) return true;
+        }
 
         // 抑揚のグラフ：左右で音を選び、上下で高さ。決定で試す、取消で閉じる
         if (screen === 'createAccent') return this.handleAccent(action);
@@ -273,14 +316,9 @@ const MenuNav = {
         if (action === 'confirm') {
             const empty = team.indexOf(null);
 
-            // 両者3人ずつ揃っていれば、決定で取組開始
-            if (empty < 0) {
-                const other = teamGame.state.teams[playerId === 'p1' ? 'p2' : 'p1'];
-                if (other.indexOf(null) < 0) this.startTeamIfReady();
-                return true;
-            }
+            if (empty < 0) return true;   // もう3人いる（取組開始は、見出しの上の決定かスタート）
 
-            const cell = this.gridCells()[this.cursor[playerId]];
+            const cell = this.gridCells()[FreeCursor.cellOf(playerId)];
             if (!this.isSelectable(cell)) return false;
             const charId = parseInt(cell.dataset.id);
             // ランダムはそのまま枠に置き、取組開始時に抽選する（team_ui の resolveRandomSlots）
@@ -292,14 +330,7 @@ const MenuNav = {
             return true;
         }
 
-        return this.moveCursor(playerId, action);
-    },
-
-    /** 取組開始の条件（人数・コスト）が満たされていれば開始する */
-    startTeamIfReady() {
-        const headerImg = document.getElementById('team-select-header-img');
-        // 条件を満たした時だけ checkStartCondition が onclick を設定する
-        if (headerImg && typeof headerImg.onclick === 'function') headerImg.onclick();
+        return false;
     },
 
     // --- ボタンが並ぶ画面（タイトル・結果） ---
@@ -381,106 +412,9 @@ const MenuNav = {
         return true;
     },
 
-    // --- 力士選択の上のボタンの列（戻る・選曲・相撲形式・CPU の切り替え） ---
-    headerMode: false,
-    headerPlayer: null,
-
-    /** 力士選択の画面で、カーソルとは別に選べるボタン・スイッチ */
-    headerItems(screen) {
-        const root = document.getElementById(screen === 'teamSelect' ? 'team-select-screen' : 'char-select-screen');
-        if (!root) return [];
-        const sel = '.back-to-top-btn, .cpu-switch-container input[type="checkbox"], .cpu-switch-container select, '
-            + '.slot-cpu-switch input[type="checkbox"], .slot-cpu-switch select, '
-            + '#format-popover select, #format-popover .fmt-count-btn, #format-popover input[type="checkbox"], '
-            + '#team-format-popover .fmt-sel-btn, #team-format-popover .fmt-stage-btn, #team-format-popover input[type="checkbox"]';   // 力士選択：真ん中の相撲形式の欄
-        // 遠隔：相手の側のスイッチは触れない
-        const side = this.onlineSide();
-        const other = side ? (side === 'p1' ? 'p2' : 'p1') : null;
-        return [...root.querySelectorAll(sel)].filter(b => {
-            if (!b.getClientRects().length || b.disabled) return false;
-            if (other && b.closest(`#preview-${other}, [id^="${other}-slot-"]`)) return false;
-            const cs = getComputedStyle(b);
-            return cs.visibility !== 'hidden' && cs.pointerEvents !== 'none';
-        });
-    },
-
-    /** 上のボタンの列へ入る（カーソルに近いものを選んだ状態で） */
-    enterHeader(screen, playerId) {
-        const items = this.headerItems(screen);
-        if (!items.length) return false;
-        const cell = this.gridCells()[this.cursor[playerId]];
-        const cx = cell ? cell.getBoundingClientRect().left + cell.offsetWidth / 2 : 0;
-        let best = 0, bestD = Infinity;
-        items.forEach((b, i) => {
-            const r = b.getBoundingClientRect();
-            const d = Math.abs(r.left + r.width / 2 - cx) + r.top * 0.2;
-            if (d < bestD) { bestD = d; best = i; }
-        });
-        this.headerMode = true;
-        this.headerPlayer = playerId;
-        this.focus = best;
-        this.paintButtons(items);
-        return true;
-    },
-
-    exitHeader() {
-        this.headerMode = false;
-        if (typeof MatchCountGauge !== 'undefined') MatchCountGauge.toggle(false);
-        if (typeof FmtSelect !== 'undefined') FmtSelect.closeAll();
-        this.clearFocus();
-        this.paintCursors();
-    },
-
     /** 選んでいる所の色を消す（keep に入っている物は残す） */
     clearFocus(keep = []) {
         document.querySelectorAll('.nav-focus').forEach(b => { if (!keep.includes(b)) b.classList.remove('nav-focus'); });
-    },
-
-    handleHeader(screen, playerId, action) {
-        if (playerId !== this.headerPlayer) return false;
-        const items = this.headerItems(screen);
-        if (!items.length || action === 'cancel') { this.exitHeader(); return true; }
-        if (this.focus >= items.length) this.focus = 0;
-        const el = items[this.focus];
-        // 下：一番下の物（カードの CPU スイッチなど）からさらに下なら、力士のマスへ戻る
-        if (action === 'down' && el.tagName !== 'SELECT') {
-            const next = this.neighborButton(items, this.focus, 'down');
-            if (next < 0) { this.exitHeader(); return true; }
-            this.focus = next; this.paintButtons(items); return true;
-        }
-        if (action === 'up' && el.tagName !== 'SELECT') {
-            const next = this.neighborButton(items, this.focus, 'up');
-            if (next >= 0) { this.focus = next; this.paintButtons(items); }
-            return true;
-        }
-        // 選ぶ箱は上下でも値を変えられるよう、下で抜ける代わりに左右で値・上下で移動にする
-        if (el.tagName === 'SELECT' && (action === 'up' || action === 'down')) {
-            const next = this.neighborButton(items, this.focus, action);
-            if (next < 0) { if (action === 'down') this.exitHeader(); return true; }
-            this.focus = next; this.paintButtons(items); return true;
-        }
-        // 土俵設定の札：右で開く・左で閉じる（決定でも開け閉め）
-        if (el.classList.contains('fmt-stage-btn') && (action === 'left' || action === 'right')) {
-            StageMenu.toggle(el, action === 'right');
-            this.paintButtons(this.headerItems(screen));
-            return true;
-        }
-        // 取組数の札：左右で数を変える（決定でゲージを開け閉め）
-        if (el.classList.contains('fmt-count-btn') && (action === 'left' || action === 'right')) {
-            MatchCountGauge.step(action === 'right' ? 1 : -1);
-            return true;
-        }
-        // 団体戦の選ぶ札：左右でとなりの物へ（決定で一覧を開け閉め）
-        if (el.classList.contains('fmt-sel-btn') && (action === 'left' || action === 'right')) {
-            FmtSelect.step(el, action === 'right' ? 1 : -1);
-            return true;
-        }
-        if (el.type === 'checkbox' && action === 'confirm') { el.click(); this.paintButtons(this.headerItems(screen)); return true; }
-        // それ以外（左右・決定）は、ボタンの画面と同じ動き
-        const r = this.handleButtonsOn(items, action);
-        // スイッチを入れ切りすると、カードが描き直されて部品が替わるので選び直す
-        this.paintButtons(this.headerItems(screen));
-        return r;
     },
 
     /** 文字の欄に入力中か（チェック・スライダーなどは除く） */
@@ -584,10 +518,12 @@ const MenuNav = {
         // 1Pがキーボード・マウスの場合、選択中のボタンの色付けは不要
         const show = this.showsButtonFocus();
         this.clearFocus(btns);
-        // 色を付けるのは、選んでいる部品そのものだけ（見た目は css/online.css の nav-focus）
+        // 色を付けるのは、選んでいる部品そのものだけ（見た目は css/nav_focus.css）
         btns.forEach((b, i) => b.classList.toggle('nav-focus', show && i === this.focus));
         const cur = btns[this.focus];
         if (show && cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' });
+        const layer = this.layerOf(this._navScreen);
+        if (layer && layer.painted) layer.painted(show ? cur : null, btns);
     },
 
     // --- 力士選択画面 ---
@@ -619,31 +555,6 @@ const MenuNav = {
             && !cell.classList.contains('secret-hidden'));
     },
 
-    /** グリッド上のカーソルを1マス動かす（個人戦・団体戦で共通） */
-    moveCursor(playerId, action) {
-        const cells = this.gridCells();
-        if (!cells.length) return false;
-
-        const cols = this.gridColCount();
-        const delta = { left: -1, right: 1, up: -cols, down: cols }[action];
-        if (delta === undefined) return false;
-
-        // 選べないマスは飛ばして次の候補へ進む
-        let pos = this.cursor[playerId];
-        for (let i = 0; i < this.gridSize; i++) {
-            pos += delta;
-            if (pos < 0 && action === 'up' && this.showsButtonFocus()) return this.enterHeader(this.currentScreen(), playerId);
-            if (pos < 0 || pos >= cells.length) return false;   // 端で止める
-            if (this.isSelectable(cells[pos])) {
-                this.cursor[playerId] = pos;
-                this.paintCursors();
-                this.previewUnderCursor(playerId);
-                return true;
-            }
-        }
-        return false;
-    },
-
     handleCharSelect(playerId, action) {
         const cells = this.gridCells();
         if (!cells.length) return false;
@@ -651,40 +562,38 @@ const MenuNav = {
         if (action === 'cancel') {
             if (game.state.chars[playerId] === null) return false;
             game.selectChar(playerId, null);
+            this.paintCursors();
+            if (FreeCursor.cellOf(playerId) >= 0) this.previewUnderCursor(playerId);
             return true;
         }
 
         if (action === 'confirm') {
-            // 「取組開始」の演出が出ていれば、それを押したのと同じにする
-            // （遠隔の誰かと・公式戦は相手を探す、友人戦は開始を知らせる）
-            const head = document.getElementById('select-header-img');
-            if (head && typeof head.onclick === 'function' && game.state.chars[playerId] !== null) {
-                head.onclick();
+            // 力士の上なら選ぶ（選んだ後に別の力士を押したら選び直し）
+            const cell = cells[FreeCursor.cellOf(playerId)], id = this.isSelectable(cell) ? parseInt(cell.dataset.id) : null;
+            if (id !== null && id !== game.state.chars[playerId]) {
+                game.selectChar(playerId, id);
+                this.paintCursors();
                 return true;
             }
-            const st = game.state.chars;
-            if (st.p1 !== null && st.p2 !== null && !this.onlineSide()) {
-                Stages.openPicker(() => game.startGame());
-                return true;
-            }
-            // もう選んでいる人の決定は何もしない（同じ力士を選び直して、呼び上げが何度も鳴らないように）
-            if (st[playerId] !== null) return true;
-            const cell = cells[this.cursor[playerId]];
-            if (!this.isSelectable(cell)) return false;
-            game.selectChar(playerId, parseInt(cell.dataset.id));
-            this.paintCursors();
+            // 取組開始は、見出しの「取組開始」の上で決定（FreeCursor.confirm）か、スタート（handleStart）だけ
             return true;
         }
 
-        // 選び終えた後はカーソルを止める（取消で選び直せる）
-        // 選んだ後は、上で上のボタンの列（相撲形式・CPU など）へ行ける
-        if (game.state.chars[playerId] !== null) {
-            return (action === 'up' && this.showsButtonFocus()) ? this.enterHeader('charSelect', playerId) : false;
-        }
-        return this.moveCursor(playerId, action);
+        return false;
     },
 
-    /** カーソル本体を用意する（グリッド内に1P・2P分を1つずつ置く） */
+    /** コントローラのスタート：力士選択の画面で、準備ができていれば「取組開始」を押したのと同じ。処理した場合は true */
+    handleStart(e) {
+        const screen = this.currentScreen();
+        if (e.code !== 'Escape' || !e.padPlayer || !this.isGridScreen(screen)) return false;
+        if (this.onlineSide() && e.padPlayer !== 'p1') return true;
+        // 見出しの onclick は、始められる時だけ付く（遠隔の誰かと・公式戦は相手を探す、友人戦は開始を知らせる）
+        const head = document.getElementById(screen === 'charSelect' ? 'select-header-img' : 'team-select-header-img');
+        if (head && typeof head.onclick === 'function') head.onclick();
+        return true;
+    },
+
+    /** 1P・2P が選んでいるマスの枠を用意する（軍配は js/ui/free_cursor.js） */
     ensureCursorEls() {
         const grid = this.gridEl();
         if (!grid) return null;
@@ -745,17 +654,18 @@ const MenuNav = {
         return `${this.moveGuideFor(playerId)}\n決定：${k.confirm}　キャンセル：${k.cancel}`;
     },
 
-    /** 両者が選び終えた後の案内（1P側の決定で案内する。2P側の決定でも始められる） */
+    /** 両者が選び終えた後の案内（1P側の操作で案内する。2P側でも始められる） */
     readyText() {
         const k = this.keysOf('p1');
-        return k ? `${k.confirm}を押してゲーム開始だ！` : '↑ をクリックしてゲーム開始だ！';
+        if (k && settings.inputModeOf('p1') === 'gamepad') return 'STARTを押してゲーム開始だ！';
+        return k ? `取組開始で${k.confirm}を押してゲーム開始だ！` : '↑ をクリックしてゲーム開始だ！';
     },
 
     /**
      * 操作の案内を出す。
      *   2人の案内が同じ … 「顔をドラッグして〜」の位置に1行
      *   2人の案内が違う … 1Pの案内は1Pカードの上、2Pの案内は2Pカードの上
-     *   両者が選び終えた … 「（1Pの決定）を押してゲーム開始だ！」
+     *   両者が選び終えた … 「STARTを押してゲーム開始だ！」など（readyText）
      */
     updateSelectGuide() {
         const el = document.getElementById('select-instruction-text');
@@ -810,19 +720,25 @@ const MenuNav = {
         }
     },
 
-    /** カーソルを今の位置のマスへ移動させる */
+    /** 枠を出すマスの番号：個人戦で選び終えた人はその力士、ほかは軍配の先のマス（無ければ -1） */
+    boxCell(pid, cells) {
+        const id = this.currentScreen() === 'charSelect' ? game.state.chars[pid] : null;
+        return id !== null && id !== undefined ? cells.findIndex(c => c.hasAttribute('data-id') && parseInt(c.dataset.id) === id) : FreeCursor.cellOf(pid);
+    },
+
+    /** 1P・2P の枠を、選んでいるマスに合わせる */
     paintCursors() {
         const grid = this.ensureCursorEls();
         if (!grid) return;
 
-        const cells = this.gridCells();
+        const cells = this.gridCells(), at = { p1: this.boxCell('p1', cells), p2: this.boxCell('p2', cells) };
 
         // カーソルが乗っているマスは、マウスのホバーと同じように拡大させる
         cells.forEach(c => c.classList.remove('nav-hover'));
 
         ['p1', 'p2'].forEach(pid => {
                 const el = grid.querySelector(`.nav-cursor.${pid}`);
-                const cell = cells[this.cursor[pid]];
+                const cell = cells[at[pid]];
                 if (!el) return;
                 // マウスで選ぶ設定のプレイヤーには枠を出さない
                 if (!cell || !this.showsCursorOf(pid)) { el.style.display = 'none'; return; }
@@ -834,10 +750,11 @@ const MenuNav = {
                 el.style.top    = cell.offsetTop + 'px';
                 el.style.width  = cell.offsetWidth + 'px';
                 el.style.height = cell.offsetHeight + 'px';
+                el.classList.toggle('pointed', FreeCursor.cellOf(pid) === at[pid]);   // 軍配が乗っている間は、軍配に 1P・2P があるので札は出さない
             });
 
         // 普段はマスへぴったり重ね、同じ力士を指している時だけ左右へ振り分ける
-        const same = this.cursor.p1 === this.cursor.p2;
+        const same = at.p1 >= 0 && at.p1 === at.p2 && this.showsCursorOf('p1') && this.showsCursorOf('p2');
         ['p1', 'p2'].forEach(pid => {
                 const el = grid.querySelector(`.nav-cursor.${pid}`);
                 if (el) el.classList.toggle('same-cell', same);
@@ -891,7 +808,6 @@ const MenuNav = {
     resetFor(screen) {
         if (this.isGridScreen(screen)) {
             // ポップアップなどで選んでいた所の色は消しておく
-            this.headerMode = false;
             this.clearFocus();
             const cells = this.gridCells();
             const first = cells.findIndex(c => this.isSelectable(c));
@@ -911,6 +827,7 @@ const MenuNav = {
                     });
             }
 
+            FreeCursor.enter();
             this.paintCursors();
             this.previewUnderCursor('p1');
             this.previewUnderCursor('p2');
@@ -952,8 +869,9 @@ const MenuNav = {
                 if (e.code === 'Escape') {
                     const l = this.layerOf(this.currentScreen());
                     if (l && l.esc) { e.preventDefault(); l.cancel(); return; }
+                    if (l && l.start) { e.preventDefault(); l.start(); return; }
                 }
-                if (this.handleDetailCard(e)) { e.preventDefault(); return; }
+                if (this.handleStart(e) || this.handleDetailCard(e)) { e.preventDefault(); return; }
                 if (!this.currentScreen()) return;
 
                 for (const playerId of ['p1', 'p2']) {
@@ -991,22 +909,27 @@ const MenuNav = {
 
         // 画面が変わったら選択位置を初期化する
         let lastOverlay = null;
-        let focusBeforeSettings = 0;
+        let focusBeforeSettings = 0, settingsFocus = null;
         const watch = () => {
             const s = this.currentScreen();
             // 詳細カード・設定は元の画面に重なるだけなので、閉じた時はカーソル位置・選択位置を元に戻す
             const overlay = (s === 'modal' || s === 'settings') ? s : null;
             if (overlay !== lastOverlay) {
-                if (lastOverlay === 'settings') {
+                // 設定の上に別の窓（操作設定など）が開いた時は、戻ったら同じボタンを選ぶ
+                if (lastOverlay === 'settings' && this.isActive('settings-modal')) { settingsFocus = this.lastSettingsFocus; }
+                else if (lastOverlay === 'settings') {
                     this.focus = focusBeforeSettings;
                     if (this._navScreen && !this.isGridScreen(this._navScreen)) this.paintButtons(this.buttonsOf(this._navScreen));
                 }
                 if (overlay === 'settings') {
-                    focusBeforeSettings = this.focus;
+                    if (settingsFocus === null) focusBeforeSettings = this.focus;
                     this.resetFor('settings');
+                    if (settingsFocus !== null) { this.focus = settingsFocus; this.paintButtons(this.buttonsOf('settings')); }
+                    settingsFocus = null;
                 }
                 lastOverlay = overlay;
             }
+            if (s === 'settings') this.lastSettingsFocus = this.focus;
             if (!overlay && s !== this._navScreen) {
                 this._navScreen = s;
                 this._navChangedAt = performance.now();
@@ -1021,11 +944,11 @@ const MenuNav = {
     // 上の keydown 監視がそのまま拾う。専用の受け口は不要。
 
     // ---------------------------------------------------------------
-    // 団体戦の詳細カード（スタートボタン／Escで開閉）
+    // 力士の詳細（コントローラのセレクト／キーボードの Esc で開閉）
     // ---------------------------------------------------------------
     /**
      * 団体戦のアイコン欄の上に、詳細カードを開くボタンを案内する。
-     * コントローラの人がいれば START、キーボードだけなら Esc。
+     * コントローラの人がいれば SELECT、キーボードだけなら Esc。
      * マウスだけの場合は軍配ボタンが出るので案内しない。
      */
     updateDetailHint() {
@@ -1034,29 +957,36 @@ const MenuNav = {
         const cursorPlayers = ['p1', 'p2'].filter(p => settings.usesCursor(p));
         if (!cursorPlayers.length) { el.textContent = ''; return; }
         const usesPad = cursorPlayers.some(p => settings.inputModeOf(p) === 'gamepad');
-        el.textContent = `力士の詳細を見る：${usesPad ? 'START' : 'Esc'}`;
+        el.textContent = `力士の詳細を見る：${usesPad ? 'SELECT' : 'Esc'}`;
     },
 
     /**
-     * 団体戦の力士選択で、カーソルを合わせた力士の詳細カードを開く。
-     * 開いている間は、スタート・決定・取消のどれでも閉じる。
+     * セレクト（キーボードは Esc）：団体戦の力士選択ではカーソルを合わせた力士の詳細カードを開き、もう一度で技能の説明、さらに押すと閉じる。
+     * 決定・取消ならいつでも閉じる。個人戦ではカードの技能の説明を開く・閉じる。
      * 処理した場合は true を返す。
      */
     handleDetailCard(e) {
         const overlay = document.getElementById('char-detail-overlay');
+        const isDetail = e.code === (e.padPlayer ? GamepadInput.SELECT_CODE : 'Escape');
         if (overlay) {
-            const closeKeys = ['Escape', ...this.confirmKeys.p1, ...this.confirmKeys.p2,
+            const closeKeys = ['Escape', GamepadInput.SELECT_CODE, ...this.confirmKeys.p1, ...this.confirmKeys.p2,
                                ...this.cancelKeys.p1, ...this.cancelKeys.p2];
             if (!closeKeys.includes(e.code)) return false;
+            // まず技能の説明を出し、もう一度で閉じる
+            const box = overlay.querySelector('.preview-box');
+            if (isDetail && !box.classList.contains('show-skill') && game.ui.toggleSkill(box, true)) return true;
             overlay.remove();
             return true;
         }
 
-        if (e.code !== 'Escape' || this.currentScreen() !== 'teamSelect') return false;
-        // コントローラのスタートは押した人のカーソル、キーボードの Esc は1Pのカーソルを使う
+        const screen = this.currentScreen();
+        if (!isDetail || !this.isGridScreen(screen)) return false;
+        // コントローラのセレクトは押した人のカーソル、キーボードの Esc は1Pのカーソルを使う
         const playerId = e.padPlayer
             || ['p1', 'p2'].find(p => settings.usesCursor(p));
         if (!playerId || !settings.usesCursor(playerId)) return false;
+        // 個人戦：軍配が乗っているカード（無ければ自分のカード）の技能の説明を開く・閉じる
+        if (screen === 'charSelect') return game.ui.toggleSkill(FreeCursor.cardOf(this.onlineSide() || playerId));
 
         const cell = this.gridCells()[this.cursor[playerId]];
         if (!this.isSelectable(cell) || parseInt(cell.dataset.id) === RANDOM_CHAR_ID) return false;

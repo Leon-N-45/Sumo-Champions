@@ -20,6 +20,8 @@ const KeyConfig = {
         { k: 'd', name: '溜め', color: '#d9822b' },
         { k: 'g', name: '掴む', color: '#8a3fd0' }
     ],
+    /** 前に行動ごとに足していたボタン（x）をのぞく */
+    baseOnly(b) { const { x, ...o } = b; return o; },
     TABS: [
         { id: 'keyboard', name: 'キーボードのみ' },
         { id: 'kbmouse', name: 'キーボード＋マウス' },
@@ -223,7 +225,8 @@ const KeyConfig = {
             const val = a => (useTab === 'gamepad' && (a.k === 'l' || a.k === 'r')) ? '十字キー・左スティック'
                 : useTab === 'gamepad' ? c[a.k].map(i => GamepadInput.buttonName(pad, i)).join('・') : KeyNames.label(c[a.k][0]);
             const acts = useTab === 'gamepad' ? this.ACTS.filter(a => a.k !== 'r').map(a => a.k === 'l' ? { ...a, name: '左右に動く' } : a) : this.ACTS;
-            const rows = acts.map(a => `<div class="kc-sum-row"><span class="kc-act"><i style="background:${a.color}"></i>${a.name}</span><span class="kc-sum-key">${val(a)}</span></div>`).join('');
+            const row = (a, v) => `<div class="kc-sum-row"><span class="kc-act"><i style="background:${a.color}"></i>${a.name}</span><span class="kc-sum-key">${v}</span></div>`;
+            const rows = acts.map(a => row(a, val(a))).join('');
             return `<div class="kc-card ${p}">
                 <div class="kc-card-head">${this.pname(p)}</div>
                 <div class="kc-cap">操作方法</div>
@@ -241,6 +244,7 @@ const KeyConfig = {
         ct.innerHTML = card('p1') + card('p2');
         ct.querySelectorAll('.kc-mode').forEach(b => b.onclick = () => { this.setMode(b.dataset.p, b.dataset.t); this.paint(); });
         ct.querySelectorAll('.kc-edit').forEach(b => b.onclick = () => this.edit(b.dataset.p, b.dataset.t));
+        this.syncNav();
     },
 
     // ---------------------------------------------------------------
@@ -281,7 +285,7 @@ const KeyConfig = {
                 const c = this.cur();
                 B.custom[t][p] = t === 'gamepad' ? { u: c.u[0], d: c.d[0], g: c.g[0] } : { ...B[t][p] };
             }
-            B[t][p] = { ...B.custom[t][p] };
+            B[t][p] = this.baseOnly(B.custom[t][p]);
         } else {
             const x = this.presets(t, p)[i];
             B[t][p] = x.b ? { ...x.b } : null;
@@ -296,12 +300,14 @@ const KeyConfig = {
     },
 
     /** そのキー・ボタンに付いている操作（無ければ undefined） */
-    actOf(code) { const c = this.cur(); return this.ACTS.find(a => c[a.k] && c[a.k].includes(code)); },
+    actOf(code) { return this.actsOf(code)[0]; },
+    actsOf(code) { const c = this.cur(); return this.ACTS.filter(a => c[a.k] && c[a.k].includes(code)); },
+    namesOf(code) { return this.actsOf(code).map(a => this.short(a)).join('・'); },
 
     paintTable() {
         const custom = this.isCustom(), c = this.cur(), pad = this.pad();
         this.el.querySelector('.kc-table-cap').innerHTML = custom
-            ? '割り当て<span class="kc-cap-note">札を押してから、使いたいキーを押してください（Esc で取りやめ）</span>'
+            ? '割り当て<span class="kc-cap-note">札を押してから、使いたい' + (this.tab === 'gamepad' ? 'ボタンを押してください（START で取りやめ）' : 'キーを押してください（Esc で取りやめ）') + '</span>'
             : '割り当て<span class="kc-cap-note">変えたい時は、左の「自分で決める」を選んでください</span>';
         if (this.tab !== 'gamepad') this.el.querySelector('.kc-table-cap').insertAdjacentHTML('beforeend', `<span class="kc-layout">キーの名前は${KeyNames.layoutName()}で出しています</span>`);
         const rows = this.ACTS.map(a => {
@@ -330,6 +336,32 @@ const KeyConfig = {
             if (this.waiting && this.waiting.act === b.dataset.k) { this.stopWait(); this.paintTable(); return; }
             this.startWait(b.dataset.k);
         });
+        this.syncNav();
+    },
+
+    /** 描き直した後も、同じボタンを選んだままにする（コントローラ・キーで選ぶ人） */
+    navKey(el) { return el && ['kc-mode', 'kc-edit', 'kc-preset', 'kc-bind', 'kc-close'].filter(c => el.classList.contains(c)).concat(el.dataset.p || '', el.dataset.t || '', el.dataset.i || '', el.dataset.k || '').join('|'); },
+    /** 左の割り当て方と右の表は高さがそろわないので、左右で行き来する所だけ決めておく */
+    navHandle(action) {
+        if (this.view !== 'edit') return false;
+        const btns = MenuNav.buttonsOf('keyconfig'), cur = btns[MenuNav.focus];
+        const go = i => { if (i < 0) return false; MenuNav.focus = i; MenuNav.paintButtons(btns); return true; };
+        if (!cur) return false;
+        const first = btns.findIndex(b => b.classList.contains('kc-bind'));
+        if (action === 'right' && cur.classList.contains('kc-preset')) return go(first);
+        if (action === 'up' && cur.classList.contains('kc-close')) return go(first >= 0 ? btns.map(b => b.classList.contains('kc-bind')).lastIndexOf(true) : btns.findIndex(b => b.matches('.kc-preset.on')));
+        if (action === 'left' && MenuNav.neighborButton(btns, MenuNav.focus, 'left') < 0) return go(btns.findIndex(b => b.matches('.kc-preset.on')));
+        return false;
+    },
+    syncNav() {
+        if (typeof MenuNav === 'undefined' || !this.isOpen()) return;
+        MenuNav.forgetScreen();
+        if (MenuNav.currentScreen() !== 'keyconfig' || MenuNav._navScreen !== 'keyconfig') return;
+        const btns = MenuNav.buttonsOf('keyconfig');
+        let i = btns.findIndex(b => this.navKey(b) === this._navKey);
+        if (i < 0) i = btns.findIndex(b => b.matches('.kc-preset.on, .kc-mode.on'));
+        MenuNav.focus = Math.max(0, i);
+        MenuNav.paintButtons(btns);
     },
 
     /** もう一人と同じキーか（もう一人がキーボードを使う時だけ） */
@@ -362,7 +394,7 @@ const KeyConfig = {
         const [code, w] = spec.split(':');
         const a = this.actOf(code);
         const name = KeyNames.label(code).replace('テンキー', '');
-        return `<span class="kc-key${a ? ' on' : ''}" style="flex:${w || 1};${a ? `--c:${a.color}` : ''}">${name}${a ? `<em>${this.short(a)}</em>` : ''}</span>`;
+        return `<span class="kc-key${a ? ' on' : ''}" style="flex:${w || 1};${a ? `--c:${a.color}` : ''}">${name}${a ? `<em>${this.namesOf(code)}</em>` : ''}</span>`;
     },
 
     /** キーボード（キーボードのみ・キーボード＋マウスで同じ絵） */
@@ -381,8 +413,8 @@ const KeyConfig = {
         const tag = (code, x, y, anchor) => {
             const a = this.actOf(code);
             if (!a) return '';
-            const w = 14 * this.short(a).length + 20, x0 = anchor === 'end' ? x - w : x;
-            return `<rect x="${x0}" y="${y - 13}" width="${w}" height="26" rx="13" style="fill:${a.color}"/><text x="${x0 + w / 2}" y="${y + 5}" class="kc-tagtext">${this.short(a)}</text>`;
+            const nm = this.namesOf(code), w = 14 * nm.length + 20, x0 = anchor === 'end' ? x - w : x;
+            return `<rect x="${x0}" y="${y - 13}" width="${w}" height="26" rx="13" style="fill:${a.color}"/><text x="${x0 + w / 2}" y="${y + 5}" class="kc-tagtext">${nm}</text>`;
         };
         return `<svg class="kc-mouse" viewBox="-40 0 310 200">
             <path d="M115 18 C80 20 62 44 61 86 L115 86 Z" class="kc-mpart" style="${fill('Mouse0')}"/>
@@ -391,77 +423,33 @@ const KeyConfig = {
             <rect x="106" y="34" width="18" height="36" rx="9" class="kc-mwheel" style="${fill('Mouse1')}"/>
             <line x1="61" y1="55" x2="44" y2="55" class="kc-lead"/><line x1="169" y1="55" x2="186" y2="55" class="kc-lead"/>
             ${tag('Mouse0', 44, 55, 'end')}${tag('Mouse2', 186, 55, 'start')}
-            ${this.actOf('Mouse1') ? `<line x1="115" y1="34" x2="115" y2="12" class="kc-lead"/>${tag('Mouse1', 115 - (14 * this.short(this.actOf('Mouse1')).length + 20) / 2, 12, 'start')}` : ''}
+            ${this.actOf('Mouse1') ? `<line x1="115" y1="34" x2="115" y2="12" class="kc-lead"/>${tag('Mouse1', 115 - (14 * this.namesOf('Mouse1').length + 20) / 2, 12, 'start')}` : ''}
             <text x="115" y="140" class="kc-mname">マウス</text>
         </svg>`;
     },
 
     /**
-     * コントローラ：本体の絵（スティック2本・十字キー・4つのボタン・肩のボタン）と、割り当てた所から引き出した名前の札。
-     * 札は左右の列に並べ、ボタンから線でつなぐ
+     * コントローラ：本体の形は描かず、ボタンを手に持った時の並びで大きく出す。
+     *   左の肩・十字キー ／ START ／ 右の肩・4つのボタン（ひし形）。割り当てたボタンは操作の色で塗り、すぐ横に名前
      */
     padHtml() {
-        const pad = this.pad(), c = this.cur(), N = i => GamepadInput.buttonName(pad, i);
-        const X = 230;   // 本体の左端（全体 800 幅の真ん中に、幅 340 の本体）
-        const P = {      // ボタンの場所（本体の中の座標）
-            0: [255, 104], 1: [279, 80], 2: [231, 80], 3: [255, 56],
-            4: [74, 22], 5: [266, 22], 6: [74, 6], 7: [266, 6], dpad: [112, 122], stick: [86, 78], start: [196, 62]
-        };
-        const at = i => [X + P[i][0], P[i][1] + 30];
-        const actOfBtn = i => this.ACTS.find(a => c[a.k] && c[a.k].includes(i));
-        // 本体
-        const face = i => {
-            const a = actOfBtn(i), [x, y] = at(i);
-            return `<circle cx="${x}" cy="${y}" r="12" class="kc-pbtn" style="${a ? `fill:${a.color};stroke:#111` : ''}"/>`
-                + `<text x="${x}" y="${y + 4.5}" class="kc-ptext${a ? ' on' : ''}">${N(i)}</text>`;
-        };
-        const shoulder = (i, top) => {
-            const a = actOfBtn(i), [x, y] = at(i), w = 66, h = top ? 14 : 15;
-            return `<rect x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" rx="7" class="kc-pbtn" style="${a ? `fill:${a.color};stroke:#111` : ''}"/>`
-                + `<text x="${x}" y="${y + 4}" class="kc-ptext small${a ? ' on' : ''}">${N(i)}</text>`;
-        };
-        const [dx, dy] = at('dpad'), [sx, sy] = at('stick'), [rx, ry] = [X + 214, 152];
-        const body = `
-            ${shoulder(6, true)}${shoulder(7, true)}${shoulder(4)}${shoulder(5)}
-            <path d="M${X + 62} 60 C${X + 120} 46 ${X + 220} 46 ${X + 278} 60 C${X + 322} 70 ${X + 338} 112 ${X + 340} 160
-                     C${X + 342} 206 ${X + 322} 232 ${X + 294} 228 C${X + 270} 225 ${X + 258} 200 ${X + 238} 176 L${X + 102} 176
-                     C${X + 82} 200 ${X + 70} 225 ${X + 46} 228 C${X + 18} 232 ${X - 2} 206 ${X} 160 C${X + 2} 112 ${X + 18} 70 ${X + 62} 60 Z" class="kc-pbody"/>
-            <circle cx="${sx}" cy="${sy}" r="21" class="kc-stick-base"/><circle cx="${sx}" cy="${sy}" r="13" class="kc-stick" style="fill:#3f8a3c"/>
-            <circle cx="${rx}" cy="${ry}" r="21" class="kc-stick-base"/><circle cx="${rx}" cy="${ry}" r="13" class="kc-stick"/>
-            <path d="M${dx - 8} ${dy - 26} h16 v18 h18 v16 h-18 v18 h-16 v-18 h-18 v-16 h18 Z" class="kc-dpad"/>
-            <rect x="${X + 140}" y="${88}" width="18" height="9" rx="4.5" class="kc-small"/><rect x="${X + 182}" y="${88}" width="18" height="9" rx="4.5" class="kc-small kc-start"/>
-            ${[0, 1, 2, 3].map(face).join('')}`;
-
-        // 札：左の列（左の肩・十字キー・スティック）と右の列（4つのボタン・右の肩・START）
-        const left = [], right = [];
-        const tagFor = (a, btns) => ({ text: `${this.short(a)}`, sub: btns.map(N).join('・'), color: a.color, pts: btns.map(at) });
-        ['u', 'd', 'g'].forEach(k => {
-            const a = this.ACTS.find(x => x.k === k), btns = c[k] || [];
-            const L = btns.filter(i => i === 4 || i === 6), R = btns.filter(i => !(i === 4 || i === 6));
-            if (L.length) left.push(tagFor(a, L));
-            if (R.length) right.push(tagFor(a, R));
-        });
-        left.push({ text: '左右に動く', sub: '十字キー・左スティック', color: '#3f8a3c', pts: [at('dpad'), at('stick')] });
-        right.push({ text: '中断', sub: 'START', color: '#777', pts: [[X + 191, 92]] });
-        // 札は、つなぐボタンの高さの順に並べる（線が交わりにくいように）
-        const order = list => list.sort((a, b) => Math.min(...a.pts.map(q => q[1])) - Math.min(...b.pts.map(q => q[1])));
-        order(left); order(right);
-        const tags = (list, side) => list.map((t, i) => {
-            const n = list.length, y = 60 + (n === 1 ? 70 : i * (150 / Math.max(1, n - 1))), w = 160, x = side === 'l' ? 20 : 800 - 20 - w;
-            const ex = side === 'l' ? x + w : x;
-            const bx = side === 'l' ? ex + 14 : ex - 14;
-            // 線はボタンの縁で止める（ボタンの字に重ねない）
-            const lines = t.pts.map(([px, py]) => {
-                const dx = bx - px, dy = y - py, L = Math.hypot(dx, dy) || 1, rr = 15;
-                return `<polyline points="${ex},${y} ${bx},${y} ${px + dx / L * rr},${py + dy / L * rr}" class="kc-lead" style="stroke:${t.color}"/>`;
-            }).join('');
-            return `${lines}<rect x="${x}" y="${y - 17}" width="${w}" height="34" rx="8" style="fill:#fff;stroke:${t.color};stroke-width:2.5"/>`
-                + `<rect x="${x}" y="${y - 17}" width="8" height="34" rx="3" style="fill:${t.color}"/>`
-                + `<text x="${x + 16}" y="${y - 1}" class="kc-tname" style="fill:${t.color}">${t.text}</text>`
-                + `<text x="${x + 16}" y="${y + 12}" class="kc-tsub">${t.sub}</text>`;
-        }).join('');
-        const warn = this.realPad() ? '' : '<text x="400" y="252" class="kc-ptext warn">コントローラがつながっていません（ボタンの名前は Xbox の物で出しています）</text>';
-        return `<svg class="kc-pad" viewBox="0 0 800 262">${body}${tags(left, 'l')}${tags(right, 'r')}${warn}</svg>`;
+        const pad = this.pad(), N = i => GamepadInput.buttonName(pad, i);
+        const names = i => this.actsOf(i).map(a => `<span style="color:${a.color}">${a.name}</span>`).join('');
+        const btn = (i, cls) => { const a = this.actOf(i); return `<b class="kp-btn ${cls}${a ? ' on' : ''}"${a ? ` style="--c:${a.color}"` : ''}>${N(i)}</b>`; };
+        const cell = (i, cls, area) => `<div class="kp-cell ${area}">${btn(i, cls)}<div class="kp-names">${names(i)}</div></div>`;
+        const move = '#3f8a3c';
+        return `<div class="kp">
+            <div class="kp-side l">
+                <div class="kp-shoulders">${cell(6, 'bar', '')}${cell(4, 'bar', '')}</div>
+                <div class="kp-move"><b class="kp-btn round on" style="--c:${move}">←</b><b class="kp-btn round on" style="--c:${move}">→</b><div class="kp-names"><span style="color:${move}">左右に動く</span><small>十字キー・左スティック</small></div></div>
+            </div>
+            <div class="kp-mid"><b class="kp-btn bar">START</b><div class="kp-names"><span>中断</span></div></div>
+            <div class="kp-side r">
+                <div class="kp-shoulders">${cell(5, 'bar', '')}${cell(7, 'bar', '')}</div>
+                <div class="kp-faces">${cell(3, 'round', 't')}${cell(2, 'round', 'l')}${cell(1, 'round', 'r')}${cell(0, 'round', 'b')}</div>
+            </div>
+            ${this.realPad() ? '' : '<div class="kp-warn">コントローラがつながっていません</div>'}
+        </div>`;
     },
 
     paintFigure() {
@@ -491,7 +479,7 @@ const KeyConfig = {
         this.waiting = { act, fresh: true };
         settings.waitingForKey = { keyconfig: true };
         setTimeout(() => { if (this.waiting) this.waiting.fresh = false; }, 0);
-        if (this.tab === 'gamepad') this.watchPad();
+        this.watchPad();
         this.paintTable();
     },
     stopWait() {
@@ -521,7 +509,9 @@ const KeyConfig = {
                     const key = pd.index + ':' + i;
                     if (!pd.buttons[i].pressed) { held.delete(key); continue; }
                     if (held.has(key)) continue;
-                    if (i === 9 || i === 8 || (i >= 12 && i <= 15)) continue;   // START・SELECT・十字キーは使わない
+                    if (i === 9) { this.stopWait(); this.paintTable(); return; }   // START で取りやめ
+                    if (this.tab !== 'gamepad') continue;
+                    if (i === 8 || (i >= 12 && i <= 15)) continue;   // START・SELECT・十字キーは使わない
                     this.assign(i);
                     return;
                 }
@@ -535,8 +525,7 @@ const KeyConfig = {
     assign(code) {
         if (!this.waiting) return;
         const act = this.waiting.act, B = this.B(), t = this.tab, p = this.player;
-        const b = { ...B.custom[t][p] };
-        const keys = t === 'gamepad' ? ['u', 'd', 'g'] : ['l', 'r', 'u', 'd', 'g'];
+        const b = this.baseOnly(B.custom[t][p]), keys = t === 'gamepad' ? ['u', 'd', 'g'] : ['l', 'r', 'u', 'd', 'g'];
         // もう一人が使っているキーは使えない（押し直してもらう）
         if (t !== 'gamepad' && this.otherKeys().includes(code)) {
             if (typeof settings.showToast === 'function') settings.showToast(`${KeyNames.label(code)} は${this.pname(this.other())}が使っています`);
@@ -545,12 +534,12 @@ const KeyConfig = {
         const other = keys.find(k => k !== act && b[k] === code);
         if (other) b[other] = b[act];
         b[act] = code;
-        B.custom[t][p] = b;
         B[t][p] = { ...b };
+        B.custom[t][p] = { ...b };
         this.stopWait();
+        const nameOf = k => this.short(this.ACTS.find(a => a.k === k));
         if (other && typeof settings.showToast === 'function') {
-            const n = this.short(this.ACTS.find(a => a.k === other)), m = this.short(this.ACTS.find(a => a.k === act));
-            settings.showToast(`「${m}」と「${n}」を入れ替えました`);
+            settings.showToast(`「${nameOf(act)}」と「${nameOf(other)}」を入れ替えました`);
         }
         this.changed();
     }

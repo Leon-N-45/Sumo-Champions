@@ -52,6 +52,7 @@ const Terms = {
         const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
         const el = document.createElement('div');
         el.id = 'terms-box';
+        el.className = 'active';
         el.innerHTML = `<div class="terms-panel">
             <div class="terms-head">利用規約</div>
             <div class="terms-body">
@@ -73,6 +74,7 @@ const Terms = {
             if (body.scrollTop + body.clientHeight >= body.scrollHeight - 8) {
                 ok.disabled = false;
                 hint.style.visibility = 'hidden';
+                if (typeof MenuNav !== 'undefined' && MenuNav._navScreen === 'terms') MenuNav.resetFor('terms');
             }
         };
         body.addEventListener('scroll', check);

@@ -49,7 +49,6 @@ const ResultScreen = {
     statsOf(hist, id) {
         const wins = hist.filter(h => h.winner === id), loses = hist.length - wins.length;
         const sum = k => hist.reduce((a, h) => a + ((h[id] || {})[k] || 0), 0);
-        const charge = hist.reduce((a, h) => Math.max(a, (h[id] || {}).charge || 0), 0);
         // 得意技：勝った取組でいちばん多かった決まり手（同じ数なら先に出た方）。
         // 勇み足は相手の自滅なので、勝った方の得意技には数えない。
         // 逆に、負けた取組でいちばん多かった負け方が勇み足なら、その人の得意技は「勇み足」（皮肉）
@@ -63,9 +62,7 @@ const ResultScreen = {
         const lost = top(hist.filter(h => h.winner && h.winner !== id));
         const won = top(wins.filter(h => h.kimarite !== SELF));
         const best = (lost.count[SELF] && lost.count[SELF] === lost.max) ? SELF : (won.first || '－');
-        // 決まり手の種類（勝ち方の引き出しの数。勇み足は除く）
-        const kinds = Object.keys(won.count).length;
-        return { w: wins.length, l: loses, inashi: sum('inashi'), grab: sum('grab'), charge: Math.min(100, charge), best, kinds };
+        return { w: wins.length, l: loses, inashi: sum('inashi'), grab: sum('grab'), best };
     },
 
     /**
@@ -90,11 +87,9 @@ const ResultScreen = {
                     </div>
                     <div class="rs-stats">
                         <span><i>いなし成功</i><b>${s.inashi}</b></span>
-                        <span><i>最大の溜め</i><b>${s.charge}%</b></span>
                         <span><i>組んだ数</i><b>${s.grab}</b></span>
                         <span><i>得意技</i><b>${this.esc(s.best)}</b></span>
-                        ${rank === 1 ? `<span><i>${this.esc(o.title || '優勝')}までの時間</i><b>${this.time(hist.reduce((a, h) => a + (h.frames || 0), 0))}</b></span>` : '<span></span>'}
-                        <span><i>決まり手の種類</i><b>${s.kinds}</b></span>
+                        ${rank === 1 ? `<span><i>${this.esc(o.title || '優勝')}までの時間</i><b>${this.time(hist.reduce((a, h) => a + (h.frames || 0), 0))}</b></span>` : ''}
                     </div>
                 </div>
             </div>`;

@@ -151,8 +151,9 @@ class SettingsManager {
     }
 
     // 設定をデフォルトへ戻し、反映のためにページをリロードする
-    resetDefaults() {
-        if(!confirm("設定を初期化しますか？\n※ページが再読み込みされます")) return;
+    async resetDefaults() {
+        const q = "設定を初期化しますか？\n※ページが再読み込みされます";
+        if (!(typeof Online !== 'undefined' && Online.ask ? await Online.ask(q, 'はい', 'いいえ') : confirm(q))) return;
         this.current = JSON.parse(JSON.stringify(this.defaultSettings));
         this.save();
         if (window.Curtain && Curtain.reloadToMenu) Curtain.reloadToMenu(); else location.reload();   // 幕を閉じたまま読み込んでメニューへ
@@ -226,7 +227,7 @@ class SettingsManager {
     /** 割り当てから、取組で使うキー（controls）を作る。コントローラの人もキーボードの割り当てを使う（パッドの入力はそのキーとして流す） */
     syncControls(p1Cpu = false) {
         const b = this.current.binds || (this.current.binds = JSON.parse(JSON.stringify(this.defaultSettings.binds)));
-        ['p1', 'p2'].forEach(p => { this.current.controls[p] = { ...b[this.bindSetOf(p, p1Cpu)][p] }; });
+        ['p1', 'p2'].forEach(p => { const { l, r, u, d, g } = b[this.bindSetOf(p, p1Cpu)][p]; this.current.controls[p] = { l, r, u, d, g }; });
     }
 
     /** 画面を動かすキー：マウスのボタンが入っている時は、キーボードのみの割り当て（選出の画面などはキーで選ぶため） */

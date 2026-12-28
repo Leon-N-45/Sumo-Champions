@@ -93,7 +93,8 @@ const CustomRikishi = {
             ...((r.parts && !r.drawnOver && r.parts.face && this.skinOfColor(r.parts.face.color)) ? { skinColor: this.skinOfColor(r.parts.face.color) } : {}),
             bgColor: CustomRikishi.BG_COLORS.includes(r.bgColor) ? r.bgColor : '',   // カード背景の単色（空ならタイプ別の模様）
             'コスト': costFromStrength(total),
-            ...this.inheritedSkill(r.skillFrom)
+            // 出世力士は、出世街道で付けていた仲間のギノウ（レジェンドの技能も）。入門で別の技能を選んだらそちら
+            ...((r.skillFrom === null || r.skillFrom === undefined) && r.shusse && r.shusseSkill != null ? this.anySkill(r.shusseSkill) : this.inheritedSkill(r.skillFrom))
         };
     },
 
@@ -110,6 +111,15 @@ const CustomRikishi = {
         return { skillFrom: src ? src.id : null, skillName: src ? src.skillName || '' : '', skillDesc: src ? src.skillDesc || '' : '', skillRuby: src ? src.skillRuby || '' : '' };
     },
 
+    /** その新弟子の強さの上限（ふつうは50。出世力士は出世街道で上げた強さ） */
+    limitOf(r) { return r && r.shusse ? Math.max(this.STRENGTH_LIMIT, r.shusseMax || 0) : this.STRENGTH_LIMIT; },
+
+    /** どの力士の技能でも（出世力士の仲間のギノウ） */
+    anySkill(id) {
+        const src = (typeof RIKISHI_DATA !== 'undefined' ? RIKISHI_DATA : []).find(d => d.id === id && !d.custom);
+        return src && src.skillName && src.skillName !== 'なし' ? { skillFrom: null, skillName: src.skillName, skillDesc: src.skillDesc || '', skillRuby: src.skillRuby || '' } : this.inheritedSkill(null);
+    },
+
     /** 保存されている新弟子を RIKISHI_DATA に入れ直す */
     injectAll() {
         if (typeof RIKISHI_DATA === 'undefined' || !Array.isArray(RIKISHI_DATA)) return;
@@ -119,7 +129,8 @@ const CustomRikishi = {
         this.load().forEach(r => {
             const d = this.toCharData(r);
             // 強さの上限を超えるデータ（手で書き換えた等）は並べない
-            if (d.total <= this.STRENGTH_LIMIT) RIKISHI_DATA.push(d);
+            // 出世力士（js/room/shusse_meikan.js で登録）は、出世街道で上げた強さ（shusseMax）まで使える
+            if (d.total <= this.limitOf(r)) RIKISHI_DATA.push(d);
             IconFace.make(d.img);   // アイコン用の顔を先に作っておく
         });
     }
@@ -1053,13 +1064,19 @@ const CreateScreen = {
     },
 
     strength() { return calcStrength(this.form); },
+    /** 今直している力士の強さの上限（出世力士は上げた強さまで） */
+    limit() {
+        if (!this.editingId) return CustomRikishi.STRENGTH_LIMIT;
+        if (this._limitId !== this.editingId) { this._limitId = this.editingId; this._limit = CustomRikishi.limitOf(CustomRikishi.load().find(x => x.id === this.editingId)); }
+        return this._limit;
+    },
 
     /**
      * 能力のスライダーを動かした時。強さの上限を超える所までは上げられないので、
      * 超える時は上げられる一番上で止めて、強さのゲージを光らせる
      */
     setStat(k, want) {
-        const limit = CustomRikishi.STRENGTH_LIMIT;
+        const limit = this.limit();
         let v = Math.max(1, Math.min(10, want));
         if (v > this.form[k]) {
             while (v > this.form[k] && calcStrength({ ...this.form, [k]: v }) > limit) v--;
@@ -1074,7 +1091,7 @@ const CreateScreen = {
      * 毎回「得意な能力」を1〜2つ決めて上がりやすくし、似たような平均型ばかりにならないようにする。
      */
     randomStats() {
-        const limit = CustomRikishi.STRENGTH_LIMIT;
+        const limit = this.limit();
         const f = this.form;
         STAT_KEYS.forEach(k => { f[k] = 1; });
         const weight = {};
@@ -1102,7 +1119,7 @@ const CreateScreen = {
     refresh() {
         const f = this.form;
         const str = this.strength();
-        const limit = CustomRikishi.STRENGTH_LIMIT;
+        const limit = this.limit();
 
         STAT_KEYS.forEach(k => {
             const valEl = document.getElementById(`create-val-${k}`);
@@ -1301,7 +1318,7 @@ const CreateScreen = {
         else if (name.length > CustomRikishi.NAME_MAX) errors.push(`四股名は${CustomRikishi.NAME_MAX}文字までです`);
         if (!this.yomiOk(this.form.yomi)) errors.push(`ヨミは${this.YOMI_MAX}文字以内のひらがなで入力してください`);
         if (this.isCanvasEmpty()) errors.push('顔を描いてください');
-        if (this.strength() > CustomRikishi.STRENGTH_LIMIT) errors.push(`強さが${CustomRikishi.STRENGTH_LIMIT}を超えています`);
+        if (this.strength() > this.limit()) errors.push(`強さが${this.limit()}を超えています`);
         if (!this.editingId && list.length >= CustomRikishi.slotCount()) {
             errors.push(`新弟子の枠がいっぱいです（${CustomRikishi.slotCount()}枠）。枠を開けるか、誰かを削除してください`);
         }
@@ -1335,6 +1352,9 @@ const CreateScreen = {
             updated: new Date().toISOString()
         };
         STAT_KEYS.forEach(k => { rec[k] = this.form[k]; });
+        // 出世力士の印と記録は、直しても残す
+        const prev = list.find(r => r.id === rec.id);
+        if (prev && prev.shusse) { rec.shusse = true; rec.shusseMax = prev.shusseMax; rec.shusseInfo = prev.shusseInfo; rec.shusseSkill = prev.shusseSkill; }
 
         const idx = list.findIndex(r => r.id === rec.id);
         if (idx >= 0) list[idx] = rec; else list.push(rec);

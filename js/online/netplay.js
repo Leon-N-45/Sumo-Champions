@@ -421,11 +421,9 @@ const NetSim = {
         // スマホの指のボタンを、この刻みのキーにする（js/ui/touch.js）
         if (typeof TouchPad !== 'undefined') TouchPad.beforeSample(game);
         const keys = game.keys, tapped = game.tapped;
-        const sets = [settings.current.controls.p1, settings.current.controls.p2];
+        const has = c => keys.has(c) || tapped.has(c);
         let b = 0;
-        for (const [name, bit] of Object.entries(this.BTN)) {
-            if (sets.some(c => keys.has(c[name]) || tapped.has(c[name]))) b |= bit;
-        }
+        ['p1', 'p2'].forEach(pid => ActionKeys.names(game, pid, me, game[this.otherSide()], has).forEach(n => { b |= this.BTN[n]; }));
         tapped.clear();
         return b;
     },

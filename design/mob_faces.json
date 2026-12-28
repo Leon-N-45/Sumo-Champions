@@ -1,0 +1,3062 @@
+{
+ "001": {
+  "name": "天気食う斗",
+  "img": "assets/img/faces/mob/m001.webp",
+  "seed": 20261322,
+  "height": 183,
+  "weight": 151,
+  "heightScore": 3,
+  "weightScore": 2,
+  "recipe": {
+   "face": {
+    "type": "square",
+    "color": "#f6d4c4",
+    "w": 1,
+    "h": 1.04
+   },
+   "hair": {
+    "type": "chonmage",
+    "color": "#31322b"
+   },
+   "brow": {
+    "type": "fude",
+    "color": "#2e2a26",
+    "y": 2,
+    "angle": -2
+   },
+   "eye": {
+    "type": "sleepy",
+    "color": "#6b4430",
+    "y": 1,
+    "gap": 3,
+    "size": 1.02
+   },
+   "nose": {
+    "type": "standard",
+    "y": 2,
+    "size": 1.09
+   },
+   "mouth": {
+    "type": "neutral",
+    "color": "#d99a8c",
+    "y": 1,
+    "size": 1.05
+   },
+   "cheek": {
+    "type": "mole"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "002": {
+  "name": "真地出",
+  "img": "assets/img/faces/mob/m002.webp",
+  "seed": 20261423,
+  "height": 186,
+  "weight": 151,
+  "heightScore": 3,
+  "weightScore": 2,
+  "recipe": {
+   "face": {
+    "type": "base",
+    "color": "#d99a6c",
+    "w": 0.96,
+    "h": 1.01
+   },
+   "hair": {
+    "type": "chonmage",
+    "color": "#31322b"
+   },
+   "brow": {
+    "type": "thin",
+    "color": "#2e2a26",
+    "y": -3,
+    "angle": 2
+   },
+   "eye": {
+    "type": "round",
+    "color": "#6b4430",
+    "y": 0,
+    "gap": 2,
+    "size": 0.96
+   },
+   "nose": {
+    "type": "nagai",
+    "y": -2,
+    "size": 1.09
+   },
+   "mouth": {
+    "type": "kuishibari",
+    "color": "#e07a7a",
+    "y": 2,
+    "size": 0.98
+   },
+   "cheek": {
+    "type": "dimple"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "003": {
+  "name": "桜龍",
+  "img": "assets/img/faces/mob/m003.webp",
+  "seed": 20261524,
+  "height": 188,
+  "weight": 188,
+  "heightScore": 4,
+  "weightScore": 5,
+  "recipe": {
+   "face": {
+    "type": "base",
+    "color": "#d99a6c",
+    "w": 1.02,
+    "h": 0.97
+   },
+   "hair": {
+    "type": "oicho",
+    "color": "#232323"
+   },
+   "brow": {
+    "type": "thick",
+    "color": "#2e2a26",
+    "y": 1,
+    "angle": -8
+   },
+   "eye": {
+    "type": "tare",
+    "color": "#4a2e1e",
+    "y": 0,
+    "gap": 0,
+    "size": 1.07
+   },
+   "nose": {
+    "type": "standard",
+    "y": 1,
+    "size": 1.05
+   },
+   "mouth": {
+    "type": "neutral",
+    "color": "#d99a8c",
+    "y": -2,
+    "size": 0.99
+   },
+   "cheek": {
+    "type": "none"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "004": {
+  "name": "籠城後",
+  "img": "assets/img/faces/mob/m004.webp",
+  "seed": 20261625,
+  "height": 192,
+  "weight": 162,
+  "heightScore": 5,
+  "weightScore": 3,
+  "recipe": {
+   "face": {
+    "type": "egg",
+    "color": "#fdac75",
+    "w": 0.96,
+    "h": 0.97
+   },
+   "hair": {
+    "type": "chonmage",
+    "color": "#232323"
+   },
+   "brow": {
+    "type": "thick",
+    "color": "#2e2a26",
+    "y": -2,
+    "angle": -4
+   },
+   "eye": {
+    "type": "big",
+    "color": "#4a2e1e",
+    "y": 1,
+    "gap": 1,
+    "size": 1.02
+   },
+   "nose": {
+    "type": "tiny",
+    "y": 2,
+    "size": 1.04
+   },
+   "mouth": {
+    "type": "pout",
+    "color": "#d99a8c",
+    "y": 1,
+    "size": 1.03
+   },
+   "cheek": {
+    "type": "none"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "005": {
+  "name": "時に四股",
+  "img": "assets/img/faces/mob/m005.webp",
+  "seed": 20261726,
+  "height": 172,
+  "weight": 147,
+  "heightScore": 2,
+  "weightScore": 2,
+  "recipe": {
+   "face": {
+    "type": "base",
+    "color": "#fbc5a6",
+    "w": 1.03,
+    "h": 0.99
+   },
+   "hair": {
+    "type": "chonmage",
+    "color": "#474745"
+   },
+   "brow": {
+    "type": "peak",
+    "color": "#2e2a26",
+    "y": 1,
+    "angle": -3
+   },
+   "eye": {
+    "type": "normal",
+    "color": "#4a2e1e",
+    "y": -2,
+    "gap": -2,
+    "size": 0.98
+   },
+   "nose": {
+    "type": "hook",
+    "y": 3,
+    "size": 0.96
+   },
+   "mouth": {
+    "type": "pout",
+    "color": "#e07a7a",
+    "y": 0,
+    "size": 1
+   },
+   "cheek": {
+    "type": "none"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "006": {
+  "name": "袴越",
+  "img": "assets/img/faces/mob/m006.webp",
+  "seed": 20261827,
+  "height": 174,
+  "weight": 162,
+  "heightScore": 2,
+  "weightScore": 3,
+  "recipe": {
+   "face": {
+    "type": "slim",
+    "color": "#f2c9b8",
+    "w": 1.01,
+    "h": 0.97
+   },
+   "hair": {
+    "type": "chonmage",
+    "color": "#232323"
+   },
+   "brow": {
+    "type": "short",
+    "color": "#2e2a26",
+    "y": 2,
+    "angle": 7
+   },
+   "eye": {
+    "type": "narrow",
+    "color": "#6b4430",
+    "y": 2,
+    "gap": -2,
+    "size": 1.05
+   },
+   "nose": {
+    "type": "standard",
+    "y": 2,
+    "size": 1.02
+   },
+   "mouth": {
+    "type": "frown",
+    "color": "#d99a8c",
+    "y": -1,
+    "size": 1.06
+   },
+   "cheek": {
+    "type": "blush"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "007": {
+  "name": "徳の房",
+  "img": "assets/img/faces/mob/m007.webp",
+  "seed": 20261928,
+  "height": 178,
+  "weight": 130,
+  "heightScore": 2,
+  "weightScore": 1,
+  "recipe": {
+   "face": {
+    "type": "slim",
+    "color": "#fdac75",
+    "w": 1.01,
+    "h": 1.04
+   },
+   "hair": {
+    "type": "chonmage",
+    "color": "#232323"
+   },
+   "brow": {
+    "type": "short",
+    "color": "#2e2a26",
+    "y": -2,
+    "angle": -6
+   },
+   "eye": {
+    "type": "normal",
+    "color": "#2a1a12",
+    "y": -1,
+    "gap": 2,
+    "size": 1.08
+   },
+   "nose": {
+    "type": "tiny",
+    "y": 2,
+    "size": 1.04
+   },
+   "mouth": {
+    "type": "ichi",
+    "color": "#c98375",
+    "y": -1,
+    "size": 1.1
+   },
+   "cheek": {
+    "type": "blush"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "008": {
+  "name": "逢坂津",
+  "img": "assets/img/faces/mob/m008.webp",
+  "seed": 20262029,
+  "height": 181,
+  "weight": 158,
+  "heightScore": 3,
+  "weightScore": 3,
+  "recipe": {
+   "face": {
+    "type": "base",
+    "color": "#d99a6c",
+    "w": 1.07,
+    "h": 1.01
+   },
+   "hair": {
+    "type": "chonmage",
+    "color": "#474745"
+   },
+   "brow": {
+    "type": "thick",
+    "color": "#2e2a26",
+    "y": 2,
+    "angle": -2
+   },
+   "eye": {
+    "type": "sleepy",
+    "color": "#4a2e1e",
+    "y": 1,
+    "gap": -1,
+    "size": 1.02
+   },
+   "nose": {
+    "type": "standard",
+    "y": 1,
+    "size": 1.03
+   },
+   "mouth": {
+    "type": "ichi",
+    "color": "#d99a8c",
+    "y": 2,
+    "size": 0.96
+   },
+   "cheek": {
+    "type": "lines"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "009": {
+  "name": "吉野的",
+  "img": "assets/img/faces/mob/m009.webp",
+  "seed": 20262130,
+  "height": 183,
+  "weight": 150,
+  "heightScore": 3,
+  "weightScore": 2,
+  "recipe": {
+   "face": {
+    "type": "square",
+    "color": "#f6d4c4",
+    "w": 1.06,
+    "h": 1.02
+   },
+   "hair": {
+    "type": "chonmage",
+    "color": "#31322b"
+   },
+   "brow": {
+    "type": "thick",
+    "color": "#2e2a26",
+    "y": 1,
+    "angle": 4
+   },
+   "eye": {
+    "type": "futae",
+    "color": "#4a2e1e",
+    "y": 1,
+    "gap": 0,
+    "size": 1.08
+   },
+   "nose": {
+    "type": "tiny",
+    "y": 0,
+    "size": 1.12
+   },
+   "mouth": {
+    "type": "neutral",
+    "color": "#c98375",
+    "y": -2,
+    "size": 1.02
+   },
+   "cheek": {
+    "type": "none"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "010": {
+  "name": "竜頭白",
+  "img": "assets/img/faces/mob/m010.webp",
+  "seed": 20262231,
+  "height": 187,
+  "weight": 185,
+  "heightScore": 4,
+  "weightScore": 5,
+  "recipe": {
+   "face": {
+    "type": "round",
+    "color": "#f2c9b8",
+    "w": 1.06,
+    "h": 0.99
+   },
+   "hair": {
+    "type": "chonmage",
+    "color": "#474745"
+   },
+   "brow": {
+    "type": "agari",
+    "color": "#2e2a26",
+    "y": 3,
+    "angle": 5
+   },
+   "eye": {
+    "type": "tsuri",
+    "color": "#6b4430",
+    "y": 0,
+    "gap": 2,
+    "size": 1.06
+   },
+   "nose": {
+    "type": "ku",
+    "y": 3,
+    "size": 0.99
+   },
+   "mouth": {
+    "type": "heno",
+    "color": "#d99a8c",
+    "y": -1,
+    "size": 1.09
+   },
+   "cheek": {
+    "type": "blush"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "011": {
+  "name": "餅と居山",
+  "img": "assets/img/faces/mob/m011.webp",
+  "seed": 20262332,
+  "height": 190,
+  "weight": 146,
+  "heightScore": 4,
+  "weightScore": 2,
+  "recipe": {
+   "face": {
+    "type": "pear",
+    "color": "#f6d4c4",
+    "w": 0.96,
+    "h": 0.98
+   },
+   "hair": {
+    "type": "oicho",
+    "color": "#31322b"
+   },
+   "brow": {
+    "type": "arch",
+    "color": "#2e2a26",
+    "y": -2,
+    "angle": -3
+   },
+   "eye": {
+    "type": "futae",
+    "color": "#4a2e1e",
+    "y": -2,
+    "gap": -2,
+    "size": 1.02
+   },
+   "nose": {
+    "type": "tiny",
+    "y": 3,
+    "size": 1.07
+   },
+   "mouth": {
+    "type": "neutral",
+    "color": "#c98375",
+    "y": 0,
+    "size": 1.06
+   },
+   "cheek": {
+    "type": "none"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "012": {
+  "name": "駆出瀬",
+  "img": "assets/img/faces/mob/m012.webp",
+  "seed": 20262433,
+  "height": 192,
+  "weight": 161,
+  "heightScore": 5,
+  "weightScore": 3,
+  "recipe": {
+   "face": {
+    "type": "base",
+    "color": "#fdac75",
+    "w": 1.04,
+    "h": 1.03
+   },
+   "hair": {
+    "type": "chonmage",
+    "color": "#232323"
+   },
+   "brow": {
+    "type": "thick",
+    "color": "#2e2a26",
+    "y": 2,
+    "angle": -1
+   },
+   "eye": {
+    "type": "sanpaku",
+    "color": "#6b4430",
+    "y": 3,
+    "gap": 3,
+    "size": 1.04
+   },
+   "nose": {
+    "type": "standard",
+    "y": -1,
+    "size": 1.04
+   },
+   "mouth": {
+    "type": "pout",
+    "color": "#e07a7a",
+    "y": 2,
+    "size": 1.06
+   },
+   "cheek": {
+    "type": "dimple"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "013": {
+  "name": "豆腐土器",
+  "img": "assets/img/faces/mob/m013.webp",
+  "seed": 20262534,
+  "height": 172,
+  "weight": 146,
+  "heightScore": 2,
+  "weightScore": 2,
+  "recipe": {
+   "face": {
+    "type": "slim",
+    "color": "#e6a273",
+    "w": 0.94,
+    "h": 0.98
+   },
+   "hair": {
+    "type": "bozu",
+    "color": "#232323"
+   },
+   "brow": {
+    "type": "agari",
+    "color": "#2e2a26",
+    "y": 1,
+    "angle": 8
+   },
+   "eye": {
+    "type": "round",
+    "color": "#2a1a12",
+    "y": 2,
+    "gap": -1,
+    "size": 1.04
+   },
+   "nose": {
+    "type": "up",
+    "y": 2,
+    "size": 1.06
+   },
+   "mouth": {
+    "type": "kuishibari",
+    "color": "#d99a8c",
+    "y": -1,
+    "size": 1.09
+   },
+   "cheek": {
+    "type": "lines"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "014": {
+  "name": "蝶島世",
+  "img": "assets/img/faces/mob/m014.webp",
+  "seed": 20262635,
+  "height": 174,
+  "weight": 133,
+  "heightScore": 2,
+  "weightScore": 2,
+  "recipe": {
+   "face": {
+    "type": "round",
+    "color": "#e6a273",
+    "w": 0.98,
+    "h": 1.04
+   },
+   "hair": {
+    "type": "chonmage",
+    "color": "#232323"
+   },
+   "brow": {
+    "type": "arch",
+    "color": "#2e2a26",
+    "y": -1,
+    "angle": 7
+   },
+   "eye": {
+    "type": "round",
+    "color": "#2a1a12",
+    "y": 0,
+    "gap": -2,
+    "size": 0.97
+   },
+   "nose": {
+    "type": "standard",
+    "y": -1,
+    "size": 1.11
+   },
+   "mouth": {
+    "type": "neutral",
+    "color": "#e07a7a",
+    "y": -1,
+    "size": 0.97
+   },
+   "cheek": {
+    "type": "blush"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "015": {
+  "name": "山商店",
+  "img": "assets/img/faces/mob/m015.webp",
+  "seed": 20262736,
+  "height": 178,
+  "weight": 134,
+  "heightScore": 2,
+  "weightScore": 2,
+  "recipe": {
+   "face": {
+    "type": "pear",
+    "color": "#fbc5a6",
+    "w": 0.94,
+    "h": 1.02
+   },
+   "hair": {
+    "type": "chonmage",
+    "color": "#232323"
+   },
+   "brow": {
+    "type": "bushy",
+    "color": "#2e2a26",
+    "y": 1,
+    "angle": 7
+   },
+   "eye": {
+    "type": "normal",
+    "color": "#2a1a12",
+    "y": 1,
+    "gap": -2,
+    "size": 1.09
+   },
+   "nose": {
+    "type": "el",
+    "y": -3,
+    "size": 0.99
+   },
+   "mouth": {
+    "type": "smirk",
+    "color": "#c98375",
+    "y": -3,
+    "size": 0.99
+   },
+   "cheek": {
+    "type": "puffy"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "016": {
+  "name": "兎脱主那",
+  "img": "assets/img/faces/mob/m016.webp",
+  "seed": 20262837,
+  "height": 181,
+  "weight": 157,
+  "heightScore": 3,
+  "weightScore": 3,
+  "recipe": {
+   "face": {
+    "type": "square",
+    "color": "#f6d4c4",
+    "w": 0.99,
+    "h": 1.03
+   },
+   "hair": {
+    "type": "chonmage",
+    "color": "#31322b"
+   },
+   "brow": {
+    "type": "fude",
+    "color": "#2e2a26",
+    "y": 3,
+    "angle": -1
+   },
+   "eye": {
+    "type": "tsuri",
+    "color": "#2a1a12",
+    "y": 3,
+    "gap": 1,
+    "size": 0.99
+   },
+   "nose": {
+    "type": "nagai",
+    "y": 1,
+    "size": 1.01
+   },
+   "mouth": {
+    "type": "ichi",
+    "color": "#e07a7a",
+    "y": 0,
+    "size": 1.04
+   },
+   "cheek": {
+    "type": "none"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "017": {
+  "name": "今や脇",
+  "img": "assets/img/faces/mob/m017.webp",
+  "seed": 20262938,
+  "height": 183,
+  "weight": 160,
+  "heightScore": 3,
+  "weightScore": 3,
+  "recipe": {
+   "face": {
+    "type": "pear",
+    "color": "#fdac75",
+    "w": 1.01,
+    "h": 1.02
+   },
+   "hair": {
+    "type": "oicho",
+    "color": "#474745"
+   },
+   "brow": {
+    "type": "thick",
+    "color": "#2e2a26",
+    "y": -2,
+    "angle": 5
+   },
+   "eye": {
+    "type": "normal",
+    "color": "#4a2e1e",
+    "y": -3,
+    "gap": -2,
+    "size": 1.05
+   },
+   "nose": {
+    "type": "nagai",
+    "y": -2,
+    "size": 1.05
+   },
+   "mouth": {
+    "type": "kuishibari",
+    "color": "#d99a8c",
+    "y": -2,
+    "size": 1.04
+   },
+   "cheek": {
+    "type": "lines"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "018": {
+  "name": "野山貞",
+  "img": "assets/img/faces/mob/m018.webp",
+  "seed": 20263039,
+  "height": 187,
+  "weight": 145,
+  "heightScore": 4,
+  "weightScore": 2,
+  "recipe": {
+   "face": {
+    "type": "slim",
+    "color": "#f6d4c4",
+    "w": 1.03,
+    "h": 0.96
+   },
+   "hair": {
+    "type": "chonmage",
+    "color": "#474745"
+   },
+   "brow": {
+    "type": "fude",
+    "color": "#2e2a26",
+    "y": 1,
+    "angle": -4
+   },
+   "eye": {
+    "type": "narrow",
+    "color": "#2a1a12",
+    "y": 1,
+    "gap": 2,
+    "size": 1.09
+   },
+   "nose": {
+    "type": "ku",
+    "y": 1,
+    "size": 1.06
+   },
+   "mouth": {
+    "type": "neutral",
+    "color": "#c98375",
+    "y": -1,
+    "size": 1
+   },
+   "cheek": {
+    "type": "puffy"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "019": {
+  "name": "竜斗美",
+  "img": "assets/img/faces/mob/m019.webp",
+  "seed": 20263140,
+  "height": 189,
+  "weight": 148,
+  "heightScore": 4,
+  "weightScore": 2,
+  "recipe": {
+   "face": {
+    "type": "egg",
+    "color": "#d99a6c",
+    "w": 1.05,
+    "h": 1.02
+   },
+   "hair": {
+    "type": "chonmage",
+    "color": "#31322b"
+   },
+   "brow": {
+    "type": "fude",
+    "color": "#2e2a26",
+    "y": -1,
+    "angle": 2
+   },
+   "eye": {
+    "type": "narrow",
+    "color": "#6b4430",
+    "y": -2,
+    "gap": 1,
+    "size": 1.09
+   },
+   "nose": {
+    "type": "el",
+    "y": -2,
+    "size": 1.06
+   },
+   "mouth": {
+    "type": "teeth",
+    "color": "#d99a8c",
+    "y": 1,
+    "size": 1.01
+   },
+   "cheek": {
+    "type": "blush"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "020": {
+  "name": "先跡地",
+  "img": "assets/img/faces/mob/m020.webp",
+  "seed": 20263241,
+  "height": 192,
+  "weight": 159,
+  "heightScore": 5,
+  "weightScore": 3,
+  "recipe": {
+   "face": {
+    "type": "base",
+    "color": "#f2c9b8",
+    "w": 1.01,
+    "h": 1.01
+   },
+   "hair": {
+    "type": "zanbara",
+    "color": "#31322b"
+   },
+   "brow": {
+    "type": "thick",
+    "color": "#2e2a26",
+    "y": -3,
+    "angle": 4
+   },
+   "eye": {
+    "type": "futae",
+    "color": "#2a1a12",
+    "y": 0,
+    "gap": 2,
+    "size": 0.96
+   },
+   "nose": {
+    "type": "big",
+    "y": 0,
+    "size": 1.07
+   },
+   "mouth": {
+    "type": "neutral",
+    "color": "#d99a8c",
+    "y": 1,
+    "size": 0.96
+   },
+   "cheek": {
+    "type": "none"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "021": {
+  "name": "三光流",
+  "img": "assets/img/faces/mob/m021.webp",
+  "seed": 20263342,
+  "height": 173,
+  "weight": 130,
+  "heightScore": 2,
+  "weightScore": 1,
+  "recipe": {
+   "face": {
+    "type": "square",
+    "color": "#fbc5a6",
+    "w": 0.98,
+    "h": 1
+   },
+   "hair": {
+    "type": "chonmage",
+    "color": "#31322b"
+   },
+   "brow": {
+    "type": "fude",
+    "color": "#2e2a26",
+    "y": -3,
+    "angle": 1
+   },
+   "eye": {
+    "type": "tare",
+    "color": "#2a1a12",
+    "y": -3,
+    "gap": 1,
+    "size": 1.01
+   },
+   "nose": {
+    "type": "up",
+    "y": 0,
+    "size": 1.07
+   },
+   "mouth": {
+    "type": "ichi",
+    "color": "#e07a7a",
+    "y": -2,
+    "size": 1
+   },
+   "cheek": {
+    "type": "puffy"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "022": {
+  "name": "鍵屋家",
+  "img": "assets/img/faces/mob/m022.webp",
+  "seed": 20263443,
+  "height": 175,
+  "weight": 161,
+  "heightScore": 2,
+  "weightScore": 3,
+  "recipe": {
+   "face": {
+    "type": "round",
+    "color": "#d99a6c",
+    "w": 1.01,
+    "h": 1.04
+   },
+   "hair": {
+    "type": "bozu",
+    "color": "#232323"
+   },
+   "brow": {
+    "type": "thick",
+    "color": "#2e2a26",
+    "y": -1,
+    "angle": 6
+   },
+   "eye": {
+    "type": "normal",
+    "color": "#4a2e1e",
+    "y": 0,
+    "gap": 0,
+    "size": 1.01
+   },
+   "nose": {
+    "type": "round",
+    "y": 2,
+    "size": 1
+   },
+   "mouth": {
+    "type": "neutral",
+    "color": "#d99a8c",
+    "y": 0,
+    "size": 0.98
+   },
+   "cheek": {
+    "type": "none"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "023": {
+  "name": "三笠語",
+  "img": "assets/img/faces/mob/m023.webp",
+  "seed": 20263544,
+  "height": 178,
+  "weight": 133,
+  "heightScore": 2,
+  "weightScore": 2,
+  "recipe": {
+   "face": {
+    "type": "pear",
+    "color": "#fbc5a6",
+    "w": 1.07,
+    "h": 1.04
+   },
+   "hair": {
+    "type": "bozu",
+    "color": "#474745"
+   },
+   "brow": {
+    "type": "thick",
+    "color": "#2e2a26",
+    "y": 1,
+    "angle": -6
+   },
+   "eye": {
+    "type": "sanpaku",
+    "color": "#2a1a12",
+    "y": 2,
+    "gap": -2,
+    "size": 1.1
+   },
+   "nose": {
+    "type": "big",
+    "y": 0,
+    "size": 1.03
+   },
+   "mouth": {
+    "type": "teeth",
+    "color": "#d99a8c",
+    "y": 1,
+    "size": 1.01
+   },
+   "cheek": {
+    "type": "mole"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "024": {
+  "name": "海の島",
+  "img": "assets/img/faces/mob/m024.webp",
+  "seed": 20263645,
+  "height": 181,
+  "weight": 156,
+  "heightScore": 3,
+  "weightScore": 3,
+  "recipe": {
+   "face": {
+    "type": "pear",
+    "color": "#fbc5a6",
+    "w": 0.95,
+    "h": 1.04
+   },
+   "hair": {
+    "type": "oicho",
+    "color": "#474745"
+   },
+   "brow": {
+    "type": "arch",
+    "color": "#2e2a26",
+    "y": 3,
+    "angle": 0
+   },
+   "eye": {
+    "type": "sleepy",
+    "color": "#4a2e1e",
+    "y": -2,
+    "gap": 2,
+    "size": 1
+   },
+   "nose": {
+    "type": "big",
+    "y": 0,
+    "size": 1
+   },
+   "mouth": {
+    "type": "smile",
+    "color": "#c98375",
+    "y": -2,
+    "size": 1.09
+   },
+   "cheek": {
+    "type": "none"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "025": {
+  "name": "起動溜",
+  "img": "assets/img/faces/mob/m025.webp",
+  "seed": 20263746,
+  "height": 184,
+  "weight": 171,
+  "heightScore": 3,
+  "weightScore": 4,
+  "recipe": {
+   "face": {
+    "type": "chubby",
+    "color": "#fbc5a6",
+    "w": 0.99,
+    "h": 1.05
+   },
+   "hair": {
+    "type": "oicho",
+    "color": "#474745"
+   },
+   "brow": {
+    "type": "short",
+    "color": "#2e2a26",
+    "y": 1,
+    "angle": 5
+   },
+   "eye": {
+    "type": "sanpaku",
+    "color": "#6b4430",
+    "y": 0,
+    "gap": 0,
+    "size": 0.99
+   },
+   "nose": {
+    "type": "tiny",
+    "y": 0,
+    "size": 1.02
+   },
+   "mouth": {
+    "type": "thick",
+    "color": "#c98375",
+    "y": -1,
+    "size": 1.01
+   },
+   "cheek": {
+    "type": "none"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "026": {
+  "name": "町と山羊",
+  "img": "assets/img/faces/mob/m026.webp",
+  "seed": 20263847,
+  "height": 187,
+  "weight": 144,
+  "heightScore": 4,
+  "weightScore": 2,
+  "recipe": {
+   "face": {
+    "type": "slim",
+    "color": "#e6a273",
+    "w": 1.05,
+    "h": 1.04
+   },
+   "hair": {
+    "type": "zanbara",
+    "color": "#31322b"
+   },
+   "brow": {
+    "type": "short",
+    "color": "#2e2a26",
+    "y": 1,
+    "angle": 3
+   },
+   "eye": {
+    "type": "big",
+    "color": "#2a1a12",
+    "y": -2,
+    "gap": 0,
+    "size": 1.02
+   },
+   "nose": {
+    "type": "round",
+    "y": -1,
+    "size": 0.96
+   },
+   "mouth": {
+    "type": "neutral",
+    "color": "#e07a7a",
+    "y": -2,
+    "size": 1
+   },
+   "cheek": {
+    "type": "dimple"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "027": {
+  "name": "海の定",
+  "img": "assets/img/faces/mob/m027.webp",
+  "seed": 20263948,
+  "height": 190,
+  "weight": 167,
+  "heightScore": 4,
+  "weightScore": 3,
+  "recipe": {
+   "face": {
+    "type": "pear",
+    "color": "#fbc5a6",
+    "w": 0.96,
+    "h": 1.05
+   },
+   "hair": {
+    "type": "chonmage",
+    "color": "#31322b"
+   },
+   "brow": {
+    "type": "agari",
+    "color": "#2e2a26",
+    "y": -3,
+    "angle": -2
+   },
+   "eye": {
+    "type": "sleepy",
+    "color": "#2a1a12",
+    "y": 2,
+    "gap": -1,
+    "size": 1.08
+   },
+   "nose": {
+    "type": "big",
+    "y": 1,
+    "size": 1.1
+   },
+   "mouth": {
+    "type": "smile",
+    "color": "#c98375",
+    "y": 3,
+    "size": 1.03
+   },
+   "cheek": {
+    "type": "none"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "028": {
+  "name": "魔法少太",
+  "img": "assets/img/faces/mob/m028.webp",
+  "seed": 20264049,
+  "height": 192,
+  "weight": 181,
+  "heightScore": 5,
+  "weightScore": 4,
+  "recipe": {
+   "face": {
+    "type": "base",
+    "color": "#f2c9b8",
+    "w": 0.99,
+    "h": 1.01
+   },
+   "hair": {
+    "type": "oicho",
+    "color": "#31322b"
+   },
+   "brow": {
+    "type": "fude",
+    "color": "#2e2a26",
+    "y": 0,
+    "angle": 1
+   },
+   "eye": {
+    "type": "tsuri",
+    "color": "#2a1a12",
+    "y": -2,
+    "gap": 0,
+    "size": 1.04
+   },
+   "nose": {
+    "type": "standard",
+    "y": -1,
+    "size": 1.08
+   },
+   "mouth": {
+    "type": "frown",
+    "color": "#e07a7a",
+    "y": -1,
+    "size": 1
+   },
+   "cheek": {
+    "type": "dimple"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "029": {
+  "name": "前代",
+  "img": "assets/img/faces/mob/m029.webp",
+  "seed": 20264150,
+  "height": 173,
+  "weight": 157,
+  "heightScore": 2,
+  "weightScore": 3,
+  "recipe": {
+   "face": {
+    "type": "round",
+    "color": "#d99a6c",
+    "w": 0.98,
+    "h": 1
+   },
+   "hair": {
+    "type": "chonmage",
+    "color": "#474745"
+   },
+   "brow": {
+    "type": "fude",
+    "color": "#2e2a26",
+    "y": -1,
+    "angle": -7
+   },
+   "eye": {
+    "type": "normal",
+    "color": "#4a2e1e",
+    "y": -2,
+    "gap": 3,
+    "size": 1.07
+   },
+   "nose": {
+    "type": "standard",
+    "y": -2,
+    "size": 1.04
+   },
+   "mouth": {
+    "type": "teeth",
+    "color": "#d99a8c",
+    "y": 2,
+    "size": 1.02
+   },
+   "cheek": {
+    "type": "none"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "030": {
+  "name": "甚太",
+  "img": "assets/img/faces/mob/m030.webp",
+  "seed": 20264251,
+  "height": 175,
+  "weight": 160,
+  "heightScore": 2,
+  "weightScore": 3,
+  "recipe": {
+   "face": {
+    "type": "pear",
+    "color": "#fbc5a6",
+    "w": 1.02,
+    "h": 0.98
+   },
+   "hair": {
+    "type": "chonmage",
+    "color": "#31322b"
+   },
+   "brow": {
+    "type": "fude",
+    "color": "#2e2a26",
+    "y": 0,
+    "angle": 7
+   },
+   "eye": {
+    "type": "futae",
+    "color": "#4a2e1e",
+    "y": -1,
+    "gap": 0,
+    "size": 1.02
+   },
+   "nose": {
+    "type": "nagai",
+    "y": -3,
+    "size": 1.09
+   },
+   "mouth": {
+    "type": "pout",
+    "color": "#c98375",
+    "y": -1,
+    "size": 1.05
+   },
+   "cheek": {
+    "type": "none"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "031": {
+  "name": "琵琶宮家",
+  "img": "assets/img/faces/mob/m031.webp",
+  "seed": 20264352,
+  "height": 178,
+  "weight": 143,
+  "heightScore": 2,
+  "weightScore": 2,
+  "recipe": {
+   "face": {
+    "type": "base",
+    "color": "#f2c9b8",
+    "w": 0.97,
+    "h": 1.01
+   },
+   "hair": {
+    "type": "zanbara",
+    "color": "#474745"
+   },
+   "brow": {
+    "type": "thick",
+    "color": "#2e2a26",
+    "y": 2,
+    "angle": 4
+   },
+   "eye": {
+    "type": "sanpaku",
+    "color": "#4a2e1e",
+    "y": -2,
+    "gap": 1,
+    "size": 0.96
+   },
+   "nose": {
+    "type": "big",
+    "y": -1,
+    "size": 0.96
+   },
+   "mouth": {
+    "type": "heno",
+    "color": "#c98375",
+    "y": 0,
+    "size": 1.07
+   },
+   "cheek": {
+    "type": "puffy"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "032": {
+  "name": "左右足",
+  "img": "assets/img/faces/mob/m032.webp",
+  "seed": 20264453,
+  "height": 182,
+  "weight": 156,
+  "heightScore": 3,
+  "weightScore": 3,
+  "recipe": {
+   "face": {
+    "type": "egg",
+    "color": "#fdac75",
+    "w": 0.95,
+    "h": 1.05
+   },
+   "hair": {
+    "type": "chonmage",
+    "color": "#232323"
+   },
+   "brow": {
+    "type": "thick",
+    "color": "#2e2a26",
+    "y": -3,
+    "angle": 4
+   },
+   "eye": {
+    "type": "sleepy",
+    "color": "#4a2e1e",
+    "y": -3,
+    "gap": 0,
+    "size": 0.99
+   },
+   "nose": {
+    "type": "standard",
+    "y": 2,
+    "size": 1.09
+   },
+   "mouth": {
+    "type": "heno",
+    "color": "#c98375",
+    "y": -2,
+    "size": 1.06
+   },
+   "cheek": {
+    "type": "none"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "033": {
+  "name": "朋友",
+  "img": "assets/img/faces/mob/m033.webp",
+  "seed": 20264554,
+  "height": 184,
+  "weight": 170,
+  "heightScore": 3,
+  "weightScore": 3,
+  "recipe": {
+   "face": {
+    "type": "base",
+    "color": "#d99a6c",
+    "w": 0.95,
+    "h": 0.99
+   },
+   "hair": {
+    "type": "bozu",
+    "color": "#232323"
+   },
+   "brow": {
+    "type": "peak",
+    "color": "#2e2a26",
+    "y": -2,
+    "angle": 4
+   },
+   "eye": {
+    "type": "normal",
+    "color": "#2a1a12",
+    "y": -2,
+    "gap": -3,
+    "size": 0.96
+   },
+   "nose": {
+    "type": "up",
+    "y": 2,
+    "size": 1.08
+   },
+   "mouth": {
+    "type": "heno",
+    "color": "#d99a8c",
+    "y": -2,
+    "size": 0.96
+   },
+   "cheek": {
+    "type": "none"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "034": {
+  "name": "浴衣土佐",
+  "img": "assets/img/faces/mob/m034.webp",
+  "seed": 20264655,
+  "height": 187,
+  "weight": 143,
+  "heightScore": 4,
+  "weightScore": 2,
+  "recipe": {
+   "face": {
+    "type": "egg",
+    "color": "#fbc5a6",
+    "w": 1.03,
+    "h": 1.04
+   },
+   "hair": {
+    "type": "chonmage",
+    "color": "#474745"
+   },
+   "brow": {
+    "type": "thick",
+    "color": "#2e2a26",
+    "y": 1,
+    "angle": -8
+   },
+   "eye": {
+    "type": "normal",
+    "color": "#4a2e1e",
+    "y": 3,
+    "gap": 2,
+    "size": 0.96
+   },
+   "nose": {
+    "type": "nagai",
+    "y": 2,
+    "size": 1.09
+   },
+   "mouth": {
+    "type": "ichi",
+    "color": "#d99a8c",
+    "y": 0,
+    "size": 0.99
+   },
+   "cheek": {
+    "type": "lines"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "035": {
+  "name": "波の荒",
+  "img": "assets/img/faces/mob/m035.webp",
+  "seed": 20264756,
+  "height": 189,
+  "weight": 157,
+  "heightScore": 4,
+  "weightScore": 3,
+  "recipe": {
+   "face": {
+    "type": "square",
+    "color": "#d99a6c",
+    "w": 1.03,
+    "h": 1.01
+   },
+   "hair": {
+    "type": "chonmage",
+    "color": "#232323"
+   },
+   "brow": {
+    "type": "thin",
+    "color": "#2e2a26",
+    "y": -3,
+    "angle": -1
+   },
+   "eye": {
+    "type": "round",
+    "color": "#4a2e1e",
+    "y": 2,
+    "gap": 2,
+    "size": 1.02
+   },
+   "nose": {
+    "type": "standard",
+    "y": -2,
+    "size": 1
+   },
+   "mouth": {
+    "type": "kuishibari",
+    "color": "#e07a7a",
+    "y": -1,
+    "size": 1.02
+   },
+   "cheek": {
+    "type": "none"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "036": {
+  "name": "明日眩",
+  "img": "assets/img/faces/mob/m036.webp",
+  "seed": 20264857,
+  "height": 193,
+  "weight": 181,
+  "heightScore": 5,
+  "weightScore": 4,
+  "recipe": {
+   "face": {
+    "type": "egg",
+    "color": "#f6d4c4",
+    "w": 1.07,
+    "h": 1.01
+   },
+   "hair": {
+    "type": "chonmage",
+    "color": "#232323"
+   },
+   "brow": {
+    "type": "arch",
+    "color": "#2e2a26",
+    "y": 0,
+    "angle": -8
+   },
+   "eye": {
+    "type": "round",
+    "color": "#2a1a12",
+    "y": 2,
+    "gap": 1,
+    "size": 0.97
+   },
+   "nose": {
+    "type": "nagai",
+    "y": 3,
+    "size": 1.11
+   },
+   "mouth": {
+    "type": "teeth",
+    "color": "#c98375",
+    "y": -2,
+    "size": 1.1
+   },
+   "cheek": {
+    "type": "mole"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "037": {
+  "name": "回転牧",
+  "img": "assets/img/faces/mob/m037.webp",
+  "seed": 20264958,
+  "height": 173,
+  "weight": 117,
+  "heightScore": 2,
+  "weightScore": 1,
+  "recipe": {
+   "face": {
+    "type": "pear",
+    "color": "#fdac75",
+    "w": 1.01,
+    "h": 0.99
+   },
+   "hair": {
+    "type": "oicho",
+    "color": "#232323"
+   },
+   "brow": {
+    "type": "thick",
+    "color": "#2e2a26",
+    "y": 2,
+    "angle": -8
+   },
+   "eye": {
+    "type": "round",
+    "color": "#6b4430",
+    "y": 3,
+    "gap": -2,
+    "size": 1.1
+   },
+   "nose": {
+    "type": "el",
+    "y": -3,
+    "size": 0.99
+   },
+   "mouth": {
+    "type": "ichi",
+    "color": "#c98375",
+    "y": 3,
+    "size": 1.09
+   },
+   "cheek": {
+    "type": "dimple"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "038": {
+  "name": "昼間噛",
+  "img": "assets/img/faces/mob/m038.webp",
+  "seed": 20265059,
+  "height": 175,
+  "weight": 125,
+  "heightScore": 2,
+  "weightScore": 1,
+  "recipe": {
+   "face": {
+    "type": "chubby",
+    "color": "#fdac75",
+    "w": 1.04,
+    "h": 1.03
+   },
+   "hair": {
+    "type": "chonmage",
+    "color": "#31322b"
+   },
+   "brow": {
+    "type": "fude",
+    "color": "#2e2a26",
+    "y": 1,
+    "angle": -6
+   },
+   "eye": {
+    "type": "round",
+    "color": "#2a1a12",
+    "y": -1,
+    "gap": 1,
+    "size": 1.01
+   },
+   "nose": {
+    "type": "nagai",
+    "y": -2,
+    "size": 1.04
+   },
+   "mouth": {
+    "type": "smirk",
+    "color": "#c98375",
+    "y": 1,
+    "size": 1.07
+   },
+   "cheek": {
+    "type": "blush"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "039": {
+  "name": "花王気仙",
+  "img": "assets/img/faces/mob/m039.webp",
+  "seed": 20265160,
+  "height": 178,
+  "weight": 153,
+  "heightScore": 2,
+  "weightScore": 3,
+  "recipe": {
+   "face": {
+    "type": "chubby",
+    "color": "#fbc5a6",
+    "w": 0.96,
+    "h": 0.99
+   },
+   "hair": {
+    "type": "oicho",
+    "color": "#232323"
+   },
+   "brow": {
+    "type": "thick",
+    "color": "#2e2a26",
+    "y": 1,
+    "angle": -4
+   },
+   "eye": {
+    "type": "futae",
+    "color": "#2a1a12",
+    "y": -2,
+    "gap": -2,
+    "size": 1.02
+   },
+   "nose": {
+    "type": "round",
+    "y": 2,
+    "size": 0.97
+   },
+   "mouth": {
+    "type": "pout",
+    "color": "#c98375",
+    "y": 2,
+    "size": 1.09
+   },
+   "cheek": {
+    "type": "none"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "040": {
+  "name": "汗山木",
+  "img": "assets/img/faces/mob/m040.webp",
+  "seed": 20265261,
+  "height": 182,
+  "weight": 155,
+  "heightScore": 3,
+  "weightScore": 3,
+  "recipe": {
+   "face": {
+    "type": "egg",
+    "color": "#f2c9b8",
+    "w": 1.03,
+    "h": 1.01
+   },
+   "hair": {
+    "type": "zanbara",
+    "color": "#232323"
+   },
+   "brow": {
+    "type": "thick",
+    "color": "#2e2a26",
+    "y": -2,
+    "angle": 7
+   },
+   "eye": {
+    "type": "tare",
+    "color": "#6b4430",
+    "y": 0,
+    "gap": -2,
+    "size": 1.09
+   },
+   "nose": {
+    "type": "ku",
+    "y": 0,
+    "size": 1.04
+   },
+   "mouth": {
+    "type": "pout",
+    "color": "#e07a7a",
+    "y": -2,
+    "size": 1.05
+   },
+   "cheek": {
+    "type": "none"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "041": {
+  "name": "残酷島",
+  "img": "assets/img/faces/mob/m041.webp",
+  "seed": 20265362,
+  "height": 184,
+  "weight": 180,
+  "heightScore": 3,
+  "weightScore": 4,
+  "recipe": {
+   "face": {
+    "type": "egg",
+    "color": "#d99a6c",
+    "w": 1.06,
+    "h": 0.96
+   },
+   "hair": {
+    "type": "chonmage",
+    "color": "#232323"
+   },
+   "brow": {
+    "type": "thick",
+    "color": "#2e2a26",
+    "y": 3,
+    "angle": 1
+   },
+   "eye": {
+    "type": "sanpaku",
+    "color": "#6b4430",
+    "y": -1,
+    "gap": -2,
+    "size": 1.03
+   },
+   "nose": {
+    "type": "ku",
+    "y": 1,
+    "size": 1.11
+   },
+   "mouth": {
+    "type": "smile",
+    "color": "#d99a8c",
+    "y": 1,
+    "size": 0.97
+   },
+   "cheek": {
+    "type": "mole"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "042": {
+  "name": "生北来",
+  "img": "assets/img/faces/mob/m042.webp",
+  "seed": 20265463,
+  "height": 187,
+  "weight": 142,
+  "heightScore": 4,
+  "weightScore": 2,
+  "recipe": {
+   "face": {
+    "type": "slim",
+    "color": "#f6d4c4",
+    "w": 1.03,
+    "h": 0.99
+   },
+   "hair": {
+    "type": "zanbara",
+    "color": "#31322b"
+   },
+   "brow": {
+    "type": "thin",
+    "color": "#2e2a26",
+    "y": -1,
+    "angle": -6
+   },
+   "eye": {
+    "type": "normal",
+    "color": "#6b4430",
+    "y": 0,
+    "gap": 2,
+    "size": 1
+   },
+   "nose": {
+    "type": "hook",
+    "y": 1,
+    "size": 1.12
+   },
+   "mouth": {
+    "type": "smirk",
+    "color": "#c98375",
+    "y": 1,
+    "size": 0.96
+   },
+   "cheek": {
+    "type": "mole"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "043": {
+  "name": "北方星",
+  "img": "assets/img/faces/mob/m043.webp",
+  "seed": 20265564,
+  "height": 191,
+  "weight": 177,
+  "heightScore": 5,
+  "weightScore": 4,
+  "recipe": {
+   "face": {
+    "type": "pear",
+    "color": "#f6d4c4",
+    "w": 0.96,
+    "h": 1.04
+   },
+   "hair": {
+    "type": "chonmage",
+    "color": "#31322b"
+   },
+   "brow": {
+    "type": "agari",
+    "color": "#2e2a26",
+    "y": 1,
+    "angle": -1
+   },
+   "eye": {
+    "type": "tsuri",
+    "color": "#2a1a12",
+    "y": 0,
+    "gap": -1,
+    "size": 1.08
+   },
+   "nose": {
+    "type": "hirata",
+    "y": -3,
+    "size": 1.05
+   },
+   "mouth": {
+    "type": "neutral",
+    "color": "#c98375",
+    "y": 2,
+    "size": 0.99
+   },
+   "cheek": {
+    "type": "none"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "044": {
+  "name": "狩多井",
+  "img": "assets/img/faces/mob/m044.webp",
+  "seed": 20265665,
+  "height": 193,
+  "weight": 180,
+  "heightScore": 5,
+  "weightScore": 4,
+  "recipe": {
+   "face": {
+    "type": "base",
+    "color": "#fdac75",
+    "w": 1.03,
+    "h": 0.96
+   },
+   "hair": {
+    "type": "chonmage",
+    "color": "#31322b"
+   },
+   "brow": {
+    "type": "thick",
+    "color": "#2e2a26",
+    "y": 2,
+    "angle": -8
+   },
+   "eye": {
+    "type": "normal",
+    "color": "#6b4430",
+    "y": 0,
+    "gap": -2,
+    "size": 0.95
+   },
+   "nose": {
+    "type": "hirata",
+    "y": 2,
+    "size": 0.99
+   },
+   "mouth": {
+    "type": "neutral",
+    "color": "#d99a8c",
+    "y": -1,
+    "size": 1.01
+   },
+   "cheek": {
+    "type": "blush"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "045": {
+  "name": "褒賞代",
+  "img": "assets/img/faces/mob/m045.webp",
+  "seed": 20265766,
+  "height": 173,
+  "weight": 121,
+  "heightScore": 2,
+  "weightScore": 1,
+  "recipe": {
+   "face": {
+    "type": "square",
+    "color": "#d99a6c",
+    "w": 1.05,
+    "h": 1.04
+   },
+   "hair": {
+    "type": "chonmage",
+    "color": "#474745"
+   },
+   "brow": {
+    "type": "short",
+    "color": "#2e2a26",
+    "y": 2,
+    "angle": 6
+   },
+   "eye": {
+    "type": "normal",
+    "color": "#2a1a12",
+    "y": 0,
+    "gap": 1,
+    "size": 1.04
+   },
+   "nose": {
+    "type": "hook",
+    "y": -1,
+    "size": 1
+   },
+   "mouth": {
+    "type": "pout",
+    "color": "#c98375",
+    "y": -3,
+    "size": 1
+   },
+   "cheek": {
+    "type": "dimple"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "046": {
+  "name": "島に焼",
+  "img": "assets/img/faces/mob/m046.webp",
+  "seed": 20265867,
+  "height": 175,
+  "weight": 130,
+  "heightScore": 2,
+  "weightScore": 1,
+  "recipe": {
+   "face": {
+    "type": "round",
+    "color": "#fbc5a6",
+    "w": 1.01,
+    "h": 1.04
+   },
+   "hair": {
+    "type": "oicho",
+    "color": "#31322b"
+   },
+   "brow": {
+    "type": "thin",
+    "color": "#2e2a26",
+    "y": 0,
+    "angle": 6
+   },
+   "eye": {
+    "type": "futae",
+    "color": "#2a1a12",
+    "y": 3,
+    "gap": 3,
+    "size": 1.08
+   },
+   "nose": {
+    "type": "hirata",
+    "y": 2,
+    "size": 1.12
+   },
+   "mouth": {
+    "type": "smirk",
+    "color": "#c98375",
+    "y": 3,
+    "size": 1.05
+   },
+   "cheek": {
+    "type": "none"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "047": {
+  "name": "暗井倉庫",
+  "img": "assets/img/faces/mob/m047.webp",
+  "seed": 20265968,
+  "height": 179,
+  "weight": 131,
+  "heightScore": 2,
+  "weightScore": 2,
+  "recipe": {
+   "face": {
+    "type": "egg",
+    "color": "#e6a273",
+    "w": 0.95,
+    "h": 0.99
+   },
+   "hair": {
+    "type": "oicho",
+    "color": "#232323"
+   },
+   "brow": {
+    "type": "short",
+    "color": "#2e2a26",
+    "y": -2,
+    "angle": 6
+   },
+   "eye": {
+    "type": "normal",
+    "color": "#2a1a12",
+    "y": 2,
+    "gap": -2,
+    "size": 1.02
+   },
+   "nose": {
+    "type": "ku",
+    "y": 1,
+    "size": 1.02
+   },
+   "mouth": {
+    "type": "heno",
+    "color": "#e07a7a",
+    "y": 0,
+    "size": 1.01
+   },
+   "cheek": {
+    "type": "blush"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "048": {
+  "name": "法隆",
+  "img": "assets/img/faces/mob/m048.webp",
+  "seed": 20266069,
+  "height": 182,
+  "weight": 176,
+  "heightScore": 3,
+  "weightScore": 4,
+  "recipe": {
+   "face": {
+    "type": "base",
+    "color": "#d99a6c",
+    "w": 0.95,
+    "h": 1
+   },
+   "hair": {
+    "type": "chonmage",
+    "color": "#474745"
+   },
+   "brow": {
+    "type": "agari",
+    "color": "#2e2a26",
+    "y": -3,
+    "angle": -1
+   },
+   "eye": {
+    "type": "narrow",
+    "color": "#6b4430",
+    "y": 3,
+    "gap": 1,
+    "size": 1.09
+   },
+   "nose": {
+    "type": "hirata",
+    "y": 2,
+    "size": 1.01
+   },
+   "mouth": {
+    "type": "neutral",
+    "color": "#d99a8c",
+    "y": 1,
+    "size": 0.97
+   },
+   "cheek": {
+    "type": "lines"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "049": {
+  "name": "夜待",
+  "img": "assets/img/faces/mob/m049.webp",
+  "seed": 20266170,
+  "height": 184,
+  "weight": 140,
+  "heightScore": 3,
+  "weightScore": 2,
+  "recipe": {
+   "face": {
+    "type": "slim",
+    "color": "#f2c9b8",
+    "w": 1.03,
+    "h": 1.02
+   },
+   "hair": {
+    "type": "zanbara",
+    "color": "#474745"
+   },
+   "brow": {
+    "type": "thick",
+    "color": "#2e2a26",
+    "y": 2,
+    "angle": -5
+   },
+   "eye": {
+    "type": "tare",
+    "color": "#6b4430",
+    "y": 0,
+    "gap": 0,
+    "size": 0.99
+   },
+   "nose": {
+    "type": "big",
+    "y": -2,
+    "size": 1.1
+   },
+   "mouth": {
+    "type": "teeth",
+    "color": "#d99a8c",
+    "y": 3,
+    "size": 1.09
+   },
+   "cheek": {
+    "type": "none"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "050": {
+  "name": "海の秋",
+  "img": "assets/img/faces/mob/m050.webp",
+  "seed": 20266271,
+  "height": 187,
+  "weight": 152,
+  "heightScore": 4,
+  "weightScore": 2,
+  "recipe": {
+   "face": {
+    "type": "square",
+    "color": "#fbc5a6",
+    "w": 0.99,
+    "h": 0.96
+   },
+   "hair": {
+    "type": "bozu",
+    "color": "#474745"
+   },
+   "brow": {
+    "type": "peak",
+    "color": "#2e2a26",
+    "y": -2,
+    "angle": 1
+   },
+   "eye": {
+    "type": "tsuri",
+    "color": "#2a1a12",
+    "y": 2,
+    "gap": 0,
+    "size": 1.01
+   },
+   "nose": {
+    "type": "standard",
+    "y": 1,
+    "size": 1.1
+   },
+   "mouth": {
+    "type": "heno",
+    "color": "#d99a8c",
+    "y": -2,
+    "size": 1.02
+   },
+   "cheek": {
+    "type": "none"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "051": {
+  "name": "八日",
+  "img": "assets/img/faces/mob/m051.webp",
+  "seed": 20266372,
+  "height": 190,
+  "weight": 156,
+  "heightScore": 4,
+  "weightScore": 3,
+  "recipe": {
+   "face": {
+    "type": "egg",
+    "color": "#f6d4c4",
+    "w": 1.01,
+    "h": 0.98
+   },
+   "hair": {
+    "type": "oicho",
+    "color": "#474745"
+   },
+   "brow": {
+    "type": "thick",
+    "color": "#2e2a26",
+    "y": -1,
+    "angle": 6
+   },
+   "eye": {
+    "type": "normal",
+    "color": "#4a2e1e",
+    "y": -3,
+    "gap": -3,
+    "size": 0.96
+   },
+   "nose": {
+    "type": "nagai",
+    "y": -3,
+    "size": 1.12
+   },
+   "mouth": {
+    "type": "ichi",
+    "color": "#e07a7a",
+    "y": 2,
+    "size": 0.96
+   },
+   "cheek": {
+    "type": "none"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "052": {
+  "name": "露天商",
+  "img": "assets/img/faces/mob/m052.webp",
+  "seed": 20266473,
+  "height": 193,
+  "weight": 184,
+  "heightScore": 5,
+  "weightScore": 5,
+  "recipe": {
+   "face": {
+    "type": "slim",
+    "color": "#f2c9b8",
+    "w": 1.04,
+    "h": 1.03
+   },
+   "hair": {
+    "type": "chonmage",
+    "color": "#474745"
+   },
+   "brow": {
+    "type": "peak",
+    "color": "#2e2a26",
+    "y": 1,
+    "angle": -5
+   },
+   "eye": {
+    "type": "normal",
+    "color": "#2a1a12",
+    "y": 1,
+    "gap": -1,
+    "size": 0.95
+   },
+   "nose": {
+    "type": "tiny",
+    "y": -2,
+    "size": 1.01
+   },
+   "mouth": {
+    "type": "frown",
+    "color": "#d99a8c",
+    "y": 2,
+    "size": 1.06
+   },
+   "cheek": {
+    "type": "blush"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "053": {
+  "name": "好形千代",
+  "img": "assets/img/faces/mob/m053.webp",
+  "seed": 20266574,
+  "height": 173,
+  "weight": 164,
+  "heightScore": 2,
+  "weightScore": 3,
+  "recipe": {
+   "face": {
+    "type": "base",
+    "color": "#e6a273",
+    "w": 0.95,
+    "h": 0.97
+   },
+   "hair": {
+    "type": "chonmage",
+    "color": "#31322b"
+   },
+   "brow": {
+    "type": "thick",
+    "color": "#2e2a26",
+    "y": 3,
+    "angle": 8
+   },
+   "eye": {
+    "type": "sleepy",
+    "color": "#4a2e1e",
+    "y": -1,
+    "gap": -1,
+    "size": 1.09
+   },
+   "nose": {
+    "type": "tiny",
+    "y": 2,
+    "size": 1.1
+   },
+   "mouth": {
+    "type": "kuishibari",
+    "color": "#d99a8c",
+    "y": -3,
+    "size": 1.02
+   },
+   "cheek": {
+    "type": "none"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "054": {
+  "name": "再生団",
+  "img": "assets/img/faces/mob/m054.webp",
+  "seed": 20266675,
+  "height": 175,
+  "weight": 128,
+  "heightScore": 2,
+  "weightScore": 1,
+  "recipe": {
+   "face": {
+    "type": "slim",
+    "color": "#fdac75",
+    "w": 1.08,
+    "h": 0.99
+   },
+   "hair": {
+    "type": "zanbara",
+    "color": "#232323"
+   },
+   "brow": {
+    "type": "peak",
+    "color": "#2e2a26",
+    "y": 0,
+    "angle": 1
+   },
+   "eye": {
+    "type": "normal",
+    "color": "#6b4430",
+    "y": -1,
+    "gap": -1,
+    "size": 1
+   },
+   "nose": {
+    "type": "up",
+    "y": 0,
+    "size": 0.97
+   },
+   "mouth": {
+    "type": "frown",
+    "color": "#c98375",
+    "y": 1,
+    "size": 1.08
+   },
+   "cheek": {
+    "type": "mole"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "055": {
+  "name": "楓千里",
+  "img": "assets/img/faces/mob/m055.webp",
+  "seed": 20266776,
+  "height": 179,
+  "weight": 153,
+  "heightScore": 2,
+  "weightScore": 3,
+  "recipe": {
+   "face": {
+    "type": "slim",
+    "color": "#d99a6c",
+    "w": 1.03,
+    "h": 0.99
+   },
+   "hair": {
+    "type": "oicho",
+    "color": "#31322b"
+   },
+   "brow": {
+    "type": "bushy",
+    "color": "#2e2a26",
+    "y": -2,
+    "angle": 2
+   },
+   "eye": {
+    "type": "tsuri",
+    "color": "#2a1a12",
+    "y": -3,
+    "gap": 2,
+    "size": 0.99
+   },
+   "nose": {
+    "type": "round",
+    "y": 2,
+    "size": 1.07
+   },
+   "mouth": {
+    "type": "teeth",
+    "color": "#e07a7a",
+    "y": 0,
+    "size": 1.08
+   },
+   "cheek": {
+    "type": "blush"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "056": {
+  "name": "縄に流",
+  "img": "assets/img/faces/mob/m056.webp",
+  "seed": 20266877,
+  "height": 182,
+  "weight": 175,
+  "heightScore": 3,
+  "weightScore": 4,
+  "recipe": {
+   "face": {
+    "type": "base",
+    "color": "#f6d4c4",
+    "w": 1.08,
+    "h": 1.01
+   },
+   "hair": {
+    "type": "chonmage",
+    "color": "#232323"
+   },
+   "brow": {
+    "type": "thin",
+    "color": "#2e2a26",
+    "y": 1,
+    "angle": 1
+   },
+   "eye": {
+    "type": "tsuri",
+    "color": "#2a1a12",
+    "y": 2,
+    "gap": 3,
+    "size": 0.99
+   },
+   "nose": {
+    "type": "tiny",
+    "y": -3,
+    "size": 1
+   },
+   "mouth": {
+    "type": "neutral",
+    "color": "#c98375",
+    "y": -2,
+    "size": 1.05
+   },
+   "cheek": {
+    "type": "blush"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "057": {
+  "name": "国照",
+  "img": "assets/img/faces/mob/m057.webp",
+  "seed": 20266978,
+  "height": 184,
+  "weight": 139,
+  "heightScore": 3,
+  "weightScore": 2,
+  "recipe": {
+   "face": {
+    "type": "square",
+    "color": "#f2c9b8",
+    "w": 1.05,
+    "h": 1.04
+   },
+   "hair": {
+    "type": "oicho",
+    "color": "#232323"
+   },
+   "brow": {
+    "type": "peak",
+    "color": "#2e2a26",
+    "y": -2,
+    "angle": 3
+   },
+   "eye": {
+    "type": "tare",
+    "color": "#6b4430",
+    "y": 2,
+    "gap": -1,
+    "size": 0.99
+   },
+   "nose": {
+    "type": "el",
+    "y": 1,
+    "size": 1.01
+   },
+   "mouth": {
+    "type": "smirk",
+    "color": "#c98375",
+    "y": 1,
+    "size": 1.07
+   },
+   "cheek": {
+    "type": "puffy"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "058": {
+  "name": "風良",
+  "img": "assets/img/faces/mob/m058.webp",
+  "seed": 20267079,
+  "height": 188,
+  "weight": 163,
+  "heightScore": 4,
+  "weightScore": 3,
+  "recipe": {
+   "face": {
+    "type": "round",
+    "color": "#fdac75",
+    "w": 0.98,
+    "h": 0.98
+   },
+   "hair": {
+    "type": "chonmage",
+    "color": "#232323"
+   },
+   "brow": {
+    "type": "peak",
+    "color": "#2e2a26",
+    "y": -1,
+    "angle": 3
+   },
+   "eye": {
+    "type": "normal",
+    "color": "#6b4430",
+    "y": 0,
+    "gap": 1,
+    "size": 1.01
+   },
+   "nose": {
+    "type": "hook",
+    "y": -3,
+    "size": 1.1
+   },
+   "mouth": {
+    "type": "pout",
+    "color": "#c98375",
+    "y": -1,
+    "size": 1.04
+   },
+   "cheek": {
+    "type": "none"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "059": {
+  "name": "登竜春",
+  "img": "assets/img/faces/mob/m059.webp",
+  "seed": 20267180,
+  "height": 191,
+  "weight": 180,
+  "heightScore": 5,
+  "weightScore": 4,
+  "recipe": {
+   "face": {
+    "type": "pear",
+    "color": "#f2c9b8",
+    "w": 0.96,
+    "h": 1.01
+   },
+   "hair": {
+    "type": "zanbara",
+    "color": "#31322b"
+   },
+   "brow": {
+    "type": "thick",
+    "color": "#2e2a26",
+    "y": 0,
+    "angle": -4
+   },
+   "eye": {
+    "type": "tsuri",
+    "color": "#4a2e1e",
+    "y": -1,
+    "gap": 1,
+    "size": 1.06
+   },
+   "nose": {
+    "type": "nagai",
+    "y": -1,
+    "size": 0.98
+   },
+   "mouth": {
+    "type": "kuishibari",
+    "color": "#c98375",
+    "y": 0,
+    "size": 1.04
+   },
+   "cheek": {
+    "type": "none"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ },
+ "060": {
+  "name": "綿島",
+  "img": "assets/img/faces/mob/m060.webp",
+  "seed": 20267281,
+  "height": 193,
+  "weight": 189,
+  "heightScore": 5,
+  "weightScore": 5,
+  "recipe": {
+   "face": {
+    "type": "pear",
+    "color": "#d99a6c",
+    "w": 1.08,
+    "h": 0.97
+   },
+   "hair": {
+    "type": "chonmage",
+    "color": "#232323"
+   },
+   "brow": {
+    "type": "thick",
+    "color": "#2e2a26",
+    "y": 2,
+    "angle": -4
+   },
+   "eye": {
+    "type": "sanpaku",
+    "color": "#2a1a12",
+    "y": -3,
+    "gap": 1,
+    "size": 1.06
+   },
+   "nose": {
+    "type": "big",
+    "y": 3,
+    "size": 1
+   },
+   "mouth": {
+    "type": "ichi",
+    "color": "#c98375",
+    "y": 0,
+    "size": 0.97
+   },
+   "cheek": {
+    "type": "puffy"
+   },
+   "beard": {
+    "type": "none"
+   }
+  }
+ }
+}

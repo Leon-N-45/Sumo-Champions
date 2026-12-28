@@ -843,3 +843,6 @@ body:has(#gacha-screen.gc-focus) #sumo-frame::after { box-shadow: 0 0 0 4px #efe
 .gc-thunder svg { left: 900px; top: 400px; }
 .gc-reel { left: -900px; right: -900px; }
 .gc-reel-track { left: 900px; }
+
+/* コントローラ・キーで選んでいる所 */
+:is(.gc-pull, .gc-sub, .gc-trade-go, .gc-cbtn).nav-focus { outline: 5px solid #745399; outline-offset: 3px; }

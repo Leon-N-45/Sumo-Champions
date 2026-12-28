@@ -20,6 +20,7 @@ const SHEET_GID = {
     GOODS:  '672717964',   // ガチャんこの景品（装飾・まわし・特殊スキン）
     MAIL:   '1000001',     // お手紙（お知らせ・プレゼント。js/room/mail.js。tools/build_data.js が写す）
     SHOGO:  '1587044283',  // 称号（名声の画面。tools/build_data.js が写す）
+    BANZUKE: '2126163947', // 出世街道の初期番付とモブ力士（tools/build_data.js が写す）
     KEIKO:  '81993549'           // 稽古の文（js/room/keiko.js の applySheet）。シートを作ったら、その gid の数字を入れる（空の間は写さない）
 };
 
@@ -314,12 +315,12 @@ function usesDressBody(charData) {
 /**
  * 力士の体画像のファイル名を決める（assets/img から見た場所。例: 'body/p1.png'）。
  *   playerId : 'p1' | 'p2'（詳細表示など、それ以外の値は p2 の見た目を使う）
- *   isCPU    : CPU操作なら true（CPU専用の体を使うため衣装は反映しない）
+ *   isCPU    : CPU操作なら true（CPU専用のグレーの体を使うため衣装は反映しない）。出世街道の相手は CPU でもふつうの体（肌は顔の色）
  *   charData : RIKISHI_DATA の1件
  */
 function bodyImageFile(playerId, isCPU, charData) {
     const female = !!charData && (charData.costume || '').trim() === FEMALE_COSTUME;
-    if (isCPU) return female ? 'body/fcpu.png' : 'body/cpu.png';
+    if (isCPU && !(typeof Shusse !== 'undefined' && Shusse.active)) return female ? 'body/fcpu.png' : 'body/cpu.png';
     if (female) return 'body/f.png';
     // updatePreview は 'detailview' のようなプレイヤー以外の識別子でも呼ばれる。
     // 存在しないファイル名を組み立てないよう、p1以外はすべてp2の体に寄せる。

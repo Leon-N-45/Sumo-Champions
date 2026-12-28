@@ -337,7 +337,7 @@ const Dressing = {
         return !!(side && typeof Online !== 'undefined' && Online.active && Online.side && side !== Online.side);
     },
 
-    charById(id) { return (typeof RIKISHI_DATA !== 'undefined' ? RIKISHI_DATA : []).find(d => d.id === id) || null; },
+    charById(id) { return (typeof RIKISHI_DATA !== 'undefined' ? RIKISHI_DATA : []).find(d => d.id === id) || (typeof Shusse !== 'undefined' ? Shusse.mobById(id) : null); },
 
     // ---------------------------------------------------------------
     // スキン：顔画像の差しかえ
@@ -415,7 +415,7 @@ const Dressing = {
     _bodies: new Map(),      // 'body/p1.png|maw_gold|顔の場所' → 塗り替えた画像の場所（blob URL）
     _making: new Map(),      // 作っている途中（Promise）
     _waitIds: new Map(),     // 作っている途中の印（画面の img に付けておき、できたら差しかえる）
-    SKIN_FILES: /^body\/(p1|p2|cpu|f)(_sit|_ready|_win1|_win2|_win3|_yori|_yori_front|_yori_back|_inashi2|_harite|_buchikamashi|_walk[1-4]|_shiko)?\.png$/,   // ポーズの体（_sit・_ready・_win1〜_win3）も
+    SKIN_FILES: /^body\/(p1|p2|cpu|f)(_sit|_ready|_win1|_win2|_win3|_yori|_yori_front|_yori_back|_inashi2|_harite|_buchikamashi|_walk[1-4]|_shiko|_fall[1-4])?\.png$/,   // ポーズの体（_sit・_ready・_win1〜_win3・倒れなど）も
 
     /** その力士の肌の色の元：スプシの「肌の色」（#rrggbb）か、顔の絵の場所（特殊スキンを選んでいればその顔） */
     faceSrcOf(charId, side) {
