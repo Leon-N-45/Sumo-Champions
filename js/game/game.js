@@ -911,6 +911,7 @@ class GameManager {
      *   雑魚ら説く：仕切り（手を着いて！など）の間は kotozakura2、立ち合いからは kotozakura（身支度の特殊スキンの時も）
      *   稀勢の里：仕切りの間、今日の顔色で能力が下がっていれば kisenosato2、上がっていれば kisenosato3。立ち合いからいつもの顔
      *   高嶺の花：オーガ・モード（鬼の形相）が働いている取組は、仕切りから終わりまで takanohana2（体の色もその顔に合わせる）
+     *   拓ノ海：賭け狂いの出目が全部の組み合わせの上の1/3なら nabata3、下の1/3なら nabata2（取組の終わりまで。Skills.betResult）
      * phase：'reset'＝取組の準備（いつもの顔に戻す）／'call'＝仕切りの掛け声／'start'＝立ち合い
      */
     boutFace(phase) {
@@ -926,6 +927,7 @@ class GameManager {
                 if (koto) face = 'kotozakura2.png';
                 else if (is('kisenosato.png')) { const t = tone(p); face = t === 'down' ? 'kisenosato2.png' : t === 'up' ? 'kisenosato3.png' : null; }
                 else if (is('takanohana.png') && tone(p) === 'up') face = 'takanohana2.png';
+                else if (is('nabata.png') && skillOn) face = { hit: 'nabata3.png', miss: 'nabata2.png' }[Skills.betResult(p)] || null;
             } else if (phase === 'start') {
                 if (koto) face = 'kotozakura.png';
                 else if (!is('kisenosato.png')) return;   // 高嶺の花などはそのまま

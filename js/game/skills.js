@@ -35,6 +35,26 @@ const Skills = {
     /** 強さ（カードの「つよさ」） */
     strength(p) { return (p.baseStats && p.baseStats.total) || 0; },
 
+    /**
+     * 賭け狂いの出目の良し悪し：6つの能力が 1・5・10 になる全部の組み合わせ（729通り）を強さの順に並べ、
+     * 上の1/3なら 'hit'、下の1/3なら 'miss'、真ん中なら null（顔を変える。game.boutFace）。技能が働いていない（打ち消された）時も null。
+     * 境目と同じ強さの組み合わせは、同じ側に入れる
+     */
+    betResult(p) {
+        const list = ((this._bout && this._bout.fx) || []).filter(e => e.src === p && e.tgt === p);
+        if (!this.has(p, '賭け狂い') || !list.length) return null;
+        const keys = this.STATS.map(([k]) => k);
+        const score = vals => keys.reduce((t, k) => t + vals[k] * STRENGTH_WEIGHTS[k], 0);
+        if (!this._betCuts) {
+            const all = [];
+            for (let n = 0; n < 729; n++) all.push(score(Object.fromEntries(keys.map((k, j) => [k, [1, 5, 10][Math.floor(n / 3 ** j) % 3]]))));
+            all.sort((a, b) => b - a);
+            this._betCuts = [all[242], all[486]];
+        }
+        const now = score(Object.fromEntries(keys.map(k => [k, (p.baseStats[k] || 5) + list.filter(e => e.stat === k).reduce((t, e) => t + e.d, 0)])));
+        return now >= this._betCuts[0] ? 'hit' : now <= this._betCuts[1] ? 'miss' : null;
+    },
+
     /** オーガ・モード（鬼の形相）の時の能力 */
     OGRE: { power: 11, tech: 12, speed: 4, stamina: 4, spirit: 12, reversal: 10 },
 
