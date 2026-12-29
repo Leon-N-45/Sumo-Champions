@@ -99,6 +99,9 @@ class Player {
 
     setData(data) {
         this.baseStats = data;
+        // カードの「つよさ」（スプシの値。手で決めた物もある）と、能力から計算した強さの差。下の欄のつよさに足して、カードと同じ数字にする（js/ui/ui.js）
+        const total = (data.custom || data.remoteCustom) ? 0 : parseInt(data.total, 10);
+        this.strengthGap = total ? total - calcStrength(data) : 0;
         if(this.elHead) {
             this.elHead.style.backgroundImage = `url('${data.img}')`;
             // 身支度（飾り・肌）を重ねる

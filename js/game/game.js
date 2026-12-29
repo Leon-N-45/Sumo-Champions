@@ -3211,7 +3211,8 @@ class GameManager {
                 // 勝負が決まった時はそのまま）、立ち合いでぶつかりを選んで相手へ向かっていく間、
                 // ぶちかまし同士で弾き合って動けない間。顔は前へ傾ける（POSE_HEAD_TILT）
                 const opp = p === this.p1 ? this.p2 : this.p1;
-                pose = 'buchikamashi'; p._face = opp.x >= p.x ? 1 : -1;
+                // 神の手（永安）は、大きな手で突く
+                pose = p.el && p.el.querySelector('img.body-img[data-pose="kaminote"]') ? 'kaminote' : 'buchikamashi'; p._face = opp.x >= p.x ? 1 : -1;
             }
             else if (!p.isDefeated && ((p.clashBounce && p.cooldown > 0) || performance.now() - (p._pushHariteAt || 0) < PUSH_HARITE_MS)) {
                 // 張り手：ぶつかり合って弾かれ、動けない間だけ。動けるようになったら立ち姿勢に戻す。相手の方を向く
@@ -3227,7 +3228,7 @@ class GameManager {
             this.ui.setPose(p, pose);
             // 片方だけの寄りは、寄っている側を手前（上の重なり）に出す。がっぷり四つ・寄りでない時はいつもの重なり
             const front = this.grapple.active && !this.grapple.mutual && this.grapple.master === p && !p.isDefeated;
-            const z = front ? '12' : '';
+            const z = front || pose === 'kaminote' ? '12' : '';   // 神の手も、大きな手が相手の後ろに隠れないように手前
             if (p.el && p.el.style.zIndex !== z) p.el.style.zIndex = z;
         });
     }

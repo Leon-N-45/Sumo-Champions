@@ -230,6 +230,13 @@
 .kk-cue-foe::after { top: 100%; margin-top: -1px; border-width: 14px 10px 0; border-top-color: #fff; }
 /* 選べる三つの手：自分の左に縦に並べる */
 .kk-cue-hands { left: 40px; bottom: 84px; flex-direction: column; align-items: flex-start; gap: 18px; }
+/* 初手じゃんけんの三すくみの図：右上に（概要の図 janken_triangle.png の、絵の所だけを見せる） */
+.kk-cue-tri {
+    display: none; position: absolute; right: 30px; top: 12px; width: 300px; height: 254px; box-sizing: border-box; border: 4px solid #111; border-radius: 14px;
+    background: #faf4e6 url('../assets/img/keiko/janken_triangle.png') -52px -70px / 389px auto no-repeat;
+}
+#kk-cue.marks .kk-cue-tri { display: block; }
+body.touch-mode .kk-cue-tri { top: 118px; right: calc(16px - var(--stage-side, 0px)); }
 /* 今のやることで押すボタン：動き回る力士に重ならないように、左上へ */
 #kk-cue.keys:not(.marks) .kk-cue-hands { top: 14%; bottom: auto; }
 body.touch-mode #kk-cue.keys:not(.marks) .kk-cue-hands { top: 51%; left: calc(30px - var(--stage-side, 0px)); transform: scale(0.9); transform-origin: left top; }

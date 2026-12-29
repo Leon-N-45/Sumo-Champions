@@ -592,7 +592,7 @@ class UIManager {
         };
         if (!this._srHidShown && typeof Skills !== 'undefined' && Skills.hiddenMod) STAT_KEYS.forEach(k => { v[k] -= Skills.hiddenMod(p, k); });
         STAT_KEYS.forEach(k => { v[k] = Math.max(0, Math.min(99, Math.round(v[k]))); });
-        v.total = Math.max(0, Math.min(999, calcStrength(v)));
+        v.total = Math.max(0, Math.min(999, calcStrength(v) + (p.strengthGap || 0)));
         return v;
     }
 
@@ -615,7 +615,7 @@ class UIManager {
             const b = p.baseStats;
             const base = {};
             STAT_KEYS.forEach(k => { base[k] = Number(b[k]) || 5; });
-            base.total = calcStrength(base);
+            base.total = calcStrength(base) + (p.strengthGap || 0);
             const v = this._srHold ? base : this.liveStats(p, opp);
             const sig = Object.values(v).join(',');
             if (box.dataset.sig === sig) return;
@@ -1255,9 +1255,9 @@ class UIManager {
         const box = p.el.querySelector('.rikishi-body');
         if (!box) return;
         p._bodyFile = file; p._bodyChar = charId; p._bodyFace = null;   // recolorBody で使う
-        ['sit', 'ready', 'win1', 'win2', 'yori', 'yori_front', 'inashi2', 'harite', 'buchikamashi', ...WALK_POSES, ...FALL_POSES.fwd, ...FALL_POSES.back].forEach(pose => {
+        ['sit', 'ready', 'win1', 'win2', 'yori', 'yori_front', 'inashi2', 'harite', 'buchikamashi', 'kaminote', ...WALK_POSES, ...FALL_POSES.fwd, ...FALL_POSES.back].forEach(pose => {
             let img = box.querySelector(`img.body-img[data-pose="${pose}"]`);
-            const pf = bodyPoseFile(file, pose);
+            const pf = (pose === 'kaminote' && !KAMINOTE_CHARS.includes(charId)) ? file : bodyPoseFile(file, pose);   // 神の手の絵は、その力士だけ
             if (pf === file) { if (img) img.remove(); return; }
             if (!img) {
                 img = document.createElement('img');
@@ -1327,7 +1327,7 @@ class UIManager {
     /** 体の色を変える絵を、先に作っておく（取組の準備の時に） */
     warmBody(p, faceSrc) {
         if (!p._bodyFile) return;
-        ['stand', 'sit', 'ready', 'win1', 'win2', 'yori', 'yori_front', 'yori_back', 'inashi2', 'harite', 'buchikamashi', ...WALK_POSES, ...FALL_POSES.fwd, ...FALL_POSES.back].forEach(pose => {
+        ['stand', 'sit', 'ready', 'win1', 'win2', 'yori', 'yori_front', 'yori_back', 'inashi2', 'harite', 'buchikamashi', ...(KAMINOTE_CHARS.includes(p._bodyChar) ? ['kaminote'] : []), ...WALK_POSES, ...FALL_POSES.fwd, ...FALL_POSES.back].forEach(pose => {
             const file = pose === 'stand' ? p._bodyFile : bodyPoseFile(p._bodyFile, pose);
             Dressing.bodySrc(file, p._bodyChar, p.id, faceSrc);
         });
@@ -2235,8 +2235,11 @@ class UIManager {
     }
 
     initDraggableIcons() {
-        // カードの力士を押すと、技能の説明を出す（虫眼鏡と同じ）
-        document.addEventListener('click', e => { const box = this.cardArtBox(e.target, e.clientX, e.clientY); if (box) this.toggleSkill(box); });
+        // カードの力士を押すと、技能の説明を出す（虫眼鏡と同じ）。顔をドラッグして置いた時は出さない（押し始めも同じカードの時だけ）
+        let downBox = null;
+        const artAt = e => this.cardArtBox(e.target, e.clientX, e.clientY);
+        document.addEventListener('pointerdown', e => { downBox = artAt(e); }, true);
+        document.addEventListener('click', e => { const box = artAt(e); if (box && box === downBox) this.toggleSkill(box); });
         const ghost = document.getElementById('drag-ghost');
         let isDragging = false; let dragId = null; let dragSource = null;
 

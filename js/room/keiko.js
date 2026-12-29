@@ -77,40 +77,8 @@ const Keiko = {
               [560, 872, '{前}・{後}', 'r'], [560, 954, '{下}', 'r'], [560, 1036, '{下}＋{前}', 'r'], [560, 1118, '{下}＋{上}', 'r'], [560, 1200, '{組}', 'r'], [560, 1282, '{上}', 'r']
           ] } },
           intro: '離れて押し合うのが「押し相撲」です。<br>{前}で前に出て相手を押し、{後}で下がります。{下}で溜めている間は押されにくく、溜めたゲージで「ぶちかまし」が出せます。<br>{上}の「いなし」は、向かってきた相手をかわします。' },
-        // 段（stage）：やることを段に分ける。右下には今の段のやることだけを出し、段が済んだら二人の位置を戻して次の段へ。
-        //   やることに text・dummy があれば、そのやることの間だけ、右下の文・稽古相手の動きをそれに替える
-        { id: 'move', ch: 'oshi', title: '基本', dummy: 'idle', ordered: true,
-          intro: '{前}{後}で前後に動くことができます。<br>前方に移動して相手にぶつかると「張り手」で相手をはじき飛ばしてダメージを与えます。<br>お互いが前方に移動してぶつかると「張り合い」になり、両者ともに弾かれてダメージを受けます。',
-          text: '{前}で前に移動して、相手に「張り手」しよう',
-          clear: '肌と肌のぶつかる音が相撲の魅力なんですよね。',
-          goals: [
-              { label: '相手が土俵を割るまで「張り手」をする', keys: [['前', '張り手']], ev: 'ringout', need: 1 },
-              { label: '相手と三回「張り合い」をする', keys: [['前', '張り合い']], ev: 'clash', need: 3, stage: 1, dummy: 'walker',
-                text: '相手がこっちに向かってきたぞ。こちらも前に向かって応戦だ！' }
-          ] },
-        // pos：その段を始める時の二人の位置 [自分, 相手]（一発で土俵の外に出る所に相手を置く）
-        { id: 'charge', ch: 'oshi', title: '溜める', dummy: 'idle', ordered: true,
-          intro: '{下}を押している間、タメゲージ（タイリョクの下の線）を溜めることができます。<br>タメゲージの縦線は50%と75%の目安となっています。<br><br>タメが50%以上あるとき、{下}を押したまま相手に体を当てると「ぶちかまし」。相手に大ダメージを与え、大きく突き飛ばします。<br><br>タメが75%以上あるとき、相手の目の前で{下}を押したまま{上}を押すと「掴み投げ」。相手を自分の反対側に投げ飛ばし、これまた大ダメージを与えます。<br><br>タメは放っておくと徐々に減っていくのでちゃんと管理しましょうね。',
-          clear: '掴み投げを50%のタメで使える省エネ力士もいるらしいですよ！',
-          goals: [
-              { label: 'タメを100%にする', keys: [['下', '溜める']], tick: g => g.p1.charge >= 100, pos: [560, 830],
-                text: '{下}を押し続けてタメを100%にしよう。その後{下}を押したまま{前}でぶつけて「ぶちかまし」だ！' },
-              { label: '「ぶちかまし」を決める', keys: [['下＋前', 'ぶちかまし']], ev: 'buchi', need: 1,
-                text: '{下}を押し続けてタメを100%にしよう。その後{下}を押したまま{前}でぶつけて「ぶちかまし」だ！' },
-              { label: 'タメを100%にする', keys: [['下', '溜める']], tick: g => g.p1.charge >= 100, stage: 1, pos: [270, 380],
-                text: '{下}を押し続けてタメを100%にしよう。相手が近いときは{下}を押しながら{上}で「掴み投げ」だ！' },
-              { label: '「掴み投げ」を決める', keys: [['下＋上', '掴み投げ']], ev: 'throw', need: 1, stage: 1,
-                text: '{下}を押し続けてタメを100%にしよう。相手が近いときは{下}を押しながら{上}で「掴み投げ」だ！' }
-          ] },
-        { id: 'inashi', ch: 'oshi', title: 'いなし', dummy: 'approach', ordered: true,
-          intro: '前に出るばかりが相撲ではありません。<br>時には不意打ちの一手を決めてやりましょう。<br><br>突っ込んできた相手に{上}を合わせると「いなし」。<br>成功すると相手にダメージを与え、進行方向によろけさせることができます。<br>空振りすると自分がダメージを受けて隙を晒すので要注意ですよ。',
-          clear: 'いなされて負けると悲しいです。実際の力士もそうなのかな。',
-          goals: [
-              { label: 'いなしを決める', keys: [['上', 'いなし']], ev: 'inashi', need: 1, pos: [300, 900],
-                text: '相手が遠くから突っ込んでくるぞ！<br>ぶつかる瞬間に{上}で「いなし」を決めろ！' },
-              { label: 'いなしでとどめを刺す', keys: [['上', 'いなし']], ev: 'inashiFinish', need: 1, stage: 1, pos: [112, 430],
-                text: '土俵際に追い詰められた！突っ込んでくる相手を{上}でいなして、土俵の外へ送り出そう' }
-          ] },
+        // parts：PARTS の稽古を順につなげた物（joinParts）。説明は、その稽古に入る時に読ませる
+        { id: 'ugoki', ch: 'oshi', title: '動き', parts: ['move', 'charge', 'inashi'] },
 
         // ---- 三 四つ相撲 ----
         // figKeys：図の上にかぶせる操作の札（図の px：横・縦の真ん中、文）。図は design/yotsu_card.html で作る（そちらの場所と合わせる）
@@ -121,72 +89,8 @@ const Keiko = {
               [1310, 809, '{前}・{後}（連打）'], [1310, 927, '{下}'], [1310, 1045, '{下}＋{上}'], [1310, 1163, '{組}']
           ] } },
           intro: 'まわしを掴んで組み合うのが「四つ相撲」です。<br>相手の近くで{組}を押すと、まわしを掴んで「寄り」になります。寄っている側は相手を土俵の外へ運び、寄られている側は振りほどくか、組み手を変えて「がっぷり四つ」に持ち込みます。<br>がっぷり四つになると二人とも止まり、目押し対決で「寄り」になる方が決まります。' },
-        // やることに tachiai があれば、その段は初手じゃんけんから始める（相手は pick の手を出す）
-        // when：数える時の条件（移動しながら掴んだか、など）
-        { id: 'grab', ch: 'yotsu', title: '掴む', dummy: 'idle', ordered: true,
-          clear: 'つかみどころがないって相撲が語源っぽいけど違うみたいですね（笑）',
-          intro: '四つ相撲とはまわしを取り合う戦いのことです。<br>まわしを取った側は「寄り」状態となり有利に立ち回ることができます。<br>四つ相撲を始めるためには相手を掴む必要があるので、まずは掴み方を覚えましょう！<br><br>①初手じゃんけんで掴む。<br>初手じゃんけんで{組}を選択し、無事勝利すると相手を掴んで「寄り」状態になることができます。<br><br>②押し相撲で掴む。<br>向かってきた相手に{組}を合わせると、ぶつかりを止めて「寄り」状態になります。<br>移動中に{組}を押すと動きながら掴むこともできますが、その分隙も大きいので注意しましょう。<br><br>※お互いの力士が掴みを決めると「がっぷり四つ」となりますが、それはまた後の章で！',
-          goals: [
-              { label: '初手じゃんけんで掴みを決める', keys: [['組', '掴み']], ev: 'tachiaiWin', how: 'grab', tachiai: true, pick: 'inashi',
-                text: '相手はいなしを入力したという噂。初手から掴みを決めるチャンスだ！' },
-              { label: '向かってくる相手に掴みを決める', keys: [['組', '掴む']], ev: 'grab', stage: 1, dummy: 'walker', pos: [300, 760],
-                text: '相手がこっちに向かってきたぞ。まわしを掴んで受け止めろ！' },
-              { label: '直立の相手に移動しながら掴みを決める', keys: [['前＋組', '掴む']], ev: 'grab', stage: 2, pos: [300, 760],
-                when: g => !!g.p1.grabMove, whenMiss: '止まったまま掴んだ… 歩きながら掴もう',   // 歩きながら出した掴みか（ゲームの見分け方と同じ）
-                text: '相手が余裕をかましているぞ！こっちから掴んでやれ！' }
-          ] },
-        // heavy：その段の相手は重くて、寄っても動かない（ぶちかましの稽古）
-        { id: 'yori', ch: 'yotsu', title: '寄る', dummy: 'idle', ordered: true,
-          intro: '掴んだら相手を倒すチャンスです。<br>土俵の外まで{前}を押し続けて「寄り切り」を決めましょう。<br>寄り中はタメることができて、タメ技に繋げるアレンジもできますよ。<br>重くてなかなか押せない相手には「ぶちかまし」がおススメです。',
-          clear: '四つ相撲の時に能力が下がっちゃう、笑顔の素敵な力士がいるとのこと…',
-          goals: [
-              { label: '相手を掴む', keys: [['組', '掴む']], ev: 'grab', need: 1, text: '{組}で掴んで、{前}で土俵の外まで運ぼう' },
-              { label: '「寄り切り」を決める', keys: [['前', '寄る']], ev: 'yorikiri', need: 1, text: '{組}で掴んで、{前}で土俵の外まで運ぼう' },
-              { label: '相手を掴む', keys: [['組', '掴む']], ev: 'grab', need: 1, stage: 1, heavy: true,
-                text: '相手が強くて押せない時はタメてから「ぶちかまし」だ。' },
-              { label: '寄り状態で「ぶちかまし」を決める', keys: [['下＋前', 'ぶちかまし']], ev: 'buchi', need: 1, stage: 1, heavy: true,
-                when: (g, s) => s.t - (s.yoriAt || -999) <= 2,
-                text: '相手が強くて押せない時はタメてから「ぶちかまし」だ。' }
-          ] },
-        // holdFirst：相手に掴まれて寄られるまで、自分は動けない
-        { id: 'escape', ch: 'yotsu', title: '寄られた時', dummy: 'grabber', holdFirst: true, ordered: true,
-          clear: '連打は無理せずに！スモチャンのためだけの指じゃないですよ。',
-          intro: '寄られてしまっても大丈夫。まずは落ち着きましょう。<br>ここでは寄られた時の基本的な対処を覚えましょう。<br>何なら逆転の一手に繋げることもできますよ。<br><br>①振りほどき<br>{前}{後}を連打すると相手の寄りを遅め、さらに連打すると寄りを解除することができるぞ。タイリョクが減ると振りほどくのが難しくなるから注意だ。<br><br>②タメからのタメ技<br>余裕がありそうならタメ技を使って掴みを解除してやりましょう。<br>ギリギリまで溜めて土俵際で掴み投げを決めちゃった日には特大ちゃんこをキメてやりましょう。<br><br>※50%溜めてから掴みを押すとがっぷり四つに移行することもできますが、これは次の章で詳しく話します。',
-          goals: [
-              { label: '振りほどく', keys: [['前・後', '連打']], ev: 'escape', need: 1, text: '寄られたら{前}{後}を連打して振りほどこう' },
-              // 二段階目：ゆっくり寄ってくる相手を、溜めながら土俵際まで引き付けて掴み投げ
-              { label: '75%まで溜める', keys: [['下', '溜める']], tick: g => g.p1.charge >= 75, stage: 1, dummy: 'slowGrabber', pos: [470, 730],
-                text: '土俵際まで{下}でタメながら引き付けて掴み投げ（{下}＋{上}）で逆転勝ちだ！' },
-              { label: '掴み投げで土俵外に投げる', keys: [['下＋上', '掴み投げ']], ev: 'throwOut', need: 1, stage: 1, dummy: 'slowGrabber',
-                text: '土俵際まで{下}でタメながら引き付けて掴み投げ（{下}＋{上}）で逆転勝ちだ！' }
-          ] },
-        // mutualOnly：その段では、片方だけの掴みは失敗として仕切り直す
-        { id: 'gappuri', ch: 'yotsu', title: 'がっぷり四つ（上）', dummy: 'idle', ordered: true,
-          intro: '「がっぷり四つ」は四つ相撲で両者が互いに組み合っている状況です。<br>少し難しい内容になるので、（上）ではがっぷり四つに移行する方法を覚えましょう。<br><br>①初手じゃんけんで掴みであいこ<br>初手じゃんけんでお互いに掴みを選択すると「がっぷり四つ」に移行します。<br><br>②押し相撲で互いに掴む<br>押し相撲中に互いに同じタイミングで{組}を当てると、「がっぷり四つ」に移行します。<br><br>③寄られている時にタメて掴む<br>寄られている時、50%たまっている状況で{組}を押すと、寄られ→がっぷり四つに移行します。<br><br>がっぷり四つ突入後の戦いは（下）でお話しします！',
-          clear: '「がっぷり四つ」という言葉は小学生の時に某筋肉漫画で知りました。',
-          goals: [
-              { label: '初手じゃんけんで「がっぷり四つ」になる', keys: [['組', '掴み']], ev: 'tachiaiMutual', tachiai: true, pick: 'grab',
-                text: '相手は掴みを出すらしい。こちらも掴みを選んで「がっぷり四つ」だ！' },
-              { label: '押し相撲で互いに掴む', keys: [['組', '掴む']], ev: 'mutualGrab', stage: 1, dummy: 'holder', mutualOnly: true, pos: [300, 760],
-                text: '相手が掴みに来るぞ。同じタイミングで{組}を合わせよう！' },
-              { label: '寄られから「がっぷり四つ」に持ち込む', keys: [['下', '溜める'], ['組', 'がっぷり四つ']], ev: 'gripMutual', stage: 2, dummy: 'slowGrabber', holdFirst: true, pos: [560, 820],
-                text: '寄られたら{下}で50%溜めて、{組}で「がっぷり四つ」に持ち込もう！' }
-          ] },
-
-
-        // startGappuri：その段は、がっぷり四つに組んだ所から始める
-        // 相手は本物の CPU（幕下）が目押しをする（dummy を付けない）。負けたら知らせて仕切り直す
-        { id: 'gappuri2', ch: 'yotsu', title: 'がっぷり四つ（下）', cpuLevel: 1, ordered: true,
-          intro: '（下）では「がっぷり四つ」の戦いを覚えましょう。<br>がっぷり組み合うと電脳世界に移ってミニゲームが始まります（？）<br><br>ミニゲームは「メオシ」「レンダ」「ハンノウ」の三種類からランダムに選出されますが、どれも{組}だけで遊べるのでご安心を。<br><br>①メオシ<br>3秒の間、力士の横のゲージが上下しているので、一番上（100%）を狙って{組}を押しましょう。パーセント値が高かった方の勝ちです。先に100%で止めたら、その場で大勝ちだ！ギジュツが高い力士ほどゲージがゆっくり動くので狙いやすいぞ。<br><br>②レンダ<br>{組}を連打して、先に決まった回数を押した方の勝ちです。回数はふつう10回で、チカラが高い力士ほど少なくて済むぞ！<br><br>③ハンノウ<br>「マテ」の間は押さずに待ち、「オセ」が出たら{組}を押しましょう。先に押した方の勝ちです。合図の前に押すと「お手つき」で負けになります。ハヤサが高い力士ほど、少し早く押したことになるぞ！<br><br>上記のミニゲームで勝った方が「寄り」状態になります！<br>負けたほうはタメの値が0になり、一定時間タメができなくなってしまいます。<br>さらにヒドイ負け方をするほど溜められない時間が伸びるのでご注意を。',
-          clear: '連打したり、目押ししたり、電脳世界行ったり…相撲って忙しいですね！',
-          goals: [
-              { label: '「メオシ」に勝って「寄り」になる', keys: [['組', '止める']], ev: 'gappuriWin', need: 1, startGappuri: true, gpKind: 0, pos: [460],
-                text: '{組}でゲージを止めて、一番上を目指そう！' },
-              { label: '「レンダ」に勝って「寄り」になる', keys: [['組', '連打']], ev: 'gappuriWin', need: 1, stage: 1, startGappuri: true, gpKind: 1, pos: [460],
-                text: '{組}を連打して、数字が0になるまで押そう！' },
-              { label: '「ハンノウ」に勝って「寄り」になる', keys: [['組', '押す']], ev: 'gappuriWin', need: 1, stage: 2, startGappuri: true, gpKind: 2, pos: [460],
-                text: '「オセ」が出たらすぐに{組}だ。合図の前に押すとお手つきだぞ！' }
-          ] },
+        { id: 'tsukami', ch: 'yotsu', title: '掴み', parts: ['grab', 'yori', 'escape'] },
+        { id: 'gappuri_all', ch: 'yotsu', title: 'がっぷり四つ', parts: ['gappuri', 'gappuri2'] },
 
         // ---- 四 上級 ----
         // ノウリョク：6つの能力が何に、どれだけ効くか（値はスプシの CONFIG・js/game/player.js の getStats から）
@@ -224,6 +128,141 @@ const Keiko = {
           text: '人形を相手に、好きな技を試そう',
           goals: [] }
     ],
+
+    /** まとめた稽古（LESSONS の parts）の中身。一覧には出ない。スプシの文は、この id のまま差し替わる */
+    // cuts：説明（intro）を段ごとに分ける所。{ 段: その段で読ませる行の書き出し }。無い段は、前の段の説明に入っている物。書き出しが見つからなければ分けない
+    PARTS: [
+        // ---- 押し相撲「動き」 ----
+        // 段（stage）：やることを段に分ける。右下には今の段のやることだけを出し、段が済んだら二人の位置を戻して次の段へ。
+        //   やることに text・dummy があれば、そのやることの間だけ、右下の文・稽古相手の動きをそれに替える
+        { id: 'move', ch: 'oshi', title: '基本', cuts: { 1: 'お互いが' }, dummy: 'idle', ordered: true,
+          intro: '{前}{後}で前後に動くことができます。<br>前方に移動して相手にぶつかると「張り手」で相手をはじき飛ばしてダメージを与えます。<br>お互いが前方に移動してぶつかると「張り合い」になり、両者ともに弾かれてダメージを受けます。',
+          text: '{前}で前に移動して、相手に「張り手」しよう',
+          clear: '肌と肌のぶつかる音が相撲の魅力なんですよね。',
+          goals: [
+              { label: '相手が土俵を割るまで「張り手」をする', keys: [['前', '張り手']], ev: 'ringout', need: 1 },
+              { label: '相手と三回「張り合い」をする', keys: [['前', '張り合い']], ev: 'clash', need: 3, stage: 1, dummy: 'walker',
+                text: '相手がこっちに向かってきたぞ。こちらも前に向かって応戦だ！' }
+          ] },
+        // pos：その段を始める時の二人の位置 [自分, 相手]（一発で土俵の外に出る所に相手を置く）
+        { id: 'charge', ch: 'oshi', title: '溜める', cuts: { 1: 'タメが75%' }, dummy: 'idle', ordered: true,
+          intro: '{下}を押している間、タメゲージ（タイリョクの下の線）を溜めることができます。<br>タメゲージの縦線は50%と75%の目安となっています。<br><br>タメが50%以上あるとき、{下}を押したまま相手に体を当てると「ぶちかまし」。相手に大ダメージを与え、大きく突き飛ばします。<br><br>タメが75%以上あるとき、相手の目の前で{下}を押したまま{上}を押すと「掴み投げ」。相手を自分の反対側に投げ飛ばし、これまた大ダメージを与えます。<br><br>タメは放っておくと徐々に減っていくのでちゃんと管理しましょうね。',
+          clear: '掴み投げを50%のタメで使える省エネ力士もいるらしいですよ！',
+          goals: [
+              { label: 'タメを100%にする', keys: [['下', '溜める']], tick: g => g.p1.charge >= 100, pos: [560, 830],
+                text: '{下}を押し続けてタメを100%にしよう。その後{下}を押したまま{前}でぶつけて「ぶちかまし」だ！' },
+              { label: '「ぶちかまし」を決める', keys: [['下＋前', 'ぶちかまし']], ev: 'buchi', need: 1,
+                text: '{下}を押し続けてタメを100%にしよう。その後{下}を押したまま{前}でぶつけて「ぶちかまし」だ！' },
+              { label: 'タメを100%にする', keys: [['下', '溜める']], tick: g => g.p1.charge >= 100, stage: 1, pos: [270, 380],
+                text: '{下}を押し続けてタメを100%にしよう。相手が近いときは{下}を押しながら{上}で「掴み投げ」だ！' },
+              { label: '「掴み投げ」を決める', keys: [['下＋上', '掴み投げ']], ev: 'throw', need: 1, stage: 1,
+                text: '{下}を押し続けてタメを100%にしよう。相手が近いときは{下}を押しながら{上}で「掴み投げ」だ！' }
+          ] },
+        { id: 'inashi', ch: 'oshi', title: 'いなし', dummy: 'approach', ordered: true,
+          intro: '前に出るばかりが相撲ではありません。<br>時には不意打ちの一手を決めてやりましょう。<br><br>突っ込んできた相手に{上}を合わせると「いなし」。<br>成功すると相手にダメージを与え、進行方向によろけさせることができます。<br>空振りすると自分がダメージを受けて隙を晒すので要注意ですよ。',
+          clear: 'いなされて負けると悲しいです。実際の力士もそうなのかな。',
+          goals: [
+              { label: 'いなしを決める', keys: [['上', 'いなし']], ev: 'inashi', need: 1, pos: [300, 900],
+                text: '相手が遠くから突っ込んでくるぞ！<br>ぶつかる瞬間に{上}で「いなし」を決めろ！' },
+              { label: 'いなしでとどめを刺す', keys: [['上', 'いなし']], ev: 'inashiFinish', need: 1, stage: 1, pos: [112, 430],
+                text: '土俵際に追い詰められた！突っ込んでくる相手を{上}でいなして、土俵の外へ送り出そう' }
+          ] },
+
+        // ---- 四つ相撲「掴み」「がっぷり四つ」 ----
+        // やることに tachiai があれば、その段は初手じゃんけんから始める（相手は pick の手を出す）
+        // when：数える時の条件（移動しながら掴んだか、など）
+        { id: 'grab', ch: 'yotsu', title: '掴む', cuts: { 1: '②' }, dummy: 'idle', ordered: true,
+          clear: 'つかみどころがないって相撲が語源っぽいけど違うみたいですね（笑）',
+          intro: '四つ相撲とはまわしを取り合う戦いのことです。<br>まわしを取った側は「寄り」状態となり有利に立ち回ることができます。<br>四つ相撲を始めるためには相手を掴む必要があるので、まずは掴み方を覚えましょう！<br><br>①初手じゃんけんで掴む。<br>初手じゃんけんで{組}を選択し、無事勝利すると相手を掴んで「寄り」状態になることができます。<br><br>②押し相撲で掴む。<br>向かってきた相手に{組}を合わせると、ぶつかりを止めて「寄り」状態になります。<br>移動中に{組}を押すと動きながら掴むこともできますが、その分隙も大きいので注意しましょう。<br><br>※お互いの力士が掴みを決めると「がっぷり四つ」となりますが、それはまた後の章で！',
+          goals: [
+              { label: '初手じゃんけんで掴みを決める', keys: [['組', '掴み']], ev: 'tachiaiWin', how: 'grab', tachiai: true, pick: 'inashi',
+                text: '相手はいなしを入力したという噂。初手から掴みを決めるチャンスだ！' },
+              { label: '向かってくる相手に掴みを決める', keys: [['組', '掴む']], ev: 'grab', stage: 1, dummy: 'walker', pos: [300, 760],
+                text: '相手がこっちに向かってきたぞ。まわしを掴んで受け止めろ！' },
+              { label: '直立の相手に移動しながら掴みを決める', keys: [['前＋組', '掴む']], ev: 'grab', stage: 2, pos: [300, 760],
+                when: g => !!g.p1.grabMove, whenMiss: '止まったまま掴んだ… 歩きながら掴もう',   // 歩きながら出した掴みか（ゲームの見分け方と同じ）
+                text: '相手が余裕をかましているぞ！こっちから掴んでやれ！' }
+          ] },
+        // heavy：その段の相手は重くて、寄っても動かない（ぶちかましの稽古）
+        { id: 'yori', ch: 'yotsu', title: '寄る', cuts: { 1: '寄り中は' }, dummy: 'idle', ordered: true,
+          intro: '掴んだら相手を倒すチャンスです。<br>土俵の外まで{前}を押し続けて「寄り切り」を決めましょう。<br>寄り中はタメることができて、タメ技に繋げるアレンジもできますよ。<br>重くてなかなか押せない相手には「ぶちかまし」がおススメです。',
+          clear: '四つ相撲の時に能力が下がっちゃう、笑顔の素敵な力士がいるとのこと…',
+          goals: [
+              { label: '相手を掴む', keys: [['組', '掴む']], ev: 'grab', need: 1, text: '{組}で掴んで、{前}で土俵の外まで運ぼう' },
+              { label: '「寄り切り」を決める', keys: [['前', '寄る']], ev: 'yorikiri', need: 1, text: '{組}で掴んで、{前}で土俵の外まで運ぼう' },
+              { label: '相手を掴む', keys: [['組', '掴む']], ev: 'grab', need: 1, stage: 1, heavy: true,
+                text: '相手が強くて押せない時はタメてから「ぶちかまし」だ。' },
+              { label: '寄り状態で「ぶちかまし」を決める', keys: [['下＋前', 'ぶちかまし']], ev: 'buchi', need: 1, stage: 1, heavy: true,
+                when: (g, s) => s.t - (s.yoriAt || -999) <= 2,
+                text: '相手が強くて押せない時はタメてから「ぶちかまし」だ。' }
+          ] },
+        // holdFirst：相手に掴まれて寄られるまで、自分は動けない
+        { id: 'escape', ch: 'yotsu', title: '寄られた時', cuts: { 1: '②' }, dummy: 'grabber', holdFirst: true, ordered: true,
+          clear: '連打は無理せずに！スモチャンのためだけの指じゃないですよ。',
+          intro: '寄られてしまっても大丈夫。まずは落ち着きましょう。<br>ここでは寄られた時の基本的な対処を覚えましょう。<br>何なら逆転の一手に繋げることもできますよ。<br><br>①振りほどき<br>{前}{後}を連打すると相手の寄りを遅め、さらに連打すると寄りを解除することができるぞ。タイリョクが減ると振りほどくのが難しくなるから注意だ。<br><br>②タメからのタメ技<br>余裕がありそうならタメ技を使って掴みを解除してやりましょう。<br>ギリギリまで溜めて土俵際で掴み投げを決めちゃった日には特大ちゃんこをキメてやりましょう。<br><br>※50%溜めてから掴みを押すとがっぷり四つに移行することもできますが、これは次の章で詳しく話します。',
+          goals: [
+              { label: '振りほどく', keys: [['前・後', '連打']], ev: 'escape', need: 1, text: '寄られたら{前}{後}を連打して振りほどこう' },
+              // 二段階目：ゆっくり寄ってくる相手を、溜めながら土俵際まで引き付けて掴み投げ
+              { label: '75%まで溜める', keys: [['下', '溜める']], tick: g => g.p1.charge >= 75, stage: 1, dummy: 'slowGrabber', pos: [470, 730],
+                text: '土俵際まで{下}でタメながら引き付けて掴み投げ（{下}＋{上}）で逆転勝ちだ！' },
+              { label: '掴み投げで土俵外に投げる', keys: [['下＋上', '掴み投げ']], ev: 'throwOut', need: 1, stage: 1, dummy: 'slowGrabber',
+                text: '土俵際まで{下}でタメながら引き付けて掴み投げ（{下}＋{上}）で逆転勝ちだ！' }
+          ] },
+        // mutualOnly：その段では、片方だけの掴みは失敗として仕切り直す
+        { id: 'gappuri', ch: 'yotsu', title: 'がっぷり四つ（上）', cuts: { 1: '②', 2: '③' }, dummy: 'idle', ordered: true,
+          intro: '「がっぷり四つ」は四つ相撲で両者が互いに組み合っている状況です。<br>少し難しい内容になるので、まずはがっぷり四つに移行する方法を覚えましょう。<br><br>①初手じゃんけんで掴みであいこ<br>初手じゃんけんでお互いに掴みを選択すると「がっぷり四つ」に移行します。<br><br>②押し相撲で互いに掴む<br>押し相撲中に互いに同じタイミングで{組}を当てると、「がっぷり四つ」に移行します。<br><br>③寄られている時にタメて掴む<br>寄られている時、50%たまっている状況で{組}を押すと、寄られ→がっぷり四つに移行します。',
+          clear: '「がっぷり四つ」という言葉は小学生の時に某筋肉漫画で知りました。',
+          goals: [
+              { label: '初手じゃんけんで「がっぷり四つ」になる', keys: [['組', '掴み']], ev: 'tachiaiMutual', tachiai: true, pick: 'grab',
+                text: '相手は掴みを出すらしい。こちらも掴みを選んで「がっぷり四つ」だ！' },
+              { label: '押し相撲で互いに掴む', keys: [['組', '掴む']], ev: 'mutualGrab', stage: 1, dummy: 'holder', mutualOnly: true, pos: [300, 760],
+                text: '相手が掴みに来るぞ。同じタイミングで{組}を合わせよう！' },
+              { label: '寄られから「がっぷり四つ」に持ち込む', keys: [['下', '溜める'], ['組', 'がっぷり四つ']], ev: 'gripMutual', stage: 2, dummy: 'slowGrabber', holdFirst: true, pos: [560, 820],
+                text: '寄られたら{下}で50%溜めて、{組}で「がっぷり四つ」に持ち込もう！' }
+          ] },
+        // startGappuri：その段は、がっぷり四つに組んだ所から始める
+        // 相手は本物の CPU（幕下）が目押しをする（dummy を付けない）。負けたら知らせて仕切り直す
+        { id: 'gappuri2', ch: 'yotsu', title: 'がっぷり四つ（下）', cuts: { 1: '②', 2: '③' }, cpuLevel: 1, ordered: true,
+          intro: '次は「がっぷり四つ」の戦いを覚えましょう。<br>がっぷり組み合うと電脳世界に移ってミニゲームが始まります（？）<br><br>ミニゲームは「メオシ」「レンダ」「ハンノウ」の三種類からランダムに選出されますが、どれも{組}だけで遊べるのでご安心を。<br><br>①メオシ<br>3秒の間、力士の横のゲージが上下しているので、一番上（100%）を狙って{組}を押しましょう。パーセント値が高かった方の勝ちです。先に100%で止めたら、その場で大勝ちだ！ギジュツが高い力士ほどゲージがゆっくり動くので狙いやすいぞ。<br><br>②レンダ<br>{組}を連打して、先に決まった回数を押した方の勝ちです。回数はふつう10回で、チカラが高い力士ほど少なくて済むぞ！<br><br>③ハンノウ<br>「マテ」の間は押さずに待ち、「オセ」が出たら{組}を押しましょう。先に押した方の勝ちです。合図の前に押すと「お手つき」で負けになります。ハヤサが高い力士ほど、少し早く押したことになるぞ！<br><br>上記のミニゲームで勝った方が「寄り」状態になります！<br>負けたほうはタメの値が0になり、一定時間タメができなくなってしまいます。<br>さらにヒドイ負け方をするほど溜められない時間が伸びるのでご注意を。',
+          clear: '連打したり、目押ししたり、電脳世界行ったり…相撲って忙しいですね！',
+          goals: [
+              { label: '「メオシ」に勝って「寄り」になる', keys: [['組', '止める']], ev: 'gappuriWin', need: 1, startGappuri: true, gpKind: 0, pos: [460],
+                text: '{組}でゲージを止めて、一番上を目指そう！' },
+              { label: '「レンダ」に勝って「寄り」になる', keys: [['組', '連打']], ev: 'gappuriWin', need: 1, stage: 1, startGappuri: true, gpKind: 1, pos: [460],
+                text: '{組}を連打して、数字が0になるまで押そう！' },
+              { label: '「ハンノウ」に勝って「寄り」になる', keys: [['組', '押す']], ev: 'gappuriWin', need: 1, stage: 2, startGappuri: true, gpKind: 2, pos: [460],
+                text: '「オセ」が出たらすぐに{組}だ。合図の前に押すとお手つきだぞ！' }
+          ] },
+    ],
+
+    /** parts の稽古の、やることを1本につなげる（スプシの文を入れた後に1回だけ）。段の番号は通しに直し、稽古ごとの設定はやることに移す */
+    joinParts() {
+        this.LESSONS.filter(L => L.parts).forEach(L => {
+            L.ordered = true;
+            L.goals = [];
+            L.partList = L.parts.map(id => this.PARTS.find(P => P.id === id));
+            let base = 0;
+            L.partList.forEach((P, part) => {
+                P.goals.forEach(G => L.goals.push({ ...G, part, sub: G.stage || 0, stage: base + (G.stage || 0), text: G.text || P.text, dummy: G.dummy || P.dummy, holdFirst: G.holdFirst || P.holdFirst }));
+                base = L.goals[L.goals.length - 1].stage + 1;
+            });
+        });
+    },
+    /** 今の段で読ませる説明 { key, text }（cuts で分けた1つ） */
+    introNow() {
+        const P = this.partNow(), all = this.lessonText(P, 'intro') || '', G = this.lesson.goals[this.currentGoal()];
+        const sub = (G && G.sub) || 0, at = [[0, 0]];
+        Object.entries(P.cuts || {}).forEach(([k, head]) => { const i = all.indexOf('<br>' + head); if (i >= 0) at.push([+k, i + 4]); });
+        const n = at.filter(([k]) => k <= sub).length - 1;
+        return { key: P.id + at[n][0], text: all.slice(at[n][1], at[n + 1] ? at[n + 1][1] : undefined) };
+    },
+    /** 今やっている、まとめた中の稽古（まとめていなければ、その稽古） */
+    partNow() {
+        const L = this.lesson;
+        if (!L.parts) return L;
+        const G = L.goals[this.currentGoal()];
+        return L.partList[G ? G.part : L.partList.length - 1];
+    },
 
     /** やることの順番を混ぜる（shuffle の稽古。初手じゃんけんの相手の手） */
     shuffleGoals(L) {
@@ -275,7 +314,11 @@ const Keiko = {
     saved() {
         try { return JSON.parse(localStorage.getItem(this.SAVE_KEY)) || { done: {} }; } catch (e) { return { done: {} }; }
     },
-    isDone(id) { return !!this.saved().done[id]; },
+    /** 済か。まとめた稽古は、まとめる前の稽古が全部済んでいた人も済にする */
+    isDone(id) {
+        const d = this.saved().done || {}, L = this.LESSONS.find(x => x.id === id);
+        return !!d[id] || !!(L && L.parts && L.parts.every(p => d[p]));
+    },
     markDone(id) {
         const d = this.saved();
         d.done = d.done || {};
@@ -297,7 +340,7 @@ const Keiko = {
             const pad = GamepadInput.padFor('p1');
             const R = GamepadInput.actionButtons(pad, 'p1'), N = i => GamepadInput.buttonName(pad, i);
             const bound = !!(settings.current.binds && settings.current.binds.gamepad.p1);
-            return { 前: onLeft ? '十字キー右' : '十字キー左', 後: onLeft ? '十字キー左' : '十字キー右', 上: N(R.up[0]) + 'ボタン', 下: N(R.down[0]) + 'ボタン', 組: bound ? N(R.g[0]) + 'ボタン' : 'L・Rボタン' };
+            return { 前: onLeft ? '十字キー右' : '十字キー左', 後: onLeft ? '十字キー左' : '十字キー右', 上: N(R.up[0]) + 'ボタン', 下: N(R.down[0]) + 'ボタン', 組: bound ? N(R.g[0]) + 'ボタン' : 'L・Rボタン', 左: N(4), 右: N(5) };
         }
         const c = settings.current.controls.p1;
         const k = code => (typeof MenuNav !== 'undefined' && MenuNav.keyLabel) ? MenuNav.keyLabel(code) : String(code || '');
@@ -306,6 +349,12 @@ const Keiko = {
             前: k(onLeft ? c.r : c.l), 後: k(onLeft ? c.l : c.r),
             上: k(c.u), 下: k(c.d), 組: k(c.g)
         };
+    },
+
+    /** コントローラでは、寄られた時の連打（{前}{後}）を L・R の絵・名前にする（どのボタンでも数えるので、押しやすい物を見せる） */
+    padMash(str) {
+        if (this.isTouch() || settings.inputModeOf('p1') !== 'gamepad') return str;
+        return str.replace(/\{前\}(・?)\{後\}(?=を連打|（連打）)/g, '{左}$1{右}');
     },
 
     /** 自分（1P）が相手より左にいるか */
@@ -322,8 +371,8 @@ const Keiko = {
             buchi: p ? p.buchiNeed() : 50,
             nage: p ? p.nageNeed() : 75
         }, extra);
-        return String(str || '')
-            .replace(/\{(前|後|上|下|組)\}/g, (m, n) => `<span class="kk-key">${names[n]}</span>`)
+        return this.padMash(String(str || ''))
+            .replace(/\{(前|後|上|下|組|左|右)\}/g, (m, n) => `<span class="kk-key">${names[n]}</span>`)
             .replace(/\{(\w+)\}/g, (m, n) => (vals[n] !== undefined ? vals[n] : m));
     },
 
@@ -367,6 +416,10 @@ const Keiko = {
     applySheet() {
         if (this._sheetDone) return;
         this._sheetDone = true;
+        this.readSheet();
+        this.joinParts();
+    },
+    readSheet() {
         const text = (typeof LOCAL_CSV !== 'undefined' && LOCAL_CSV.KEIKO) ? LOCAL_CSV.KEIKO : null;
         if (!text || typeof parseCSV !== 'function') return;
         const br = v => v.replace(/\r?\n/g, '<br>');
@@ -378,7 +431,7 @@ const Keiko = {
                 if (ch && (key === 'title' || key === 'sub')) ch[key] = v;
                 return;
             }
-            const l = this.LESSONS.find(x => x.id === id);
+            const l = [...this.LESSONS, ...this.PARTS].find(x => x.id === id);
             if (!l) return;
             const m = key.match(/^goal(\d+)\.(label|text|whenMiss)$/);
             if (m) {
@@ -499,7 +552,7 @@ const Keiko = {
         if (L.view && !L.view.length) {
             // ノウリョク・シコウ：文だけなので、暗転の中で読ませる
             if (this.saying) return;
-            this.darken().then(ok => ok && this.say(this.introPages(L))).then(() => { this.markDone(L.id); this.paintList(); });
+            this.darken().then(ok => ok && this.say(this.introPages(this.lessonText(L, 'intro')))).then(() => { this.markDone(L.id); this.paintList(); });
             return;
         }
         if (L.view) {
@@ -535,6 +588,7 @@ const Keiko = {
         g.state.chars.p1 = tester.id;
         g.state.chars.p2 = tester.id;
         this.introPending = true;
+        this.introRead = new Set();
         if (L.free) this.markDone(L.id);   // 人形で稽古：やることは無いので、入ったら済
         g.startGame();
     },
@@ -786,15 +840,15 @@ const Keiko = {
     },
 
     /** 文の中の {前} などを、ボタンの絵（markHtml）にする */
-    fmtPic(str, extra) { return this.fmt(String(str || '').replace(/\{(前|後|上|下|組)\}/g, (m, n) => this.markHtml(n)), extra); },
+    fmtPic(str, extra) { return this.fmt(this.padMash(String(str || '')).replace(/\{(前|後|上|下|組|左|右)\}/g, (m, n) => this.markHtml(n)), extra); },
 
     PAGE_LINES: 4, LINE_CHARS: 32,   // 1枚に出す行の数・1行に入る字の数の目安
 
     /** 説明（intro）を、空の行の所で分けて、暗転の中で1枚ずつ読ませる。長い物は、1枚に入る所でさらに分ける */
-    introPages(L = this.lesson) {
+    introPages(text = this.introNow().text) {
         const len = x => { const d = document.createElement('div'); d.innerHTML = x; return d.textContent.length; };
         const pages = [];
-        this.fmtPic(this.lessonText(L, 'intro')).split(/(?:<br>\s*){2,}/).filter(p => p.trim()).forEach(p => {
+        this.fmtPic(text).split(/(?:<br>\s*){2,}/).filter(p => p.trim()).forEach(p => {
             let page = [], n = 0;
             p.split(/<br>\s*/).filter(x => x.trim()).forEach(x => {
                 const k = Math.ceil(len(x) / this.LINE_CHARS);
@@ -876,6 +930,7 @@ const Keiko = {
         } else this.paintKeys();
         if (!this.introPending) return;
         this.introPending = false;
+        this.introRead.add(this.introNow().key);
         this.showIntro();
     },
 
@@ -888,7 +943,7 @@ const Keiko = {
         if (!el) {
             el = document.createElement('div');
             el.id = 'kk-cue';
-            el.innerHTML = '<div class="kk-cue-foe"></div><div class="kk-cue-hands"></div>';
+            el.innerHTML = '<div class="kk-cue-foe"></div><div class="kk-cue-hands"></div><div class="kk-cue-tri"></div>';
             document.getElementById('stage').appendChild(el);
             // 結果の字は、カメラが寄っても切れないように、寄らない外側の枠に置く
             const r = document.createElement('div');
@@ -919,7 +974,7 @@ const Keiko = {
         if (!on) return;
         if (foeOn) this.putFoe(el, g.p2, G);
         const html = G.keys.map(([ops, name]) => `<div class="kk-hand${name === '連打' ? ' hint' : ''}">`
-            + `<span class="kk-combo">${ops.replace(/[前後上下組]/g, n => this.markHtml(n)).replace(/＋/g, '<i>＋</i>').replace(/・/g, '')}</span><span>${name}</span></div>`).join('');
+            + `<span class="kk-combo">${(name === '連打' ? this.padMash(ops.replace(/^前・後$/, '{前}・{後}（連打）')).replace(/[{}]|（連打）/g, '') : ops).replace(/[前後上下組左右]/g, n => this.markHtml(n)).replace(/＋/g, '<i>＋</i>').replace(/・/g, '')}</span><span>${name}</span></div>`).join('');
         const box = el.querySelector('.kk-cue-hands');
         if (box._html !== html) { box._html = html; box.innerHTML = html; }
     },
@@ -948,6 +1003,7 @@ const Keiko = {
         if (!this.isTouch() && settings.inputModeOf('p1') === 'gamepad' && typeof GamepadInput !== 'undefined') {
             if (n === '前' || n === '後') return cap((n === '前') === this.onLeft() ? '→' : '←');
             const pad = GamepadInput.padFor('p1'), R = GamepadInput.actionButtons(pad, 'p1');
+            if (n === '左' || n === '右') return cap(GamepadInput.buttonName(pad, n === '左' ? 4 : 5));   // 肩の L・R
             // 標準の掴むは肩のボタンのどれでも：R を見せる
             const i = n === '上' ? R.up[0] : n === '下' ? R.down[0] : R.g.length > 1 ? 5 : R.g[0];
             const name = GamepadInput.buttonName(pad, i);
@@ -1132,7 +1188,13 @@ const Keiko = {
             setTimeout(() => { if (this.active && this.lesson === L && this.stagePending) this.showResult('ok'); }, fin + 200);
             setTimeout(() => {
                 this.stagePending = false;
-                if (this.active && this.lesson === L && !this.cleared) { this.quietStart = true; this.restart(); this.paintHud(); }
+                if (this.active && this.lesson === L && !this.cleared) {
+                    this.quietStart = true;
+                    // この段の説明をまだ読んでいなければ、始める前に読ませる
+                    if (!this.introRead.has(this.introNow().key)) this.introPending = true;
+                    this.restart();
+                    this.paintHud();
+                }
             }, wait);
         }
     },
@@ -1160,7 +1222,7 @@ const Keiko = {
             const ch = this.CHAPTERS.find(c => c.id === L.ch);
             if (typeof SoundFX !== 'undefined' && SoundFX.playShout) SoundFX.playShout('appare');
             this.openPop(`<div class="kk-pop-ch">${ch ? ch.title + '　' + ch.sub : ''}</div><div class="kk-pop-clear">あっぱれ！</div>`
-                + `<div class="kk-pop-text center">${L.clear || `「${L.title}」の稽古ができました。`}`
+                + `<div class="kk-pop-text center">${this.partNow().clear || `「${L.title}」の稽古ができました。`}`
                 + (L.id === 'final' ? '<br>これでスモチャンの稽古はおしまい。本場所（対面・遠隔）で腕を試そう！' : '') + '</div>', btns);
         }, Math.max(L.guide ? 1600 : 700, this.finishWait(game)));
     },
@@ -1201,6 +1263,7 @@ const Keiko = {
         this.cleared = false;
         this.st = { fwdDist: 0, backDist: 0, wait: 30, tap: false, t: 0 };
         this.introPending = true;
+        this.introRead = new Set();
         this.hideCue();
         this.bgmOn = false;
         game.state.paused = false;
@@ -1313,7 +1376,7 @@ const Keiko = {
     /** 稽古相手の操作（aiP2.think の代わり） */
     dummyKeys(me, opp, grapple) {
         const L = this.lesson;
-        if (this.stagePending) return new Set();
+        if (this.stagePending || (this.cleared && L.parts)) return new Set();
         const G = L && L.goals[this.currentGoal()];
         if (L && L.free && this.freeMode === 'cpu') return null;   // 人形で稽古で「CPU」を選んだ時は、ふつうの CPU
         const name = (G && G.dummy) || (L && L.dummy);

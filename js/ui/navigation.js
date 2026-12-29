@@ -24,6 +24,8 @@ const MenuNav = {
         p1: ['KeyR'],
         p2: ['Backspace']
     },
+    // キーボードのスタート（力士選択で取組開始。コントローラの START に当たる）。操作に割り当てているキーは避けて、先の物から使う
+    startKeys: ['Space', 'KeyP', 'KeyT'],
 
     // 力士選択グリッドのマスの数（config.js の CHAR_GRID）。列の数は画面ごとに CSS で違うので gridColCount() で読む
     gridSize: CHAR_GRID.SIZE,
@@ -589,11 +591,20 @@ const MenuNav = {
         return false;
     },
 
-    /** コントローラのスタート：力士選択の画面で、準備ができていれば「取組開始」を押したのと同じ。処理した場合は true */
+    /** キーボードのスタートのキー。キーボードのみで操作する人がいなければ null（遠隔では、この端末で操作する 1P だけ） */
+    startKey() {
+        const ps = (this.onlineSide() ? ['p1'] : ['p1', 'p2']).filter(p => settings.inputModeOf(p) === 'keyboard');
+        if (!ps.length) return null;
+        const used = ps.flatMap(p => Object.values(settings.current.controls[p]));
+        return this.startKeys.find(k => !used.includes(k));
+    },
+
+    /** スタート（コントローラの START・キーボードの startKey）：力士選択の画面で、準備ができていれば「取組開始」を押したのと同じ。処理した場合は true */
     handleStart(e) {
         const screen = this.currentScreen();
-        if (e.code !== 'Escape' || !e.padPlayer || !this.isGridScreen(screen)) return false;
-        if (this.onlineSide() && e.padPlayer !== 'p1') return true;
+        if (!this.isGridScreen(screen)) return false;
+        if (e.padPlayer ? e.code !== 'Escape' : e.code !== this.startKey()) return false;
+        if (this.onlineSide() && e.padPlayer && e.padPlayer !== 'p1') return true;
         // 見出しの onclick は、始められる時だけ付く（遠隔の誰かと・公式戦は相手を探す、友人戦は開始を知らせる）
         const head = document.getElementById(screen === 'charSelect' ? 'select-header-img' : 'team-select-header-img');
         if (head && typeof head.onclick === 'function') head.onclick();
@@ -663,9 +674,9 @@ const MenuNav = {
 
     /** 両者が選び終えた後の案内（1P側の操作で案内する。2P側でも始められる） */
     readyText() {
-        const k = this.keysOf('p1');
-        if (k && settings.inputModeOf('p1') === 'gamepad') return 'STARTを押してゲーム開始だ！';
-        return k ? `取組開始で${k.confirm}を押してゲーム開始だ！` : '↑ をクリックしてゲーム開始だ！';
+        const mode = settings.inputModeOf('p1');
+        if (mode === 'kbmouse') return '↑ をクリックしてゲーム開始だ！';
+        return `${mode === 'gamepad' ? 'START' : this.keyLabel(this.startKey())}を押してゲーム開始だ！`;
     },
 
     /**

@@ -34,7 +34,7 @@ K.CHAPTERS.forEach(c => {
     rows.push([c.title, '章:' + c.id, '', 'title', '章の番号', c.title]);
     rows.push([c.title, '章:' + c.id, '', 'sub', '章の名前', c.sub]);
 });
-K.LESSONS.forEach(l => {
+[...K.LESSONS, ...K.PARTS].forEach(l => {
     const ch = (K.CHAPTERS.find(c => c.id === l.ch) || {}).title || '';
     ['title', 'intro', 'text', 'clear', 'touch'].forEach(k => {
         if (typeof l[k] === 'string') rows.push([ch, l.id, l.title, k, NAMES[k], l[k]]);

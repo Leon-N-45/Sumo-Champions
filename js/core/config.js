@@ -340,9 +340,11 @@ function bodyImageFile(playerId, isCPU, charData) {
 function bodyPoseFile(file, pose) {
     if (!pose || pose === 'stand') return file;
     const m = /^body\/(p1|p2|cpu|f|fcpu)\.png$/.exec(file);
-    if (m && /^fall/.test(pose) && /^f/.test(m[1])) return file;   // 女性の倒れの絵はまだ無い（横に倒す）
+    if (m && /^(fall|kaminote)/.test(pose) && /^f/.test(m[1])) return file;   // 女性の倒れの絵はまだ無い（横に倒す）。神の手も無い
     return m ? `body/${m[1]}_${pose}.png` : file;
 }
+/** 神の手（永安）のぶちかましの体：張り手の体の手を大きくした絵（body/p1_kaminote.png など。tools/make_kaminote.js）。顔の位置・体の大きさは張り手と同じ */
+const KAMINOTE_CHARS = [26];
 /** ポーズで顔を下げる量（体の絵 478×489 の中の画素。ready は絵の上の端が 101 下がる） */
 /** すり足（歩き）の体：body/p1_walk1.png〜p1_walk4.png など（640×489・右向き）。1 足を開く・2 前の足に体重を乗せる・3 後ろの足を寄せる・4 前の足を踏み出す。
  *  WALK_STEP：それぞれの絵でいる間に進む距離（絵の画素）。この通りなら床についた足がすべらないが、取組の歩きは速くて足がばたつくので、WALK_STRIDE 倍にして少しすべらせる（すり足）。後ろへは逆の順に替える（前を向いたまま下がる） */
@@ -364,14 +366,14 @@ const FALL_FIRST_MS = 320;
 const FALL_STAND_CHIN = 406.3;
 // 倒れの顔：背の低い力士（高さ1・2）は体が小さく、同じ大きさの顔だと少し浮いて見えるので、その分だけ下げる（箱の px）
 const FALL_HEAD_ADJUST = { 1: 4, 2: 2 };
-const POSE_HEAD_DROP = { fall1: 8, fall2: 146, fall3: -77, fall4: -8, stand: 0, sit: 0, ready: 113, win1: 0, win2: 0, win3: 0, yori: 50, yori_front: 50, inashi2: 0, harite: 63, buchikamashi: 72, walk1: 56, walk2: 56, walk3: 56, walk4: 56, shiko: -16 };
+const POSE_HEAD_DROP = { fall1: 8, fall2: 146, fall3: -77, fall4: -8, stand: 0, sit: 0, ready: 113, win1: 0, win2: 0, win3: 0, yori: 50, yori_front: 50, inashi2: 0, harite: 63, kaminote: 63, buchikamashi: 72, walk1: 56, walk2: 56, walk3: 56, walk4: 56, shiko: -16 };
 /** 寄りの体（body/p1_yori.png など。tools/make_yori_body.ps1 で yori.png から作る）は腕が長いので横に広い絵（590×489）。
  *  POSE_FRAME_W：ポーズの絵の横幅（ふつうは 478）。POSE_HEAD_SHIFT：顔を前（向いている方）へずらす量（絵の画素） */
-const POSE_FRAME_W = { fall1: 698, fall2: 708, fall3: 562, fall4: 562, yori: 590, yori_front: 590, harite: 540, walk1: 640, walk2: 640, walk3: 640, walk4: 640, shiko: 680 };
+const POSE_FRAME_W = { fall1: 698, fall2: 708, fall3: 562, fall4: 562, yori: 590, yori_front: 590, harite: 540, kaminote: 780, walk1: 640, walk2: 640, walk3: 640, walk4: 640, shiko: 680 };
 /** いなしの体（body/p1_inashi2.png など。tools/make_pose_body.ps1 で inashi2.png から作る。張り手・ぶちかましも同じ）は腕を上げているので縦に高い絵（478×640）。
  *  POSE_FRAME_H：ポーズの絵の縦（ふつうは 489）。足の裏をそろえて、上に伸びた分は箱の上にはみ出して出す */
 const POSE_FRAME_H = { fall3: 581, fall4: 510, inashi2: 640, shiko: 575 };
-const POSE_HEAD_SHIFT = { fall1: 135, fall2: 193, fall3: -49, fall4: -162, yori: 50, yori_front: 50, harite: 36, buchikamashi: 196, walk1: 54, walk2: 54, walk3: 54, walk4: 54, shiko: -92 };
+const POSE_HEAD_SHIFT = { fall1: 135, fall2: 193, fall3: -49, fall4: -162, yori: 50, yori_front: 50, harite: 36, kaminote: 36, buchikamashi: 196, walk1: 54, walk2: 54, walk3: 54, walk4: 54, shiko: -92 };
 /** ポーズごとの顔の傾き（度。向いている方へ倒す） */
 const POSE_HEAD_TILT = { fall1: 17.5, fall2: 16, fall3: -24, fall4: -22.5, yori: 8, yori_front: 8, buchikamashi: 55, walk1: 17, walk2: 17, walk3: 17, walk4: 17, shiko: -33 };   // shiko（四股）はカードの登場だけで使う（js/ui/card_dock.js）
 /** ポーズごとの顔の大きさの倍率（あごの位置を軸に縮める）。ぶちかましは体が丸まって小さく見えるので顔も小さめに */
@@ -386,12 +388,12 @@ const POSE_HEAD_SCALE = { buchikamashi: 1 };
 /** いなされた後の「おっとっと」（寄りの体で前かがみによろける）の長さ（ミリ秒。js/ui/ui.js の ottoto） */
 const OTTOTO_MS = 700;
 /** ポーズ・身長スコアごとの顔の位置の手直し（取組の画面の px。マイナスで上へ） */
-const POSE_HEAD_ADJUST = { sit: { 3: -3 }, win1: { 3: -3 }, win2: { 3: -3 }, win3: { 3: -3 }, harite: { 1: 2, 2: 2, 4: 6, 5: 9 }, buchikamashi: { 1: 3, 2: 3, 4: 4, 5: 5 } };   // win1〜win3 は sit を元にした絵なので sit と同じ
+const POSE_HEAD_ADJUST = { sit: { 3: -3 }, win1: { 3: -3 }, win2: { 3: -3 }, win3: { 3: -3 }, harite: { 1: 2, 2: 2, 4: 6, 5: 9 }, kaminote: { 1: 2, 2: 2, 4: 6, 5: 9 }, buchikamashi: { 1: 3, 2: 3, 4: 4, 5: 5 } };   // win1〜win3 は sit を元にした絵なので sit と同じ
 /** ポーズ・身長スコアごとの顔の横の手直し（取組の画面の px。プラスで向いている方＝前へ、マイナスで後ろへ） */
 const POSE_HEAD_ADJUST_X = { buchikamashi: { 1: -3, 2: -3, 4: -4, 5: -5 } };
 /** 取組の画面でのポーズごとの体の大きさ [横, 縦]（足元を中心に縮める。当たりの判定は変えない） */
 //   力士が小さいとの声で、比はそのまま 1.1 倍に（stand 0.9・sit 0.8×0.7・ready 0.8×0.85 から）
-const POSE_BODY_SCALE = { fall1: [0.99, 0.99], fall2: [0.99, 0.99], fall3: [0.99, 0.99], fall4: [0.99, 0.99], stand: [0.99, 0.99], sit: [0.99, 0.88], ready: [1.04, 1.04], win1: [1.0, 0.88], win2: [1.0, 0.88], win3: [1.0, 0.88], yori: [0.99, 0.99], yori_front: [0.99, 0.99], inashi2: [0.92, 0.92], harite: [1.15, 1.15], buchikamashi: [1.25, 1.25], walk1: [0.99, 0.99], walk2: [0.99, 0.99], walk3: [0.99, 0.99], walk4: [0.99, 0.99], shiko: [0.99, 0.99] };   // 張り手は腰を落として小さく見えるので大きめに
+const POSE_BODY_SCALE = { fall1: [0.99, 0.99], fall2: [0.99, 0.99], fall3: [0.99, 0.99], fall4: [0.99, 0.99], stand: [0.99, 0.99], sit: [0.99, 0.88], ready: [1.04, 1.04], win1: [1.0, 0.88], win2: [1.0, 0.88], win3: [1.0, 0.88], yori: [0.99, 0.99], yori_front: [0.99, 0.99], inashi2: [0.92, 0.92], harite: [1.15, 1.15], kaminote: [1.15, 1.15], buchikamashi: [1.25, 1.25], walk1: [0.99, 0.99], walk2: [0.99, 0.99], walk3: [0.99, 0.99], walk4: [0.99, 0.99], shiko: [0.99, 0.99] };   // 張り手は腰を落として小さく見えるので大きめに
 /** 仕切りで二人とも手をついてから立ち合うまでの刻み（1/60 秒）。後から手をついた方の構えも少し見せる */
 const TACHIAI_GO_FRAMES = 15;
 /** 寄り（組んでいる間）に、見た目だけ相手の方へ寄せる量（px・一人分）。位置・当たりの判定は変えない */

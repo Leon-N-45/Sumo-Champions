@@ -114,6 +114,12 @@ const Dressing = {
         buchikamashi: { w: 5.8, belt: [[214,125],[214,150],[217,176],[223,200],[232,223],[244.5,241.5],[262,259.5],[282.5,273],[297.5,279],[315,284],[330,282],[341,276]],
             sagari: [[216,179,210,186,198,191,186,197,173,202,161,209,150,216,139,228,131,240,129,245],[224,203,215,210,202,217,190,226,181,233,172,240,164,250,154,263,146,276,145,282],[232,223,222,231,208,242,197,253,189,263,181,274,174,285,166,296,160,306,159,310],[247,243,237,251,223,261,214,274,206,283,199,293,192,303,183,316,175,327,172,332],[261,258,253,268,240,280,230,293,222,303,215,312,207,323,197,336,188,348,184,353],[277,272,270,282,260,295,249,307,241,317,233,328,226,339,216,351,208,362,204,366],[296,280,290,288,281,300,272,312,263,322,256,332,247,343,238,356,230,367,226,371],[296,280,295,291,288,305,284,318,279,328,275,338,270,347,262,358,256,368,253,372],[310,284,308,291,307,303,308,314,309,325,309,337,307,348,303,361,297,373,295,377]] },
     },
+    /** 神の手の体は、張り手の体の左右に 120 ずつ余白を足した絵（tools/make_kaminote.js） */
+    mawTilt(pose) {
+        if (pose !== 'kaminote') return this.MAW_TILT[pose];
+        const T = this.MAW_TILT.harite;
+        return { w: T.w, belt: T.belt.map(([x, y]) => [x + 120, y]), sagari: T.sagari.map(l => l.map((v, i) => i % 2 ? v : v + 120)) };
+    },
     /** まわしの景品の絵のファイル名（goods_maw_<これ>.png） */
     MAW_FILE: { '赤': 'red', '橙': 'orange', '黄': 'yellow', '緑': 'green', '水': 'aqua', '青': 'blue', '紺': 'navy', '桃': 'pink',
         '黒': 'black', '白': 'white', '金': 'gold', '銀': 'silver', 'ゼブラ': 'zebra',
@@ -161,7 +167,7 @@ const Dressing = {
      */
     KESHO_POSE: {
         '': ['base', 0], _sit: ['sit', 0], _ready: ['ready', 0], _win1: ['win1', 0], _win2: ['win2', 0],
-        _inashi2: ['inashi2', 0], _harite: ['harite', 18], _buchikamashi: ['buchikamashi', 55],
+        _inashi2: ['inashi2', 0], _harite: ['harite', 18], _kaminote: ['kaminote', 18], _buchikamashi: ['buchikamashi', 55],
         // 歩き：前垂れの左は手前の足で隠れているので、隠れた左の端の線（絵の中の [上の x, y], [下の x, y]）も書いておく（柄が縮まないように）
         _walk1: ['walk1', 0, null, [[268, 275], [225, 412]]], _walk2: ['walk2', 0, null, [[260, 275], [221, 406]]],
         _walk3: ['walk3', 0, null, [[274, 274], [265, 422]]], _walk4: ['walk4', 0, null, [[268, 274], [252, 411]]],
@@ -415,7 +421,7 @@ const Dressing = {
     _bodies: new Map(),      // 'body/p1.png|maw_gold|顔の場所' → 塗り替えた画像の場所（blob URL）
     _making: new Map(),      // 作っている途中（Promise）
     _waitIds: new Map(),     // 作っている途中の印（画面の img に付けておき、できたら差しかえる）
-    SKIN_FILES: /^body\/(p1|p2|cpu|f)(_sit|_ready|_win1|_win2|_win3|_yori|_yori_front|_yori_back|_inashi2|_harite|_buchikamashi|_walk[1-4]|_shiko|_fall[1-4])?\.png$/,   // ポーズの体（_sit・_ready・_win1〜_win3・倒れなど）も
+    SKIN_FILES: /^body\/(p1|p2|cpu|f)(_sit|_ready|_win1|_win2|_win3|_yori|_yori_front|_yori_back|_inashi2|_harite|_kaminote|_buchikamashi|_walk[1-4]|_shiko|_fall[1-4])?\.png$/,   // ポーズの体（_sit・_ready・_win1〜_win3・倒れなど）も
 
     /** その力士の肌の色の元：スプシの「肌の色」（#rrggbb）か、顔の絵の場所（特殊スキンを選んでいればその顔） */
     faceSrcOf(charId, side) {
@@ -449,7 +455,7 @@ const Dressing = {
     bodySrc(file, charId, side, faceOverride = null) {
         // CPU の体（body/cpu.png）は、肌はグレー・まわしは濃いグレーの絵のまま（塗り替えない）
         if (/^body\/fcpu(_|\.)/.test(file)) return `assets/img/${file}`;   // 女性の CPU の体も同じ
-        if (file === 'body/cpu.png' || /^body\/cpu_(yori(_front|_back)?|inashi2|harite|buchikamashi|walk[1-4]|shiko)\.png$/.test(file)) return `assets/img/${file}`;
+        if (file === 'body/cpu.png' || /^body\/cpu_(yori(_front|_back)?|inashi2|harite|kaminote|buchikamashi|walk[1-4]|shiko)\.png$/.test(file)) return `assets/img/${file}`;
         const job = this.bodyJob(file, charId, side, faceOverride);
         if (!job) return `assets/img/${file}`;
         const { eq, face, kesho, key } = job;
@@ -642,7 +648,7 @@ const Dressing = {
                 const W = cv.width, H = cv.height;
                 // 柄のまわし：下がりは1本ずつ MAW_SAGARI の色の交互（柄は帯と前垂れだけ）
                 const sgCols = finish && this.MAW_SAGARI[finish];
-                const sagari = sgCols ? this.sagariMap(px, W, H, this.MAW_TILT[(file.match(/_(yori|harite|buchikamashi|walk[1-4])(_front|_back)?\.png$/) || [])[1]]) : null;
+                const sagari = sgCols ? this.sagariMap(px, W, H, this.mawTilt((file.match(/_(yori|harite|kaminote|buchikamashi|walk[1-4])(_front|_back)?\.png$/) || [])[1])) : null;
                 let sgN = 0; if (sagari) for (let q = 0; q < sagari.length; q++) if (sagari[q] + 1 > sgN) sgN = sagari[q] + 1;
                 // 金・銀などの光は、化粧まわしを付けた時は流さない（前垂れの上に光が乗るので）
                 const mawMask = !kSrc && (finish === 'metal' || finish === 'platinum' || finish === 'rainbow') ? new Uint8Array(W * H) : null;
